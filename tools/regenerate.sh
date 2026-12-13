@@ -5,3 +5,7 @@ for item in artifacts/*.elf; do
   name=$(basename "$item" .elf | sed -E 's/(^|_)(.)/\U\2/g')
   python3 tools/lift.py "$item" "Generated/$name.lean"
 done
+for item in artifacts/imc/*.elf; do
+  name=$(basename "$item" .elf | sed -E 's/(^|_)(.)/\U\2/g')
+  ./rv2lean "$item" "Generated/IMC$name.lean" --esp32-c3
+done

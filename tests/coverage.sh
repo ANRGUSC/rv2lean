@@ -30,3 +30,9 @@ ld.lld-19 -m elf32lriscv --gc-sections -T build/relocated.ld -e square_n \
   build/relocated.o -o build/relocated.elf
 ./rv2lean build/relocated.elf build/Relocated.lean --require-scalar
 grep -q 'base := 0x00002000' build/Relocated.lean
+
+if ./rv2lean artifacts/c_mix.elf build/Invalid.lean --esp32-c3 2>build/profile.log; then
+  echo 'invalid ESP32-C3 code address accepted' >&2
+  exit 1
+fi
+grep -q 'outside ESP32-C3' build/profile.log

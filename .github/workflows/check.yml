@@ -40,7 +40,7 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.85.0 --target riscv32im-unknown-none-elf
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.85.0 --target riscv32im-unknown-none-elf,riscv32imc-unknown-none-elf
           python3 -m venv .venv
           .venv/bin/pip install -r requirements.txt
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"

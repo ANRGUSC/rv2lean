@@ -5,12 +5,23 @@ open Lean
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``Application.both_mix, ``Application.both_bigger, ``Application.both_square,
+  let mustExist := [``Application.imc_mix, ``Application.imc_bigger,
+    ``IMCCBigger.correspondence,
+    ``IMCCBump.correspondence,
+    ``IMCCCaller.correspondence,
+    ``IMCCMix.correspondence,
+    ``IMCCNested.correspondence,
+    ``IMCCSquareN.correspondence,
+    ``IMCRustBigger.correspondence,
+    ``IMCRustMix.correspondence,
+    ``IMCRustSquareN.correspondence,
+    ``Application.both_mix, ``Application.both_bigger, ``Application.both_square,
     ``CMix.correspondence, ``RustMix.correspondence, ``CBigger.correspondence,
     ``RustBigger.correspondence, ``CSquareN.correspondence, ``RustSquareN.correspondence,
     ``CBump.correspondence, ``CCaller.correspondence, ``CNested.correspondence,
     ``Application.call_square, ``Application.bump_slice, ``Application.bump_invalid, ``Application.nested_example]
-  let roots := [`Application, `CMix, `RustMix, `CBigger, `RustBigger, `CSquareN,
+  let roots := [`IMCCBigger, `IMCCBump, `IMCCCaller, `IMCCMix, `IMCCNested, `IMCCSquareN, `IMCRustBigger, `IMCRustMix, `IMCRustSquareN,
+    `Application, `CMix, `RustMix, `CBigger, `RustBigger, `CSquareN,
                 `RustSquareN, `CBump, `CCaller, `CNested, `RV2Lean, `Spec]
   let mut done := #[]
   let mut used := #[]

@@ -1,3 +1,12 @@
+import Generated.IMCCBigger
+import Generated.IMCCBump
+import Generated.IMCCCaller
+import Generated.IMCCMix
+import Generated.IMCCNested
+import Generated.IMCCSquareN
+import Generated.IMCRustBigger
+import Generated.IMCRustMix
+import Generated.IMCRustSquareN
 import Spec
 import Generated.CMix
 import Generated.RustMix
@@ -59,4 +68,29 @@ theorem both_square (x n : U32) (z : Nat) (s : State) :
   · rw [← hc]; exact CSquareN.scalar_correct _ _ _ _
   · rw [← hr]; exact RustSquareN.scalar_correct _ _ _ _
 
+end Application
+
+namespace Application
+/-- The same independent specs hold at ESP32-C3 IROM addresses. -/
+theorem imc_mix (x y z : U32) (s : State) :
+    C.Correct IMCCMix.image (enter IMCCMix.image.entry x y z s) (Spec.mix x y z) ∧
+    C.Correct IMCRustMix.image (enter IMCRustMix.image.entry x y z s) (Spec.mix x y z) := by
+  have hc : IMCCMix.scalar x y z = Spec.mix x y z := mix_eq x y z
+  have hr : IMCRustMix.scalar x y z = Spec.mix x y z := mix_eq x y z
+  constructor
+  · rw [← hc]; exact IMCCMix.scalar_correct _ _ _ _
+  · rw [← hr]; exact IMCRustMix.scalar_correct _ _ _ _
+
+theorem imc_bigger (x y : U32) (z : Nat) (s : State) :
+    C.Correct IMCCBigger.image (enter IMCCBigger.image.entry x y z s) (Spec.bigger x y) ∧
+    C.Correct IMCRustBigger.image (enter IMCRustBigger.image.entry x y z s) (Spec.bigger x y) := by
+  have hc : IMCCBigger.scalar x y z = Spec.bigger x y := by
+    simp only [IMCCBigger.scalar, Nat.zero_add, bounded, Spec.bigger]
+    split <;> omega
+  have hr : IMCRustBigger.scalar x y z = Spec.bigger x y := by
+    simp only [IMCRustBigger.scalar, Nat.zero_add, bounded, Spec.bigger]
+    split <;> omega
+  constructor
+  · rw [← hc]; exact IMCCBigger.scalar_correct _ _ _ _
+  · rw [← hr]; exact IMCRustBigger.scalar_correct _ _ _ _
 end Application

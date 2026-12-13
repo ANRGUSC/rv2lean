@@ -125,23 +125,28 @@ def run(*args):
     sp.run(args, check=True, timeout=90)
 
 
-def harness(elf, vectors):
+def harness(elf, vectors, imc=False):
     tag = elf.stem
-    base, entry, _, code = extract(elf.read_bytes())
-    assert base == 0x80010000
+    base, entry, _, code = extract(elf.read_bytes(), compressed=imc)
+    assert base == (0x42010000 if imc else 0x80010000)
     text = START.replace("ARRAY_PTR", "addi a0, s0, 20" if tag == "c_bump" else "")
     for x, y, z, mem, out, after in vectors:
         expected_mem = after if tag == "c_bump" else mem
         text += f".word {x}, {y}, {z}, {out}\n.byte " + ",".join(map(str, mem+expected_mem))+"\n"
     text += 'end_vectors:\n.section .program,"ax"\n'
-    for pos in range(0, len(code), 4):
+    for pos in range(0, len(code), 2):
         if pos == entry-base:
             text += "subject:\n"
-        text += ".byte " + ",".join(map(str, code[pos:pos+4]))+"\n"
+        text += ".byte " + ",".join(map(str, code[pos:pos+2]))+"\n"
+    if imc:
+        tag = "imc_" + tag
     src, obj, exe = (BUILD / (tag+suffix) for suffix in (".S", ".o", ".elf"))
     src.write_text(text)
     run("clang-19", "--target=riscv32-unknown-elf", "-march=rv32im", "-mabi=ilp32", "-c", src, "-o", obj)
-    run("ld.lld-19", "-m", "elf32lriscv", "-T", BUILD/"test.ld", obj, "-o", exe)
+    script = BUILD / (tag+".ld")
+    # Keep the harness near the original subject for PC-relative calls.
+    script.write_text(LINK.replace("0x8000", "0x4200").replace("0x8001", "0x4201") if imc else LINK)
+    run("ld.lld-19", "-m", "elf32lriscv", "-T", script, obj, "-o", exe)
     with exe.open("rb") as f:
         section = ELFFile(f).get_section_by_name(".program")
         assert section["sh_addr"] == base and section.data() == code
@@ -155,26 +160,30 @@ def main():
     sail = args.sail.resolve() if args.sail else None
     os.chdir(ROOT)
     BUILD.mkdir(parents=True, exist_ok=True)
-    (BUILD/"test.ld").write_text(LINK)
     inputs, expected = [], []
-    for elf in sorted(Path("artifacts").glob("*.elf")):
+    for elf in sorted(Path("artifacts").rglob("*.elf")):
+        imc = elf.parent.name == "imc"
+        name = ("imc_" if imc else "") + elf.stem
         vectors = list(cases(elf.stem))
         for x, y, z, data, out, after in vectors:
-            inputs.append(" ".join(map(str, [elf.stem, x, y, z, *data])))
+            inputs.append(" ".join(map(str, [name, x, y, z, *data])))
             expected.append([out, *after])
-        exe = harness(elf, vectors)
+        exe = harness(elf, vectors, imc)
         run("qemu-riscv32", exe)
-        run("spike", "--isa=rv32im", "-m16", exe)
-        if sail:
+        if imc:
+            run("spike", "--isa=rv32imc", "-m0x42000000:0x1000000", "--pc=0x42000000", exe)
+        else:
+            run("spike", "--isa=rv32im", "-m16", exe)
+        if sail and not imc:
             run(sail, "--rv32", "--inst-limit", "2000000", exe)
-        engines = "QEMU + Spike + Sail" if sail else "QEMU + Spike"
-        print(elf.stem, len(vectors), engines, "passed", flush=True)
+        engines = "QEMU + Spike + Sail" if sail and not imc else "QEMU + Spike"
+        print(name, len(vectors), engines, "passed", flush=True)
     path = BUILD/"inputs.txt"
     path.write_text("\n".join(inputs)+"\n")
     result = sp.check_output(["lake", "env", "lean", "--run", "tests/Run.lean", path],
                              text=True, timeout=120)
     rows = result.splitlines()
-    assert len(rows) == len(expected) == 720
+    assert len(rows) == len(expected) == 1440
     for line, want, case in zip(rows, expected, inputs):
         assert list(map(int, line.split())) == want, (case, line, want)
     print(f"All {len(expected)} vectors also agree with lifted Lean including RAM and preserved registers.")

@@ -10,6 +10,8 @@ python3 tests/test_lift.py -v
 tests/coverage.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh
+tools/compile-imc.sh
+(cd artifacts/imc && sha256sum -c SHA256SUMS)
 (cd artifacts && sha256sum -c SHA256SUMS)
 tools/regenerate.sh
 git diff --exit-code -- artifacts Generated

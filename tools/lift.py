@@ -26,12 +26,13 @@ def require(ok, why):
         raise ValueError(why)
 
 
-def extract(raw):
+def extract(raw, *, compressed=False):
     """Small static image profile. Ignore symbols and section naming completely."""
     f = ELFFile(io.BytesIO(raw))
     require(f.elfclass == 32 and f.little_endian, "need little-endian ELF32")
     require(f["e_machine"] == "EM_RISCV" and f["e_type"] == "ET_EXEC", "need RISC-V ET_EXEC")
-    require(f["e_flags"] == 0, "require soft-float ILP32 without RVC or other flags")
+    require(f["e_flags"] == int(compressed), "ELF flags do not match selected ISA and soft-float ILP32")
+    align_pc = 2 if compressed else 4
     headers = list(f.iter_segments())
     require(all(p["p_type"] in {"PT_LOAD", "PT_GNU_STACK", "PT_RISCV_ATTRIBUTES", "PT_NULL"}
                 for p in headers), "unexpected program header")
@@ -41,14 +42,14 @@ def extract(raw):
     base, size, offset = p["p_vaddr"], p["p_filesz"], p["p_offset"]
     require(p["p_flags"] == 5 and p["p_memsz"] == size and p["p_paddr"] == base,
             "require immutable RX image without zero fill and matching physical address")
-    require(0 < size <= 4096 and size % 4 == 0 and base % 4 == 0 and base > 0
+    require(0 < size <= 4096 and size % align_pc == 0 and base % align_pc == 0 and base > 0
             and base + size <= 2**32, "invalid image size, alignment or address range")
     align = p["p_align"]
     require(align in (0, 1) or (align & (align-1) == 0 and (base-offset) % align == 0),
             "bad segment alignment")
     require(offset + size <= len(raw), "truncated instruction bytes")
     entry = f["e_entry"]
-    require(base <= entry < base+size and entry % 4 == 0, "bad entry point")
+    require(base <= entry < base+size and entry % align_pc == 0, "bad entry point")
     for section in f.iter_sections():
         require(section["sh_type"] not in ("SHT_REL", "SHT_RELA", "SHT_RELR"),
                 "relocations are unsupported")
@@ -64,23 +65,26 @@ class Insn:
         return self.op + " " + ", ".join(map(str, self.args))
 
 
-def decode(code, base):
-    words = [str(int.from_bytes(code[i:i+4], "little")) for i in range(0, len(code), 4)]
-    lines = subprocess.check_output(["lake", "env", "lean", "--run", "tools/Decode.lean", *words],
+def decode(code, base, offsets=None):
+    driver = "tools/DecodeC.lean" if offsets is not None else "tools/Decode.lean"
+    if offsets is None:
+        offsets = list(range(0, len(code), 4))
+    words = [str(int.from_bytes(code[i:j], "little")) for i,j in zip(offsets, offsets[1:] + [len(code)])]
+    lines = subprocess.check_output(["lake", "env", "lean", "--run", driver, *words],
                                     cwd=ROOT, text=True).splitlines()
     require(len(lines) == len(words), "unexpected decoder output")
     insns = []
     for i, line in enumerate(lines):
-        at = f"at 0x{base+4*i:08x}"
-        require(line.startswith("Machine.RiscV.Instr."), f"illegal or compressed instruction {at}")
+        at = f"at 0x{base+offsets[i]:08x}"
+        require(line.startswith("Machine.RiscV.Instr."), f"illegal or unsupported instruction {at}")
         op, *params = line.split(".")[-1].split()
         args = tuple(int(p.strip("()")) for p in params)
         require(op not in ("ecall", "ebreak", "fence"), f"unsupported {op} {at}")
         if op == "jalr":
             require(args == (0, 1, 0), f"unsupported indirect transfer {at}")
         if op in BRANCH or op == "jal":
-            dest = 4*i + args[-1]
-            require(0 <= dest < len(code) and dest % 4 == 0, f"invalid target {at}")
+            dest = offsets[i] + args[-1]
+            require(dest in offsets, f"invalid target {at}")
         if op not in ("jal", "jalr"):
             require(i+1 < len(words), f"fall-through past image {at}")
         insns.append(Insn(op, args))
@@ -163,6 +167,15 @@ def action(ins):
 
 def generate(raw, name, state_only=False, require_scalar=False):
     require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
+    if len(raw) >= 40 and int.from_bytes(raw[36:40], "little") == 1:
+        from compressed import generate as generate_c
+        from scalar import scalar_layer
+        image = extract(raw, compressed=True)
+        def recover(program, start, offsets, widths):
+            return "" if state_only else scalar_layer(program, start, image[0], alu, cond, lit, BRANCH, offsets, widths)
+        body, expr = generate_c(raw, name, image, decode, action, lit, cond, BRANCH, recover, require)
+        require(expr or not require_scalar, "function does not fit the scalar extraction profile")
+        return body + expr + f"end {name}\n"
     base, entry, offset, code = extract(raw)
     program = decode(code, base)
     cells = [", ".join(f"0x{b:02x}" for b in code[i:i+4]) for i in range(0, len(code), 4)]
@@ -221,12 +234,20 @@ def main():
     group.add_argument("--state-only", action="store_true", help="only emit the checked whole-state transformer")
     group.add_argument("--require-scalar", action="store_true", help="fail unless a total scalar expression is certified")
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
+    parser.add_argument("--esp32-c3", action="store_true",
+                        help="also require the segment to fit ESP32-C3 IROM or IRAM")
     args = parser.parse_args()
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Loop"], cwd=ROOT, check=True,
+    subprocess.run(["lake", "build", "RV2Lean.Loop", "RV2Lean.Compressed"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
-    code = generate(args.elf.read_bytes(), args.name or output.stem, args.state_only, args.require_scalar)
+    raw = args.elf.read_bytes()
+    if args.esp32_c3:
+        base, _, _, text = extract(raw, compressed=raw[36:40] == bytes([1, 0, 0, 0]))
+        require(any(lo <= base and base+len(text) <= hi for lo, hi in
+                    [(0x42000000, 0x42800000), (0x4037c000, 0x403e0000)]),
+                "image is outside ESP32-C3 IROM/IRAM")
+    code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar)
     if args.check:
         require(output.read_bytes() == code.encode(), "generated file is stale")
     output.parent.mkdir(exist_ok=True, parents=True)

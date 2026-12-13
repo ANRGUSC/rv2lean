@@ -56,6 +56,31 @@ class ProducerTests(unittest.TestCase):
             emitted = bytes(int(n,16) for n in re.findall(r"0x([0-9a-f]{2})", region))
             self.assertEqual(emitted, blob[off:off+size])
 
+    def test_mixed_width(self):
+        for elf in (ROOT/"artifacts/imc").glob("*.elf"):
+            data = elf.read_bytes()
+            entry, ph = struct.unpack_from("<II", data, 24)
+            _, off, base, _, size, mem, flags, _ = struct.unpack_from("<8I", data, ph)
+            self.assertEqual((base, flags, size), (0x42010000, 5, mem))
+            name = "IMC" + "".join(x.capitalize() for x in elf.stem.split("_"))
+            source = (ROOT/f"Generated/{name}.lean").read_text()
+            self.assertIn(f"entry := 0x{entry:08x}", source)
+            self.assertIn(f"base := 0x{base:08x}", source)
+            region = source.split("text := [")[1].split("]")[0]
+            emitted = bytes(int(n,16) for n in re.findall(r"0x([0-9a-f]{2})", region))
+            self.assertEqual(emitted, data[off:off+size])
+        data = bytearray((ROOT/"artifacts/imc/c_mix.elf").read_bytes())
+        base, _, offset, code = lift.extract(data, compressed=True)
+        self.assertEqual(code[0] & 3, 3)
+        struct.pack_into("<I", data, 24, base+2)
+        with self.assertRaisesRegex(ValueError, "entry splits"):
+            lift.generate(data, "Bad")
+        with self.assertRaisesRegex(ValueError, "invalid target"):
+            lift.decode(bytes.fromhex("6f0020008280"), base, [0,4])
+        for bad in ("0000", "0290", "0200", "0260"):
+            with self.assertRaises(ValueError):
+                lift.decode(bytes.fromhex(bad+"8280"), base, [0,2])
+
     def test_kernel_rejects_tampering(self):
         original = (ROOT/"Generated/CMix.lean").read_text()
         for old, new in [("0x33, 0x85", "0x13, 0x85"),
