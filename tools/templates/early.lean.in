@@ -36,17 +36,17 @@ private theorem search_correct (n j x : Nat) (seed : State) (hr : read seed 1 = 
       have bound : read d @LIM = @BOUND := limit
       cases n with
       | zero =>
-        have done : ¬ read d @COUNT ≠ read d @LIM := by rw [inc, bound]; exact not_not_intro rank
-        let t := @next@BACK d
-        @step @BACK t branch d no done read d @COUNT ≠ read d @LIM
+        have done : @ENDTEST := by rw [inc, bound]; exact @ENDPROOF
+        let t := @ENDSTATE
+        @step @BACK t branch d @ENDCHOICE done @TEST
         let e := @next@EXIT (write t 10 @FALLBACK)
         @step @EXIT e volatile t 10 rfl
 @DONE
         exact ⟨0, rfl⟩
       | succ k =>
         have more : read d @COUNT ≠ read d @LIM := by rw [inc, bound]; revert rank; exact fun h => (Nat.ne_of_lt (Nat.lt_of_lt_of_eq (Nat.add_lt_add_left (by omega) j) h))
-        let t := {d with pc := @pc@HEAD}
-        @step @BACK t branch d yes more read d @COUNT ≠ read d @LIM
+        let t := @MORESTATE
+        @step @BACK t branch d @MORECHOICE more @TEST
         exact ih k (by omega) (j+1) (read b @REG) d hr rfl inc bound (by omega)
 
 theorem scalar_correct (x y z : Nat) (s : State) :

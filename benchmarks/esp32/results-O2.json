@@ -1,0 +1,238 @@
+{
+  "clang": {
+    "functions": {
+      "dsp_is_power_of_two": {
+        "calls": 0,
+        "certificate": "total scalar + whole state",
+        "loops": 0,
+        "span_bytes": 14,
+        "status": "total"
+      },
+      "dsp_power_of_two": {
+        "calls": 0,
+        "certificate": "total scalar + whole state",
+        "loops": 1,
+        "span_bytes": 22,
+        "status": "total"
+      },
+      "dspi_dotprod_u8_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 2,
+        "span_bytes": 188,
+        "status": "state-only"
+      },
+      "dspm_mult_mxn_1xm_int8_ansi": {
+        "calls": 1,
+        "certificate": "whole state only",
+        "include": [
+          "dsps_dp_s8_ansi"
+        ],
+        "loops": 1,
+        "span_bytes": 110,
+        "status": "state-only"
+      },
+      "dspm_mult_s16_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 3,
+        "span_bytes": 258,
+        "status": "state-only"
+      },
+      "dsps_add_s16_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 60,
+        "status": "total"
+      },
+      "dsps_add_s8_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 50,
+        "status": "total"
+      },
+      "dsps_dotprod_s16_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 1,
+        "span_bytes": 124,
+        "status": "state-only"
+      },
+      "dsps_dp_s8_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 1,
+        "span_bytes": 38,
+        "status": "state-only"
+      },
+      "dsps_mul_s16_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 62,
+        "status": "total"
+      },
+      "dsps_mul_s8_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 52,
+        "status": "total"
+      },
+      "dsps_mulc_s16_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 1,
+        "span_bytes": 48,
+        "status": "state-only"
+      },
+      "dsps_sub_s16_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 60,
+        "status": "total"
+      },
+      "dsps_sub_s8_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 52,
+        "status": "total"
+      },
+      "yuv2rgb": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 0,
+        "span_bytes": 152,
+        "status": "state-only"
+      }
+    },
+    "sha256": "17e5005d7ebaf53ddb86af07c3fa6a3883c957c1227bcdc1241905cca7d94436",
+    "summary": {
+      "rejected": 0,
+      "state-only": 7,
+      "total": 8
+    }
+  },
+  "gcc": {
+    "functions": {
+      "dsp_is_power_of_two": {
+        "calls": 0,
+        "certificate": "total scalar + whole state",
+        "loops": 0,
+        "span_bytes": 18,
+        "status": "total"
+      },
+      "dsp_power_of_two": {
+        "calls": 0,
+        "certificate": "total scalar + whole state",
+        "loops": 1,
+        "span_bytes": 26,
+        "status": "total"
+      },
+      "dspi_dotprod_u8_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 2,
+        "span_bytes": 198,
+        "status": "state-only"
+      },
+      "dspm_mult_mxn_1xm_int8_ansi": {
+        "calls": 1,
+        "certificate": "whole state only",
+        "include": [
+          "dsps_dp_s8_ansi"
+        ],
+        "loops": 1,
+        "span_bytes": 126,
+        "status": "state-only"
+      },
+      "dspm_mult_s16_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 3,
+        "span_bytes": 266,
+        "status": "state-only"
+      },
+      "dsps_add_s16_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 60,
+        "status": "total"
+      },
+      "dsps_add_s8_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 54,
+        "status": "total"
+      },
+      "dsps_dotprod_s16_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 1,
+        "span_bytes": 138,
+        "status": "state-only"
+      },
+      "dsps_dp_s8_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 1,
+        "span_bytes": 44,
+        "status": "state-only"
+      },
+      "dsps_mul_s16_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 62,
+        "status": "total"
+      },
+      "dsps_mul_s8_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 56,
+        "status": "total"
+      },
+      "dsps_mulc_s16_ansi": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 1,
+        "span_bytes": 52,
+        "status": "state-only"
+      },
+      "dsps_sub_s16_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 62,
+        "status": "total"
+      },
+      "dsps_sub_s8_ansi": {
+        "calls": 0,
+        "certificate": "total array + whole state",
+        "loops": 1,
+        "span_bytes": 56,
+        "status": "total"
+      },
+      "yuv2rgb": {
+        "calls": 0,
+        "certificate": "whole state only",
+        "loops": 0,
+        "span_bytes": 196,
+        "status": "state-only"
+      }
+    },
+    "sha256": "a057b44a609a56b55d26ad7963e846e1bdac83a6f2150d31ea474af5c27d6073",
+    "summary": {
+      "rejected": 0,
+      "state-only": 7,
+      "total": 8
+    }
+  }
+}

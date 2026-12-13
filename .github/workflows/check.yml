@@ -82,6 +82,9 @@ jobs:
           python3 benchmarks/run.py
           benchmarks/nested.sh
       - name: Build, execute and lift pinned ESP-DSP and esp32-camera symbols
-        run: python3 benchmarks/esp32/run.py
+        run: |
+          python3 benchmarks/esp32/run.py
+          python3 benchmarks/esp32/run.py --opt-level O2
+          python3 benchmarks/esp32/compare.py >> "$GITHUB_STEP_SUMMARY"
       - name: Install a wheel and use RV2Lean in an external Lake project
         run: tests/install.sh

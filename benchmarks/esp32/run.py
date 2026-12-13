@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import subprocess as sp
 
+from elftools.elf.elffile import ELFFile
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = HERE / "build"
@@ -58,13 +60,13 @@ def fetch():
             raise SystemExit(f"Expected a clean {repo} at {rev} in {d}")
 
 
-def compile_image(cc, compiler):
-    directory = OUT / cc
+def compile_image(cc, compiler, output_dir, optimization):
+    directory = output_dir / cc
     directory.mkdir(exist_ok=True)
     objects = []
     for src in [HERE / "smoke.c", *SOURCES]:
         obj = directory / (src.name + ".o")
-        sp.run([*compiler, *TARGET, "-Os", "-ffreestanding", "-ffunction-sections",
+        sp.run([*compiler, *TARGET, "-" + optimization, "-ffreestanding", "-ffunction-sections",
                 "-fno-unroll-loops", "-DIRAM_ATTR=", *[f"-I{d}" for d in INCLUDES],
                 "-c", src, "-o", obj], check=True)
         objects.append(obj)
@@ -82,7 +84,11 @@ def compile_image(cc, compiler):
 def lift(cc, elf, symbol, digest):
     extras = list(CALLEES.get(symbol, []))
     if cc == "gcc" and symbol in ("dsps_dotprod_s16_ansi", "dspm_mult_s16_ansi"):
-        extras.extend(["__ashldi3", "__ashrdi3"])
+        # Size-optimized code calls libgcc. GCC can emit both shifts inline
+        # at -O2. Missing call targets still fail validation in RV2Lean.
+        with elf.open("rb") as f:
+            symbols = ELFFile(f).get_section_by_name(".symtab")
+            extras.extend(s for s in ("__ashldi3", "__ashrdi3") if symbols.get_symbol_by_name(s))
     module = elf.parent / f"Esp32_{cc}_{symbol}.lean"
     report = module.with_suffix(".json")
     log = module.with_suffix(".log")
@@ -129,12 +135,12 @@ def check_missing_callee(elf):
         raise RuntimeError(f"Expected an out-of-span call error for {elf}, got {p.stdout}")
 
 
-def prove_contracts():
+def prove_contracts(output_dir):
     # Build the modules used by the independent cross-compiler specifications.
     vectors = [f"dsps_{op}_{bits}_ansi" for op in ("add", "sub", "mul") for bits in ("s8", "s16")]
     paths = []
     for cc in COMPILERS:
-        directory = OUT / cc
+        directory = output_dir / cc
         for name in ("dsp_is_power_of_two", "dsp_power_of_two", *vectors):
             module = directory / f"Esp32_{cc}_{name}.lean"
             sp.run(["lake", "env", "lean", "-DwarningAsError=true", "-R", directory,
@@ -152,6 +158,8 @@ def prove_contracts():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--opt-level", choices=("Os", "O2"), default="Os",
+                        help="use a separate pinned corpus for each optimization level")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--smoke-only", action="store_true", help="build and run QEMU only")
     mode.add_argument("--write", type=Path, help="save a candidate baseline to the specified path")
@@ -167,7 +175,10 @@ def main():
     if checksum.hexdigest() != SOURCE_DIGEST:
         raise SystemExit(f"Upstream source checksum mismatch, got {checksum.hexdigest()}")
 
-    images = {cc: compile_image(cc, cmd) for cc, cmd in COMPILERS.items()}
+    output_dir = OUT if args.opt_level == "Os" else OUT / args.opt_level
+    output_dir.mkdir(exist_ok=True)
+    baseline = HERE / ("results.json" if args.opt_level == "Os" else f"results-{args.opt_level}.json")
+    images = {cc: compile_image(cc, cmd, output_dir, args.opt_level) for cc, cmd in COMPILERS.items()}
     if args.smoke_only:
         return
     results = {}
@@ -180,12 +191,12 @@ def main():
         print(cc, summary, flush=True)
         results[cc] = dict(sha256=digest, summary=summary, functions=functions)
     encoded = json.dumps(results, indent=2, sort_keys=True) + "\n"
-    (OUT / "actual.json").write_text(encoded)
-    prove_contracts()
+    (output_dir / "actual.json").write_text(encoded)
+    prove_contracts(output_dir)
     if args.write:
         args.write.write_text(encoded)
-    elif encoded != (HERE / "results.json").read_text():
-        raise SystemExit("Benchmark drift. Compare build/actual.json and results.json.")
+    elif encoded != baseline.read_text():
+        raise SystemExit(f"Benchmark drift. Compare {output_dir / 'actual.json'} and {baseline}.")
 
 
 if __name__ == "__main__":

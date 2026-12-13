@@ -1,14 +1,27 @@
 # ESP32 component benchmark
 
 Can RV2Lean lift production routines compiled for RV32IMC? This corpus exercises
-15 unmodified C and C++ functions from Espressif. Each compiler produces **one
-multi-function ELF** with separate code, read-only and writable load segments.
+15 unmodified C and C++ functions from Espressif. Each compiler and optimization setting produces one
+multi-function ELF with separate code, read-only and writable load segments.
 The tests execute that same ELF in QEMU and select individual functions for Lean.
 
-| Compiler | Functions | Total summary | State-only | Rejected |
+| Compiler and flags | Functions | Total summary | State-only | Rejected |
 | --- | ---: | ---: | ---: | ---: |
-| GCC 14.2.0 | 15 | 8 | 7 | 0 |
-| Clang 19.1.7 | 15 | 8 | 7 | 0 |
+| GCC 14.2.0 `-Os` | 15 | 8 | 7 | 0 |
+| GCC 14.2.0 `-O2` | 15 | 8 | 7 | 0 |
+| Clang 19.1.7 `-Os` | 15 | 8 | 7 | 0 |
+| Clang 19.1.7 `-O2` | 15 | 8 | 7 | 0 |
+| **All compilations** | **60** | **32** | **28** | **0** |
+| **Distinct entry byte sequences** | **46** | **23** | **23** | **0** |
+
+Repeated builds can produce identical function bodies. [The comparison](compare.py)
+groups the raw bytes in the sized entry symbol, excluding any additional
+callees. It finds 29 distinct bodies from GCC and 17 from Clang. The grouping
+measures code diversity only. Each image still gets its own proof, since placement,
+data and callees can differ. A group with conflicting outcomes would be reported
+as mixed by the comparison script.
+
+## Power-of-two helpers
 
 The application theorem
 `Espressif.both_binaries` in [Power.lean](Power.lean) proves that **for every
@@ -32,13 +45,14 @@ nonzero shift. Clang branches directly to the return on a zero shift. The
 
 The [initial release](https://github.com/ANRGUSC/rv2lean/tree/55f7b0492237b57037afca779a6e2c823f890a5f/benchmarks/esp32)
 proved one helper per compiler. [Adding the exponent loop](https://github.com/ANRGUSC/rv2lean/tree/06df422bba977b82bfffb667e3791fe769533ded/benchmarks/esp32)
-brought the total to two per compiler. The same ELF digests now yield **eight
-per compiler**. The additional six are signed addition, subtraction and
+brought the total to two per compiler. The same `-Os` ELF digests now yield **eight
+per compiler**. The independently built `-O2` images reach the same coverage. The additional six are signed addition, subtraction and
 multiplication, each on 8-bit and 16-bit elements.
 
 [The generator](../../tools/stride.py) follows two load streams, the expression
-feeding a store and three pointer updates. The signed GCC loop tests an
-ascending index at the header. Clang guards entry and decrements the count
+feeding a store and three pointer updates. GCC tests an ascending index at the header
+under `-Os`. Under `-O2`, GCC guards entry and compares the incremented index
+with the bound at the latch. Clang guards entry and decrements the count
 at the latch. The generated proof uses the remaining element count as a
 decreasing measure in both cases. No symbol names select the rule.
 
@@ -74,18 +88,22 @@ dependencies installed. The reference build used Debian's
 
 ```sh
 python3 benchmarks/esp32/run.py
+python3 benchmarks/esp32/run.py --opt-level O2
+python3 benchmarks/esp32/compare.py
 ```
 
-For a fast compile and QEMU test use `--smoke-only`. The default command also
+For a fast compile and QEMU test use `--smoke-only`. Each full run
 runs `bin/rv2lean --esp32-c3 --symbol` once per compiler and symbol, checks the
-application proofs and their transitive axiom dependencies, and compares the ELF hashes and lift reports against
-[results.json](results.json). Build artifacts, Lean files, per-symbol logs, CFG
-reports and `actual.json` remain in `benchmarks/esp32/build/`. An unexpected Lean
+application proofs and their transitive axiom dependencies, and compares
+ELF hashes and lift reports against [results.json](results.json) or
+[results-O2.json](results-O2.json). Build artifacts, Lean files, per-symbol logs,
+CFG reports and `actual.json` remain in `benchmarks/esp32/build/` for `-Os` and
+its `O2/` subdirectory for `-O2`. An unexpected Lean
 failure or timeout stops the run. To review a different compiler or lifter,
 use `--write benchmarks/esp32/build/candidate.json` and inspect the differences
 before changing the baseline.
 
-After either run, inspect the caller with its real callee.
+After the default run, inspect the caller with its real callee.
 
 ```sh
 d=benchmarks/esp32/build/gcc
@@ -104,7 +122,8 @@ bin/rv2lean "$d/esp32.elf" "$d/Matrix.lean" --esp32-c3 \
 [run.py](run.py) fetches the pinned commits, checks for clean trees and verifies
 a combined SHA-256 over source paths and contents, including upstream headers
 in the selected include directories. Upstream sources remain in the build
-cache. Compilation uses `-Os -ffreestanding -march=rv32imc -mabi=ilp32`, separate
+cache. Compilation uses `-Os` or `-O2` with
+`-ffreestanding -march=rv32imc -mabi=ilp32 -fno-unroll-loops`, separate
 translation units, ESP-DSP simulator headers and the [minimal headers](include/)
 needed without libc or an SDK. `IRAM_ATTR` is empty. The [linker
 script](../../examples/firmware/c3.ld) places code in the C3 IROM range,
@@ -112,8 +131,9 @@ constants in DROM and writable data in DRAM.
 
 The matrix-vector routine calls the actual 8-bit dot product. A separate negative
 test omits that callee from each selection and requires explicit rejection
-without a generated module. These two checks are outside the table. GCC also emits
-libgcc shift helpers for two routines with 64-bit accumulators. Explicit
+without a generated module. These four checks are outside the table. With `-Os`, GCC
+emits calls to libgcc shift helpers for two routines with 64-bit accumulators.
+With `-O2`, GCC emits shifts inline. Explicit
 `--include` arguments extend the decoded span through these callees. The GCC
 16-bit dot-product span also covers an intervening matrix function. Reported
 span lengths and static call-site counts can therefore overlap. Loop counts

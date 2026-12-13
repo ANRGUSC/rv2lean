@@ -9,8 +9,18 @@ def early(L,start,alu):
     code=L.code
     loop=L.graph.loops[0]
     h,k=loop.head,loop.latch
-    if k<=h or k-h<3 or h-start>8 or len(loop.nodes)!=4: return ""
-    if code[k].op!="bne" or code[h].op not in ("srai","srli","slli","andi","addi","ori","xori"):
+    # A compiler can rotate the loop so the latch precedes the header.
+    # Follow the two real successors and require one unique entry jump.
+    rotated = k + 1 == h and k >= start+3 and code[k].op == "beq"
+    if len(loop.nodes)!=4 or h-start>12 or h+1>=len(code): return ""
+    if rotated:
+        jump = k-2
+        if code[jump].op!="jal" or code[jump].args[0]!=0 or L.graph.succ[jump]!={h}: return ""
+        exit_pc=L.graph.index[L.pc[k]+code[k].args[2]]
+    else:
+        if k-h<3 or code[k].op!="bne": return ""
+        exit_pc=k+1
+    if code[h].op not in ("srai","srli","slli","andi","addi","ori","xori"):
         return ""
     reg,src,_=code[h].args
     count,limit,_=code[k].args
@@ -21,10 +31,10 @@ def early(L,start,alu):
     target=L.graph.index[L.pc[h+1]+test.args[2]]
     eq=test.op=="beq"
     success,cont=(target,h+2) if eq else (h+2,target)
-    if cont!=k-1 or loop.exits!={success,k+1}: return ""
+    if cont!=k-1 or loop.exits!={success,exit_pc}: return ""
     def ret(i): return i<len(code) and code[i].op=="jalr" and code[i].args==RETURN
-    if not ret(k+2) or code[k+1].op!="addi" or code[k+1].args[:2]!=(10,0): return ""
-    fallback=code[k+1].args[2]%(2**32)
+    if not ret(exit_pc+1) or code[exit_pc].op!="addi" or code[exit_pc].args[:2]!=(10,0): return ""
+    fallback=code[exit_pc].args[2]%(2**32)
     def copy(i,r):
         x=code[i]
         return (x.op=="add" and x.args==(10,0,r)) or (x.op=="addi" and x.args==(10,r,0))
@@ -39,7 +49,7 @@ def early(L,start,alu):
     env={10:"input"}
     prev="a"
     intro=[]
-    for i in range(start,h):
+    for i in range(start,jump if rotated else h):
         ins=code[i]
         if ins.op not in ("add","addi"): return ""
         d,a,b=ins.args
@@ -62,6 +72,11 @@ def early(L,start,alu):
                           f"  {moveproof}"])
             env[d]=f"init{i}"
         prev=f"p{i}"
+    if rotated:
+        op = f"C.jumpTo {prev} {L.widths[jump]}" if L.c else f"jump {prev}"
+        intro += [f"let entry := {{{prev} with pc := @pc{h}}}",
+                  f"@step {jump} entry change {op} 0 (unsigned (Int.ofNat {prev}.pc + {code[jump].args[-1]})) = _; rw [show {prev}.pc = @pc{jump} from rfl]; rfl"]
+        prev = "entry"
     bound=env.get(limit)
     if env.get(count)!=0 or not isinstance(bound,int) or not 0<bound<2**32 or not isinstance(env.get(reg),str):
         return ""
@@ -91,9 +106,19 @@ def early(L,start,alu):
             lines+=["exact ⟨0, by rw [← result]; rfl⟩"]
         return indent("\n".join(lines),"      ")
     src=L.total(L.template("early"))
+    test = "read d @COUNT " + ("=" if rotated else "≠") + " read d @LIM"
+    for key,val in {
+            "@ENDTEST": test if rotated else "¬ " + test,
+            "@ENDPROOF": "rank" if rotated else "not_not_intro rank",
+            "@ENDSTATE": "{d with pc := @pc@EXIT}" if rotated else "@next@BACK d",
+            "@MORESTATE": "@next@BACK d" if rotated else "{d with pc := @pc@HEAD}",
+            "@ENDCHOICE": "yes" if rotated else "no",
+            "@MORECHOICE": "no" if rotated else "yes",
+            "@TEST": test}.items():
+        src=src.replace(key,val)
     for key,val in {"@INIT":indent("\n".join(intro),"  "),"@FOUND":arm(True),"@MORE":arm(False),
-                    "@DONE":indent("\n".join(returnAt(k+2,"e")),"        "),
-                    "@BACK":k,"@STEP":k-1,"@HEAD":h,"@EXIT":k+1,"@REG":reg,"@COUNT":count,
+                    "@DONE":indent("\n".join(returnAt(exit_pc+1,"e")),"        "),
+                    "@BACK":k,"@STEP":k-1,"@HEAD":h,"@EXIT":exit_pc,"@REG":reg,"@COUNT":count,
                     "@BOUND":bound,"@LIM":limit,"@FALLBACK":fallback,
                     "@OP":alu(code[h],lambda r:"x")}.items():
         src=src.replace(key,str(val))

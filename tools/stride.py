@@ -18,16 +18,19 @@ def generate(L, start, loop, alu):
     code, graph = L.code, L.graph
     h, k = loop.head, loop.latch
     need(start < h < k and loop.nodes.issubset(range(h, k+1)) and k-start < 48)
-    up = code[k].op == "jal"
-    if up:
+    top_test = code[k].op == "jal"
+    if top_test:
         need(code[k].args[0] == 0 and code[h].op == "blt" and code[h].args[1] == 13)
         counter = code[h].args[0]
         first = graph.index[L.pc[h] + code[h].args[-1]]
         exit_pc = h+1
         need(counter in VOLATILE - set(range(10,18)) and h+1 < first < k)
     else:
-        need(code[k].op == "bne" and code[k].args[:2] == (13,0))
-        first, counter, exit_pc = h, 13, k+1
+        need(code[k].op == "bne" and code[k].args[0] == 13)
+        other = code[k].args[1]
+        need(other == 0 or other in VOLATILE - set(range(10,18)))
+        first, counter, exit_pc = h, other or 13, k+1
+    up = counter != 13
     need(loop.exits == {exit_pc} and set(range(first,k+1)) <= loop.nodes)
     loads = [i for i in range(first,k) if code[i].op in ("lb","lh")]
     need(len(loads) == 2)
@@ -100,7 +103,7 @@ def generate(L, start, loop, alu):
                      f"let q{i} := @next{i} {prev}",
                      f"@step {i} q{i} branch {prev} no ne{i} read {prev} {d} = 0"]
         elif op == "bge":
-            need(not up and args[:2] == (0,13) and roles.get(13) == 13)
+            need(not top_test and args[:2] == (0,13) and roles.get(13) == 13)
             signed = True
             test = f"signed32 0 ≥ signed32 (read {prev} 13)"
             init += [f"have ne{i} : ¬ {test} := by",
@@ -126,7 +129,7 @@ def generate(L, start, loop, alu):
                 proof = f"(mask_mask (mask {name} * 2^1))"
             roles[d], evidence[d] = role, proof
         prev = f"q{i}"
-    need(guarded == {10,11,12} and (up or signed))
+    need(guarded == {10,11,12} and (top_test or signed))
     need(all(roles.get(j)==j for j in [10,11,12,13,17]))
     need(not up or roles.get(counter) == "zero")
     strides = []
@@ -141,7 +144,7 @@ def generate(L, start, loop, alu):
              f"  rfl {proofs} rfl rfl rfl safe " + ("rfl (by rw [Nat.zero_add]; exact hn) (by simpa using small)" if up else "hn small")]
 
     body, prev = [], "a"
-    if up:
+    if top_test:
         test = f"signed32 (read a {counter}) < signed32 (read a 13)"
         body += [f"have take : {test} := by",
                  f"  rw [show read a {counter} = j from idx, show read a 13 = j+(n+1) from limit,",
@@ -224,6 +227,10 @@ def generate(L, start, loop, alu):
 
     recurse = "hr px py pz hdx hdy hdz hs ram log tailSafe"
     if up:
+        rank = f"(idx : read seed {counter} = j) (limit : read seed 13 = j+(n+1)) (small : j+(n+1) < 2^31)"
+    else:
+        rank = "(count : read seed 13 = n+1) (small : n+1 < 2^31)"
+    if top_test:
         test = f"signed32 (read back {counter}) < signed32 (read back 13)"
         jump = f"C.jumpTo {prev} {L.widths[k]}" if L.c else f"jump {prev}"
         follow = [f"let back := {{{prev} with pc := @pc{h}}}",
@@ -241,7 +248,25 @@ def generate(L, start, loop, alu):
                   "| succ r =>",
                   "  exact ih r (by omega) (j+1) w.advance buf back",
                   f"    {recurse} nextIdx (by rw [lastBound, Nat.add_right_comm j 1 (r+1)]; rfl) (by rw [Nat.add_right_comm j 1 (r+1)]; exact small)"]
-        rank = f"(idx : read seed {counter} = j) (limit : read seed 13 = j+(n+1)) (small : j+(n+1) < 2^31)"
+    elif up:
+        # Rotated loop with a forward induction variable and a latch test.
+        test = f"read {prev} 13 ≠ read {prev} {counter}"
+        follow = [f"have nextIdx : read {prev} {counter} = j+1 := inc",
+                  f"have lastBound : read {prev} 13 = j+(n+1) := limit",
+                  "cases n with",
+                  "| zero =>",
+                  f"  have done : ¬ {test} := by rw [nextIdx, lastBound]; exact not_not_intro rfl",
+                  f"  let t := @next{k} {prev}",
+                  f"  @step {k} t branch {prev} no done {test}",
+                  f"  have final := finish {prev} hr",
+                  "  rw [ram, log] at final",
+                  "  exact final",
+                  "| succ r =>",
+                  f"  have more : {test} := by rw [nextIdx, lastBound]; exact Nat.ne_of_gt (by omega)",
+                  f"  let t := {{{prev} with pc := @pc{h}}}",
+                  f"  @step {k} t branch {prev} yes more {test}",
+                  f"  exact ih r (by omega) (j+1) w.advance buf {prev}",
+                  f"    {recurse} nextIdx (by rw [lastBound, Nat.add_right_comm j 1 (r+1)]; rfl) (by rw [Nat.add_right_comm j 1 (r+1)]; exact small)"]
     else:
         test = f"read {prev} 13 ≠ 0"
         follow = ["cases n with",
@@ -258,7 +283,6 @@ def generate(L, start, loop, alu):
                   f"  @step {k} t branch {prev} yes more {test}",
                   f"  exact ih r (by omega) w.advance buf {prev}",
                   f"    {recurse} dec (by omega)"]
-        rank = "(count : read seed 13 = n+1) (small : n+1 < 2^31)"
     src = L.template("stride")
     stride = ", ".join(f"mask (mask {d} * 2^1)" if width==2 else f"mask {d}" for d in ("dx","dy","dz"))
     for key,value in {"@STRIDES":stride, "@BITS":8*width, "@WIDTH":width, "@EXPR":expr,
