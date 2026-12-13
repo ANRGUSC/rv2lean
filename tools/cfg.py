@@ -1,0 +1,99 @@
+"""Recover per-function control flow. The Lean side checks each proposed edge."""
+from collections import defaultdict
+from dataclasses import dataclass
+
+BRANCH = {"beq","bne","blt","bge","bltu","bgeu"}
+RETURN = (0,1,0)
+
+
+@dataclass
+class Loop:
+    head: int
+    latch: int
+    nodes: set
+    exits: set
+
+
+class CFG:
+    def __init__(self, ops, pc, entry):
+        self.ops, self.pc, self.entry = ops, pc, entry
+        self.index = {a:i for i,a in enumerate(pc)}
+        self.calls, self.succ, self.pred = {}, {}, defaultdict(set)
+        for i,ins in enumerate(ops):
+            a = ins.args
+            if ins.op in BRANCH:
+                edges = [i+1,self.index[pc[i]+a[-1]]]
+            elif ins.op == "jal":
+                target = self.index[pc[i]+a[-1]]
+                if a[0]:
+                    self.calls[i] = target
+                    edges = [i+1]
+                else:
+                    edges = [target]
+            elif ins.op == "jalr":
+                if a == RETURN:
+                    edges = []
+                else:
+                    dest = (pc[i-1]+ops[i-1].args[1]*4096+a[2]) & 0xfffffffe
+                    self.calls[i] = self.index[dest]
+                    edges = [i+1]
+            else:
+                edges = [i+1]
+            if any(e>=len(pc) for e in edges):
+                raise ValueError(f"invalid fall-through at {pc[i]:#x}")
+            self.succ[i] = set(edges)
+            for j in edges: self.pred[j].add(i)
+        self.reachable = self.visit(entry)
+        self.loops = self.discover(self.reachable,entry)
+        self.leaders = {entry,*self.calls.values()}
+        for i,edges in self.succ.items():
+            if edges != {i+1} or i in self.calls or ops[i].op in BRANCH:
+                self.leaders.update(edges)
+                if i+1<len(pc): self.leaders.add(i+1)
+
+    def visit(self,start):
+        todo,seen = [start],set()
+        while todo:
+            i=todo.pop()
+            if i not in seen:
+                seen.add(i)
+                todo.extend(self.succ[i])
+        return seen
+
+    def discover(self, nodes, entry):
+        # Dominators on the reachable caller graph. Returning calls are summarized.
+        dom = {i:({entry} if i==entry else nodes.copy()) for i in nodes}
+        changed = True
+        while changed:
+            changed=False
+            for i in sorted(nodes-{entry}):
+                new = {i} | set.intersection(*(dom[p] for p in self.pred[i]&nodes))
+                if new!=dom[i]:
+                    dom[i]=new
+                    changed=True
+        loops=[]
+        for tail in sorted(nodes):
+            for head in self.succ[tail]&dom[tail]:
+                body, todo = {head}, [tail]
+                while todo:
+                    x=todo.pop()
+                    if x not in body:
+                        body.add(x)
+                        todo.extend(self.pred[x]&nodes)
+                exits=set().union(*(self.succ[b] for b in body))-body
+                loops.append(Loop(head,tail,body,exits))
+        return sorted(loops,key=lambda l:(len(l.nodes),l.head))
+
+    def report(self):
+        addr=lambda i:hex(self.pc[i])
+        facts=[]
+        for loop in self.loops:
+            regs=[(x.args[0],x.args[2]) for i in sorted(loop.nodes)
+                  if (x:=self.ops[i]).op=="addi" and x.args[0]==x.args[1] and x.args[2]]
+            facts.append(dict(header=addr(loop.head),latch=addr(loop.latch),
+                              exits=[addr(j) for j in sorted(loop.exits)],
+                              blocks=[addr(j) for j in sorted(loop.nodes&self.leaders)],
+                              candidate_strides=regs))
+        return dict(entry=addr(self.entry),blocks=[addr(j) for j in sorted(self.leaders)],
+                    calls=[dict(site=addr(i),callee=addr(t),continuation=addr(i+1))
+                           for i,t in self.calls.items()],loops=facts)

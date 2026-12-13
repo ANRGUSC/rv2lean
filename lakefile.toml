@@ -1,5 +1,5 @@
 name = "rv2lean"
-version = "0.1.0"
+version = "0.2.0"
 defaultTargets = ["Advanced"]
 
 [[lean_lib]]
@@ -14,7 +14,7 @@ roots = ["Machine.RiscV.Decode.Decode", "Machine.RiscV.Model.Specification"]
 
 [[lean_lib]]
 name = "RV2Lean"
-globs = ["RV2Lean.+"]
+globs = ["RV2Lean", "RV2Lean.+"]
 
 [[lean_lib]]
 name = "Generated"

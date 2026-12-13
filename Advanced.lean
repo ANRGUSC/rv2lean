@@ -147,7 +147,7 @@ theorem nested_all (x n m : U32) (s : State) :
 
 theorem calls (x : U32) :
     CCaller.call x = (x.val^2 + 1) % 2^32 ∧ IMCCCaller.call x = (x.val^2 + 1) % 2^32 := by
-  simp only [CCaller.call, CCaller.leaf, IMCCCaller.call, IMCCCaller.leaf, bounded, Nat.pow_two]
+  simp only [CCaller.call, CCaller.leaf, IMCCCaller.call, IMCCCaller.leaf, add_one, mask_mask, bounded, Nat.pow_two]
   unfold mask modulus
   simp only [Nat.mod_add_mod, and_self]
 

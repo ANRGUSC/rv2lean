@@ -4,6 +4,7 @@ import argparse
 from dataclasses import dataclass
 import hashlib
 import io
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -80,15 +81,22 @@ def decode(code, base, offsets=None):
         op, *params = line.split(".")[-1].split()
         args = tuple(int(p.strip("()")) for p in params)
         require(op not in ("ecall", "ebreak", "fence"), f"unsupported {op} {at}")
-        if op == "jalr":
-            require(args == (0, 1, 0), f"unsupported indirect transfer {at}")
+        if op == "jalr" and args != (0,1,0):
+            require(i > 0 and args[:2] == (1,1) and insns[-1].op=="auipc"
+                    and insns[-1].args[0]==1, f"unsupported indirect transfer {at}")
+            dest = (base+offsets[i-1]+insns[-1].args[1]*4096+args[2]) & 0xfffffffe
+            require(dest-base in offsets and i+1<len(words), f"invalid call target {at}")
         if op in BRANCH or op == "jal":
             dest = offsets[i] + args[-1]
             require(dest in offsets, f"invalid target {at}")
         if op not in ("jal", "jalr"):
             require(i+1 < len(words), f"fall-through past image {at}")
         insns.append(Insn(op, args))
-    require(any(i.op == "jalr" for i in insns), "no return instruction")
+    targets = {offsets[j]+i.args[-1] for j,i in enumerate(insns) if i.op in BRANCH or i.op=="jal"}
+    for j,i in enumerate(insns):
+        if i.op=="jalr" and i.args!=(0,1,0):
+            require(offsets[j] not in targets, "transfer splits AUIPC/JALR call")
+    require(any(i.op=="jalr" and i.args==(0,1,0) for i in insns), "no return instruction")
     return insns
 
 
@@ -102,8 +110,11 @@ def cond(ins, reg):
     return f"{sign}{reg(a)} {BRANCH[ins.op]} {sign}{reg(b)}"
 
 
-def alu(ins, reg):
+def alu(ins, reg, pc=None):
     op = ins.op
+    if op in ("lui","auipc"):
+        _, immediate = ins.args
+        return (f"{pc} + " if op=="auipc" else "") + f"{immediate} * 4096"
     d, a, b = ins.args
     x = reg(a)
     if op == "addi":
@@ -133,6 +144,10 @@ def alu(ins, reg):
     if op in ("mulh", "mulhsu"):
         sign = "signed32" if op == "mulh" else "Int.ofNat"
         return f"unsigned ((signed32 {x} * {sign} {y}) / 2^32)"
+    if op in ("div","rem"):
+        zero = "(modulus-1)" if op=="div" else x
+        fn = "tdiv" if op=="div" else "tmod"
+        return f"if {y} = 0 then {zero} else unsigned (Int.{fn} (signed32 {x}) (signed32 {y}))"
     if op in ("divu", "remu"):
         return (f"if {y} = 0 then modulus-1 else {x} / {y}" if op == "divu"
                 else f"if {y} = 0 then {x} else {x} % {y}")
@@ -147,7 +162,7 @@ def action(ins):
     if op == "jal":
         return f"jump s {a[0]} (unsigned (Int.ofNat s.pc + {lit(a[1])}))"
     if op == "jalr":
-        return "jump s 0 (addr s 1 0 &&& 0xfffffffe)"
+        return f"jump s {a[0]} (addr s 1 {lit(a[2])} &&& 0xfffffffe)"
     if op in ("lui", "auipc"):
         extra = "s.pc + " if op == "auipc" else ""
         return f"setReg s {a[0]} ({extra}{a[1]} * 4096)"
@@ -165,19 +180,28 @@ def action(ins):
     return f"setReg s {d} ({alu(ins, reg)})"
 
 
-def generate(raw, name, state_only=False, require_scalar=False):
+def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None):
+    def analyze(program, start, base, offsets):
+        from cfg import CFG
+        require(program[start].op!="jalr" or program[start].args==(0,1,0),
+                "entry splits AUIPC/JALR call")
+        graph=CFG(program,[base+o for o in offsets],start)
+        if report is not None: report.update(graph.report())
+        return graph
     require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
     if len(raw) >= 40 and int.from_bytes(raw[36:40], "little") == 1:
         from compressed import generate as generate_c
         from scalar import scalar_layer
-        image = extract(raw, compressed=True)
+        image = selection or extract(raw, compressed=True)
         def recover(program, start, offsets, widths):
+            analyze(program,start,image[0],offsets)
             return "" if state_only else scalar_layer(program, start, image[0], alu, cond, lit, BRANCH, offsets, widths)
         body, expr = generate_c(raw, name, image, decode, action, lit, cond, BRANCH, recover, require)
         require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
         return body + expr + f"end {name}\n"
-    base, entry, offset, code = extract(raw)
+    base, entry, offset, code = selection or extract(raw)
     program = decode(code, base)
+    analyze(program,(entry-base)//4,base,range(0,len(code),4))
     cells = [", ".join(f"0x{b:02x}" for b in code[i:i+4]) for i in range(0, len(code), 4)]
     text = ",\n    ".join(f"({cell})" for cell in cells)
     lines = ",\n    ".join(f"/- {base+4*i:08x} {op.pretty()} -/ fun s => {action(op)}"
@@ -185,7 +209,7 @@ def generate(raw, name, state_only=False, require_scalar=False):
     ops = ", ".join(f".{i.op} " + " ".join(map(lit, i.args)) for i in program)
     body = f'''-- Generated by RV2Lean. The theorem concerns the RX bytes below.
 -- ELF SHA-256 {hashlib.sha256(raw).hexdigest()}  file offset {offset}
-import RV2Lean.Total
+import RV2Lean.Rules
 
 open Machine.RiscV RV2Lean
 namespace {name}
@@ -230,27 +254,44 @@ def main():
     parser.add_argument("elf", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--name", help="Lean namespace (default: output stem)")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--symbol", help="select a sized STT_FUNC from a static firmware ELF")
+    target.add_argument("--address", type=lambda n:int(n,0), help="function virtual address")
+    parser.add_argument("--size", type=lambda n:int(n,0), help="code bytes for a stripped ELF")
+    parser.add_argument("--include",action="append",default=[],help="also decode the contiguous span through this callee")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--state-only", action="store_true", help="only emit the checked whole-state transformer")
     group.add_argument("--require-scalar", action="store_true", help="fail unless a total scalar expression is certified")
     group.add_argument("--require-summary", action="store_true",
                        help="require a total functional certificate (scalar, array or call)")
+    parser.add_argument("--report", type=Path, help="write CFG, natural loops, calls and certificate kind as JSON")
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
     parser.add_argument("--esp32-c3", action="store_true",
                         help="also require the segment to fit ESP32-C3 IROM or IRAM")
     args = parser.parse_args()
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Total"], cwd=ROOT, check=True,
+    subprocess.run(["lake", "build", "RV2Lean.Rules"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
     raw = args.elf.read_bytes()
+    report = dict(sha256=hashlib.sha256(raw).hexdigest())
+    selection, data = None, ""
+    if args.symbol or args.address is not None:
+        from firmware import select
+        selection,data=select(raw,args,report)
+    else:
+        require(not args.include and args.size is None, "use --symbol or --address for selection")
     if args.esp32_c3:
-        base, _, _, text = extract(raw, compressed=raw[36:40] == bytes([1, 0, 0, 0]))
+        base, _, _, text = selection or extract(raw, compressed=raw[36:40] == bytes([1, 0, 0, 0]))
         require(any(lo <= base and base+len(text) <= hi for lo, hi in
                     [(0x42000000, 0x42800000), (0x4037c000, 0x403e0000)]),
                 "image is outside ESP32-C3 IROM/IRAM")
-    code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar)
+    code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
+                    report=report, selection=selection)
+    if data:
+        code=code.replace("def image :",data+"def image :",1)
     layer = ("total scalar" if "theorem scalar_correct" in code else
+             "total read-only" if "theorem read_correct" in code else
              "total array" if "theorem array_correct" in code else
              "total call" if "theorem call_correct" in code else "")
     require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
@@ -265,6 +306,10 @@ def main():
         if not args.check:
             output.write_text(code)
     layer = layer + " + whole state" if layer else "whole state only"
+    if args.report:
+        report["certificate"]=layer
+        require(args.report.resolve() not in (output,args.elf.resolve()),"report must use a separate path")
+        args.report.write_text(json.dumps(report,indent=2)+"\n")
     print(f"checked {output} ({layer})")
 
 

@@ -7,8 +7,14 @@ def indent(s):
 
 def scalar_layer(program, start, base, alu, cond, lit, branches, offsets=None, widths=None):
     from structured import Layout
-    layout = Layout(base, program, offsets, widths)
-    if summary := layout.array(start) or layout.nested(start) or layout.call(start, alu):
+    from calls import compose
+    layout = Layout(base, program, offsets, widths, start)
+    if summary := layout.array(start) or layout.nested(start) or compose(layout, start, alu):
+        return summary
+    if layout.graph.calls:
+        return ""
+    from readonly import readonly
+    if summary := readonly(layout, start, alu, lit, {"lb":1,"lbu":1,"lh":2,"lhu":2,"lw":4}):
         return summary
     mixed = offsets is not None
     if not mixed and start == 0 and len(program) == 5:
@@ -27,9 +33,9 @@ theorem scalar_correct (x y z : Nat) (s : State) :
   counted_correct (f := update) checked (by decide +kernel) rfl x y z s
 
 """
-    supported = {"add", "sub", "mul", "and", "or", "xor", "andi", "ori", "xori",
+    supported = {"div", "rem", "mulh", "mulhsu", "lui", "auipc", "add", "sub", "mul", "and", "or", "xor", "andi", "ori", "xori",
                  "addi", "slli", "srli", "srai", "sltu", "slt", "slti", "sltiu", "sll", "srl", "sra", "divu", "remu", "mulhu", "jal", "jalr"} | branches.keys()
-    if summary := layout.countdown(start, alu, supported - branches.keys() - {"jal", "jalr"}):
+    if summary := layout.countdown(start, alu, supported - branches.keys() - {"jal", "jalr","lui","auipc","div","rem"}):
         return summary
     if any(i.op not in supported for i in program):
         return ""
@@ -37,9 +43,10 @@ theorem scalar_correct (x y z : Nat) (s : State) :
         return ""
     if any(i.op == "jal" and i.args[0] != 0 for i in program):
         return ""
-    if sum(i.op in branches for i in program) > 4 or len(program) > 32:
+    if sum(i.op in branches for i in program) > 6 or len(program) > 32:
         return ""
-    initial = {0: "0", 10: "(mask x)", 11: "(mask y)", 12: "(mask z)"}
+    args8 = "x y z u v w p q"
+    initial = {0:"0", **{i:f"(mask {a})" for i,a in enumerate(args8.split(),10)}}
     fuel = len(program)-start
 
     def visit(pc, env, names, depth, clean):
@@ -64,7 +71,10 @@ theorem scalar_correct (x y z : Nat) (s : State) :
             return names[10], step(f"{{{s} with pc := 0}}", ret) + "\nrfl"
         if op == "jal":
             out, proof = visit(target(args[-1]), env, names, depth+1, clean)
-            return out, step(f"{{{s} with pc := 0x{addr+args[-1]:x}}}") + "\n" + proof
+            jump = f"C.jumpTo {s} {width}" if mixed else f"jump {s}"
+            evidence = (f"change {jump} 0 (unsigned (Int.ofNat {s}.pc + {lit(args[-1])})) = _; "
+                        f"rw [show {s}.pc = {addr} from rfl]; rfl")
+            return out, step(f"{{{s} with pc := 0x{addr+args[-1]:x}}}", evidence) + "\n" + proof
         if op in branches:
             c, test = cond(ins, names.__getitem__), cond(ins, env.__getitem__)
             dest = addr+args[2]
@@ -85,9 +95,12 @@ theorem scalar_correct (x y z : Nat) (s : State) :
         rd = args[0]
         if rd not in (5, 6, 7, *range(10, 18), 28, 29, 30, 31):
             raise KeyError(rd)
-        expr = alu(ins, env.__getitem__)
-        printed = alu(ins, names.__getitem__)
+        expr = alu(ins, env.__getitem__, addr)
+        printed = alu(ins, names.__getitem__, addr)
         evidence = "rfl"
+        if op in ("div","rem"):
+            term = f"selectReg {s} {rd} ({env[args[2]]} = 0) _ _"
+            evidence = f"exact congrArg (C.data {width} {s}) ({term})" if mixed else f"exact {term}"
         if op == "sub":
             a, b = args[1:]
             expr = f"modulus + {env[a]} - {env[b]}"
@@ -117,25 +130,27 @@ theorem scalar_correct (x y z : Nat) (s : State) :
     except KeyError:
         return ""
     rules = "scalar" + (", mask_mask" if "mask (mask (" in raw else "") + (", move" if any(i.op=="addi" and i.args[2]==0 and i.args[1]!=0 for i in program) else "")
+    arity8 = any(f"(mask {arg})" in raw for arg in args8.split()[3:])
+    params, enter = (args8,"enter8") if arity8 else ("x y z","enter")
     contract = "C.Correct" if mixed else "Correct"
     begin = f"refine ⟨{fuel}, ?_⟩" if mixed else f"apply spec_of_observe (n := {fuel})"
     return f'''/- Pure expression recovered by symbolic substitution of register assignments. -/
 set_option linter.unusedVariables false in
-def scalar (x y z : Nat) : Nat :=
+def scalar ({params} : Nat) : Nat :=
 {indent(definition)}
 
 /-- Total, with arbitrary initial scratch registers, RAM and prior events.
     The continuation is address 0. All callee-saved registers are framed. -/
-theorem scalar_correct (x y z : Nat) (s : State) :
-    {contract} image (enter image.entry x y z s) (scalar x y z) := by
-  have expansion : scalar x y z = (
+theorem scalar_correct ({params} : Nat) (s : State) :
+    {contract} image ({enter} image.entry {params} s) (scalar {params}) := by
+  have expansion : scalar {params} = (
 {indent(indent(raw))}) := by
     simp only [{rules}]
   rw [expansion]
   {begin}
   rw [correspondence]
   unfold lifted
-  let s0 := enter image.entry x y z s
+  let s0 := {enter} image.entry {params} s
 {indent(proof)}
 
 '''

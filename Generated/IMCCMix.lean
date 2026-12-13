@@ -1,5 +1,5 @@
 -- RV32IMC. ELF SHA-256 c21663d319934881da223061a1ef175943edfd5f7ab27ee075afca021cd17054  file offset 4096
-import RV2Lean.Total
+import RV2Lean.Rules
 
 open Machine.RiscV RV2Lean
 namespace IMCCMix

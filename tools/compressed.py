@@ -30,7 +30,7 @@ def generate(raw, name, image, decode, action, lit, cond, branches, scalar, requ
         ops.append(f"({w}, .{op} " + " ".join(map(lit, a)) + ")")
     sep = ",\n    "
     body = f"""-- RV32IMC. ELF SHA-256 {hashlib.sha256(raw).hexdigest()}  file offset {offset}
-import RV2Lean.Total
+import RV2Lean.Rules
 
 open Machine.RiscV RV2Lean
 namespace {name}

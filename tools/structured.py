@@ -3,11 +3,13 @@ from pathlib import Path
 import re
 
 class Layout:
-    def __init__(self, base, program, offsets=None, widths=None):
+    def __init__(self, base, program, offsets=None, widths=None, start=0):
         self.c = offsets is not None
         self.code = program
         self.pc = [base+i for i in offsets] if self.c else [base+4*i for i in range(len(program))]
         self.widths = widths or [4]*len(program)
+        from cfg import CFG
+        self.graph = CFG(program,self.pc,start)
 
     def fall(self, i):
         return f"C.fall {self.widths[i]}" if self.c else "next"
@@ -161,41 +163,3 @@ class Layout:
             sub = f"congrArg (C.data {self.widths[15]} g) ({sub})"
         src = src.replace("@SUB", "exact "+sub)
         return self.expand(src.replace("ONE", str(one)).replace("TMP", str(tmp)))
-
-    def call(self, start, alu):
-        if start != 2 or len(self.code) != 9:
-            return ""
-        ops = [(i.op,i.args) for i in self.code]
-        if ops[0][0] not in {"mul","xor","and","or","add"} or ops[0][1] != (10,10,10):
-            return ""
-        if ops[1:] != [("jalr",(0,1,0)), ("addi",(2,2,-16)), ("sw",(2,1,12)),
-                        ("jal",(1,self.pc[0]-self.pc[4])), ("addi",(10,10,1)),
-                        ("lw",(1,2,12)), ("addi",(2,2,16)), ("jalr",(0,1,0))]:
-            return ""
-        src = self.template("call")
-        for key, operand in [("@LEAF","x"),("@RAW","(read d 10)"),("@INPUT","(mask x)")]:
-            src = src.replace(key, alu(self.code[0], lambda _:operand))
-        def drive(m):
-            i, t = int(m[1]), m[2]
-            jump = lambda s: f"C.jumpTo {s} {self.widths[i]}" if self.c else f"jump {s}"
-            data = lambda s, x: f"C.data {self.widths[i]} {s} ({x})" if self.c else x
-            if i == 3:
-                term = data("b", "storeResult b (addr b 2 12) 4 (read b 1)")
-                proof = (f"change {term} = _; rw [show addr b 2 12 = 12 from rfl, "
-                         "show read b 1 = 0 from rfl]; unfold storeResult; rw [spill b s.memory rfl]; rfl")
-            elif i == 4:
-                proof = (f"change {jump('c')} 1 (unsigned (Int.ofNat c.pc + ({self.code[i].args[-1]}))) = _; "
-                         f"rw [show c.pc = {hex(self.pc[4])} from rfl]; rfl")
-            elif i == 1:
-                proof = (f"change {jump('e')} 0 (addr e 1 0 &&& 0xfffffffe) = _; "
-                         f"unfold addr; rw [show read e 1 = {hex(self.pc[5])} from rfl]; rfl")
-            elif i == 6:
-                term = data("g", "loadResult g (addr g 2 12) 4 (fun v => next (write g 1 v))")
-                proof = (f"change {term} = _; rw [show addr g 2 12 = 12 from rfl]; unfold loadResult; "
-                         "rw [reload g s.memory rfl]; rfl")
-            elif i == 8:
-                proof = f"exact C.ret_zero i {self.widths[i]} rfl" if self.c else "exact ret_zero i rfl"
-            else:
-                proof = "rfl"
-            return f"rw [{self.advance(i,t,proof)}]"
-        return self.expand(re.sub(r"@drive (\d+) (\w+)", drive, src))

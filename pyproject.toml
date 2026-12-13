@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rv2lean"
+version = "0.2.0"
+description = "Produce kernel-checked Lean 4 certificates from RV32 ELF functions"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pyelftools==0.33"]
+license = {file = "LICENSE"}
+
+[project.scripts]
+rv2lean = "rv2lean_cli:main"
+
+[tool.setuptools]
+packages = ["rv2lean_cli"]
+package-dir = {rv2lean_cli = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+rv2lean_cli = ["lean-toolchain", "lakefile.toml", "lake-manifest.json", "RV2Lean.lean",
+ "RV2Lean/*.lean", "tools/*.py", "tools/*.lean", "tools/templates/*.in",
+ "vendor/LICENSE", "vendor/SHA256SUMS", "vendor/Logic/*.lean", "vendor/Machine/RiscV/*/*.lean"]

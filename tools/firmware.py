@@ -1,0 +1,75 @@
+"""Selection is an untrusted hint. Emit the selected bytes and all data segments."""
+from elftools.elf.elffile import ELFFile
+from elftools.elf.sections import SymbolTableSection
+from hashlib import sha256
+import io
+
+
+def require(test, msg):
+    if not test: raise ValueError(msg)
+
+
+def numbers(f, symbol, address, size):
+    matches=set()
+    for section in f.iter_sections():
+        if not isinstance(section, SymbolTableSection): continue
+        for sym in section.iter_symbols():
+            if sym["st_info"]["type"]!="STT_FUNC" or sym["st_shndx"]=="SHN_UNDEF":
+                continue
+            if (sym.name==symbol if symbol else sym["st_value"]==address):
+                matches.add((sym["st_value"],sym["st_size"]))
+    if symbol or size is None:
+        require(len(matches)==1,"need a unique, sized function or --address with --size")
+        address,length=matches.pop()
+        require(size is None or not length or size==length, "size disagrees with symbol")
+        size=size if size is not None else length
+    require(address and size>0, "empty selection or missing function extent")
+    return address,size
+
+
+def select(raw, args, report):
+    f=ELFFile(io.BytesIO(raw))
+    require(f.elfclass==32 and f.little_endian and f["e_type"]=="ET_EXEC" and
+            f["e_machine"]=="EM_RISCV" and f["e_flags"] in (0,1), "expected static RV32IM[C] ILP32")
+    for section in f.iter_sections():
+        require(section["sh_type"] not in {"SHT_REL","SHT_RELA","SHT_RELR"} or
+                (not section["sh_flags"] & 2 and section["sh_info"] and
+                 not f.get_section(section["sh_info"])["sh_flags"] & 2), "allocated relocations unsupported")
+    step=2 if f["e_flags"] else 4
+    entry,length=numbers(f,args.symbol,args.address,args.size)
+    spans=[(entry,length)] + [numbers(f,n,None,None) for n in args.include]
+    low=min(a for a,_ in spans)
+    high=max(a+n for a,n in spans)
+    require(all(a%step==0 and n%step==0 for a,n in spans),"misaligned function boundary")
+    regions, seen, text = [], [], None
+    report["segments"]=[]
+    for seg in f.iter_segments():
+        if seg["p_type"]!="PT_LOAD":
+            require(seg["p_type"] not in ("PT_DYNAMIC","PT_INTERP","PT_TLS"),"dynamic loading or TLS unsupported")
+            continue
+        a,n,k,off,flags,align=[seg[h] for h in ("p_vaddr","p_memsz","p_filesz","p_offset","p_flags","p_align")]
+        require(k<=n and off+k<=len(raw) and a+n<=2**32,"truncated, oversized or wrapping segment")
+        if not n: continue
+        require(flags in (4,5,6),"expected R, RW or RX segment")
+        require(align in (0,1) or (align&(align-1)==0 and (a-off)%align==0),"invalid segment alignment")
+        require(all(a+n<=x or y<=a for x,y in seen),"overlapping virtual segments")
+        seen.append((a,a+n))
+        data=raw[off:off+k]
+        report["segments"].append(dict(vaddr=hex(a),paddr=hex(seg["p_paddr"]),flags=flags,
+                                        filesz=k,memsz=n,offset=off,sha256=sha256(data).hexdigest()))
+        if flags==5:
+            if a<=low and high<=a+k:
+                pos=off+low-a
+                text=(low,entry,pos,raw[pos:pos+high-low])
+            continue
+        if args.esp32_c3:
+            permitted=[(0x3fc80000,0x3fce0000),(0x50000000,0x50002000)]
+            if flags==4: permitted.append((0x3c000000,0x3c800000))
+            require(any(x<=a and a+n<=y for x,y in permitted),"data outside ESP32-C3 DROM/DRAM/RTC")
+        regions.append((a,n,flags==6,data))
+    require(text is not None,"selection must be contained in one file-backed RX segment")
+    report["selection"]=dict(start=hex(low),end=hex(high),entry=hex(entry),offset=text[2])
+    desc=[f'  ⟨⟨{hex(a)}, {n}, {str(w).lower()}⟩, "{data.hex()}"⟩' for a,n,w,data in regions]
+    return text,("/-- Non-executable PT_LOAD contents, using virtual addresses. -/\n"
+                 "def dataImage : List DataSegment := [\n"+",\n".join(desc)+" ]\n\n"
+                 "def initialized (s : State) := Mapped dataImage s\n\n")

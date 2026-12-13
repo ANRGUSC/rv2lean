@@ -32,7 +32,7 @@ jobs:
       - name: Install toolchains and simulator dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git build-essential clang-19 lld-19 python3-venv qemu-user device-tree-compiler libboost-regex-dev libboost-system-dev zlib1g-dev zstd
+          apt-get install -y --no-install-recommends ca-certificates curl git build-essential clang-19 lld-19 gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf python3-venv qemu-user device-tree-compiler libboost-regex-dev libboost-system-dev zlib1g-dev zstd
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -74,3 +74,7 @@ jobs:
           git -C build/espnow checkout --detach FETCH_HEAD
           tools/espnow.sh build/espnow
           tools/two-phase.sh build/espnow
+      - name: Compile and verify all three compiler probe sets
+        run: python3 benchmarks/run.py
+      - name: Install a wheel and use RV2Lean in an external Lake project
+        run: tests/install.sh
