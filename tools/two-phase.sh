@@ -20,7 +20,7 @@ pub extern "C" fn round(p: u32, q: u32, r: u32) -> u32 {
 RS
 rustc +1.85.0 --edition=2021 --target riscv32imc-unknown-none-elf --crate-type lib -C opt-level=3 -C panic=abort --emit=obj build/round.rs -o build/round.o
 ld.lld-19 -m elf32lriscv --build-id=none --gc-sections -T examples/esp32c3.ld -e round build/round.o -o build/round.elf
-./rv2lean build/round.elf build/Round.lean --esp32-c3 --require-scalar
+./bin/rv2lean build/round.elf build/Round.lean --esp32-c3 --require-scalar
 lake build Examples
 {
   echo 'import Examples'

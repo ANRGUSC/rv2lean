@@ -4,17 +4,17 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -c tests/opcodes.S -o build/ops.o
 ld.lld-19 --no-relax -m elf32lriscv -T examples/link.ld -e entry build/ops.o -o build/ops.elf
-./rv2lean build/ops.elf build/AllOps.lean
+./bin/rv2lean build/ops.elf build/AllOps.lean
 test "$(awk '$1 == "/-" {print $3}' build/AllOps.lean | sort -u | wc -l)" -eq 45
 
 # Compose a branch and unsigned subtractions in a total scalar proof.
 clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -O2 -ffreestanding \
   -c tests/absdiff.c -o build/absdiff.o
 ld.lld-19 -m elf32lriscv -T examples/link.ld -e absdiff build/absdiff.o -o build/absdiff.elf
-./rv2lean build/absdiff.elf build/AbsDiff.lean --require-scalar
-./rv2lean build/absdiff.elf build/AbsDiff.lean --require-scalar --check
+./bin/rv2lean build/absdiff.elf build/AbsDiff.lean --require-scalar
+./bin/rv2lean build/absdiff.elf build/AbsDiff.lean --require-scalar --check
 echo '-- stale' >> build/AbsDiff.lean
-if ./rv2lean build/absdiff.elf build/AbsDiff.lean --check 2>build/stale.log; then
+if ./bin/rv2lean build/absdiff.elf build/AbsDiff.lean --check 2>build/stale.log; then
   echo 'stale module accepted' >&2
   exit 1
 fi
@@ -28,10 +28,10 @@ clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -ffreestanding \
   -ffunction-sections -fno-unroll-loops -O2 -c examples/kernels.c -o build/relocated.o
 ld.lld-19 -m elf32lriscv --gc-sections -T build/relocated.ld -e square_n \
   build/relocated.o -o build/relocated.elf
-./rv2lean build/relocated.elf build/Relocated.lean --require-scalar
+./bin/rv2lean build/relocated.elf build/Relocated.lean --require-scalar
 grep -q 'base := 0x00002000' build/Relocated.lean
 
-if ./rv2lean artifacts/c_mix.elf build/Invalid.lean --esp32-c3 2>build/profile.log; then
+if ./bin/rv2lean artifacts/c_mix.elf build/Invalid.lean --esp32-c3 2>build/profile.log; then
   echo 'invalid ESP32-C3 code address accepted' >&2
   exit 1
 fi
@@ -42,16 +42,16 @@ for isa in rv32im rv32imc; do
   clang-19 --target=riscv32-unknown-elf -march="$isa" -mabi=ilp32 -ffreestanding \
     -fno-unroll-loops -O2 -c tests/recurrence.c -o build/recurrence.o
   ld.lld-19 -m elf32lriscv -T examples/link.ld -e recurrence build/recurrence.o -o build/recurrence.elf
-  ./rv2lean build/recurrence.elf build/Recurrence.lean --require-scalar
+  ./bin/rv2lean build/recurrence.elf build/Recurrence.lean --require-scalar
   grep -q '^def update (z x' build/Recurrence.lean
 done
-./rv2lean artifacts/imc/c_bump.elf build/ArrayProof.lean --require-summary --esp32-c3
-if ./rv2lean artifacts/imc/c_bump.elf build/BadScalar.lean --require-scalar 2>build/array.log; then
+./bin/rv2lean artifacts/imc/c_bump.elf build/ArrayProof.lean --require-summary --esp32-c3
+if ./bin/rv2lean artifacts/imc/c_bump.elf build/BadScalar.lean --require-scalar 2>build/array.log; then
   echo 'array contract mistaken for scalar' >&2
   exit 1
 fi
 grep -q 'scalar extraction profile' build/array.log
-if ./rv2lean build/ops.elf build/BadSummary.lean --require-summary 2>build/state.log; then
+if ./bin/rv2lean build/ops.elf build/BadSummary.lean --require-summary 2>build/state.log; then
   echo 'whole-state theorem mistaken for total summary' >&2
   exit 1
 fi

@@ -50,10 +50,10 @@ lake env lean Audit.lean
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements.txt
-./rv2lean artifacts/rust_bigger.elf Generated/Demo.lean --require-scalar
+./bin/rv2lean artifacts/rust_bigger.elf Generated/Demo.lean --require-scalar
 lake build Generated.Demo
-./rv2lean artifacts/imc/c_bump.elf Generated/BytesDemo.lean --require-summary --esp32-c3
-./rv2lean artifacts/imc/c_nested.elf Generated/NestedDemo.lean --require-scalar
+./bin/rv2lean artifacts/imc/c_bump.elf Generated/BytesDemo.lean --require-summary --esp32-c3
+./bin/rv2lean artifacts/imc/c_nested.elf Generated/NestedDemo.lean --require-scalar
 ```
 
 The output file name supplies the Lean namespace. Use a capitalized name or pass `--name Demo`. The `--check` option detects a stale file without replacing it. Use `--state-only` to skip functional extraction, `--require-scalar` to demand an ordinary scalar result, or `--require-summary` to accept any total scalar, array or call contract. A nonzero exit means the requested lift failed. An existing output may still describe a previous image.
@@ -84,7 +84,7 @@ clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 \
   -ffreestanding -ffunction-sections -O2 -c examples/kernels.c -o build/c.o
 ld.lld-19 -m elf32lriscv --gc-sections -T examples/link.ld -e mix \
   build/c.o -o build/mix.elf
-./rv2lean build/mix.elf Generated/MyMix.lean
+./bin/rv2lean build/mix.elf Generated/MyMix.lean
 ```
 
 For the mixed-width build, use `-march=rv32imc` and [the ESP32-C3 example linker script](examples/esp32c3.ld). The [build script](tools/compile-imc.sh) also shows the Rust target `riscv32imc-unknown-none-elf`.
@@ -153,3 +153,7 @@ tools/two-phase.sh /path/to/espnow-protocols-rust
 The [G-counter proof](tools/espnow.sh) reuses the maximum theorem by image equality. The [two-phase commit proof](tools/two-phase.sh) covers a fresh coordinator receiving the start timer and one valid vote from each of P, Q and R in order. It proves for all three 32-bit inputs that the compiled wrapper returns 1 exactly when all votes are nonzero, otherwise 0. The alternate return for a missing decision is 2, which the theorem rules out for this sequence.
 
 Further details are in the [feasibility study](docs/feasibility.md), [upstream build ledger](docs/builds.md) and [validation notes](docs/validation.md).
+
+## License
+
+RV2Lean is distributed under the [MIT License](LICENSE). The [vendored code](vendor/README.md) retains its [original copyright and MIT notice](vendor/LICENSE). Separately downloaded models, toolchains and protocol sources retain their own licenses.
