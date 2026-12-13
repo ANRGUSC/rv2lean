@@ -16,10 +16,11 @@ lift AdvanceCounter --symbol advance_counter
 lift TxFifo --symbol tx_fifo
 lift RomTx --symbol rom_tx --uart-rom --state-only
 lift Echo --address 0x42010028 --size 12 --require-summary
+lift Fallback --symbol echo --state-only
 {
   echo 'import RV2Lean.ESP32C3'
   echo 'import RV2Lean.Rules'
-  for name in MixKey AdvanceCounter TxFifo RomTx Echo; do
+  for name in MixKey AdvanceCounter TxFifo RomTx Echo Fallback; do
     sed '/^import /d' "build/$name.lean"
   done
   cat examples/firmware/Proof.lean.in

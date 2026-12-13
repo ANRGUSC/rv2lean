@@ -302,6 +302,29 @@ def main():
              "total array" if "theorem array_correct" in code else
              "total call" if "theorem call_correct" in code else "")
     require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
+    if not layer:
+        machine = "C.machine" if "def image : C.Image" in code else "machine"
+        rule = f"""
+/-- Supply a cutpoint predicate, a decreasing rank and proofs about the
+    generated transformer. The conclusion is about the original image. -/
+theorem prove_return (s : State) (post inv : State → Prop) (rank : State → Nat)
+    (start : inv s)
+    (step : ∀ t, inv t →
+      (∃ k u, lifted 0 k t = .returned u ∧ post u) ∨
+      ∃ k u, (∀ n, lifted 0 (k+n) t = lifted 0 n u) ∧ inv u ∧ rank u < rank t) :
+    Ensures ({machine} image) s post := by
+  apply byCutpoints inv rank start
+  intro t ht
+  rcases step t ht with ⟨k,u,done,h⟩ | ⟨k,u,seg,h,lt⟩
+  · exact Or.inl ⟨k,u,(correspondence 0 k t).trans done,h⟩
+  · right
+    refine ⟨k,u,?_,h,lt⟩
+    intro n
+    rw [correspondence, correspondence, seg]
+
+"""
+        name = args.name or output.stem
+        code=code.removesuffix(f"end {name}\n")+rule+f"end {name}\n"
     if args.check:
         require(output.read_bytes() == code.encode(), "generated file is stale")
     output.parent.mkdir(exist_ok=True, parents=True)

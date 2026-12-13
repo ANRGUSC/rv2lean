@@ -144,30 +144,5 @@ class Layout:
         return self.expand(src)
 
     def nested(self, start):
-        if start or len(self.code) != 18:
-            return ""
-        ops = [(i.op,i.args) for i in self.code]
-        one, tmp = self.code[1].args[0], self.code[9].args[0]
-        if {one,tmp} != {13,16}:
-            return ""
-        pc = self.pc
-        if ops != [
-            ("beq",(11,0,pc[17]-pc[0])), ("addi",(one,0,1)), ("jal",(0,pc[6]-pc[2])),
-            ("xor",(10,10,11)), ("addi",(11,11,-1)), ("beq",(11,0,pc[17]-pc[5])),
-            ("beq",(12,0,pc[3]-pc[6])), ("addi",(15,0,0)), ("addi",(14,0,1)),
-            ("mul",(tmp,10,10)), ("add",(10,15,tmp)), ("addi",(14,14,-1)),
-            ("add",(17,12,14)), ("addi",(15,15,1)), ("bne",(17,one,pc[9]-pc[14])),
-            ("sub",(10,tmp,14)), ("jal",(0,pc[3]-pc[16])), ("jalr",(0,1,0))]:
-            return ""
-        src = self.total(self.template("nested"))
-        for i, state in [(2,"c"), (16,"h")]:
-            op = f"C.jumpTo {state} {self.widths[i]}" if self.c else f"jump {state}"
-            delta = self.code[i].args[-1]
-            proof = (f"change {op} 0 (unsigned (Int.ofNat {state}.pc + ({delta}))) = _; "
-                     f"rw [show {state}.pc = {hex(pc[i])} from rfl]; rfl")
-            src = src.replace(f"@jump{i} {state}", proof)
-        sub = f"sub_step g 10 (read g {tmp}) (read g 14)"
-        if self.c:
-            sub = f"congrArg (C.data {self.widths[15]} g) ({sub})"
-        src = src.replace("@SUB", "exact "+sub)
-        return self.expand(src.replace("ONE", str(one)).replace("TMP", str(tmp)))
+        from nested import recover, rotated
+        return recover(self,start) or rotated(self,start)

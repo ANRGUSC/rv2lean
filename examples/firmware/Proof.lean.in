@@ -29,3 +29,54 @@ example : (play Echo.image 0 [.irq Echo.image.entry,.run,.iret,.run,.run,.run,.r
     (fun t => (read t.cpu 10, t.io)) =
     some (0x12345678,[.interrupt 0x42010028,.resumeAt 0x42010028]) := by decide +kernel
 end C3Test
+
+namespace C3Test
+/-- An example of a client proof starting with only the state transformer.
+    The first two instructions materialize a constant at the cutpoint. -/
+theorem echo_by_hand (x : Nat) :
+    let start := (boot Fallback.image x).cpu
+    Ensures (C.machine Fallback.image) start
+      (fun t => read t 10 = mask (mask (mask x ^^^ 0x12345678)) ∧ t.memory = start.memory) := by
+  intro start
+  let a := next (write start 15 (74565*4096))
+  let mid := next (write a 15 (addImm (read a 15) 1656))
+  apply Fallback.prove_return start _ (fun s => s = start ∨ s = mid)
+    (fun s => if s.pc = Fallback.image.entry then 1 else 0) (Or.inl rfl)
+  intro s h
+  rcases h with h|h
+  · subst s
+    refine Or.inr ⟨2,mid,?_,Or.inr rfl,?_⟩
+    · intro n
+      rw [Nat.add_comm]
+      unfold Fallback.lifted
+      refine Eq.trans (C.advance 0x42010028 a rfl rfl (by decide) rfl (by decide)) ?_
+      exact C.advance 0x4201002c mid rfl rfl (by decide) rfl (by decide)
+    · change 0 < 1
+      decide
+  · subst s
+    let b := C.fall 2 (write mid 10 (read mid 10 ^^^ read mid 15))
+    let out := {b with pc := 0}
+    refine Or.inl ⟨2,out,?_,?_,rfl⟩
+    · unfold Fallback.lifted
+      refine Eq.trans (C.advance 0x42010030 b rfl rfl (by decide) rfl (by decide)) ?_
+      refine Eq.trans (C.advance 0x42010032 out rfl rfl (by decide) (C.ret_zero b 2 rfl) (by decide)) ?_
+      rfl
+    · change mask (mask (mask x ^^^ read mid 15)) = _
+      have key : read mid 15 = 0x12345678 := by
+        change mask (mask (addImm (mask (mask (74565*4096))) 1656)) = _
+        decide +kernel
+      rw [key]
+
+/-- The base machine explicitly faults when ordinary RAM cannot cover MMIO. -/
+theorem unmapped_fifo (x : Nat) :
+    let s := (boot TxFifo.image x).cpu
+    drive (C.machine TxFifo.image) 0 2 s =
+      .fault (trapState (next (write s 15 0x60000000)) 1) := by
+  intro s
+  rw [TxFifo.correspondence]
+  unfold TxFifo.lifted
+  let t := next (write s 15 (393216*4096))
+  refine Eq.trans (C.advance 0x42010020 t rfl rfl (by decide) rfl (by decide)) ?_
+  refine Eq.trans (C.advance 0x42010024 (trapState t 1) rfl rfl (by decide) rfl (by decide)) ?_
+  rfl
+end C3Test

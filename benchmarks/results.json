@@ -137,7 +137,7 @@
   "gcc-nested": {
     "reason": "",
     "sha256": "5d691735deb5c42d049cca858d7ad1d7c495ebb7d9625016b3e1cbc83efc6370",
-    "status": "state-only"
+    "status": "total"
   },
   "gcc-read_pair": {
     "reason": "",
@@ -222,7 +222,7 @@
   "rustc-nested": {
     "reason": "",
     "sha256": "664d85840575e28bf4050e1d5bbd6cd17e777179d63d332c5055acc1830f274a",
-    "status": "state-only"
+    "status": "total"
   },
   "rustc-read_pair": {
     "reason": "",
