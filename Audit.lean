@@ -1,4 +1,5 @@
 import Lean
+import RV2Lean.ESP32C3
 import RV2Lean.Protocol
 import Advanced
 open Lean
@@ -6,7 +7,8 @@ open Lean
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``RV2Lean.Protocol.agreement, ``RV2Lean.Protocol.unanimous,
+  let mustExist := [``RV2Lean.C3.interrupt_return, ``RV2Lean.C3.write_protected, ``RV2Lean.C3.fifo_effect,
+    ``RV2Lean.Protocol.agreement, ``RV2Lean.Protocol.unanimous,
     ``RV2Lean.Protocol.progress_after_start, ``RV2Lean.Protocol.no_progress_under_loss,
     ``Application.nested_all, ``Application.calls, ``Application.array_spec,
     ``CNested.scalar_correct, ``IMCCNested.scalar_correct, ``CCaller.call_correct, ``IMCCCaller.call_correct,

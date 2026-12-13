@@ -18,6 +18,7 @@ class CFG:
     def __init__(self, ops, pc, entry):
         self.ops, self.pc, self.entry = ops, pc, entry
         self.index = {a:i for i,a in enumerate(pc)}
+        self.external = {}
         self.calls, self.succ, self.pred = {}, {}, defaultdict(set)
         for i,ins in enumerate(ops):
             a = ins.args
@@ -35,7 +36,8 @@ class CFG:
                     edges = []
                 else:
                     dest = (pc[i-1]+ops[i-1].args[1]*4096+a[2]) & 0xfffffffe
-                    self.calls[i] = self.index[dest]
+                    self.calls[i] = self.index.get(dest)
+                    if dest not in self.index: self.external[i]=dest
                     edges = [i+1]
             else:
                 edges = [i+1]
@@ -46,6 +48,7 @@ class CFG:
         self.reachable = self.visit(entry)
         self.loops = self.discover(self.reachable,entry)
         self.leaders = {entry,*self.calls.values()}
+        self.leaders.discard(None)
         for i,edges in self.succ.items():
             if edges != {i+1} or i in self.calls or ops[i].op in BRANCH:
                 self.leaders.update(edges)
@@ -95,5 +98,5 @@ class CFG:
                               blocks=[addr(j) for j in sorted(loop.nodes&self.leaders)],
                               candidate_strides=regs))
         return dict(entry=addr(self.entry),blocks=[addr(j) for j in sorted(self.leaders)],
-                    calls=[dict(site=addr(i),callee=addr(t),continuation=addr(i+1))
+                    calls=[dict(site=addr(i),callee=addr(t) if t is not None else hex(self.external[i]),continuation=addr(i+1))
                            for i,t in self.calls.items()],loops=facts)

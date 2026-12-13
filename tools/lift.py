@@ -66,7 +66,7 @@ class Insn:
         return self.op + " " + ", ".join(map(str, self.args))
 
 
-def decode(code, base, offsets=None):
+def decode(code, base, offsets=None, external=()):
     driver = "tools/DecodeC.lean" if offsets is not None else "tools/Decode.lean"
     if offsets is None:
         offsets = list(range(0, len(code), 4))
@@ -85,7 +85,7 @@ def decode(code, base, offsets=None):
             require(i > 0 and args[:2] == (1,1) and insns[-1].op=="auipc"
                     and insns[-1].args[0]==1, f"unsupported indirect transfer {at}")
             dest = (base+offsets[i-1]+insns[-1].args[1]*4096+args[2]) & 0xfffffffe
-            require(dest-base in offsets and i+1<len(words), f"invalid call target {at}")
+            require((dest-base in offsets or dest in external) and i+1<len(words), f"invalid call target {at}")
         if op in BRANCH or op == "jal":
             dest = offsets[i] + args[-1]
             require(dest in offsets, f"invalid target {at}")
@@ -180,7 +180,9 @@ def action(ins):
     return f"setReg s {d} ({alu(ins, reg)})"
 
 
-def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None):
+def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None, uart=False):
+    def decoder(code,base,offsets=None):
+        return decode(code,base,offsets,external=(0x40000068,) if uart else ())
     def analyze(program, start, base, offsets):
         from cfg import CFG
         require(program[start].op!="jalr" or program[start].args==(0,1,0),
@@ -196,11 +198,11 @@ def generate(raw, name, state_only=False, require_scalar=False, *, report=None, 
         def recover(program, start, offsets, widths):
             analyze(program,start,image[0],offsets)
             return "" if state_only else scalar_layer(program, start, image[0], alu, cond, lit, BRANCH, offsets, widths)
-        body, expr = generate_c(raw, name, image, decode, action, lit, cond, BRANCH, recover, require)
+        body, expr = generate_c(raw, name, image, decoder, action, lit, cond, BRANCH, recover, require)
         require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
         return body + expr + f"end {name}\n"
     base, entry, offset, code = selection or extract(raw)
-    program = decode(code, base)
+    program = decoder(code, base)
     analyze(program,(entry-base)//4,base,range(0,len(code),4))
     cells = [", ".join(f"0x{b:02x}" for b in code[i:i+4]) for i in range(0, len(code), 4)]
     text = ",\n    ".join(f"({cell})" for cell in cells)
@@ -268,6 +270,8 @@ def main():
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
     parser.add_argument("--esp32-c3", action="store_true",
                         help="also require the segment to fit ESP32-C3 IROM or IRAM")
+    parser.add_argument("--uart-rom", action="store_true",
+                        help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
@@ -286,8 +290,11 @@ def main():
         require(any(lo <= base and base+len(text) <= hi for lo, hi in
                     [(0x42000000, 0x42800000), (0x4037c000, 0x403e0000)]),
                 "image is outside ESP32-C3 IROM/IRAM")
+    if args.uart_rom:
+        require(args.esp32_c3 and selection and args.state_only and raw[36:40]==bytes([1,0,0,0]),
+                "--uart-rom needs --esp32-c3 --state-only and an RV32IMC selection")
     code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
-                    report=report, selection=selection)
+                    report=report, selection=selection, uart=args.uart_rom)
     if data:
         code=code.replace("def image :",data+"def image :",1)
     layer = ("total scalar" if "theorem scalar_correct" in code else

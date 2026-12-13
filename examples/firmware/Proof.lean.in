@@ -1,0 +1,31 @@
+
+namespace C3Test
+open RV2Lean.C3
+set_option maxRecDepth 20000
+set_option maxHeartbeats 8000000
+
+def boot (image : C.Image) (x : Nat) : Board where
+  cpu := enter image.entry x 0 0 {pc := 0, regs := fun r => if r=2 then 0x3fc90080 else 0, memory := []}
+  regions := MixKey.dataImage ++ [⟨⟨0x3fc90040,64,true⟩,""⟩]
+
+def play (image : C.Image) (x : Nat) (actions : List Input) :=
+  C3.run image (boot image x) actions
+
+example : (play MixKey.image 7 (List.replicate 5 .run)).map (fun t => read t.cpu 10) =
+    some 49 := by decide +kernel
+
+example : (play AdvanceCounter.image 0 (List.replicate 6 .run)).map
+    (fun t => (read t.cpu 10, C3.load t 0x3fc90000 4, C3.load t 0x3fc90004 4)) =
+    some (6, some 6, some 0) := by decide +kernel
+
+example : (play TxFifo.image 321 (List.replicate 3 .run)).map (·.io) =
+    some [.fifo 65] := by decide +kernel
+
+example : (play RomTx.image 65 (List.replicate 4 .run ++ [.uartResult 0] ++ List.replicate 4 .run)).map
+    (fun t => (read t.cpu 10,read t.cpu 2,t.io)) =
+    some (1,0x3fc90080,[.romTx 65]) := by decide +kernel
+
+example : (play Echo.image 0 [.irq Echo.image.entry,.run,.iret,.run,.run,.run,.run]).map
+    (fun t => (read t.cpu 10, t.io)) =
+    some (0x12345678,[.interrupt 0x42010028,.resumeAt 0x42010028]) := by decide +kernel
+end C3Test

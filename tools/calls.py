@@ -8,6 +8,7 @@ def compose(L, start, alu):
     code, pc, graph = L.code, L.pc, L.graph
     if len(graph.calls)!=1 or graph.loops: return ""
     site, target = next(iter(graph.calls.items()))
+    if target is None: return ""
     path = sorted(graph.reachable)
     leaf = sorted(graph.visit(target))
     if (not path or path!=list(range(start,path[-1]+1)) or len(path)>16 or

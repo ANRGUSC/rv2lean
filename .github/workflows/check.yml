@@ -67,6 +67,8 @@ jobs:
           cp spike ../bin/
       - name: Recompile, relift, check proofs, reject mutations and compare emulators
         run: tools/verify.sh
+      - name: Check multi-segment C3 ELF and board traces
+        run: tools/firmware.sh
       - name: Check two external ESP-NOW protocol contracts
         run: |
           git init build/espnow
