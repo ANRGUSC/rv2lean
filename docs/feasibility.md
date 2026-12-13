@@ -2,6 +2,8 @@
 
 13 December 2026 · pre-implementation review · [source pins](upstream.lock) · [build observations](builds.md)
 
+For the implementation results and pending work following this study, see [validation](validation.md) and [the current support boundaries](../README.md#supported-profile-and-boundaries).
+
 ## What the certificate should mean
 
 [Myreen's overview](https://www.cst.cam.ac.uk/~mom22/decompilation.html) and [TR-765, chapter 4, especially §4.3](https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-765.pdf) suggest a useful test. One should be able to prove a property of an ordinary function, compose that proof with a theorem produced during lifting, and obtain a property of actual machine execution. His decomposition uses single-instruction triples, sequential composition, splitting, and recursive summaries for inner loops. In particular, a precondition must imply that the computation finishes safely if the result claims total correctness.

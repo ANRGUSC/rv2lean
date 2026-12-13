@@ -67,3 +67,10 @@ jobs:
           cp spike ../bin/
       - name: Recompile, relift, check proofs, reject mutations and compare emulators
         run: tools/verify.sh
+      - name: Check two external ESP-NOW protocol contracts
+        run: |
+          git init build/espnow
+          git -C build/espnow fetch --depth=1 https://github.com/ANRGUSC/espnow-protocols-rust.git f54dda2aa9d5f9e83ceffd600c61083a43621aaf
+          git -C build/espnow checkout --detach FETCH_HEAD
+          tools/espnow.sh build/espnow
+          tools/two-phase.sh build/espnow

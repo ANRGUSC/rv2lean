@@ -1,0 +1,181 @@
+/-- j counts up and the final argument counts down. -/
+def inner (x j : Nat) : Nat → Nat
+  | 0 => x
+  | k+1 => inner (mask (j + mask (x*x))) (j+1) k
+
+def outer (m x : Nat) : Nat → Nat
+  | 0 => x
+  | n+1 => outer m (mask (inner x 0 m ^^^ (n+1))) n
+
+def scalar (x y z : Nat) := outer (mask z) (mask x) (mask y)
+
+private theorem finish (seed : State) (hr : read seed 1 = 0) :
+    Total @TICK (resume seed @pc17) (read seed 10) seed.memory seed.events := by
+  let a := resume seed @pc17
+  let t := {a with pc := 0}
+  @step 17 t @ret a hr
+  exact ⟨0, rfl⟩
+
+private theorem exitInner (seed : State) (j out : Nat) (small : j < modulus)
+    (eq : ¬ read seed 17 ≠ read seed ONE)
+    (neg : read seed 14 = mask (modulus-j))
+    (carry : read seed 10 = mask (j + read seed TMP))
+    (post : ∀ t : State, read t 10 = read seed 10 →
+      read t 1 = read seed 1 → read t 11 = read seed 11 → read t 12 = read seed 12 →
+      read t ONE = read seed ONE → Total @TICK (resume t @pc3) out t.memory t.events) :
+    Total @TICK (resume seed @pc14) out seed.memory seed.events := by
+  let f := resume seed @pc14
+  have no : ¬ read f 17 ≠ read f ONE := eq
+  let g := @next14 f
+  @step 14 g branch f no no read f 17 ≠ read f ONE
+  let h := @next15 (write g 10 (modulus + read g TMP - read g 14))
+  @step 15 h @SUB
+  let t := {h with pc := @pc3}
+  @step 16 t @jump16 h
+  refine post h ?_ rfl rfl rfl rfl
+  change mask (mask (modulus + read seed TMP - read seed 14)) = _
+  rw [mask_mask, neg, Nat.add_comm modulus, sub_neg_index _ j small, carry]
+
+private theorem again (seed : State) (out : Nat) (ne : read seed 17 ≠ read seed ONE)
+    (post : Total @TICK (resume seed @pc9) out seed.memory seed.events) :
+    Total @TICK (resume seed @pc14) out seed.memory seed.events := by
+  let f := resume seed @pc14
+  have yes : read f 17 ≠ read f ONE := ne
+  let t := {f with pc := @pc9}
+  @step 14 t branch f yes yes read f 17 ≠ read f ONE
+  exact post
+
+private theorem scan (k j : Nat) (seed : State) (out : Nat)
+    (hj : read seed 15 = j) (hk : read seed 14 = mask (modulus+1-j))
+    (hm : read seed 12 = j+(k+1)) (one : read seed ONE = 1)
+    (post : ∀ t : State, read t 10 = inner (read seed 10) j (k+1) →
+      read t 1 = read seed 1 → read t 11 = read seed 11 → read t 12 = read seed 12 →
+      read t ONE = 1 → Total @TICK (resume t @pc3) out t.memory t.events) :
+    Total @TICK (resume seed @pc9) out seed.memory seed.events := by
+  induction k using Nat.strongRecOn generalizing j seed with
+  | ind k ih =>
+    have bound : j+(k+1) < modulus := hm ▸ read_lt seed 12
+    let a := resume seed @pc9
+    let b := @next9 (write a TMP (read a 10 * read a 10))
+    let c := @next10 (write b 10 (read b 15 + read b TMP))
+    let d := @next11 (write c 14 (addImm (read c 14) (-1)))
+    let e := @next12 (write d 17 (read d 12 + read d 14))
+    let f := @next13 (write e 15 (addImm (read e 15) 1))
+    @step 9 b rfl
+    @step 10 c rfl
+    @step 11 d rfl
+    @step 12 e rfl
+    @step 13 f rfl
+    have prod : read f TMP = mask (read seed 10 * read seed 10) := mask_mask _
+    have carry : read f 10 = mask (j + mask (read seed 10 * read seed 10)) := by
+      change mask (mask (read seed 15 + read f TMP)) = _
+      rw [mask_mask, hj, prod]
+    have neg : read f 14 = mask (modulus-j) := by
+      change mask (mask (addImm (read seed 14) (-1))) = _
+      rw [mask_mask, hk, neg_index j (by omega), mask_mask]
+    have test : read f 17 = k+1 := by
+      change mask (mask (read seed 12 + read f 14)) = _
+      rw [mask_mask, hm, neg, remaining j (k+1) bound]
+    have base : read f ONE = 1 := one
+    rw [inner, ← carry] at post
+    cases k with
+    | zero =>
+      have eq : ¬ read f 17 ≠ read f ONE := fun h => h (test.trans base.symm)
+      refine exitInner f j out (by omega) eq neg (by rw [prod, carry]) ?_
+      intro t hx hr hn hm' hu
+      exact post t hx hr hn hm' (hu.trans base)
+    | succ l =>
+      have ne : read f 17 ≠ read f ONE := by rw [test, base]; exact fun h => Nat.succ_ne_zero _ (Nat.succ.inj h)
+      apply again f out ne
+      have inc : read f 15 = j+1 := by
+        change mask (mask (addImm (read seed 15) 1)) = _
+        rw [mask_mask, hj, add_one, mask_mask]
+        exact Nat.mod_eq_of_lt (by omega)
+      have hk' : read f 14 = mask (modulus+1-(j+1)) := by rw [neg, Nat.add_sub_add_right]
+      have hm' : read f 12 = j+1+(l+1) := by
+        change read seed 12 = _
+        rw [hm, Nat.add_assoc j 1, Nat.add_comm 1 (l+1)]
+      exact ih l (by omega) (j+1) f inc hk' hm' base post
+
+private theorem rounds (n : Nat) (seed : State) (hr : read seed 1 = 0)
+    (hn : read seed 11 = n+1) (one : read seed ONE = 1) :
+    Total @TICK (resume seed @pc6)
+      (outer (read seed 12) (read seed 10) (n+1)) seed.memory seed.events := by
+  induction n using Nat.strongRecOn generalizing seed with
+  | ind n ih =>
+    let out := outer (read seed 12) (read seed 10) (n+1)
+    have post (t : State) (hx : read t 10 = inner (read seed 10) 0 (read seed 12))
+        (ret : read t 1 = read seed 1) (cnt : read t 11 = read seed 11)
+        (size : read t 12 = read seed 12) (unit : read t ONE = 1) :
+        Total @TICK (resume t @pc3) out t.memory t.events := by
+      let a := resume t @pc3
+      let b := @next3 (write a 10 (read a 10 ^^^ read a 11))
+      let c := @next4 (write b 11 (addImm (read b 11) (-1)))
+      @step 3 b rfl
+      @step 4 c rfl
+      have lt : n+1 < modulus := hn ▸ read_lt seed 11
+      have dec : read c 11 = n := by
+        change mask (mask (addImm (read t 11) (-1))) = n
+        rw [mask_mask, cnt, hn, decrement lt]
+        exact Nat.mod_eq_of_lt (by omega)
+      have changed : out = outer (read c 12) (read c 10) n := by
+        change outer (read seed 12) (read seed 10) (n+1) =
+          outer (read t 12) (mask (mask (read t 10 ^^^ read t 11))) n
+        rw [outer, size, hx, cnt, hn, mask_mask]
+      rw [changed]
+      cases n with
+      | zero =>
+        let u := {c with pc := @pc17}
+        @step 5 u branch c yes dec read c 11 = 0
+        exact finish c (ret.trans hr)
+      | succ l =>
+        have ne : ¬ read c 11 = 0 := fun h => Nat.succ_ne_zero _ (dec.symm.trans h)
+        let u := @next5 c
+        @step 5 u branch c no ne read c 11 = 0
+        exact ih l (by omega) c (ret.trans hr) dec unit
+    let a := resume seed @pc6
+    change Total @TICK (resume seed @pc6) out seed.memory seed.events
+    cases hm : read seed 12 with
+    | zero =>
+      have eq : read a 12 = 0 := hm
+      let t := {a with pc := @pc3}
+      @step 6 t branch a yes eq read a 12 = 0
+      exact post seed (by rw [hm, inner]) rfl rfl rfl one
+    | succ k =>
+      have ne : ¬ read a 12 = 0 := fun h => Nat.succ_ne_zero _ (hm.symm.trans h)
+      let b := @next6 a
+      let c := @next7 (write b 15 0)
+      let d := @next8 (write c 14 1)
+      @step 6 b branch a no ne read a 12 = 0
+      @step 7 c rfl
+      @step 8 d rfl
+      have init : read d 14 = mask (modulus + 1 - 0) := by
+        change mask (mask 1) = _
+        decide +kernel
+      refine scan k 0 d out rfl init (by rw [Nat.zero_add]; exact hm) one ?_
+      intro u hx hu hy hz h1
+      exact post u (by rw [hm]; exact hx) hu hy hz h1
+
+theorem scalar_correct (x y z : Nat) (s : State) :
+    @ISACorrect image (enter image.entry x y z s) (scalar x y z) := by
+  @TOTAL
+  rw [@ISAspecialize checked]
+  let a := enter image.entry x y z s
+  unfold scalar
+  have hy : read a 11 = mask y := rfl
+  cases hn : mask y with
+  | zero =>
+    have eq := hy.trans hn
+    let t := {a with pc := @pc17}
+    @step 0 t branch a yes eq read a 11 = 0
+    exact finish a rfl
+  | succ n =>
+    have eq := hy.trans hn
+    have ne : ¬ read a 11 = 0 := fun h => Nat.succ_ne_zero _ (eq.symm.trans h)
+    let b := @next0 a
+    let c := @next1 (write b ONE 1)
+    let d := {c with pc := @pc6}
+    @step 0 b branch a no ne read a 11 = 0
+    @step 1 c rfl
+    @step 2 d @jump2 c
+    exact rounds n c rfl eq rfl

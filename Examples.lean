@@ -94,3 +94,21 @@ theorem imc_bigger (x y : U32) (z : Nat) (s : State) :
   · rw [← hc]; exact IMCCBigger.scalar_correct _ _ _ _
   · rw [← hr]; exact IMCRustBigger.scalar_correct _ _ _ _
 end Application
+
+namespace Application
+theorem imc_square (x n : U32) (z : Nat) (s : State) :
+    C.Correct IMCCSquareN.image (enter IMCCSquareN.image.entry x n z s) (Spec.squareN x n) ∧
+    C.Correct IMCRustSquareN.image (enter IMCRustSquareN.image.entry x n z s) (Spec.squareN x n) := by
+  have h (v k : Nat) : repeatWord (IMCCSquareN.update (mask z)) v k = Spec.squareN v k := by
+    induction k generalizing v with
+    | zero => rfl
+    | succ k ih =>
+      rw [repeatWord, IMCCSquareN.update, mask_mask, Spec.squareN, Nat.pow_two]
+      exact ih _
+  have hc : IMCCSquareN.scalar x n z = Spec.squareN x n := by
+    rw [IMCCSquareN.scalar, bounded, bounded, h]
+  have hr : IMCRustSquareN.scalar x n z = Spec.squareN x n := hc
+  constructor
+  · rw [← hc]; exact IMCCSquareN.scalar_correct _ _ _ _
+  · rw [← hr]; exact IMCRustSquareN.scalar_correct _ _ _ _
+end Application

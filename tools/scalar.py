@@ -6,6 +6,10 @@ def indent(s):
 
 
 def scalar_layer(program, start, base, alu, cond, lit, branches, offsets=None, widths=None):
+    from structured import Layout
+    layout = Layout(base, program, offsets, widths)
+    if summary := layout.array(start) or layout.nested(start) or layout.call(start, alu):
+        return summary
     mixed = offsets is not None
     if not mixed and start == 0 and len(program) == 5:
         shape = [(i.op, i.args) for i in program]
@@ -25,6 +29,8 @@ theorem scalar_correct (x y z : Nat) (s : State) :
 """
     supported = {"add", "sub", "mul", "and", "or", "xor", "andi", "ori", "xori",
                  "addi", "slli", "srli", "srai", "sltu", "slt", "slti", "sltiu", "sll", "srl", "sra", "divu", "remu", "mulhu", "jal", "jalr"} | branches.keys()
+    if summary := layout.countdown(start, alu, supported - branches.keys() - {"jal", "jalr"}):
+        return summary
     if any(i.op not in supported for i in program):
         return ""
     if any((i.op in branches or i.op == "jal") and i.args[-1] <= 0 for i in program):

@@ -13,3 +13,18 @@ def squareN (x : Nat) : Nat → Nat
   | n+1 => squareN (x^2 % 2^32) n
 
 end Spec
+
+namespace Spec
+/-- Unsigned polynomial recurrence over m indices starting at j. -/
+def indexedSquares (x j : Nat) : Nat → Nat
+  | 0 => x
+  | k+1 => indexedSquares ((x^2+j) % 2^32) (j+1) k
+
+def nested (m x : Nat) : Nat → Nat
+  | 0 => x
+  | n+1 => nested m ((indexedSquares x 0 m ^^^ (n+1)) % 2^32) n
+
+def increment (xs : List (Fin 256)) : Nat × List (Fin 256) :=
+  let ys := xs.map (fun b => (b + 1 : Fin 256))
+  ((ys.map Fin.val).sum % 2^32, ys)
+end Spec

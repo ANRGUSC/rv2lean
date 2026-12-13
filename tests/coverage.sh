@@ -36,3 +36,23 @@ if ./rv2lean artifacts/c_mix.elf build/Invalid.lean --esp32-c3 2>build/profile.l
   exit 1
 fi
 grep -q 'outside ESP32-C3' build/profile.log
+
+# An unseen loop with several updates and a loop-invariant third argument.
+for isa in rv32im rv32imc; do
+  clang-19 --target=riscv32-unknown-elf -march="$isa" -mabi=ilp32 -ffreestanding \
+    -fno-unroll-loops -O2 -c tests/recurrence.c -o build/recurrence.o
+  ld.lld-19 -m elf32lriscv -T examples/link.ld -e recurrence build/recurrence.o -o build/recurrence.elf
+  ./rv2lean build/recurrence.elf build/Recurrence.lean --require-scalar
+  grep -q '^def update (z x' build/Recurrence.lean
+done
+./rv2lean artifacts/imc/c_bump.elf build/ArrayProof.lean --require-summary --esp32-c3
+if ./rv2lean artifacts/imc/c_bump.elf build/BadScalar.lean --require-scalar 2>build/array.log; then
+  echo 'array contract mistaken for scalar' >&2
+  exit 1
+fi
+grep -q 'scalar extraction profile' build/array.log
+if ./rv2lean build/ops.elf build/BadSummary.lean --require-summary 2>build/state.log; then
+  echo 'whole-state theorem mistaken for total summary' >&2
+  exit 1
+fi
+grep -q 'no total summary' build/state.log

@@ -1,5 +1,5 @@
 -- RV32IMC. ELF SHA-256 a0c20d2bb80b1290ca05070288e622b5828d8da51a22e087f36984bd0489c225  file offset 4096
-import RV2Lean.Compressed
+import RV2Lean.Total
 
 open Machine.RiscV RV2Lean
 namespace IMCRustBigger

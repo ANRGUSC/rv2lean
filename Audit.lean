@@ -5,7 +5,9 @@ open Lean
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``Application.imc_mix, ``Application.imc_bigger,
+  let mustExist := [``Application.nested_all, ``Application.calls, ``Application.array_spec,
+    ``CNested.scalar_correct, ``IMCCNested.scalar_correct, ``CCaller.call_correct, ``IMCCCaller.call_correct,
+    ``Application.imc_square, ``CBump.array_correct, ``IMCCBump.array_correct, ``Application.imc_mix, ``Application.imc_bigger,
     ``IMCCBigger.correspondence,
     ``IMCCBump.correspondence,
     ``IMCCCaller.correspondence,

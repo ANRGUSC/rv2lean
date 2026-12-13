@@ -1,7 +1,7 @@
 import Examples
 
-/-! Additional application proofs. These distinguish a universal input contract
-from closed examples of changing RAM, bounds faults and nested control flow. -/
+/-! Independent specifications for the generated array, call and nested-loop summaries,
+alongside concrete regression examples for normal and faulting behavior. -/
 open Machine.RiscV RV2Lean
 namespace Application
 set_option maxRecDepth 8192
@@ -98,5 +98,57 @@ theorem call_square (x : Spec.U32) :
     split <;> omega
   rw [← hx]
   rfl
+
+end Application
+
+namespace Application
+open Spec
+
+theorem array_spec (xs : List Byte) :
+    CBump.array xs = Spec.increment xs ∧ IMCCBump.array xs = Spec.increment xs := by
+  have eq : incByte = fun b : Fin 256 => b + 1 := by
+    funext b
+    rfl
+  simp [CBump.array, IMCCBump.array, bumpSum, eq, Spec.increment, mask, modulus, Function.comp_def]
+
+theorem indexed (x j k : Nat) :
+    CNested.inner x j k = indexedSquares x j k := by
+  induction k generalizing x j with
+  | zero => rfl
+  | succ k ih =>
+    rw [CNested.inner, indexedSquares, ih, Nat.pow_two]
+    unfold mask modulus
+    rw [Nat.add_mod_mod, Nat.add_comm j]
+
+theorem nested_spec (m x n : Nat) :
+    CNested.outer m x n = Spec.nested m x n := by
+  induction n generalizing x with
+  | zero => rfl
+  | succ n ih => rw [CNested.outer, Spec.nested, indexed]; exact ih _
+
+theorem nested_all (x n m : U32) (s : State) :
+    Correct CNested.image (enter CNested.image.entry x n m s) (Spec.nested m x n) ∧
+    C.Correct IMCCNested.image (enter IMCCNested.image.entry x n m s) (Spec.nested m x n) := by
+  have h : CNested.scalar x n m = Spec.nested m x n := by
+    rw [CNested.scalar, bounded, bounded, bounded, nested_spec]
+  have sameInner (v j k : Nat) : IMCCNested.inner v j k = CNested.inner v j k := by
+    induction k generalizing v j with
+    | zero => rfl
+    | succ k ih => rw [IMCCNested.inner, CNested.inner, ih]
+  have sameOuter (v k : Nat) : IMCCNested.outer m v k = CNested.outer m v k := by
+    induction k generalizing v with
+    | zero => rfl
+    | succ k ih => rw [IMCCNested.outer, CNested.outer, sameInner, ih]
+  have h' : IMCCNested.scalar x n m = Spec.nested m x n := by
+    rw [IMCCNested.scalar, bounded, bounded, bounded, sameOuter, nested_spec]
+  constructor
+  · rw [← h]; exact CNested.scalar_correct _ _ _ _
+  · rw [← h']; exact IMCCNested.scalar_correct _ _ _ _
+
+theorem calls (x : U32) :
+    CCaller.call x = (x.val^2 + 1) % 2^32 ∧ IMCCCaller.call x = (x.val^2 + 1) % 2^32 := by
+  simp only [CCaller.call, CCaller.leaf, IMCCCaller.call, IMCCCaller.leaf, bounded, Nat.pow_two]
+  unfold mask modulus
+  simp only [Nat.mod_add_mod, and_self]
 
 end Application
