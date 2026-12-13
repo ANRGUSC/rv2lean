@@ -10,11 +10,12 @@ The contribution is the combination of automatic extraction from a linked RV32 E
 |---|---:|---:|---:|
 | [Targeted compiler probes](benchmarks/) at [05a4443](https://github.com/ANRGUSC/rv2lean/commit/05a44436d5ba21696af9a9f43b42f07e03b777b9) | 15 | 31 | 5 |
 | Same 51 binaries now, 17 functions each from Clang, GCC and rustc | **48** | 0 | 3 |
-| [Espressif ESP-DSP and esp32-camera](benchmarks/esp32/), 15 functions each from GCC and Clang | **16** | 14 | 0 |
+| [Espressif ESP-DSP and esp32-camera](benchmarks/esp32/), 15 functions × GCC and Clang × `-Os` and `-O2` | **32** | 28 | 0 |
+| Same Espressif corpus, counting each [distinct entry byte sequence](benchmarks/esp32/compare.py) once | **23** | 23 | 0 |
 
 **State only** means Lean proves execution correspondence for every initial state, stop address and step budget, including faults and exhaustion. It gives no automatic termination or application correctness guarantee. Use `--require-summary` to reject this fallback. All three current probe rejections are indirect calls. The targeted probes measure progress on known cases. The remaining production cases include dot products, matrix operations, camera conversion and library calls.
 
-The [vector proofs](benchmarks/esp32/Vectors.lean) give a concrete example. GCC counts up and Clang counts down. Lean checks the same result, final memory and ordered access trace for both binaries on six signed byte and halfword operations. The contracts require non-null pointers, a positive signed count and in-bounds accesses. The streams may overlap.
+The [vector proofs](benchmarks/esp32/Vectors.lean) give a concrete example. GCC counts up and changes where it tests the bound at `-O2`. Clang counts down. Lean checks the same result, final memory and ordered access trace for both binaries on six signed byte and halfword operations. The contracts require non-null pointers, a positive signed count and in-bounds accesses. The streams may overlap.
 
 ## Why this is useful
 
@@ -89,7 +90,7 @@ example (x y z : Nat) (s : State) :
 With Git, Python 3.11+, pip and Elan installed, install the CLI in a virtual environment. Pin the CLI and Lean library to the same revision.
 
 ```bash
-python3 -m pip install "git+https://github.com/ANRGUSC/rv2lean.git@372e731bc7514cbe2f358929b27caa920f4ea644"
+python3 -m pip install "git+https://github.com/ANRGUSC/rv2lean.git@beef823e84f00f876e3c1e206172844b66ba9e16"
 rv2lean firmware.elf Filter.lean --symbol filter --report filter.json
 ```
 
@@ -99,7 +100,7 @@ Use Lean 4.35.0 and add the following dependency to the consuming project's `lak
 [[require]]
 name = "rv2lean"
 git = "https://github.com/ANRGUSC/rv2lean.git"
-rev = "372e731bc7514cbe2f358929b27caa920f4ea644"
+rev = "beef823e84f00f876e3c1e206172844b66ba9e16"
 ```
 
 Run `lake update` and `lake build RV2Lean`. Add the generated module to your library and import it from a separate proof file. [The external project test](tests/install.sh) installs a wheel, runs outside the checkout, and builds a consumer using a local Lake dependency. The repository launcher is [bin/rv2lean](bin/rv2lean). Its location avoids a case-insensitive collision with the Lean directory.
@@ -180,6 +181,8 @@ The [main workflow](.github/workflows/check.yml) also checks the compiler matrix
 python3 benchmarks/run.py
 benchmarks/nested.sh
 python3 benchmarks/esp32/run.py
+python3 benchmarks/esp32/run.py --opt-level O2
+python3 benchmarks/esp32/compare.py
 tools/firmware.sh
 tools/espnow.sh /path/to/espnow-protocols-rust
 tools/two-phase.sh /path/to/espnow-protocols-rust
