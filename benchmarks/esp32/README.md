@@ -1,0 +1,86 @@
+# ESP32 component benchmark
+
+Can RV2Lean lift production routines compiled for RV32IMC? This corpus exercises
+15 unmodified C and C++ functions from Espressif. Each compiler produces **one
+multi-function ELF** with separate code, read-only and writable load segments.
+The tests execute that same ELF in QEMU and select individual functions for Lean.
+
+| Compiler | Functions | Total summary | State-only | Rejected |
+| --- | ---: | ---: | ---: | ---: |
+| GCC 14.2.0 | 15 | 1 | 14 | 0 |
+| Clang 19.1.7 | 15 | 1 | 14 | 0 |
+
+Both total summaries are for `dsp_is_power_of_two`. The application theorem
+`Espressif.both_binaries` in [Power.lean](Power.lean) proves that **for every
+32-bit input** both machine functions return 1 exactly when there exists a
+natural number `k` with `n = 2^k`, and 0 otherwise. It uses Lean's
+`Nat.isPowerOfTwo` and checks transitive axiom dependencies. The theorem applies
+to the generated machine images with the RV2Lean entry convention and return
+address zero. Both routines return with the callee-saved frame, memory and
+event history unchanged. The result includes the high-bit-only word at the machine level.
+No claim about C++ signed overflow is needed.
+
+State-only means Lean checked agreement between machine execution and the
+generated state transformer for any fuel and stop address. Functional results,
+termination, bounds, and frame conditions for these 14 routines per compiler
+remain open. The QEMU vectors provide separate regression evidence.
+
+## Reproduce
+
+Run from the RV2Lean root with its Lean toolchain, Python 3.11+ and Python
+dependencies installed. The reference build used Debian's
+`gcc-riscv64-unknown-elf` with C++ support and libgcc, `clang-19`, `lld-19`
+(19.1.7), `qemu-user` (10.0.13) and Git. GitHub access is required on the first run.
+
+```sh
+python3 benchmarks/esp32/run.py
+```
+
+For a fast compile and QEMU test use `--smoke-only`. The default command also
+runs `bin/rv2lean --esp32-c3 --symbol` once per compiler and symbol, checks the
+application proof, and compares the ELF hashes and lift reports against
+[results.json](results.json). Build artifacts, Lean files, per-symbol logs, CFG
+reports and `actual.json` remain in `benchmarks/esp32/build/`. An unexpected Lean
+failure or timeout stops the run. To review a different compiler or lifter,
+use `--write benchmarks/esp32/build/candidate.json` and inspect the differences
+before changing the baseline.
+
+After either run, inspect the caller with its real callee.
+
+```sh
+d=benchmarks/esp32/build/gcc
+bin/rv2lean "$d/esp32.elf" "$d/Matrix.lean" --esp32-c3 \
+  --symbol dspm_mult_mxn_1xm_int8_ansi --include dsps_dp_s8_ansi \
+  --report "$d/Matrix.json"
+```
+
+## Provenance and scope
+
+| Pinned source | Workload |
+| --- | --- |
+| [ESP-DSP at 84c1e1a](https://github.com/espressif/esp-dsp/tree/84c1e1abdc8cac1e72d788c7a21c4cb5817b04c4/modules) · [Apache-2.0](https://github.com/espressif/esp-dsp/blob/84c1e1abdc8cac1e72d788c7a21c4cb5817b04c4/LICENSE) | Two C++ power-of-two helpers, seven strided integer vector operations, three dot products including a 2D image filter, matrix-vector and matrix-matrix multiplication |
+| [esp32-camera at 823cf9d](https://github.com/espressif/esp32-camera/blob/823cf9d4056e47a926a095d9f7a3a250a9ee99cd/conversions/yuv.c) · [Apache-2.0](https://github.com/espressif/esp32-camera/blob/823cf9d4056e47a926a095d9f7a3a250a9ee99cd/LICENSE) | YUV to RGB conversion with indexed table loads, saturation and byte stores |
+
+[run.py](run.py) fetches the pinned commits, checks for clean trees and verifies
+a combined SHA-256 over source paths and contents, including upstream headers
+in the selected include directories. Upstream sources remain in the build
+cache. Compilation uses `-Os -ffreestanding -march=rv32imc -mabi=ilp32`, separate
+translation units, ESP-DSP simulator headers and the [minimal headers](include/)
+needed without libc or an SDK. `IRAM_ATTR` is empty. The [linker
+script](../../examples/firmware/c3.ld) places code in the C3 IROM range,
+constants in DROM and writable data in DRAM.
+
+The matrix-vector routine calls the actual 8-bit dot product. A separate negative
+test omits that callee from each selection and requires explicit rejection
+without a generated module. These two checks are outside the table. GCC also emits
+libgcc shift helpers for two routines with 64-bit accumulators. Explicit
+`--include` arguments extend the decoded span through these callees. The GCC
+16-bit dot-product span also covers an intervening matrix function. Reported
+span lengths and static call-site counts can therefore overlap. Loop counts
+are CFG observations about the selected entry.
+
+[smoke.c](smoke.c) exercises every function against hand-computed vectors,
+including non-unit strides, untouched output slots, invalid arguments, empty
+input and saturation. Its driver exits by Linux system call in QEMU user mode
+and is outside the lifted selections. These are freestanding component builds.
+The benchmark does not boot ESP-IDF or test physical peripherals.

@@ -79,5 +79,7 @@ jobs:
           tools/vote.sh build/espnow
       - name: Compile and verify all three compiler probe sets
         run: python3 benchmarks/run.py
+      - name: Build, execute and lift pinned ESP-DSP and esp32-camera symbols
+        run: python3 benchmarks/esp32/run.py
       - name: Install a wheel and use RV2Lean in an external Lake project
         run: tests/install.sh
