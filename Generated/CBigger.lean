@@ -43,16 +43,23 @@ def scalar (x y z : Nat) : Nat :=
   if (mask y) < (mask x) then
     (mask x)
   else
-    let a0 := mask (mask (addImm (mask y) 0))
-    a0
+    (mask y)
 
 /-- Total, with arbitrary initial scratch registers, RAM and prior events.
     The continuation is address 0. All callee-saved registers are framed. -/
 theorem scalar_correct (x y z : Nat) (s : State) :
     Correct image (enter image.entry x y z s) (scalar x y z) := by
+  have expansion : scalar x y z = (
+    if (mask y) < (mask x) then
+      (mask x)
+    else
+      let a0 := mask (mask (addImm (mask y) 0))
+      a0) := by
+    simp only [scalar, mask_mask, move]
+  rw [expansion]
   apply spec_of_observe (n := 3)
   rw [correspondence]
-  unfold scalar lifted
+  unfold lifted
   let s0 := enter image.entry x y z s
   by_cases h0 : (mask y) < (mask x)
   · rw [ite_eq_left h0]

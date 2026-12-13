@@ -7,10 +7,13 @@ mkdir -p build
 lake build
 lake env lean -DwarningAsError=true Audit.lean
 python3 tests/test_lift.py -v
+tests/coverage.sh
+lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh
 (cd artifacts && sha256sum -c SHA256SUMS)
 tools/regenerate.sh
 git diff --exit-code -- artifacts Generated
 lake build
 lake env lean -DwarningAsError=true Audit.lean
+LEAN_NUM_THREADS=2 lake env leanchecker --verbose Logic Machine RV2Lean Spec Generated Examples Advanced
 python3 tests/differential.py

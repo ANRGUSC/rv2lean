@@ -161,7 +161,7 @@ def action(ins):
     return f"setReg s {d} ({alu(ins, reg)})"
 
 
-def generate(raw, name):
+def generate(raw, name, state_only=False, require_scalar=False):
     require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
     base, entry, offset, code = extract(raw)
     program = decode(code, base)
@@ -207,28 +207,38 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
 
 '''
     from scalar import scalar_layer
-    return body + scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH) + f"end {name}\n"
+    expr = "" if state_only else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
+    require(expr or not require_scalar, "function does not fit the scalar extraction profile")
+    return body + expr + f"end {name}\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--name")
+    parser.add_argument("--name", help="Lean namespace (default: output stem)")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--state-only", action="store_true", help="only emit the checked whole-state transformer")
+    group.add_argument("--require-scalar", action="store_true", help="fail unless a total scalar expression is certified")
+    parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
     args = parser.parse_args()
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
     subprocess.run(["lake", "build", "RV2Lean.Loop"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
-    code = generate(args.elf.read_bytes(), args.name or output.stem)
+    code = generate(args.elf.read_bytes(), args.name or output.stem, args.state_only, args.require_scalar)
+    if args.check:
+        require(output.read_bytes() == code.encode(), "generated file is stale")
     output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         candidate = Path(tmp)/"Candidate.lean"
         candidate.write_text(code)
         subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", str(candidate)],
                        cwd=ROOT, check=True)
-        output.write_text(code)
-    print(f"checked {output}")
+        if not args.check:
+            output.write_text(code)
+    layer = "total scalar + whole state" if "theorem scalar_correct" in code else "whole state only"
+    print(f"checked {output} ({layer})")
 
 
 if __name__ == "__main__":

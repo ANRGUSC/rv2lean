@@ -40,17 +40,23 @@ theorem terminates {stop fuel : Nat} {s t : State}
 /- Pure expression recovered by symbolic substitution of register assignments. -/
 set_option linter.unusedVariables false in
 def scalar (x y z : Nat) : Nat :=
-  let a0 := mask (mask ((mask y) * (mask x)))
-  let a0 := mask (mask (a0 + (mask z)))
+  let a0 := mask ((mask y) * (mask x))
+  let a0 := mask (a0 + (mask z))
   a0
 
 /-- Total, with arbitrary initial scratch registers, RAM and prior events.
     The continuation is address 0. All callee-saved registers are framed. -/
 theorem scalar_correct (x y z : Nat) (s : State) :
     Correct image (enter image.entry x y z s) (scalar x y z) := by
+  have expansion : scalar x y z = (
+    let a0 := mask (mask ((mask y) * (mask x)))
+    let a0 := mask (mask (a0 + (mask z)))
+    a0) := by
+    simp only [scalar, mask_mask]
+  rw [expansion]
   apply spec_of_observe (n := 3)
   rw [correspondence]
-  unfold scalar lifted
+  unfold lifted
   let s0 := enter image.entry x y z s
   let s1 : State := next (write s0 10 ((mask y) * (mask x)))
   rw [advance 0x80010000 0 s1 rfl rfl (by decide) (by rfl) (by rfl)]

@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build
+clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -c tests/opcodes.S -o build/ops.o
+ld.lld-19 --no-relax -m elf32lriscv -T examples/link.ld -e entry build/ops.o -o build/ops.elf
+./rv2lean build/ops.elf build/AllOps.lean
+test "$(awk '$1 == "/-" {print $3}' build/AllOps.lean | sort -u | wc -l)" -eq 45
+
+# Compose a branch and unsigned subtractions in a total scalar proof.
+clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -O2 -ffreestanding \
+  -c tests/absdiff.c -o build/absdiff.o
+ld.lld-19 -m elf32lriscv -T examples/link.ld -e absdiff build/absdiff.o -o build/absdiff.elf
+./rv2lean build/absdiff.elf build/AbsDiff.lean --require-scalar
+./rv2lean build/absdiff.elf build/AbsDiff.lean --require-scalar --check
+echo '-- stale' >> build/AbsDiff.lean
+if ./rv2lean build/absdiff.elf build/AbsDiff.lean --check 2>build/stale.log; then
+  echo 'stale module accepted' >&2
+  exit 1
+fi
+grep -q 'generated file is stale' build/stale.log
+grep -q '^-- stale$' build/AbsDiff.lean
+sed -i '$d' build/AbsDiff.lean
+
+# Prove the same countdown induction after relinking at an unrelated address.
+sed 's/0x80010000/0x2000/' examples/link.ld >build/relocated.ld
+clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -ffreestanding \
+  -ffunction-sections -fno-unroll-loops -O2 -c examples/kernels.c -o build/relocated.o
+ld.lld-19 -m elf32lriscv --gc-sections -T build/relocated.ld -e square_n \
+  build/relocated.o -o build/relocated.elf
+./rv2lean build/relocated.elf build/Relocated.lean --require-scalar
+grep -q 'base := 0x00002000' build/Relocated.lean

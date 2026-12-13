@@ -47,6 +47,6 @@ def scalar (x y _z : Nat) := repeatWord update (mask x) (mask y)
 
 theorem scalar_correct (x y z : Nat) (s : State) :
     Correct image (enter image.entry x y z s) (scalar x y z) :=
-  counted_correct (f := update) checked rfl rfl x y z s
+  counted_correct (f := update) checked (by decide +kernel) rfl x y z s
 
 end RustSquareN

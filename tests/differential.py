@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the exact RX images in QEMU and Spike and compare with Lean and Python."""
+import argparse
 import os
 from pathlib import Path
 import random
@@ -65,6 +66,7 @@ exit:
   slli t1, a0, 1
   ori t1, t1, 1
   sw t1, 0(t0)
+  sw zero, 4(t0)  # complete the 64-bit HTIF command on RV32
   li t0, 40000
 1: addi t0,t0,-1
   bnez t0, 1b
@@ -147,6 +149,10 @@ def harness(elf, vectors):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sail", type=Path, help="also run the reference Sail simulator, using its default RV32 profile")
+    args = parser.parse_args()
+    sail = args.sail.resolve() if args.sail else None
     os.chdir(ROOT)
     BUILD.mkdir(parents=True, exist_ok=True)
     (BUILD/"test.ld").write_text(LINK)
@@ -159,7 +165,10 @@ def main():
         exe = harness(elf, vectors)
         run("qemu-riscv32", exe)
         run("spike", "--isa=rv32im", "-m16", exe)
-        print(elf.stem, len(vectors), "QEMU + Spike passed", flush=True)
+        if sail:
+            run(sail, "--rv32", "--inst-limit", "2000000", exe)
+        engines = "QEMU + Spike + Sail" if sail else "QEMU + Spike"
+        print(elf.stem, len(vectors), engines, "passed", flush=True)
     path = BUILD/"inputs.txt"
     path.write_text("\n".join(inputs)+"\n")
     result = sp.check_output(["lake", "env", "lean", "--run", "tests/Run.lean", path],

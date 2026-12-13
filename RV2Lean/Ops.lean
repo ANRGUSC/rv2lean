@@ -9,6 +9,13 @@ def jump (s : State) (rd : Reg) (pc : Nat) :=
   let t := write s rd (s.pc + 4)
   some (if pc % 4 = 0 then {t with pc := pc} else trapState s 6)
 
+/-- Keep the 32-bit modulus on the left in symbolic expressions. Reducing
+    Nat.add with 2^32 as the recursive argument can exhaust the checker. -/
+theorem sub_step (s : State) (d : Reg) (a b : Nat) :
+    setReg s d (a + modulus - b) = some (next (write s d (modulus + a - b))) := by
+  rw [Nat.add_comm a modulus]
+  rfl
+
 theorem mask_mask (n : Nat) : mask (mask n) = mask n := Nat.mod_mod _ _
 
 theorem move (n : Nat) : addImm (mask n) 0 = mask n := by

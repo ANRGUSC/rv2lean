@@ -16,7 +16,7 @@ theorem bounded (x : U32) : mask x.val = x.val := Nat.mod_eq_of_lt x.isLt
 
 theorem mix_eq (x y z : U32) :
     CMix.scalar x y z = Spec.mix x y z := by
-  simp only [CMix.scalar, mask_mask, bounded, Spec.mix]
+  simp only [CMix.scalar, bounded, Spec.mix]
   unfold mask modulus
   rw [Nat.mul_comm y.val x.val, Nat.mod_add_mod]
 
@@ -32,11 +32,11 @@ theorem both_bigger (x y : U32) (z : Nat) (s : State) :
     Correct CBigger.image (enter CBigger.image.entry x y z s) (Spec.bigger x y) ∧
     Correct RustBigger.image (enter RustBigger.image.entry x y z s) (Spec.bigger x y) := by
   have hc : CBigger.scalar x y z = Spec.bigger x y := by
-    simp only [CBigger.scalar, mask_mask, move]
+    unfold CBigger.scalar
     simp only [bounded, Spec.bigger]
     split <;> omega
   have hr : RustBigger.scalar x y z = Spec.bigger x y := by
-    simp only [RustBigger.scalar, mask_mask, move]
+    unfold RustBigger.scalar
     simp only [bounded, Spec.bigger]
     split <;> omega
   constructor

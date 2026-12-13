@@ -20,6 +20,7 @@ jobs:
         run: |
           lake build
           lake env lean -DwarningAsError=true Audit.lean
+          LEAN_NUM_THREADS=2 lake env leanchecker --verbose Logic Machine RV2Lean Spec Generated Examples Advanced
   reproduce:
     runs-on: ubuntu-24.04
     container: debian:13
