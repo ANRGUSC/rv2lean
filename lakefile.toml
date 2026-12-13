@@ -1,0 +1,27 @@
+name = "rv2lean"
+version = "0.1.0"
+defaultTargets = ["Examples"]
+
+[[lean_lib]]
+name = "Logic"
+srcDir = "vendor"
+roots = ["Logic.Model"]
+
+[[lean_lib]]
+name = "Machine"
+srcDir = "vendor"
+roots = ["Machine.RiscV.Decode.Decode", "Machine.RiscV.Model.Specification"]
+
+[[lean_lib]]
+name = "RV2Lean"
+globs = ["RV2Lean.+"]
+
+[[lean_lib]]
+name = "Generated"
+globs = ["Generated.+"]
+
+[[lean_lib]]
+name = "Spec"
+
+[[lean_lib]]
+name = "Examples"

@@ -1,0 +1,1 @@
+Unmodified files from the lean/ directory of [ClankPan/code-refinement at fd8cce9](https://github.com/ClankPan/code-refinement/tree/fd8cce92e5a15f44404d16af327b6391ca529ac2/lean) and its root MIT license. The imports stop at Std. No call-contract drafts are included.

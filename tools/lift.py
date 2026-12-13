@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Untrusted producer. Kernel checks the emitted transformers against the image."""
+import argparse
+from dataclasses import dataclass
+import hashlib
+import io
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+from elftools.elf.elffile import ELFFile
+from elftools.common.exceptions import ELFError
+
+ROOT = Path(__file__).resolve().parents[1]
+BRANCH = {"beq": "=", "bne": "≠", "blt": "<", "bge": "≥", "bltu": "<", "bgeu": "≥"}
+BINARY = {"add": "+", "mul": "*", "xor": "^^^", "or": "|||", "and": "&&&"}
+IMMS = {"xori": "^^^", "ori": "|||", "andi": "&&&"}
+LOAD = {"lb": 1, "lbu": 1, "lh": 2, "lhu": 2, "lw": 4}
+STORE = {"sb": 1, "sh": 2, "sw": 4}
+
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+
+def extract(raw):
+    """Small static image profile. Ignore symbols and section naming completely."""
+    f = ELFFile(io.BytesIO(raw))
+    require(f.elfclass == 32 and f.little_endian, "need little-endian ELF32")
+    require(f["e_machine"] == "EM_RISCV" and f["e_type"] == "ET_EXEC", "need RISC-V ET_EXEC")
+    require(f["e_flags"] == 0, "require soft-float ILP32 without RVC or other flags")
+    headers = list(f.iter_segments())
+    require(all(p["p_type"] in {"PT_LOAD", "PT_GNU_STACK", "PT_RISCV_ATTRIBUTES", "PT_NULL"}
+                for p in headers), "unexpected program header")
+    segments = [p for p in headers if p["p_type"] == "PT_LOAD"]
+    require(len(segments) == 1, "require one load segment")
+    p = segments[0]
+    base, size, offset = p["p_vaddr"], p["p_filesz"], p["p_offset"]
+    require(p["p_flags"] == 5 and p["p_memsz"] == size and p["p_paddr"] == base,
+            "require immutable RX image without zero fill and matching physical address")
+    require(0 < size <= 4096 and size % 4 == 0 and base % 4 == 0 and base > 0
+            and base + size <= 2**32, "invalid image size, alignment or address range")
+    align = p["p_align"]
+    require(align in (0, 1) or (align & (align-1) == 0 and (base-offset) % align == 0),
+            "bad segment alignment")
+    require(offset + size <= len(raw), "truncated instruction bytes")
+    entry = f["e_entry"]
+    require(base <= entry < base+size and entry % 4 == 0, "bad entry point")
+    for section in f.iter_sections():
+        require(section["sh_type"] not in ("SHT_REL", "SHT_RELA", "SHT_RELR"),
+                "relocations are unsupported")
+    return base, entry, offset, raw[offset:offset+size]
+
+
+@dataclass(frozen=True)
+class Insn:
+    op: str
+    args: tuple
+
+    def pretty(self):
+        return self.op + " " + ", ".join(map(str, self.args))
+
+
+def decode(code, base):
+    words = [str(int.from_bytes(code[i:i+4], "little")) for i in range(0, len(code), 4)]
+    lines = subprocess.check_output(["lake", "env", "lean", "--run", "tools/Decode.lean", *words],
+                                    cwd=ROOT, text=True).splitlines()
+    require(len(lines) == len(words), "unexpected decoder output")
+    insns = []
+    for i, line in enumerate(lines):
+        at = f"at 0x{base+4*i:08x}"
+        require(line.startswith("Machine.RiscV.Instr."), f"illegal or compressed instruction {at}")
+        op, *params = line.split(".")[-1].split()
+        args = tuple(int(p.strip("()")) for p in params)
+        require(op not in ("ecall", "ebreak", "fence"), f"unsupported {op} {at}")
+        if op == "jalr":
+            require(args == (0, 1, 0), f"unsupported indirect transfer {at}")
+        if op in BRANCH or op == "jal":
+            dest = 4*i + args[-1]
+            require(0 <= dest < len(code) and dest % 4 == 0, f"invalid target {at}")
+        if op not in ("jal", "jalr"):
+            require(i+1 < len(words), f"fall-through past image {at}")
+        insns.append(Insn(op, args))
+    require(any(i.op == "jalr" for i in insns), "no return instruction")
+    return insns
+
+
+def lit(n):
+    return str(n) if n >= 0 else f"({n})"
+
+
+def cond(ins, reg):
+    a, b, _ = ins.args
+    sign = "signed32 " if ins.op in ("blt", "bge") else ""
+    return f"{sign}{reg(a)} {BRANCH[ins.op]} {sign}{reg(b)}"
+
+
+def alu(ins, reg):
+    op = ins.op
+    d, a, b = ins.args
+    x = reg(a)
+    if op == "addi":
+        return f"addImm {x} {lit(b)}"
+    if op in IMMS:
+        return f"{x} {IMMS[op]} unsigned {lit(b)}"
+    if op == "slti":
+        return f"if signed32 {x} < {lit(b)} then 1 else 0"
+    if op == "sltiu":
+        return f"if {x} < unsigned {lit(b)} then 1 else 0"
+    if op in ("slli", "srli", "srai", "sll", "srl", "sra"):
+        n = str(b) if op.endswith("i") else f"({reg(b)} % 32)"
+        if op.startswith("sra"):
+            return f"unsigned (signed32 {x} / 2^{n})"
+        return f"{x} {'*' if op.startswith('sll') else '/'} 2^{n}"
+    y = reg(b)
+    if op in BINARY:
+        return f"{x} {BINARY[op]} {y}"
+    if op == "sub":
+        return f"{x} + modulus - {y}"
+    if op == "slt":
+        return f"if signed32 {x} < signed32 {y} then 1 else 0"
+    if op == "sltu":
+        return f"if {x} < {y} then 1 else 0"
+    if op == "mulhu":
+        return f"({x} * {y}) / 2^32"
+    if op in ("mulh", "mulhsu"):
+        sign = "signed32" if op == "mulh" else "Int.ofNat"
+        return f"unsigned ((signed32 {x} * {sign} {y}) / 2^32)"
+    if op in ("divu", "remu"):
+        return (f"if {y} = 0 then modulus-1 else {x} / {y}" if op == "divu"
+                else f"if {y} = 0 then {x} else {x} % {y}")
+    raise ValueError(f"unsupported ALU operation {op}")
+
+
+def action(ins):
+    op, a = ins.op, ins.args
+    reg = lambda r: f"(read s {r})"
+    if op in BRANCH:
+        return f"some (if {cond(ins, reg)} then branchOrTrap s {lit(a[2])} else next s)"
+    if op == "jal":
+        return f"jump s {a[0]} (unsigned (Int.ofNat s.pc + {lit(a[1])}))"
+    if op == "jalr":
+        return "jump s 0 (addr s 1 0 &&& 0xfffffffe)"
+    if op in ("lui", "auipc"):
+        extra = "s.pc + " if op == "auipc" else ""
+        return f"setReg s {a[0]} ({extra}{a[1]} * 4096)"
+    d, r, b = a
+    if op in LOAD:
+        value = {"lb": "(unsigned (sext 8 v))", "lh": "(unsigned (sext 16 v))"}.get(op, "v")
+        return f"loadResult s (addr s {r} {lit(b)}) {LOAD[op]} (fun v => next (write s {d} {value}))"
+    if op in STORE:
+        return f"storeResult s (addr s {d} {lit(b)}) {STORE[op]} (read s {r})"
+    if op in ("div", "rem"):
+        zero = "(modulus-1)" if op == "div" else reg(r)
+        fn = "tdiv" if op == "div" else "tmod"
+        return (f"if {reg(b)} = 0 then setReg s {d} {zero} else "
+                f"setReg s {d} (unsigned (Int.{fn} (signed32 {reg(r)}) (signed32 {reg(b)})))")
+    return f"setReg s {d} ({alu(ins, reg)})"
+
+
+def generate(raw, name):
+    require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
+    base, entry, offset, code = extract(raw)
+    program = decode(code, base)
+    cells = [", ".join(f"0x{b:02x}" for b in code[i:i+4]) for i in range(0, len(code), 4)]
+    text = ",\n    ".join(f"({cell})" for cell in cells)
+    lines = ",\n    ".join(f"/- {base+4*i:08x} {op.pretty()} -/ fun s => {action(op)}"
+                          for i, op in enumerate(program))
+    ops = ", ".join(f".{i.op} " + " ".join(map(lit, i.args)) for i in program)
+    body = f'''-- Generated by RV2Lean. The theorem concerns the RX bytes below.
+-- ELF SHA-256 {hashlib.sha256(raw).hexdigest()}  file offset {offset}
+import RV2Lean.Loop
+
+open Machine.RiscV RV2Lean
+namespace {name}
+set_option maxRecDepth 8192
+set_option maxHeartbeats 4000000
+
+def image : Image where
+  base := 0x{base:08x}
+  entry := 0x{entry:08x}
+  text := [
+    {text} ]
+
+def blocks : Plan := [
+    {lines} ]
+
+theorem checked : Valid image blocks := by
+  apply validate [{ops}]
+  · decide +kernel
+  · rfl
+
+def lifted (stop fuel : Nat) (s : State) : Outcome :=
+  drive (dispatch image.base blocks) stop fuel s
+
+theorem correspondence (stop fuel : Nat) (s : State) :
+    drive (machine image) stop fuel s = lifted stop fuel s := by
+  rw [specialize checked]
+  rfl
+
+theorem terminates {{stop fuel : Nat}} {{s t : State}}
+    (h : lifted stop fuel s = .returned t) : Returns image stop s t :=
+  returns_of_drive ((correspondence stop fuel s).trans h)
+
+'''
+    from scalar import scalar_layer
+    return body + scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH) + f"end {name}\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("elf", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--name")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    require(output.suffix == ".lean", "output must have extension .lean")
+    subprocess.run(["lake", "build", "RV2Lean.Loop"], cwd=ROOT, check=True,
+                   stdout=sys.stderr)
+    code = generate(args.elf.read_bytes(), args.name or output.stem)
+    output.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+        candidate = Path(tmp)/"Candidate.lean"
+        candidate.write_text(code)
+        subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", str(candidate)],
+                       cwd=ROOT, check=True)
+        output.write_text(code)
+    print(f"checked {output}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, ELFError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(f"rv2lean: {error}")
