@@ -1,0 +1,28 @@
+import Lean
+import Examples
+open Lean
+
+-- Inspect transitive kernel dependencies of all theorems in project namespaces.
+set_option maxHeartbeats 8000000 in
+run_meta do
+  let mustExist := [``Application.both_mix, ``Application.both_bigger, ``Application.both_square,
+    ``CMix.correspondence, ``RustMix.correspondence, ``CBigger.correspondence,
+    ``RustBigger.correspondence, ``CSquareN.correspondence, ``RustSquareN.correspondence,
+    ``CBump.correspondence, ``CCaller.correspondence, ``CNested.correspondence]
+  let roots := [`Application, `CMix, `RustMix, `CBigger, `RustBigger, `CSquareN,
+                `RustSquareN, `CBump, `CCaller, `CNested, `RV2Lean, `Spec]
+  let mut done := #[]
+  let mut used := #[]
+  for (name, ci) in (← getEnv).constants.toList do
+    if !roots.contains name.getRoot then continue
+    if let .axiomInfo _ := ci then throwError "Unexpected declaration {name}"
+    unless ci.isTheorem do continue
+    let axs ← collectAxioms name
+    for ax in axs do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "Unexpected dependency {ax} in {name}"
+      if !used.contains ax then used := used.push ax
+    done := done.push name
+  for name in mustExist do
+    unless done.contains name do throwError "Audit missed {name}"
+  logInfo m!"Checked {done.size} theorems. Transitive axioms {used}"

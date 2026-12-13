@@ -1,0 +1,75 @@
+import re
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import hashlib
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import lift
+
+
+class ProducerTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = (ROOT / "artifacts/c_mix.elf").read_bytes()
+
+    def test_unsupported(self):
+        base, _, _, code = lift.extract(self.raw)
+        for word in (0x00000073, 0x00100073, 0x0000000f, 0xffffffff, 0x00010001,
+                     0x00030067, 0x0080006f, 0x0020006f):
+            with self.subTest(word=word), self.assertRaises(ValueError):
+                lift.decode(word.to_bytes(4, "little")+code[-4:], base)
+        with self.assertRaises(ValueError):
+            lift.decode(code[:-4], base)
+        with self.assertRaises(ValueError):
+            lift.decode(code[-4:]+bytes(4), base)  # Even unreachable junk is rejected.
+
+    def test_header(self):
+        ph = struct.unpack_from("<I", self.raw, 28)[0]
+        for off, value, fmt in [(4, 2, "B"), (5, 2, "B"), (16, 1, "H"), (18, 62, "H"),
+                                (24, 0, "I"), (36, 1, "I"), (ph+24, 7, "I"),
+                                (ph+20, 32, "I"), (ph+4, 0xfffffffc, "I")]:
+            alt = bytearray(self.raw)
+            struct.pack_into("<"+fmt, alt, off, value)
+            with self.subTest(offset=off), self.assertRaises((ValueError, lift.ELFError)):
+                lift.extract(alt)
+
+    def test_elf_binding(self):
+        # A second reader, independent of pyelftools, for the nine fixed fixtures.
+        paths = sorted((ROOT/"artifacts").glob("*.elf"))
+        self.assertEqual(len(paths), 9)
+        for p in paths:
+            blob = p.read_bytes()
+            name = "".join(x.capitalize() for x in p.stem.split("_"))
+            src = (ROOT/f"Generated/{name}.lean").read_text()
+            self.assertIn(hashlib.sha256(blob).hexdigest(), src)
+            entry, ph = struct.unpack_from("<II", blob, 24)
+            self.assertEqual(struct.unpack_from("<H", blob, 44)[0], 1)
+            kind, off, base, phys, size, mem, flags, _ = struct.unpack_from("<8I", blob, ph)
+            self.assertEqual((kind, phys, mem, flags), (1, base, size, 5))
+            self.assertIn(f"entry := 0x{entry:08x}", src)
+            self.assertIn(f"base := 0x{base:08x}", src)
+            region = src.split("text := [")[1].split("]")[0]
+            emitted = bytes(int(n,16) for n in re.findall(r"0x([0-9a-f]{2})", region))
+            self.assertEqual(emitted, blob[off:off+size])
+
+    def test_kernel_rejects_tampering(self):
+        original = (ROOT/"Generated/CMix.lean").read_text()
+        for old, new in [("0x33, 0x85", "0x13, 0x85"),
+                         ("(read s 11) *", "(read s 11) +")]:
+            modified = original.replace(old, new, 1)
+            self.assertNotEqual(original, modified)
+            with tempfile.TemporaryDirectory(dir=ROOT/"build") as tmp:
+                file = Path(tmp)/"Mutant.lean"
+                file.write_text(modified)
+                r = subprocess.run(["lake", "env", "lean", file], cwd=ROOT, text=True,
+                                   stderr=subprocess.STDOUT, stdout=subprocess.PIPE, timeout=60)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertRegex(r.stdout, "Tactic .*(rfl|decide).*(failed|proved that the proposition)|is not definitionally equal")
+
+
+if __name__ == "__main__":
+    unittest.main()
