@@ -1,0 +1,73 @@
+/-- A predecrement loop stops at the word representing −1. -/
+def update (@Z x : Nat) : Nat :=
+@UPDATE
+
+def scalar (x y z : Nat) := repeatWord (update (mask z)) (mask x) (mask y)
+
+private theorem finish (seed : State) (hr : read seed 1 = 0) :
+    Total @TICK (resume seed @pcLAST) (read seed 10) seed.memory seed.events := by
+  let a := resume seed @pcLAST
+  let t := {a with pc := 0}
+  @step LAST t @ret a hr
+  exact ⟨0, rfl⟩
+
+private theorem iterate (n : Nat) (seed : State) (hr : read seed 1 = 0)
+    (hn : read seed @CNT = n) (lt : n+1 < modulus)
+    (lim : read seed @LIMIT = modulus-1) :
+    Total @TICK (resume seed @pc3)
+      (repeatWord (update (read seed 12)) (read seed 10) (n+1)) seed.memory seed.events := by
+  induction n using Nat.strongRecOn generalizing seed with
+  | ind n ih =>
+    let a := resume seed @pc3
+@BODY
+    have dec : read @END @CNT = mask (addImm n (-1)) := by
+      change mask (mask (addImm (read seed @CNT) (-1))) = _
+      rw [mask_mask, hn]
+    have unchanged : read @END @LIMIT = modulus-1 := lim
+    have result : read @END 10 = mask (update (read seed 12) (read seed 10)) := by
+      change @RAW = _
+      simp only [update, mask_mask]
+    rw [repeatWord, ← result]
+    cases n with
+    | zero =>
+      have eq : ¬ read @END @CNT ≠ read @END @LIMIT :=
+        not_not_intro (dec.trans unchanged.symm)
+      let t := @nextBACK @END
+      @step BACK t branch @END no eq read @END @CNT ≠ read @END @LIMIT
+      exact finish @END hr
+    | succ k =>
+      rw [decrement (by omega),show mask k = k from Nat.mod_eq_of_lt (by omega)] at dec
+      have ne : read @END @CNT ≠ read @END @LIMIT := by rw [dec, unchanged]; exact Nat.ne_of_lt (by omega)
+      let t := {@END with pc := @pc3}
+      @step BACK t branch @END yes ne read @END @CNT ≠ read @END @LIMIT
+      exact ih k (by omega) @END hr dec (by omega) unchanged
+
+theorem scalar_correct (x y z : Nat) (s : State) :
+    @ISACorrect image (enter image.entry x y z s) (scalar x y z) := by
+  @TOTAL
+  rw [@ISAspecialize checked]
+  let a := enter image.entry x y z s
+  let b := @next0 (write a @CNT (addImm (read a 11) (-1)))
+  @step 0 b volatile a @CNT rfl
+  unfold scalar
+  have hy : read b 11 = mask y := rfl
+  have small := read_lt a 11
+  cases hn : mask y with
+  | zero =>
+    have eq := hy.trans hn
+    let t := {b with pc := @pcLAST}
+    @step 1 t branch b yes eq read b 11 = 0
+    exact finish b rfl
+  | succ n =>
+    have eq := hy.trans hn
+    have ne : ¬ read b 11 = 0 := fun h => Nat.succ_ne_zero _ (eq.symm.trans h)
+    let t := @next1 b
+    @step 1 t branch b no ne read b 11 = 0
+    let c := @next2 (write t @LIMIT (modulus-1))
+    @step 2 c volatile t @LIMIT rfl
+    have sz : n+1 < modulus := (show read a 11 = n+1 from eq) ▸ small
+    have cnt : read c @CNT = n := by
+      change mask (mask (addImm (read a 11) (-1))) = _
+      rw [show read a 11 = n+1 from eq, mask_mask, decrement sz]
+      exact Nat.mod_eq_of_lt (by omega)
+    exact iterate n c rfl cnt sz rfl

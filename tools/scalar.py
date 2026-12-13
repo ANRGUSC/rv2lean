@@ -8,8 +8,9 @@ def indent(s):
 def scalar_layer(program, start, base, alu, cond, lit, branches, offsets=None, widths=None):
     from structured import Layout
     from calls import compose
+    from early import early
     layout = Layout(base, program, offsets, widths, start)
-    if summary := layout.array(start) or layout.nested(start) or compose(layout, start, alu):
+    if summary := layout.array(start) or layout.nested(start) or early(layout,start,alu) or compose(layout, start, alu):
         return summary
     if layout.graph.calls:
         return ""

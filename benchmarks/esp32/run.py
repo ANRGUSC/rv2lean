@@ -134,9 +134,10 @@ def prove_power():
     paths = []
     for cc in COMPILERS:
         directory = OUT / cc
-        module = directory / f"Esp32_{cc}_dsp_is_power_of_two.lean"
-        sp.run(["lake", "env", "lean", "-DwarningAsError=true", "-R", directory,
-                "-o", module.with_suffix(".olean"), module], cwd=ROOT, check=True)
+        for name in ("dsp_is_power_of_two", "dsp_power_of_two"):
+            module = directory / f"Esp32_{cc}_{name}.lean"
+            sp.run(["lake", "env", "lean", "-DwarningAsError=true", "-R", directory,
+                    "-o", module.with_suffix(".olean"), module], cwd=ROOT, check=True)
         paths.append(str(directory))
     env = os.environ.copy()
     if env.get("LEAN_PATH"):

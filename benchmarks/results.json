@@ -82,7 +82,7 @@
   "clang-sum_bytes": {
     "reason": "",
     "sha256": "7d5b1861e5f68c9d3322866c4c0be453794fded7f2406824d7ae9aaa51c5ea6f",
-    "status": "state-only"
+    "status": "total"
   },
   "gcc-bigger": {
     "reason": "",
@@ -92,7 +92,7 @@
   "gcc-bump": {
     "reason": "",
     "sha256": "9b243953088f408562e5bfc000a0c1c14e497096fe2521e7d5586e82749eec28",
-    "status": "state-only"
+    "status": "total"
   },
   "gcc-caller": {
     "reason": "",
@@ -152,7 +152,7 @@
   "gcc-recurrence": {
     "reason": "",
     "sha256": "4699ba7186fb97729682443f82abf42fb509ddd9f6b23d47924ef2ad95375a25",
-    "status": "state-only"
+    "status": "total"
   },
   "gcc-remainder": {
     "reason": "",
@@ -167,7 +167,7 @@
   "gcc-sum_bytes": {
     "reason": "",
     "sha256": "08cfbcf3d5e3bba1e3baf3bbd08d5201011c817bfb220a1a59c416afc2e0c6a4",
-    "status": "state-only"
+    "status": "total"
   },
   "rustc-bigger": {
     "reason": "",
@@ -252,6 +252,6 @@
   "rustc-sum_bytes": {
     "reason": "",
     "sha256": "5eda4407a2a556c6f782d2d2cb1edaaf2c4f297e35e50fe5178f9c5d82e2e147",
-    "status": "state-only"
+    "status": "total"
   }
 }

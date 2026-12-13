@@ -4,10 +4,10 @@ This is a new, focused regression suite assembled from the six example functions
 
 | Compiler | Baseline total | State only | Rejected | Current total | State only | Rejected |
 |---|---:|---:|---:|---:|---:|---:|
-| Clang 19.1.7 | 7 | 9 | 1 | 15 | 1 | 1 |
-| GCC 14.2.0 | 3 | 13 | 1 | 12 | 4 | 1 |
-| rustc 1.85.0 | 5 | 9 | 3 | 14 | 2 | 1 |
-| All | 15 | 31 | 5 | 41 | 7 | 3 |
+| Clang 19.1.7 | 7 | 9 | 1 | 16 | 0 | 1 |
+| GCC 14.2.0 | 3 | 13 | 1 | 15 | 1 | 1 |
+| rustc 1.85.0 | 5 | 9 | 3 | 15 | 1 | 1 |
+| All | 15 | 31 | 5 | 46 | 2 | 3 |
 
 [Baseline](baseline.json) uses [05a4443](https://github.com/ANRGUSC/rv2lean/commit/05a44436d5ba21696af9a9f43b42f07e03b777b9). [Current results](results.json) include each ELF digest and rejection diagnostic. Across the two runs, each compiler/function pair has identical SHA-256. The selection is intentionally small and targeted. It estimates coverage of these probes only.
 

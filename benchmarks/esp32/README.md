@@ -7,10 +7,10 @@ The tests execute that same ELF in QEMU and select individual functions for Lean
 
 | Compiler | Functions | Total summary | State-only | Rejected |
 | --- | ---: | ---: | ---: | ---: |
-| GCC 14.2.0 | 15 | 1 | 14 | 0 |
-| Clang 19.1.7 | 15 | 1 | 14 | 0 |
+| GCC 14.2.0 | 15 | 2 | 13 | 0 |
+| Clang 19.1.7 | 15 | 2 | 13 | 0 |
 
-Both total summaries are for `dsp_is_power_of_two`. The application theorem
+The application theorem
 `Espressif.both_binaries` in [Power.lean](Power.lean) proves that **for every
 32-bit input** both machine functions return 1 exactly when there exists a
 natural number `k` with `n = 2^k`, and 0 otherwise. It uses Lean's
@@ -20,9 +20,19 @@ address zero. Both routines return with the callee-saved frame, memory and
 event history unchanged. The result includes the high-bit-only word at the machine level.
 No claim about C++ signed overflow is needed.
 
+A second theorem, `Espressif.exponent_binaries`, covers the two compiled
+`dsp_power_of_two` loops for every input. For nonnegative signed words they
+return Lean’s `Nat.log2`, including zero at input zero. For negative words the
+arithmetic right shift retains the sign bit and the search exhausts its 32
+iterations, returning zero. GCC branches back to the counter update on a
+nonzero shift. Clang branches directly to the return on a zero shift. The
+[early-exit proof generator](../../tools/early.py) handles both orientations.
+This extension doubles the total count compared with [the original
+benchmark](https://github.com/ANRGUSC/rv2lean/tree/55f7b0492237b57037afca779a6e2c823f890a5f/benchmarks/esp32).
+
 State-only means Lean checked agreement between machine execution and the
 generated state transformer for any fuel and stop address. Functional results,
-termination, bounds, and frame conditions for these 14 routines per compiler
+termination, bounds, and frame conditions for these 13 routines per compiler
 remain open. The QEMU vectors provide separate regression evidence.
 
 ## Reproduce

@@ -125,3 +125,53 @@ theorem stackAddr (t : State) (p off : Nat) (sp : read t 2 = p)
   simp only [Int.ofNat_eq_natCast, Int.natCast_pow]
   split <;> omega
 end RV2Lean
+
+namespace RV2Lean
+
+theorem addr_prev (s : State) (r : Reg) (p : Nat) (h : read s r = p+1) :
+    addr s r (-1) = p := by
+  have lt := read_lt s r
+  rw [h] at lt
+  change addImm (read s r) (-1) = p
+  rw [h, decrement lt]
+
+theorem store_narrow {s : State} {left tail : List Byte} {x : Byte}
+    (mem : s.memory = left ++ x :: tail) (small : left.length < modulus) :
+    storeLE s left.length 1 (incByte x).val =
+      some {s with memory := left ++ incByte x :: tail} := by
+  have h := store_head (s := s) (x := x) mem small
+  unfold storeLE at *
+  simp only [List.range_succ, List.range_zero,List.nil_append,List.foldl_cons,
+    List.foldl_nil,Nat.pow_zero,Nat.div_one,incByte,Nat.mod_mod] at *
+  exact h
+
+/-- Keep the kernel from normalizing an entire symbolic register file each
+    time it has to check a frame condition. -/
+theorem volatile_write (s : State) (rd : Reg) (value : Nat)
+    (ok : rd ∉ ([2,3,4,8,9,18,19,20,21,22,23,24,25,26,27] : List Reg)) :
+    frame (next (write s rd value)) = frame s := by
+  unfold frame
+  apply List.map_congr_left
+  intro r member
+  have different : r ≠ rd := by rintro rfl; contradiction
+  by_cases zero : rd = 0
+  · simp [write,zero,next,Machine.RiscV.read]
+  · simp [write,zero,next,Machine.RiscV.read,different]
+end RV2Lean
+
+namespace RV2Lean
+theorem frame_regs (s t : State) (eq : s.regs = t.regs) : frame s = frame t := by
+  simp [frame, Machine.RiscV.read,eq]
+end RV2Lean
+
+namespace RV2Lean
+theorem store_step (t : State) (a r : Reg) (off : Int) (p v : Nat) (m : List Byte)
+    (addrEq : addr t a off = p) (value : read t r = v)
+    (ok : storeLE (next t) p 1 v = some {next t with memory := m}) :
+    storeResult t (addr t a off) 1 (read t r) =
+      some {next t with memory := m, events := t.events ++ [Event.store p 1 v]} := by
+  rw [addrEq,value]
+  unfold storeResult
+  rw [ok]
+  rfl
+end RV2Lean

@@ -22,9 +22,9 @@ class Layout:
             advance = f"advance {addr} {i} {t} rfl rfl (by decide) (by rfl) (by {proof})"
         return advance
 
-    def step(self, i, t, proof="rfl"):
+    def step(self, i, t, proof="rfl", frame="rfl"):
         advance = self.advance(i, t, proof)
-        return f"refine onward {t} (fun _ => {advance}) rfl ?_"
+        return f"refine onward {t} (fun _ => {advance}) {frame} ?_"
 
     def branch(self, i, s, test, take, hyp):
         delta = self.code[i].args[-1]
@@ -52,30 +52,22 @@ class Layout:
             if evidence.startswith('branch '):
                 _, s, choice, hyp, test = evidence.split(' ', 4)
                 evidence = self.branch(i, s, test, choice == 'yes', hyp)
-            return self.step(i, t, evidence)
+            frame = "rfl"
+            if evidence.startswith("volatile "):
+                _,prev,reg,evidence=evidence.split(" ",3)
+                frame=f"(volatile_write {prev} {reg} _ (by decide))"
+            if evidence.startswith("memory "):
+                frame="(frame_regs _ _ rfl)"
+                evidence=evidence[7:]
+            return self.step(i, t, evidence,frame)
         return re.sub(r'@step (\d+) (\w+) (.+)', edge, text)
 
     def template(self, name):
         return (Path(__file__).parent / "templates" / (name+".lean.in")).read_text().rstrip() + "\n\n"
 
     def array(self, start):
-        if start != 0 or len(self.code) != 12:
-            return ""
-        ops = [(i.op, i.args) for i in self.code]
-        if (ops[0] != ("addi",(12,0,0)) or ops[1] != ("beq",(11,0,self.pc[10]-self.pc[1]))
-                or ops[2] not in [("add",(11,10,11)),("add",(11,11,10))]
-                or ops[3:10] != [("lbu",(13,10,0)), ("addi",(13,13,1)), ("sb",(10,13,0)),
-                    ("andi",(13,13,255)), ("addi",(10,10,1)), ("add",(12,12,13)),
-                    ("bne",(10,11,self.pc[3]-self.pc[9]))]
-                or ops[10] not in [("addi",(10,12,0)), ("add",(10,0,12))]
-                or ops[11] != ("jalr",(0,1,0))):
-            return ""
-        src = self.template("array")
-        if ops[10][0] == "add":
-            src = src.replace("addImm (read s 12) 0", "0 + read s 12").replace("add_zero, mask_mask, mask_mask", "Nat.zero_add, mask_mask")
-        if ops[2][1][1] == 11:
-            src = src.replace("read b 10 + read b 11", "read b 11 + read b 10").replace("rw [hx, hn, mask_mask]", "rw [hx, hn, Nat.add_comm (xs.length+1), mask_mask]")
-        return self.expand(src)
+        from slices import recover
+        return recover(self,start)
 
     def total(self, src):
         return src.replace("@TOTAL", "change Total (C.machine image) (enter image.entry x y z s) (scalar x y z) s.memory s.events" if self.c else "apply Total.correct")
@@ -86,20 +78,35 @@ class Layout:
         if start or not 4 <= last <= 14:
             return ""
         ops = [(i.op, i.args) for i in self.code]
-        if (ops[0] != ("beq", (11,0,self.pc[last]-self.pc[0])) or
-                ops[-2:] != [("bne",(11,0,self.pc[1]-self.pc[-2])), ("jalr",(0,1,0))] or
-                ops.count(("addi",(11,11,-1))) != 1):
+        if len(self.graph.loops)!=1 or ops[-1]!=("jalr",(0,1,0)):
             return ""
+        loop=self.graph.loops[0]
+        if (loop.head not in (1,3) or loop.latch!=last-1 or loop.exits!={last} or
+            self.code[loop.latch].op!="bne"):
+            return ""
+        counter,limit,_=self.code[loop.latch].args
+        temps={5,6,7,13,14,15,16,17,28,29,30,31}
+        sentinel=loop.head==3
+        if sentinel:
+            if (len({counter,limit}&temps)!=2 or ops[0]!=("addi",(counter,11,-1)) or
+                ops[2]!=("addi",(limit,0,-1))):
+                return ""
+        elif (counter,limit)!=(11,0):
+            return ""
+        guard=1 if sentinel else 0
+        decrement=("addi",(counter,counter,-1))
+        if (ops[guard]!=("beq",(11,0,self.pc[last]-self.pc[guard])) or
+            ops[loop.head:-2].count(decrement)!=1): return ""
         body, update = [], []
         prev = "a"
         env = {0:"0", 10:"x", 12:"z"}
         raw = {0:"0", 10:"(read seed 10)", 12:"(read seed 12)"}
-        for i, inst in enumerate(self.code[1:-2],1):
+        for i, inst in enumerate(self.code[loop.head:-2],loop.head):
             if inst.op not in pure or inst.op == "sub":
                 return ""
             dst = inst.args[0]
-            if ops[i] != ("addi",(11,11,-1)):
-                if dst not in {5,6,7,10,13,14,15,16,17,28,29,30,31}:
+            if ops[i] != decrement:
+                if dst not in (temps | {10}) - {counter,limit}:
                     return ""
                 try:
                     term = alu(inst, env.__getitem__)
@@ -127,7 +134,8 @@ class Layout:
                 needed.update(re.findall(r'\b(?:v\d+|x|z)\b', line))
         if "x" not in needed:
             return ""
-        src = self.total(self.template("countdown"))
+        src = self.total(self.template("sentinel" if sentinel else "countdown"))
+        src = src.replace("@CNT",str(counter)).replace("@LIMIT",str(limit))
         for key, value in [("LAST",str(last)),("BACK",str(last-1)),("@END",prev),
                            ("@BODY","\n".join(body)),("@RAW",raw[10]),
                            ("@UPDATE","\n".join(list(reversed(retained))+["  "+env[10]])),
