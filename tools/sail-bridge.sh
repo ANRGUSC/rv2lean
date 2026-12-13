@@ -1,0 +1,26 @@
+#!/bin/bash
+# Recheck the same model sources against the Sail-generated RV32 Lean model.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=$PWD/build/bridge
+mkdir -p "$out"/{Logic,Machine/RiscV/Model}
+rev=a0bf6df1ddd5c22821edc310acff37bbfc2b9f9a
+src=${1:-$PWD/build/leanrv}
+if [[ ! -d $src && $# == 0 ]]; then
+  git init "$src"
+  git -C "$src" fetch --depth=1 https://github.com/NethermindEth/sail-riscv-lean.git "$rev"
+  git -C "$src" checkout --detach FETCH_HEAD
+fi
+src=$(realpath "$src")
+test "$(git -C "$src" rev-parse HEAD)" = "$rev"
+git -C "$src" diff --exit-code HEAD -- LeanRV32D lean-toolchain lakefile.toml
+(cd vendor && sha256sum -c SHA256SUMS)
+if [[ -n ${LEAN426_BIN:-} ]]; then export PATH="$LEAN426_BIN:$PATH"; fi
+(cd "$src" && lake build LeanRV32D.InstsEnd)
+compiler="$(cd "$src" && lean --print-prefix)/bin/lean"
+"$compiler" --version | grep 'version 4.26.0'
+export LEAN_PATH="$out:$src/.lake/build/lib/lean"
+for mod in Logic/Model Machine/RiscV/Model/Specification; do
+  (cd vendor && "$compiler" -o "$out/$mod.olean" "$mod.lean")
+done
+"$compiler" -DwarningAsError=true bridge/Correspondence.lean

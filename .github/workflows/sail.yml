@@ -1,0 +1,23 @@
+name: Sail correspondence
+on:
+  push:
+    paths: ['bridge/**', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
+  pull_request:
+    paths: ['bridge/**', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  register-effects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build the pinned Sail model and audit the agreement proofs
+        run: tools/sail-bridge.sh
