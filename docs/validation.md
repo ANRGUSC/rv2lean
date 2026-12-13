@@ -11,6 +11,7 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 | [Axiom gate](../Audit.lean) | 306 theorems in the audited namespaces, including auxiliary declarations. The observed transitive dependencies were propext, Quot.sound and Classical.choice |
 | Declaration replay | leanchecker replayed the vendored, core, generated and application modules from their imports |
 | [Instruction fixture](../tests/opcodes.S) | 45 distinct instruction forms lifted and certified together. One encoding per form. No claim of exhaustive instruction testing |
+| [Compressed decoding](../tests/check_compressed.py) | All 49,152 halfwords with low bits other than 11 were presented to both decoders. All 28,460 accepted by Lean agreed with LLVM 19 on the expanded operation and operands. RV2Lean rejected 20,692. |
 | [Negative tests](../tests/test_lift.py) | Malformed headers, unsupported image layouts, invalid static transfers, unrecognized words, system instructions, unsupported JALR, and invalid bytes after a return rejected. Changing a byte or a generated multiplication in isolation broke the Lean proof |
 | [Extraction regressions](../tests/coverage.sh) | Total absolute-difference proof with two subtractions, rejection of a stale file, and a countdown relinked at 0x2000, a multi-instruction recurrence in IM and IMC, and checks of the required summary and C3 address options |
 | [Edge cases](../tests/Outcomes.lean) | Includes exact budget, exhaustion, fault priority, bad fetch, division overflow, zero divisor, signed remainder and shift masking |
@@ -22,7 +23,11 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 1. [The producer](../tools/lift.py) reads a single RX load segment, calls the vendored decoder through Lean and proposes a list of specialized state functions. Symbols and source types do not participate. The producer writes the generated module only after Lean accepts a temporary copy. In CI, a second reader uses Python struct operations to compare every emitted byte, the ELF entry, base and file hash with the fixtures.
 2. In each module, `checked` uses kernel reduction on concrete bytes to verify the decoded instruction list. Definitional equality checks each proposed state transformer against execution of its decoded instruction. [specialize](../RV2Lean/Core.lean) lifts the table equality to whole-state transition equality. Congruence gives equality of finite runs including non-success outcomes. The proof depends on the literal image, independently of the suggested disassembly comments and file hash.
 3. [Returns](../RV2Lean/Core.lean) is a finite trace ending at the specified continuation with no trap or halt. The scalar pass composes individual steps and splits branches. [The recognized loop](../RV2Lean/Loop.lean) uses a decreasing natural counter and proves the 32-bit decrement in range. The independent application layer reduces the scalar expressions to [Spec](../Spec.lean). No theorem infers termination from testing.
-4. Axiom collection traverses the transitive dependencies of the audited theorems. Leanchecker replays declarations using Lean's own kernel with the imported environment. This is an additional integrity check using the same kernel.
+4. Axiom collection traverses the transitive dependencies of the audited theorems. Leanchecker replays 29 modules of declarations using Lean's own kernel with the imported environment. This is an additional integrity check using the same kernel.
+
+## Compressed instructions
+
+The LLVM check visits every possible 16-bit word. The 16,384 words whose low two bits are both set start longer instructions and are excluded from the 16-bit decoder test. The test expands LLVM aliases, including jumps and register moves, and compares signed immediates, registers, offsets and memory operands for each accepted word. It also guards the accepted and rejected counts. LLVM can print instructions and hints outside this profile. Rejection here makes no claim of architectural illegality. The check does not compare execution effects or prove correspondence to Sail.
 
 ## Differential protocol
 

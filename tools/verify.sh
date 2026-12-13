@@ -7,6 +7,7 @@ mkdir -p build
 lake build
 lake env lean -DwarningAsError=true Audit.lean
 python3 tests/test_lift.py -v
+python3 tests/check_compressed.py
 tests/coverage.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh

@@ -139,7 +139,7 @@ Run [`tools/sail-bridge.sh`](tools/sail-bridge.sh) with Git, Elan and network ac
 
 ## Reproduce and inspect
 
-Run [tools/verify.sh](tools/verify.sh) in a clean checkout with the compiler versions above, QEMU user mode and [Spike](https://github.com/riscv-software-src/riscv-isa-sim/tree/6e069e9faefe19a68502cc884e8414513fbd0a98). The [workflow](.github/workflows/check.yml) contains the Debian setup. It rebuilds binaries, compares all hashes and regenerated files, checks rejection cases, runs Lean, audits transitive axioms, replays declarations, and exercises both simulators.
+Run [tools/verify.sh](tools/verify.sh) in a clean checkout with the compiler versions above, QEMU user mode and [Spike](https://github.com/riscv-software-src/riscv-isa-sim/tree/6e069e9faefe19a68502cc884e8414513fbd0a98). The [workflow](.github/workflows/check.yml) contains the Debian setup, including the LLVM 19 shared library. The [compressed decoder test](tests/check_compressed.py) checks all 49,152 possible 16-bit instruction candidates. All 28,460 that RV2Lean accepts agreed with LLVM on the operation and operands. It rebuilds binaries, compares all hashes and regenerated files, checks rejection cases, runs Lean, audits transitive axioms, replays declarations, and exercises both simulators.
 
 For a third simulator, build the [pinned Sail model](docs/upstream.lock) and run `python3 tests/differential.py --sail /path/to/build/c_emulator/sail_riscv_sim`. The 720 IM vectors were also tested with the default RV32 Sail configuration. CI exercises all 1,440 IM and IMC cases against Spike, QEMU, Lean and an independent Python oracle. These comparisons are empirical.
 
