@@ -1,11 +1,14 @@
 import Lean
+import RV2Lean.Protocol
 import Advanced
 open Lean
 
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``Application.nested_all, ``Application.calls, ``Application.array_spec,
+  let mustExist := [``RV2Lean.Protocol.agreement, ``RV2Lean.Protocol.unanimous,
+    ``RV2Lean.Protocol.progress_after_start, ``RV2Lean.Protocol.no_progress_under_loss,
+    ``Application.nested_all, ``Application.calls, ``Application.array_spec,
     ``CNested.scalar_correct, ``IMCCNested.scalar_correct, ``CCaller.call_correct, ``IMCCCaller.call_correct,
     ``Application.imc_square, ``CBump.array_correct, ``IMCCBump.array_correct, ``Application.imc_mix, ``Application.imc_bigger,
     ``IMCCBigger.correspondence,

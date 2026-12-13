@@ -74,6 +74,7 @@ jobs:
           git -C build/espnow checkout --detach FETCH_HEAD
           tools/espnow.sh build/espnow
           tools/two-phase.sh build/espnow
+          tools/vote.sh build/espnow
       - name: Compile and verify all three compiler probe sets
         run: python3 benchmarks/run.py
       - name: Install a wheel and use RV2Lean in an external Lake project
