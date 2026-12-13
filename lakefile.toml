@@ -1,6 +1,6 @@
 name = "rv2lean"
 version = "0.2.0"
-defaultTargets = ["Advanced"]
+defaultTargets = ["RV2Lean", "Advanced"]
 
 [[lean_lib]]
 name = "Logic"
