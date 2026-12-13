@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$PWD/build/bridge
-mkdir -p "$out"/{Logic,Machine/RiscV/Model}
+mkdir -p "$out"/{Logic,Machine/RiscV/Model,Machine/RiscV/Decode}
 rev=a0bf6df1ddd5c22821edc310acff37bbfc2b9f9a
 src=${1:-$PWD/build/leanrv}
 if [[ ! -d $src && $# == 0 ]]; then
@@ -20,7 +20,7 @@ if [[ -n ${LEAN426_BIN:-} ]]; then export PATH="$LEAN426_BIN:$PATH"; fi
 compiler="$(cd "$src" && lean --print-prefix)/bin/lean"
 "$compiler" --version | grep 'version 4.26.0'
 export LEAN_PATH="$out:$src/.lake/build/lib/lean"
-for mod in Logic/Model Machine/RiscV/Model/Specification; do
+for mod in Logic/Model Machine/RiscV/Model/Specification Machine/RiscV/Decode/Decode; do
   (cd vendor && "$compiler" -o "$out/$mod.olean" "$mod.lean")
 done
-"$compiler" -DwarningAsError=true bridge/Correspondence.lean
+"$compiler" --tstack=90000 -DwarningAsError=true bridge/Correspondence.lean
