@@ -2,9 +2,15 @@
 
 [![Check proofs and reproduce binaries](https://github.com/ANRGUSC/rv2lean/actions/workflows/check.yml/badge.svg)](https://github.com/ANRGUSC/rv2lean/actions/workflows/check.yml)
 
-RV2Lean lifts a small, statically linked RV32IM executable into Lean 4. It checks a correspondence theorem against the executable's instruction bytes before writing the generated file. A second pass recovers ordinary scalar functions for supported control flow. The input to both passes is an ELF file. Neither pass reads source code or needs debug symbols.
+**RV2Lean is the first tool we found that automatically extracts a pure Lean 4 function from a supported RV32IM ELF binary and proves that executing the original instruction bytes returns the same result.**
 
-For example, here is the [generated Rust maximum](Generated/RustBigger.lean).
+RV2Lean works directly from the linked binary, without source code, debug symbols or a language-specific front end. For [supported scalar functions](#supported-profile-and-boundaries), Lean checks [termination, the return value and preservation of callee-saved registers and memory](RV2Lean/Core.lean#L129) under explicit entry assumptions. For other accepted programs, RV2Lean proves correspondence for every step budget and reports faults and exhaustion explicitly.
+
+## Why this is useful
+
+Suppose you replace a C routine with Rust and want to keep the same correctness requirement. You can write the specification once and prove it against each compiled implementation, even when the compilers choose different instructions.
+
+For unsigned maximum, [Clang emits three instructions](Generated/CBigger.lean#L18) and [rustc emits four](Generated/RustBigger.lean#L19). The two binaries compare the arguments in opposite orders. Here is the [function recovered from the Rust binary](Generated/RustBigger.lean#L44). The `mask` operation keeps the low 32 bits.
 
 ```lean
 def scalar (x y z : Nat) : Nat :=
@@ -14,7 +20,23 @@ def scalar (x y z : Nat) : Nat :=
     (mask x)
 ```
 
-The [C version](Generated/CBigger.lean) uses three instructions. Rust uses four and reverses the branch. [Application.both_bigger](Examples.lean) proves that both binaries terminate, return the mathematical maximum and preserve the specified frame for **every** pair of unsigned 32-bit inputs.
+For each binary, RV2Lean generates a [`scalar_correct` theorem](Generated/RustBigger.lean#L52) connecting the recovered expression to machine execution. The [application proof](Examples.lean#L31) reasons about the two conditionals and uses the generated theorems to show that both binaries satisfy [one independent specification](Spec.lean#L9) for **every pair of 32-bit inputs**.
+
+The [ESP-NOW G-counter example](tools/espnow.sh#L35) shows when a proof can be reused directly. Its compiled merge routine has the same entry, base address and 16 instruction bytes as the Rust maximum. Lean checks that equality and applies the existing maximum theorem.
+
+## How RV2Lean builds on prior work
+
+The idea of extracting a function together with a correctness theorem comes from [Myreen’s decompilation into logic](https://www.cst.cam.ac.uk/~mom22/decompilation.html). Across the [12 projects we reviewed](docs/feasibility.md), the gap we found was an automated path from an RV32IM ELF file to a pure Lean function with a proof tied to its instruction bytes.
+
+| Prior project | What it provides | What RV2Lean adds |
+|---|---|---|
+| [Aeneas](https://github.com/AeneasVerif/aeneas/tree/b89ab1eb38812ae8d668fae9974bbb92ca3eb37f) and [Charon](https://github.com/AeneasVerif/charon/tree/bf5faa1c58717921e7d14f81db7ef02d214d5ef0) | Functional extraction from Rust through the LLBC intermediate representation | One binary interface for C, Rust and other compilers targeting the supported RV32IM profile |
+| [riscv-decomp](https://github.com/dhsorens/riscv-decomp/tree/0261343853e3a4e1ca189255c17092ff3eb81942) and [riscv-zkvm](https://github.com/Verified-zkEVM/riscv-zkvm/tree/b878729f3e58629819283635240d021b5f6c21ac) | Myreen-style decompilation with certificates over an RV64 machine model | An RV32IM ELF workflow that recovers scalar functions and proves their return contracts |
+| [isla-lean](https://github.com/philzook58/isla-lean/tree/65f8183ecdeb42a66997d228c66b245b2b73c89f) and [pcode-lean](https://github.com/philzook58/pcode-lean/tree/5db2690e3fb6f7a39deacf7ce461ae5fce72303e) | Executable Lean models generated from Isla traces or SLEIGH p-code | Lean [checks each generated instruction effect](RV2Lean/Core.lean#L40) against the bytes using a Lean decoder and execution model |
+| [code-refinement](https://github.com/ClankPan/code-refinement/tree/fd8cce92e5a15f44404d16af327b6391ca529ac2/lean/Machine/RiscV) | The RV32IM decoder and execution semantics [reused here](vendor/README.md) | ELF extraction, automatic function generation and proofs connecting those functions to the model |
+| [openvm-fv](https://github.com/openvm-org/openvm-fv/tree/7523c23a3148100a0f201b33385c0f8e01b2c858) and [pico-fv](https://github.com/NethermindEth/pico-fv/tree/a7f9a0976e245aeef89c3f02c51ae85023207b53) | Proofs relating zkVM instruction constraints to RISC-V semantics | Function-level proofs about a particular compiled application |
+
+The proof starts with the instruction bytes, load address and entry point shown in Lean. Its conclusion is relative to the [RV32IM model](RV2Lean/Core.lean). ELF parsing, loading and the model’s equivalence to Sail remain outside the proof.
 
 ## Try it
 
