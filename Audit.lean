@@ -7,7 +7,8 @@ open Lean
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``RV2Lean.Protocol.across_time, ``RV2Lean.Protocol.convergence, ``RV2Lean.Protocol.permanent_loss,
+  let mustExist := [``RV2Lean.Stride.frame, ``RV2Lean.Stride.of_spans,
+    ``RV2Lean.Protocol.across_time, ``RV2Lean.Protocol.convergence, ``RV2Lean.Protocol.permanent_loss,
     ``RV2Lean.C3.interrupt_return, ``RV2Lean.C3.write_protected, ``RV2Lean.C3.fifo_effect,
     ``RV2Lean.Protocol.agreement, ``RV2Lean.Protocol.unanimous,
     ``RV2Lean.Protocol.progress_after_start, ``RV2Lean.Protocol.no_progress_under_loss,

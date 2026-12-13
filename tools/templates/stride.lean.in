@@ -1,0 +1,64 @@
+open RV2Lean.Stride
+
+/-- Element function on raw little-endian input values. -/
+def element (shift x y : Nat) : Nat :=
+  let a := mask (unsigned (sext @BITS x))
+  let b := mask (unsigned (sext @BITS y))
+  let v := mask (@EXPR)
+  mask (unsigned (signed32 v / 2^(shift % 32)))
+
+def streams (x y z dx dy dz : Nat) : Cursor :=
+  ⟨mask x, mask y, mask z, @STRIDES⟩
+
+def array (x y z count dx dy dz shift : Nat) (ram : List Byte) (log : List Event) :=
+  walk @WIDTH (element (mask shift)) (streams x y z dx dy dz) ⟨ram, log⟩ count
+
+private theorem finish (seed : State) (hr : read seed 1 = 0) :
+    Total @TICK (resume seed @pc@EXIT) 0 seed.memory seed.events := by
+  let a := resume seed @pc@EXIT
+@FINISH
+
+private theorem scan (n : Nat) @INDEX (w : Cursor) (b : Buffer) (shift : Nat)
+    (seed : State) (hr : read seed 1 = 0)
+    (hx : read seed 10 = w.x) (hy : read seed 11 = w.y) (hz : read seed 12 = w.z)
+    (hdx : read seed @DX = w.dx) (hdy : read seed @DY = w.dy) (hdz : read seed @DZ = w.dz)
+    (hs : read seed 17 = shift) (hm : seed.memory = b.ram) (hl : seed.events = b.log)
+    (safe : Safe b.ram.length @WIDTH w (n+1))
+    @RANK :
+    Total @TICK (resume seed @pc@HEAD) 0
+      (walk @WIDTH (element shift) w b (n+1)).ram
+      (walk @WIDTH (element shift) w b (n+1)).log := by
+  induction n using Nat.strongRecOn generalizing @GEN w b seed with
+  | ind n ih =>
+    obtain ⟨sx, sy, sz, rest⟩ := safe
+    let x := fetch b.ram w.x @WIDTH
+    let y := fetch b.ram w.y @WIDTH
+    let out := element shift x y
+    let buf := update @WIDTH (element shift) w b
+    have tailSafe : Safe buf.ram.length @WIDTH w.advance n := by
+      rw [show buf.ram.length = b.ram.length from length_update ..]
+      exact rest
+    rw [walk]
+    let a := resume seed @pc@HEAD
+@BODY
+    have ram : @LAST.memory = buf.ram := rfl
+    have log : @LAST.events = buf.log := by
+      change ((seed.events ++ [Event.load w.x @WIDTH]) ++ [Event.load w.y @WIDTH]) ++ [Event.store w.z @WIDTH out] = _
+      rw [hl]
+      rfl
+@NEXT
+
+/-- Arbitrary positive signed count, valid non-null entry pointers and safe
+    accesses. Both inputs and output can alias. No data-independence assumption. -/
+theorem array_correct (x y z count dx dy dz shift : Nat) (s : State)
+    (nx : mask x ≠ 0) (ny : mask y ≠ 0) (nz : mask z ≠ 0)
+    (pos : 0 < count) (small : count < 2^31)
+    (safe : Safe s.memory.length @WIDTH (streams x y z dx dy dz) count) :
+    Total (@ISAmachine image) (enter8 image.entry x y z count dx dy dz shift s) 0
+      (array x y z count dx dy dz shift s.memory s.events).ram
+      (array x y z count dx dy dz shift s.memory s.events).log := by
+  rw [@ISAspecialize checked]
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt pos)
+  let a := enter8 image.entry x y z (n+1) dx dy dz shift s
+  have hn : read a 13 = n+1 := Nat.mod_eq_of_lt (show n+1 < modulus by unfold modulus; omega)
+@INIT

@@ -129,12 +129,13 @@ def check_missing_callee(elf):
         raise RuntimeError(f"Expected an out-of-span call error for {elf}, got {p.stdout}")
 
 
-def prove_power():
-    # Compile both generated modules before importing them in the application proof.
+def prove_contracts():
+    # Build the modules used by the independent cross-compiler specifications.
+    vectors = [f"dsps_{op}_{bits}_ansi" for op in ("add", "sub", "mul") for bits in ("s8", "s16")]
     paths = []
     for cc in COMPILERS:
         directory = OUT / cc
-        for name in ("dsp_is_power_of_two", "dsp_power_of_two"):
+        for name in ("dsp_is_power_of_two", "dsp_power_of_two", *vectors):
             module = directory / f"Esp32_{cc}_{name}.lean"
             sp.run(["lake", "env", "lean", "-DwarningAsError=true", "-R", directory,
                     "-o", module.with_suffix(".olean"), module], cwd=ROOT, check=True)
@@ -143,9 +144,10 @@ def prove_power():
     if env.get("LEAN_PATH"):
         paths.append(env["LEAN_PATH"])
     env["LEAN_PATH"] = os.pathsep.join(paths)
-    sp.run(["lake", "env", "lean", "-DwarningAsError=true", HERE / "Power.lean"],
-           cwd=ROOT, env=env, check=True)
-    print("Power-of-two specification and axiom audit passed", flush=True)
+    for proof in ("Power.lean", "Vectors.lean"):
+        sp.run(["lake", "env", "lean", "-DwarningAsError=true", HERE / proof],
+               cwd=ROOT, env=env, check=True)
+        print(f"{proof} specifications and axiom audit passed", flush=True)
 
 
 def main():
@@ -179,7 +181,7 @@ def main():
         results[cc] = dict(sha256=digest, summary=summary, functions=functions)
     encoded = json.dumps(results, indent=2, sort_keys=True) + "\n"
     (OUT / "actual.json").write_text(encoded)
-    prove_power()
+    prove_contracts()
     if args.write:
         args.write.write_text(encoded)
     elif encoded != (HERE / "results.json").read_text():

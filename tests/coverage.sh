@@ -56,3 +56,18 @@ if ./bin/rv2lean build/ops.elf build/BadSummary.lean --require-summary 2>build/s
   exit 1
 fi
 grep -q 'no total summary' build/state.log
+
+# Exercise the strided rule without compressed instructions or an SDK. A
+# different functional expression must fail against the unchanged bytes.
+clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -Os -ffreestanding \
+  -c tests/stride.c -o build/stride.o
+ld.lld-19 -m elf32lriscv -T examples/link.ld -e combine build/stride.o -o build/stride.elf
+./bin/rv2lean build/stride.elf build/Streams.lean --require-summary
+grep -q '^theorem array_correct' build/Streams.lean
+sed '/^  let v := mask/s/ + / * /' build/Streams.lean >build/Changed.lean
+if cmp -s build/Changed.lean build/Streams.lean || \
+   lake env lean build/Changed.lean >build/Changed.log 2>&1; then
+  echo 'Failed to reject an incorrect strided summary' >&2
+  exit 1
+fi
+grep -q 'error:' build/Changed.log

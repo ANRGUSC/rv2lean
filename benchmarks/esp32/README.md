@@ -7,8 +7,8 @@ The tests execute that same ELF in QEMU and select individual functions for Lean
 
 | Compiler | Functions | Total summary | State-only | Rejected |
 | --- | ---: | ---: | ---: | ---: |
-| GCC 14.2.0 | 15 | 2 | 13 | 0 |
-| Clang 19.1.7 | 15 | 2 | 13 | 0 |
+| GCC 14.2.0 | 15 | 8 | 7 | 0 |
+| Clang 19.1.7 | 15 | 8 | 7 | 0 |
 
 The application theorem
 `Espressif.both_binaries` in [Power.lean](Power.lean) proves that **for every
@@ -27,12 +27,42 @@ arithmetic right shift retains the sign bit and the search exhausts its 32
 iterations, returning zero. GCC branches back to the counter update on a
 nonzero shift. Clang branches directly to the return on a zero shift. The
 [early-exit proof generator](../../tools/early.py) handles both orientations.
-This extension doubles the total count compared with [the original
-benchmark](https://github.com/ANRGUSC/rv2lean/tree/55f7b0492237b57037afca779a6e2c823f890a5f/benchmarks/esp32).
+
+## Strided vectors
+
+The [initial release](https://github.com/ANRGUSC/rv2lean/tree/55f7b0492237b57037afca779a6e2c823f890a5f/benchmarks/esp32)
+proved one helper per compiler. [Adding the exponent loop](https://github.com/ANRGUSC/rv2lean/tree/06df422bba977b82bfffb667e3791fe769533ded/benchmarks/esp32)
+brought the total to two per compiler. The same ELF digests now yield **eight
+per compiler**. The additional six are signed addition, subtraction and
+multiplication, each on 8-bit and 16-bit elements.
+
+[The generator](../../tools/stride.py) follows two load streams, the expression
+feeding a store and three pointer updates. The signed GCC loop tests an
+ascending index at the header. Clang guards entry and decrements the count
+at the latch. The generated proof uses the remaining element count as a
+decreasing measure in both cases. No symbol names select the rule.
+
+[Vectors.lean](Vectors.lean) checks each pair against one specification.
+It sign-extends the inputs, combines them in 32 bits, applies an arithmetic
+shift and stores the low byte or halfword. The theorem covers all non-null
+initial pointers, counts from 1 through 2³¹−1, and strides for which each
+access satisfies [Safe](../../RV2Lean/Stride.lean). A zero stride is allowed,
+as is aliasing. The result includes the status, preserved registers, exact
+final memory and ordered events. The frame theorem protects every byte
+outside the output footprints. These are machine-level theorems under the
+RV2Lean calling convention. The null-pointer and nonpositive-count paths
+remain covered by the state transformer.
+
+For example, start with RAM `[0, 2, 7, 3]`, read consecutive bytes from address
+1, repeatedly read address 3, and write two sums from address 2 with no shift.
+The first sum overwrites 7 with 5. The second sum therefore uses 5 and writes
+8. Lean checks that the resulting RAM is `[0, 2, 5, 8]`.
+
+## Remaining coverage
 
 State-only means Lean checked agreement between machine execution and the
 generated state transformer for any fuel and stop address. Functional results,
-termination, bounds, and frame conditions for these 13 routines per compiler
+termination, bounds, and frame conditions for these seven routines per compiler
 remain open. The QEMU vectors provide separate regression evidence.
 
 ## Reproduce
@@ -48,7 +78,7 @@ python3 benchmarks/esp32/run.py
 
 For a fast compile and QEMU test use `--smoke-only`. The default command also
 runs `bin/rv2lean --esp32-c3 --symbol` once per compiler and symbol, checks the
-application proof, and compares the ELF hashes and lift reports against
+application proofs and their transitive axiom dependencies, and compares the ELF hashes and lift reports against
 [results.json](results.json). Build artifacts, Lean files, per-symbol logs, CFG
 reports and `actual.json` remain in `benchmarks/esp32/build/`. An unexpected Lean
 failure or timeout stops the run. To review a different compiler or lifter,
