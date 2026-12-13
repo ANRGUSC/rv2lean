@@ -1,5 +1,5 @@
 import Lean
-import RV2Lean.Protocol
+import RV2Lean.Schedule
 import Vote
 open RV2Lean RV2Lean.Protocol Machine.RiscV
 
@@ -83,9 +83,18 @@ theorem every_vote (s : Network) (es : List Message) : Certified s es := by
 theorem certified_safety (es : List Message) :
     Certified initial es ∧ Safe (run initial es) := ⟨every_vote _ _, safety _⟩
 
+/-- Every finite prefix has a binary contract at each delivered vote.
+    Eventual agreement relies on the stated delivery assumptions. -/
+theorem certified_convergence (e : Schedule) (votes : VotesArrive e)
+    (notifications : NotificationsRecur e) :
+    (∀ k, Certified initial (.start :: history e k)) ∧
+    ∃ n b, ∀ m ≥ n, (atTime e m).coord.decision = some b ∧
+      ∀ i, (atTime e m).reported i = some b :=
+  ⟨fun _ => every_vote _ _, convergence e votes notifications⟩
+
 open Lean
 run_meta do
-  for n in [``certified_safety, ``any_peer, ``Vote.correspondence, ``Vote.scalar_correct] do
+  for n in [``certified_convergence, ``certified_safety, ``any_peer, ``Vote.correspondence, ``Vote.scalar_correct] do
     let axs ← collectAxioms n
     unless axs.all (fun ax => [``propext, ``Classical.choice, ``Quot.sound].contains ax) do
       throwError "Unexpected dependency for {n} in {axs}"

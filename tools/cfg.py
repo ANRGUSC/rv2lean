@@ -88,15 +88,21 @@ class CFG:
         return sorted(loops,key=lambda l:(len(l.nodes),l.head))
 
     def report(self):
+        from analysis import hints, writes, CLOBBER
         addr=lambda i:hex(self.pc[i])
         facts=[]
         for loop in self.loops:
             regs=[(x.args[0],x.args[2]) for i in sorted(loop.nodes)
                   if (x:=self.ops[i]).op=="addi" and x.args[0]==x.args[1] and x.args[2]]
-            facts.append(dict(header=addr(loop.head),latch=addr(loop.latch),
+            changed=set().union(*(writes(self.ops[j]) for j in loop.nodes))
+            if self.calls.keys() & loop.nodes: changed.update(CLOBBER)
+            parents=[p for p in self.loops if loop.nodes < p.nodes]
+            facts.append(dict(invariant_registers=sorted(set(range(1,32))-changed),
+                              parent_header=addr(parents[0].head) if parents else None,
+                              header=addr(loop.head),latch=addr(loop.latch),
                               exits=[addr(j) for j in sorted(loop.exits)],
                               blocks=[addr(j) for j in sorted(loop.nodes&self.leaders)],
                               candidate_strides=regs))
-        return dict(entry=addr(self.entry),blocks=[addr(j) for j in sorted(self.leaders)],
+        return dict(analysis_hints=hints(self),entry=addr(self.entry),blocks=[addr(j) for j in sorted(self.leaders)],
                     calls=[dict(site=addr(i),callee=addr(t) if t is not None else hex(self.external[i]),continuation=addr(i+1))
                            for i,t in self.calls.items()],loops=facts)

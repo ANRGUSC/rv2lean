@@ -11,5 +11,5 @@ rustc +1.85.0 --edition=2021 --target riscv32im-unknown-none-elf --crate-type li
 ld.lld-19 -m elf32lriscv --gc-sections --build-id=none -T examples/esp32c3.ld -e vote build/vote.o -o build/vote.elf
 ./bin/rv2lean build/vote.elf build/Vote.lean --esp32-c3 --require-scalar
 lake env lean -DwarningAsError=true -o build/Vote.olean build/Vote.lean
-lake build RV2Lean.Protocol
+lake build RV2Lean.Schedule
 LEAN_PATH="$PWD/build" lake env lean -DwarningAsError=true examples/protocol/RecordProof.lean

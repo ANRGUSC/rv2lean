@@ -17,12 +17,15 @@ lift TxFifo --symbol tx_fifo
 lift RomTx --symbol rom_tx --uart-rom --state-only
 lift Echo --address 0x42010028 --size 12 --require-summary
 lift Fallback --symbol echo --state-only
+lift App --symbol app_main --include mix_key --state-only --uart-rom
 {
+  echo 'import Lean'
   echo 'import RV2Lean.ESP32C3'
   echo 'import RV2Lean.Rules'
-  for name in MixKey AdvanceCounter TxFifo RomTx Echo Fallback; do
+  for name in MixKey AdvanceCounter TxFifo RomTx Echo Fallback App; do
     sed '/^import /d' "build/$name.lean"
   done
   cat examples/firmware/Proof.lean.in
 } >build/Firmware.lean
 lake env lean -DwarningAsError=true build/Firmware.lean
+python3 tests/firmware.py

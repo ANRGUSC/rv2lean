@@ -6,7 +6,7 @@ set_option maxHeartbeats 8000000
 
 def boot (image : C.Image) (x : Nat) : Board where
   cpu := enter image.entry x 0 0 {pc := 0, regs := fun r => if r=2 then 0x3fc90080 else 0, memory := []}
-  regions := MixKey.dataImage ++ [⟨⟨0x3fc90040,64,true⟩,""⟩]
+  regions := App.dataImage ++ [⟨⟨0x3fc90040,64,true⟩,""⟩]
 
 def play (image : C.Image) (x : Nat) (actions : List Input) :=
   C3.run image (boot image x) actions
@@ -80,3 +80,26 @@ theorem unmapped_fifo (x : Nat) :
   refine Eq.trans (C.advance 0x42010024 (trapState t 1) rfl rfl (by decide) rfl (by decide)) ?_
   rfl
 end C3Test
+
+namespace C3Test
+open RV2Lean.C3
+set_option maxRecDepth 40000
+set_option maxHeartbeats 20000000
+set_option synthInstance.maxSize 512
+
+/-- Execute the linked application, including all five direct calls. Supply a
+    UART status at the ROM boundary. Check the returned PC, stack restoration,
+    initialized counter, BSS update and ordered peripheral observations. -/
+theorem application :
+    (play App.image 0 (List.replicate 32 .run ++ [.uartResult 0] ++ List.replicate 11 .run)).map
+      (fun t => (t.cpu.pc, read t.cpu 2, read t.cpu 8, C3.load t 0x3fc90000 4,
+        C3.load t 0x3fc90004 4, t.io)) =
+    some (0, 0x3fc90080, 0, some 6, some 1, [.fifo 72,.romTx 6]) := by decide +kernel
+end C3Test
+
+open Lean in
+run_meta do
+  for n in [``C3Test.application, ``C3Test.echo_by_hand, ``C3Test.unmapped_fifo, ``App.correspondence] do
+    for ax in ← collectAxioms n do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "Unexpected dependency {ax} for {n}"
