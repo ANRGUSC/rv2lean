@@ -7,8 +7,8 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 | Check | Observation |
 |---|---|
 | Clean source compilation and relift | 18 ELF hashes matched. All 18 modules reproduce with a required total summary |
-| Lean build | 31 jobs, including all-input C/Rust application proofs in both instruction formats |
-| [Axiom gate](../Audit.lean) | 306 theorems in the audited namespaces, including auxiliary declarations. The observed transitive dependencies were propext, Quot.sound and Classical.choice |
+| Lean build | 38 jobs, including all-input C/Rust application proofs in both instruction formats |
+| [Axiom gate](../Audit.lean) | 472 theorems in the audited namespaces, including auxiliary declarations. The observed transitive dependencies were propext, Quot.sound and Classical.choice |
 | Declaration replay | leanchecker replayed the vendored, core, generated and application modules from their imports |
 | [Instruction fixture](../tests/opcodes.S) | 45 distinct instruction forms lifted and certified together. One encoding per form. No claim of exhaustive instruction testing |
 | [Compressed decoding](../tests/check_compressed.py) | All 49,152 halfwords with low bits other than 11 were presented to both decoders. All 28,460 accepted by Lean agreed with LLVM 19 on the expanded operation and operands. RV2Lean rejected 20,692. |
@@ -16,14 +16,17 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 | [Extraction regressions](../tests/coverage.sh) | Total absolute-difference proof with two subtractions, rejection of a stale file, and a countdown relinked at 0x2000, a multi-instruction recurrence in IM and IMC, and checks of the required summary and C3 address options |
 | [Edge cases](../tests/Outcomes.lean) | Includes exact budget, exhaustion, fault priority, bad fetch, division overflow, zero divisor, signed remainder and shift masking |
 | [Differential tests](../tests/differential.py) | 1,440 vectors across Python, Lean, QEMU and Spike. The earlier 720 IM cases also passed on the Sail simulator |
-| ESP-NOW | The pinned G-counter merge wrapper reproduced the Rust maximum entry and all 16 bytes. Lean verified image equality and the all-input maximum contract. A second wrapper proved the two-phase coordinator decision for a fixed sequence and arbitrary vote words |
+| [Targeted probes](../benchmarks/) | All 51 ELF digests match the original run. 48 total summaries and three explicit indirect-call rejections. Lean checks the same nested-loop specification on GCC, Clang and rustc. |
+| [Espressif components](../benchmarks/esp32/) | 30 state proofs including four total summaries. Both compilers pass QEMU vectors. Independent application proofs check the power-of-two predicate and signed exponent routine for every word. |
+| [C3 environment](firmware.md) | A linked application executes five direct calls with RAM, ROM and MMIO. Interrupt/return and unmapped RAM have separate checks. Stripped ELF selection and malformed segment tests run in CI. |
+| [ESP-NOW](../examples/protocol/RecordProof.lean) | G-counter scalar merge, fixed 2PC scenario and the arbitrary-state Rust vote transition. The independent one-round network proof covers arbitrary finite traces and infinite schedules, with explicit delivery hypotheses for convergence. |
 
 ## How the checks fit together
 
-1. [The producer](../tools/lift.py) reads a single RX load segment, calls the vendored decoder through Lean and proposes a list of specialized state functions. Symbols and source types do not participate. The producer writes the generated module only after Lean accepts a temporary copy. In CI, a second reader uses Python struct operations to compare every emitted byte, the ELF entry, base and file hash with the fixtures.
+1. [The producer](../tools/lift.py) selects the default RX segment or an explicit address range, invokes the decoder in Lean and proposes a list of specialized state functions. A symbol may direct selection. The checked statement uses concrete bytes and addresses. The producer replaces the generated module only after Lean accepts it.
 2. In each module, `checked` uses kernel reduction on concrete bytes to verify the decoded instruction list. Definitional equality checks each proposed state transformer against execution of its decoded instruction. [specialize](../RV2Lean/Core.lean) lifts the table equality to whole-state transition equality. Congruence gives equality of finite runs including non-success outcomes. The proof depends on the literal image, independently of the suggested disassembly comments and file hash.
 3. [Returns](../RV2Lean/Core.lean) is a finite trace ending at the specified continuation with no trap or halt. The scalar pass composes individual steps and splits branches. [The recognized loop](../RV2Lean/Loop.lean) uses a decreasing natural counter and proves the 32-bit decrement in range. The independent application layer reduces the scalar expressions to [Spec](../Spec.lean). No theorem infers termination from testing.
-4. Axiom collection traverses the transitive dependencies of the audited theorems. Leanchecker replays 29 modules of declarations using Lean's own kernel with the imported environment. This is an additional integrity check using the same kernel.
+4. Axiom collection traverses the transitive dependencies of the audited theorems. Leanchecker replays declarations using Lean's own kernel with the imported environment. This is an additional integrity check using the same kernel.
 
 ## Compressed instructions
 
@@ -41,11 +44,11 @@ Each of 18 fixtures receives the 49 pairs drawn from seven boundary values plus 
 
 ## Functional proofs and remaining boundaries
 
-The [structured extractor](../tools/structured.py) matches decoded operations and relative destinations. A rule proposes an expression and a proof. An incorrect rule can cause generation to fail. It cannot make an incorrect proof pass kernel checking. All 18 fixtures now require a total summary on regeneration. The polynomial countdown in [recurrence.c](../tests/recurrence.c) is a separate control for loop-body composition.
+The [control-flow analysis](../tools/cfg.py) proposes natural loops, nested relationships and register roles. [Address analysis](../tools/analysis.py) tracks a subset of affine offsets. The producer uses specialized proof rules for the supported families. Misclassification can cause generation to fail. It cannot make an invalid proof pass the kernel.
 
 * The [array certificate](../Generated/IMCCBump.lean) uses induction over the input list. Its length and offset must sum to less than 2³². Reads and writes are proved in bounds and the access trace records the untruncated source of every store.
-* The [call certificate](../Generated/IMCCCaller.lean) reserves a zeroed 16-byte stack at address zero. It checks the address written to ra, the nested return, stack restoration and events. The rest of RAM and the initial log are arbitrary.
+* The [call certificate](../Generated/IMCCCaller.lean) specializes a proved leaf effect at the call site. It quantifies over the base of an allocated stack frame. A `StackSlot` hypothesis describes storing and reloading zero at the inferred offset and fixes the resulting RAM. No zero-filled stack prefix is required.
 * The [nested-loop certificate](../Generated/IMCCNested.lean) handles both zero counts and uses a pair of inductions. During the inner loop, the compiler maintains a negative index modulo 2³². The [auxiliary lemmas](../RV2Lean/Total.lean) identify the remaining iteration count even when that index wraps. [Advanced.lean](../Advanced.lean) connects both binaries to an independent recurrence.
-* [The formal Sail comparison](../bridge/Correspondence.lean) imports the pinned LeanRV32D instruction module. Each of nine decoded register effects was checked under equal successful source reads and a nonzero destination. All nine proofs passed a separate transitive axiom gate on Lean 4.26.0. This check is distinct from executing the C simulator generated by Sail.
+* [The formal Sail comparison](../bridge/) covers 21 instruction effects, several field lemmas and conditional composition. It has its own audit because the upstream dispatcher transitively mentions 68 external functions. These assumptions are absent from the main 472-theorem audit.
 
-The [remaining work](../README.md#what-remains) includes general loop and call analysis, full machine correspondence, ELF loading, firmware integration and protocol-level reasoning. The [dependency study](feasibility.md) records the original design decision.
+See [remaining work](../README.md#what-remains) for the boundary between a supported function, a linked application trace and complete firmware verification. The [dependency study](feasibility.md) records the original architecture decision.
