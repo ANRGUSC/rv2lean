@@ -94,7 +94,7 @@ example (x y z : Nat) (s : State) :
 With Git, Python 3.11+, pip and Elan installed, install the CLI in a virtual environment. Pin the CLI and Lean library to the same revision.
 
 ```bash
-python3 -m pip install "git+https://github.com/ANRGUSC/rv2lean.git@67f4b58557ee6439089457527db3f98ba905c692"
+python3 -m pip install "git+https://github.com/ANRGUSC/rv2lean.git@57753eb26d8b78f4d36f3cd1d45fd274f862145e"
 rv2lean firmware.elf Filter.lean --symbol filter --report filter.json
 ```
 
@@ -104,7 +104,7 @@ Use Lean 4.35.0 and add the following dependency to the consuming project's `lak
 [[require]]
 name = "rv2lean"
 git = "https://github.com/ANRGUSC/rv2lean.git"
-rev = "67f4b58557ee6439089457527db3f98ba905c692"
+rev = "57753eb26d8b78f4d36f3cd1d45fd274f862145e"
 ```
 
 Run `lake update` and `lake build RV2Lean`. Add the generated module to your library and import it from a separate proof file. [The external project test](tests/install.sh) installs a wheel, runs outside the checkout, and builds a consumer using a local Lake dependency. The repository launcher is [bin/rv2lean](bin/rv2lean). Its location avoids a case-insensitive collision with the Lean directory.
@@ -147,8 +147,8 @@ Each module exposes the following interface.
 * Where available, `scalar_correct` proves actual finite return and the frame without a fuel premise. `enter` installs a0–a2, sets ra to the external continuation 0, starts at the selected entry and clears trap and halt. `enter8` supplies a0–a7 when needed. Remaining registers, prior events and data RAM are arbitrary. `Correct` preserves sp, gp, tp, s0–s11, RAM and event history. Caller-saved scratch registers may change.
 * `array_correct` takes a decomposition of RAM into `left ++ (xs ++ right)` and a proof that `left.length + xs.length < 2^32`. It supplies the starting offset and count and proves the returned sum, resulting RAM, preserved registers and complete event history. [An invalid example](Advanced.lean) instead proves a bounds fault.
 * `read_correct` takes successful little-endian load hypotheses. It proves the returned expression, unchanged RAM and exact load log.
-* `call_correct` applies the proven `leaf_segment` and `leaf_result` at the call site. The stack base is a parameter. A [StackSlot](RV2Lean/Rules.lean) describes the writable spill word and the memory after saving ra. The proof restores sp and checks the reload. For the ordinary bounded RAM model, `call_in_bounds` derives this slot from the frame bounds and proves that every byte outside it is unchanged. [The multi-call test](tests/pipeline.sh) compiles the same three calls with Clang and GCC on IM and IMC.
-* State-only output includes `prove_return`. Supply a predicate at cutpoints, a natural-valued decreasing rank and segment proofs about `lifted`. The conclusion concerns the original bytes. See [echo_by_hand](examples/firmware/Proof.lean.in) for a worked proof and [Rules.lean](RV2Lean/Rules.lean) for the underlying rules.
+* `call_correct` applies `leaf_segment` and `leaf_result` at each call site. The stack base is a parameter. [Stack lemmas](RV2Lean/Rules.lean) reconstruct saved words and show that later spills preserve earlier ones. For multiple slots, `callMemory` and `callEvents` describe the exact resulting RAM and ordered accesses. `call_in_bounds` derives safety from the frame bounds and proves that memory outside the frame is unchanged. [The multi-call test](tests/pipeline.sh) checks the same [result](tests/SharedProof.lean) with Clang and GCC on IM and IMC.
+* State-only modules offer `prove_return` for natural ranks and `prove_return_wf` for any well-founded order, including nested counters. Supply an invariant and segment proofs about `lifted`. The conclusion concerns the original bytes. See [the loop guide](docs/loops.md) and [echo_by_hand](examples/firmware/Proof.lean.in).
 
 * [`Total`](RV2Lean/Total.lean) and `C.Correct` require some finite execution returning at zero with the stated observation. The latter preserves all RAM and prior events. The IM scalar contract uses the inductive `Returns` relation.
 
@@ -158,7 +158,7 @@ Use a static little-endian ELF32 RISC-V executable with soft-float ILP32. The co
 
 * All instructions in the selected span must decode. Unsupported instructions, arbitrary indirect jumps, misaligned static targets, FENCE, ECALL and EBREAK are rejected. Static calls may use JAL or a recognized adjacent AUIPC/JALR pair. Runtime exits, faults and exhaustion are distinct outcomes.
 * [Scalar extraction](tools/scalar.py) supports up to eight integer argument registers, LUI and AUIPC constants, signed division and remainder, high multiplication and acyclic conditionals in either layout direction. The producer bounds the longest scalar path to 96 instructions, counts at most 64 paths and limits expression growth. A backward jump to a shared return block is allowed. Reachable cycles require a separate loop proof. [Read-only extraction](tools/readonly.py) handles straight-line loads.
-* [Control-flow recovery](tools/cfg.py) uses dominators and natural loops. [Data-flow analysis](tools/analysis.py) reports candidate frame offsets and memory regions. [Byte folds](tools/slices.py), [early exits](tools/early.py), [countdowns](tools/structured.py) and [nested recurrences](tools/nested.py) use specialized induction rules with inferred operands and explicit invariants. The [direct-call pass](tools/calls.py) handles up to eight calls to straight-line unary leaves, with one return-address spill. It reuses each leaf theorem at all its call sites. Other code may receive only the state theorem.
+* [Control-flow recovery](tools/cfg.py) finds natural loops and cutpoints for cycles with multiple entries. [Data-flow analysis](tools/analysis.py) reports candidate induction variables, bounds, address strides and memory regions. [Byte folds](tools/slices.py), [early exits](tools/early.py), [countdowns](tools/structured.py) and [nested recurrences](tools/nested.py) use specialized induction rules with inferred operands and explicit invariants. The [direct-call pass](tools/calls.py) handles up to eight calls to straight-line unary leaves, with a saved return address and optional callee-saved registers in distinct word slots. It reuses each leaf theorem at all its call sites. Other code may receive only the state theorem.
 
 The [machine](RV2Lean/Core.lean) uses the [vendored MIT RV32IM definitions](vendor/README.md), immutable code and separate, bounded, zero-based little-endian data RAM. Misaligned data access is permitted. Invalid addresses trap. Store events record the source word before narrowing. A loader must supply the displayed bytes at the stated addresses and a compatible data environment. SHA-256 checks help identify the original ELF. Compiler correctness, source-language semantics and the ELF-to-memory mapping remain outside the theorem.
 
@@ -168,7 +168,7 @@ The [machine](RV2Lean/Core.lean) uses the [vendored MIT RV32IM definitions](vend
 
 ## What remains
 
-1. Broaden automatic invariant discovery, memory and alias analysis, and compositional contracts for branching or indirect callees, recursion and frames with several live spill slots. User-supplied invariants remain necessary for unfamiliar loop families.
+1. Broaden automatic invariant discovery, memory and alias analysis, and compositional contracts for branching or indirect callees, recursion, dynamically sized frames and overlapping slot lifetimes. User-supplied invariants remain necessary for unfamiliar loop families.
 2. Generalize the Sail comparison beyond the maximum function. Prove full state and memory simulation, faults, platform fetch and retirement, and compressed instruction correspondence.
 3. Run on physical boards and verify the boot chain, ROM, scheduling, interrupts, DMA and radio. The [ESP-IDF example](examples/esp-idf/) boots in C3 QEMU, tests a timer interrupt and FreeRTOS task, and proves the merge function against the application bytes.
 4. Verify the networking and task implementation that moves messages between the proved handlers. The [wire proof](examples/protocol/) assumes authentic, isolated transactions, atomic deliveries and fixed peer willingness. Transport, synchronization, resets and persistent recovery remain open.
