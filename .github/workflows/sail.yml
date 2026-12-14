@@ -1,9 +1,9 @@
 name: Sail correspondence
 on:
   push:
-    paths: ['bridge/**', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
+    paths: ['bridge/**', 'Generated/CBigger.lean', 'RV2Lean/Core.lean', 'RV2Lean/Ops.lean', 'artifacts/c_bigger.elf', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
   pull_request:
-    paths: ['bridge/**', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
+    paths: ['bridge/**', 'Generated/CBigger.lean', 'RV2Lean/Core.lean', 'RV2Lean/Ops.lean', 'artifacts/c_bigger.elf', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
   workflow_dispatch:
 permissions:
   contents: read

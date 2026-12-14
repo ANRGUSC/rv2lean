@@ -261,18 +261,96 @@ def retireWord (w : Nat) : SailM ExecutionResult := do
   let inst ← encdec_backwards (BitVec.ofNat 32 w)
   execute inst
 
+/- Reduce only the active path of Sail's generated decoder. Each query
+is replaced by a proved equality via congruence. The kernel checks the
+whole term, including all reductions over the original decoder. -/
+section
+open Lean Meta Elab Tactic
+set_option maxRecDepth 65000
+set_option maxHeartbeats 4000000
+private partial def queryStep (v : Expr) (hs : List Expr) : MetaM (Expr × Expr) := do
+  let x ← withCanUnfoldPred (fun _ i => pure (i.name != ``currentlyEnabled)) (whnf v)
+  let args := x.getAppArgs
+  if x.isAppOf `EStateM.bind.match_1 then
+    let (new, eq) ← queryStep args[4]! hs
+    let ty ← inferType args[4]!
+    let fn := mkLambda `query .default ty (mkAppN x.getAppFn (args.set! 4 (mkBVar 0)))
+    return (mkApp fn new, ← mkCongrArg fn eq)
+  for h in hs do
+    let some (_,l,r) := (← whnf (← inferType h)).eq? | continue
+    if ← isDefEq x l then return (r,h)
+  throwError "expected a proved decoder query, got {x.getAppFn} on {args[0]!}"
+elab "sailQuery " "[" hs:ident+ "]" : tactic => withMainContext do
+  let tgt ← whnf (← getMainTarget)
+  let some (_,l,r) := tgt.eq? | throwError "expected equality {tgt}"
+  let hyps ← hs.toList.mapM fun h => return mkFVar (← getFVarId h)
+  let (new,p) ← queryStep l hyps
+  let g ← mkFreshExprSyntheticOpaqueMVar (← mkEq new r)
+  (← getMainGoal).assign (← mkEqTrans p g)
+  replaceMainGoal [g.mvarId!]
+
+theorem pause_guard (s : CPU) : currentlyEnabled .Ext_Zihintpause s = .ok true s := by
+  rw [currentlyEnabled,hartSupports]
+  rfl
+
+structure Configured (s : CPU) : Prop where
+  mode : readReg Register.cur_privilege s = .ok Privilege.Machine s
+  security : ∃ v, readReg Register.mseccfg s = .ok v s
+
+theorem landing_guard (s : CPU) (cfg : Configured s) :
+    currentlyEnabled .Ext_Zicfilp s = .ok false s := by
+  obtain ⟨sec,hsec⟩ := cfg.security
+  rw [currentlyEnabled,currentlyEnabled]
+  simp only [bind,EStateM.bind,cfg.mode,pure,EStateM.pure]
+  rw [get_xLPE]
+  simp only [bind,EStateM.bind,hsec,pure,EStateM.pure]
+  rw [hartSupports,hartSupports]
+  rfl
+
+theorem decode_add (s : CPU) (cfg : Configured s) :
+    encdec_backwards 0x00b50533#32 s = .ok (.RTYPE (idx 11, idx 10, idx 10, .ADD)) s := by
+  have hp := pause_guard s
+  have hl := landing_guard s cfg
+  sailQuery [hp]
+  sailQuery [hl]
+  rfl
+
+theorem decode_test (s : CPU) (cfg : Configured s) :
+    encdec_backwards 0x00a5e463#32 s = .ok (.BTYPE (8#13, idx 10, idx 11, .BLTU)) s := by
+  have hp := pause_guard s
+  have hl := landing_guard s cfg
+  sailQuery [hp]
+  sailQuery [hl]
+  rfl
+
+theorem decode_move (s : CPU) (cfg : Configured s) :
+    encdec_backwards 0x00058513#32 s = .ok (.ITYPE (0#12, idx 11, idx 10, .ADDI)) s := by
+  have hp := pause_guard s
+  have hl := landing_guard s cfg
+  sailQuery [hp]
+  sailQuery [hl]
+  rfl
+
+theorem decode_return (s : CPU) (cfg : Configured s) :
+    encdec_backwards 0x00008067#32 s = .ok (.JALR (0#12, idx 1, idx 0)) s := by
+  have hp := pause_guard s
+  have hl := landing_guard s cfg
+  sailQuery [hp]
+  sailQuery [hl]
+  rfl
+end
+
 theorem add_word (s : State) (cpu : CPU)
     (lhs : rX_bits (idx 10) cpu = .ok (bits s 10) cpu)
     (rhs : rX_bits (idx 11) cpu = .ok (bits s 11) cpu)
-    (config : encdec_backwards 0x00b50533#32 cpu =
-      .ok (.RTYPE (idx 11, idx 10, idx 10, .ADD)) cpu) :
+    (cfg : Configured cpu) :
     ∃ t, (decode 0x00b50533).bind (fun i => exec i s) = some t ∧
       retireWord 0x00b50533 cpu = commit 10 (bits t 10) cpu := by
   obtain ⟨t,ok,h⟩ := add s cpu 10 10 11 (by decide) lhs rhs
   refine ⟨t, ?_, ?_⟩
   · rw [show decode 0x00b50533 = some (.add 10 10 11) by decide +kernel]
     exact ok
-  · simp only [retireWord,bind,EStateM.bind,config]
+  · simp only [retireWord,bind,EStateM.bind,decode_add cpu cfg]
     exact h
 
 /-- A trace records only successful instructions. The platform supplies fetch,
@@ -412,6 +490,121 @@ theorem agree_lh (i : BitVec 12) (v : BitVec 16) (after : CPU)
     show (2 ≤b LeanRV32D.Functions.xlen_bytes) = true by rfl,if_true,bind,
     EStateM.bind,pure,EStateM.pure,bus,commit,ext]
 
+
+theorem signed_view (s : State) (r : Reg) :
+    (bits s r).toInt = signed32 (Machine.RiscV.read s r) := by
+  have h := bound s r
+  simp [BitVec.toInt,view,signed32,sext,Nat.mod_eq_of_lt h] <;> try rfl
+  all_goals split <;> split <;> omega
+
+include ha hb in
+theorem agree_blt (imm : BitVec 13)
+    (pc : readReg Register.PC ss = .ok (BitVec.ofNat 32 s.pc) ss)
+    (aligned : unsigned (Int.ofNat s.pc + imm.toInt) % 4 = 0) :
+    ∃ t, exec (.blt a b imm.toInt) s = some t ∧
+      execute_BTYPE imm (idx b) (idx a) .BLT ss =
+        if signed32 (Machine.RiscV.read s a) < signed32 (Machine.RiscV.read s b) then
+          jump_to (BitVec.ofNat 32 t.pc) ss else .ok RETIRE_SUCCESS ss := by
+  refine ⟨_, rfl, ?_⟩
+  have eq : zopz0zI_s (bits s a) (bits s b) = true ↔ signed32 (Machine.RiscV.read s a) < signed32 (Machine.RiscV.read s b) := by
+    simp [zopz0zI_s,signed_view]
+  simp only [execute_BTYPE,bind,EStateM.bind,ha,hb,pure,EStateM.pure,eq]
+  split
+  · simp only [EStateM.bind,pc,branchOrTrap,aligned,if_true,unsigned_bits,BitVec.ofInt_add]
+    rfl
+  · rfl
+
+include ha hb in
+theorem agree_bge (imm : BitVec 13)
+    (pc : readReg Register.PC ss = .ok (BitVec.ofNat 32 s.pc) ss)
+    (aligned : unsigned (Int.ofNat s.pc + imm.toInt) % 4 = 0) :
+    ∃ t, exec (.bge a b imm.toInt) s = some t ∧
+      execute_BTYPE imm (idx b) (idx a) .BGE ss =
+        if signed32 (Machine.RiscV.read s a) ≥ signed32 (Machine.RiscV.read s b) then
+          jump_to (BitVec.ofNat 32 t.pc) ss else .ok RETIRE_SUCCESS ss := by
+  refine ⟨_, rfl, ?_⟩
+  have eq : zopz0zKzJ_s (bits s a) (bits s b) = true ↔ signed32 (Machine.RiscV.read s a) ≥ signed32 (Machine.RiscV.read s b) := by
+    simp [zopz0zKzJ_s,signed_view]
+  simp only [execute_BTYPE,bind,EStateM.bind,ha,hb,pure,EStateM.pure,eq]
+  split
+  · simp only [EStateM.bind,pc,branchOrTrap,aligned,if_true,unsigned_bits,BitVec.ofInt_add]
+    rfl
+  · rfl
+
+include ha hb in
+theorem agree_bltu (imm : BitVec 13)
+    (pc : readReg Register.PC ss = .ok (BitVec.ofNat 32 s.pc) ss)
+    (aligned : unsigned (Int.ofNat s.pc + imm.toInt) % 4 = 0) :
+    ∃ t, exec (.bltu a b imm.toInt) s = some t ∧
+      execute_BTYPE imm (idx b) (idx a) .BLTU ss =
+        if Machine.RiscV.read s a < Machine.RiscV.read s b then
+          jump_to (BitVec.ofNat 32 t.pc) ss else .ok RETIRE_SUCCESS ss := by
+  refine ⟨_, rfl, ?_⟩
+  have eq : zopz0zI_u (bits s a) (bits s b) = true ↔ Machine.RiscV.read s a < Machine.RiscV.read s b := by
+    simp [zopz0zI_u,Sail.BitVec.toNatInt,view]
+  simp only [execute_BTYPE,bind,EStateM.bind,ha,hb,pure,EStateM.pure,eq]
+  split
+  · simp only [EStateM.bind,pc,branchOrTrap,aligned,if_true,unsigned_bits,BitVec.ofInt_add]
+    rfl
+  · rfl
+
+include ha hb in
+theorem agree_bgeu (imm : BitVec 13)
+    (pc : readReg Register.PC ss = .ok (BitVec.ofNat 32 s.pc) ss)
+    (aligned : unsigned (Int.ofNat s.pc + imm.toInt) % 4 = 0) :
+    ∃ t, exec (.bgeu a b imm.toInt) s = some t ∧
+      execute_BTYPE imm (idx b) (idx a) .BGEU ss =
+        if Machine.RiscV.read s a ≥ Machine.RiscV.read s b then
+          jump_to (BitVec.ofNat 32 t.pc) ss else .ok RETIRE_SUCCESS ss := by
+  refine ⟨_, rfl, ?_⟩
+  have eq : zopz0zKzJ_u (bits s a) (bits s b) = true ↔ Machine.RiscV.read s a ≥ Machine.RiscV.read s b := by
+    simp [zopz0zKzJ_u,Sail.BitVec.toNatInt,view]
+  simp only [execute_BTYPE,bind,EStateM.bind,ha,hb,pure,EStateM.pure,eq]
+  split
+  · simp only [EStateM.bind,pc,branchOrTrap,aligned,if_true,unsigned_bits,BitVec.ofInt_add]
+    rfl
+  · rfl
+
+include hb in
+theorem agree_sb (i : BitVec 12) (t : State) (after : CPU) (result : Bool)
+    (mem : storeLE (next s) (addr s a i.toInt) 1 (Machine.RiscV.read s b) = some t)
+    (bus : vmem_write (idx a) (sign_extend (m:=32) i) 1
+      (BitVec.ofNat 8 (Machine.RiscV.read s b)) (.Store ())
+      false false false ss = .ok (.Ok result) after) :
+    exec (.sb a b i.toInt) s = some {t with events := t.events ++
+        [.store (addr s a i.toInt) 1 (Machine.RiscV.read s b)]} ∧
+      execute_STORE i (idx b) (idx a) 1 ss = .ok RETIRE_SUCCESS after := by
+  constructor
+  · simp [exec,storeResult,mem]
+  · simp only [execute_STORE,Sail.assert,PreSail.assert,show (1 ≤b LeanRV32D.Functions.xlen_bytes) = true by rfl,if_true,bind,EStateM.bind,pure,EStateM.pure,hb]
+    have e : BitVec.setWidth (8 * 1) (Sail.BitVec.extractLsb (bits s b) ((↑(1:Nat):Int) * 8 - 1).toNat 0) =
+        BitVec.ofNat 8 (Machine.RiscV.read s b) := by
+      change BitVec.setWidth 8 (BitVec.extractLsb 7 0 (bits s b)) = _
+      apply BitVec.eq_of_toNat_eq
+      simp [BitVec.extractLsb,view]
+    simp only [e, bus]
+    rfl
+
+include hb in
+theorem agree_sh (i : BitVec 12) (t : State) (after : CPU) (result : Bool)
+    (mem : storeLE (next s) (addr s a i.toInt) 2 (Machine.RiscV.read s b) = some t)
+    (bus : vmem_write (idx a) (sign_extend (m:=32) i) 2
+      (BitVec.ofNat 16 (Machine.RiscV.read s b)) (.Store ())
+      false false false ss = .ok (.Ok result) after) :
+    exec (.sh a b i.toInt) s = some {t with events := t.events ++
+        [.store (addr s a i.toInt) 2 (Machine.RiscV.read s b)]} ∧
+      execute_STORE i (idx b) (idx a) 2 ss = .ok RETIRE_SUCCESS after := by
+  constructor
+  · simp [exec,storeResult,mem]
+  · simp only [execute_STORE,Sail.assert,PreSail.assert,show (2 ≤b LeanRV32D.Functions.xlen_bytes) = true by rfl,if_true,bind,EStateM.bind,pure,EStateM.pure,hb]
+    have e : BitVec.setWidth (8 * 2) (Sail.BitVec.extractLsb (bits s b) ((↑(2:Nat):Int) * 8 - 1).toNat 0) =
+        BitVec.ofNat 16 (Machine.RiscV.read s b) := by
+      change BitVec.setWidth 16 (BitVec.extractLsb 15 0 (bits s b)) = _
+      apply BitVec.eq_of_toNat_eq
+      simp [BitVec.extractLsb,view]
+    simp only [e, bus]
+    rfl
+
 end
 open Lean
 run_meta do
@@ -420,7 +613,8 @@ run_meta do
     ``unsigned_bits, ``signed_bits, ``sign12, ``agree_addi, ``agree_andi, ``agree_ori,
     ``agree_xori, ``reg_decode, ``branch_field, ``agree_beq, ``agree_lw, ``agree_sw,
     ``decode_immediate, ``add_word, ``trace_refines, ``agree_bne, ``agree_lbu, ``agree_lb,
-    ``agree_lhu, ``agree_lh]
+    ``agree_lhu, ``agree_lh,
+    ``pause_guard, ``landing_guard, ``decode_add, ``decode_test, ``decode_move, ``decode_return, ``signed_view, ``agree_blt, ``agree_bge, ``agree_bltu, ``agree_bgeu, ``agree_sb, ``agree_sh]
   -- The pinned upstream dispatcher mentions platform hooks and softfloat externs
   -- even for integer words. Freeze its exact inventory separately. No externs
   -- are permitted in the standalone ALU, decoder-field or branch lemmas.
@@ -445,7 +639,7 @@ run_meta do
       if [``add_word, ``trace_refines].contains n then dispatcher
       else if [``agree_lb,``agree_lh,``agree_lw,``agree_lbu,``agree_lhu].contains n then
         [`plat_term_write, `load_reservation]
-      else if n == ``agree_sw then [`plat_term_write, `match_reservation]
+      else if [``agree_sw, ``agree_sb, ``agree_sh].contains n then [`plat_term_write, `match_reservation]
       else []
     unless external.all expected.contains && expected.all external.contains do
       throwError "Unexpected dependency for {n} in {axioms}"

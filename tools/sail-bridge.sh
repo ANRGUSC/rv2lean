@@ -23,4 +23,14 @@ export LEAN_PATH="$out:$src/.lake/build/lib/lean"
 for mod in Logic/Model Machine/RiscV/Model/Specification Machine/RiscV/Decode/Decode; do
   (cd vendor && "$compiler" -o "$out/$mod.olean" "$mod.lean")
 done
-"$compiler" --tstack=90000 -DwarningAsError=true bridge/Correspondence.lean
+mkdir -p "$out"/{RV2Lean,Generated}
+"$compiler" --tstack=90000 -DwarningAsError=true -R bridge -o "$out/Correspondence.olean" bridge/Correspondence.lean
+for mod in Core Ops; do
+  "$compiler" --tstack=90000 -o "$out/RV2Lean/$mod.olean" "RV2Lean/$mod.lean"
+done
+# Lean 4.26 spelling for the two ite lemmas, and only the dependencies
+# used by this certificate. Leave the image and the proof terms intact.
+sed 's/^import RV2Lean.Rules$/import RV2Lean.Ops/;s/ite_eq_left/if_pos/g;s/ite_eq_right/if_neg/g' \
+  Generated/CBigger.lean >"$out/Generated/CBigger.lean"
+(cd "$out" && "$compiler" --tstack=90000 -DwarningAsError=true -o Generated/CBigger.olean Generated/CBigger.lean)
+"$compiler" --tstack=90000 -DwarningAsError=true bridge/Maximum.lean
