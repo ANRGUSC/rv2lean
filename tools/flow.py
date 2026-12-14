@@ -21,6 +21,56 @@ class Fragment:
     domain: str = ""
 
 
+@dataclass
+class Region:
+    head: int
+    latches: list
+    nodes: set
+    exits: set
+    stop: int | None
+    tails: set
+
+
+def regions(g):
+    """Group natural back edges by header. Keep the CFG's per-latch report."""
+    if len(g.feedback) != len(g.loops):
+        raise Unsupported("irreducible cycle")
+    by_head = {}
+    for loop in g.loops:
+        area = by_head.setdefault(loop.head, Region(loop.head, [], set(), set(), None, set()))
+        area.nodes.update(loop.nodes)
+        area.latches.append(loop.latch)
+    for area in by_head.values():
+        area.exits = {j for i in area.nodes for j in g.succ[i] if j not in area.nodes}
+        if not area.exits:
+            raise Unsupported("loop without exit")
+        if len(area.exits) == 1:
+            area.stop = next(iter(area.exits))
+            continue
+        # A break and the normal exit can perform different cleanup on the
+        # way to the same continuation. Include those paths in the body,
+        # but exclude cleanup writes from induction-variable discovery.
+        paths = []
+        for start in sorted(area.exits):
+            path, seen, i = [], set(), start
+            while i not in seen and i not in area.nodes:
+                path.append(i)
+                seen.add(i)
+                if len(g.succ[i]) != 1 or i in by_head:
+                    break
+                i = next(iter(g.succ[i]))
+            paths.append(path)
+        common = set(paths[0]).intersection(*paths[1:])
+        if common:
+            area.stop = next(i for i in paths[0] if i in common)
+            for path in paths:
+                area.tails.update(path[:path.index(area.stop)])
+        elif any(area.nodes < parent.nodes for parent in by_head.values()):
+            raise Unsupported("inner exits require a common continuation")
+        # Without a join, each outermost exit runs to the function's link.
+    return by_head
+
+
 def variant(graph, loop):
     """Prefer the branch's moving argument over other affine addresses.
     The hypothesized distance is checked at *every* traversal of a back edge.
@@ -33,13 +83,12 @@ def variant(graph, loop):
         a, b, _ = graph.ops[i].args
         for cursor, bound in ((a, b), (b, a)):
             sites = [j for j in loop.nodes if cursor in writes(graph.ops[j])]
-            if len(sites) != 1:
+            updates = [graph.ops[j] for j in sites]
+            if not updates or any(op.op != "addi" or op.args[1] != cursor for op in updates):
                 continue
-            j = sites[0]
-            op = graph.ops[j]
-            if op.op != "addi" or op.args[1] != cursor or not op.args[2]:
+            delta = updates[0].args[2]
+            if any(op.args[2] * delta <= 0 for op in updates):
                 continue
-            delta = op.args[2]
             first, last = (cursor, bound) if delta > 0 else (bound, cursor)
             if graph.ops[i].op in ("blt", "bge"):
                 # A bound may be reloaded from a spill after arriving at
@@ -49,11 +98,20 @@ def variant(graph, loop):
                             else f"(signed32 (v.get {cursor}) + 2147483648).toNat")
                 else:
                     expr = f"(signed32 (v.get {last}) - signed32 (v.get {first})).toNat"
+            elif (graph.ops[i].op in ("beq", "bne") and
+                  ((graph.index[graph.pc[i]+graph.ops[i].args[2]] in loop.exits) ==
+                   (graph.ops[i].op == "beq")) and
+                  all(graph.dominates(i, j) for j in sites)):
+                # Test before updating. Reaching the exit value on a back
+                # edge must have rank zero, including the final 1 -> 0.
+                expr = (f"v.get {last}" if first == 0 else
+                        f"mask (modulus + v.get {last} - v.get {first})")
             else:
                 # With a post-test equality loop, distance zero may mean a
                 # full turn around the word space. Subtract one before mask.
                 expr = f"mask (modulus + v.get {last} - v.get {first} - 1)"
-            candidates.append((not graph.dominates(j, loop.latch), i, expr))
+            covered = all(any(graph.dominates(j, latch) for j in sites) for latch in loop.latches)
+            candidates.append((not covered, i, expr))
     if not candidates:
         raise Unsupported("no affine exit counter")
     return min(candidates)[2]
@@ -74,7 +132,7 @@ class Compiler:
         self.op, self.addr = graph.ops, graph.pc
         self.alu, self.cond, self.lit = alu, cond, lit
         self.lines, self.memo, self.visiting, self.functions = [], {}, set(), {}
-        self.ranks = {}
+        self.ranks, self.regions = {}, {}
         self.acyclic = not graph.feedback and all(
             i not in graph.calls and writes(graph.ops[i]) <= CLOBBER - {1} for i in graph.order)
         self.isa = "C." if compressed else ""
@@ -144,10 +202,7 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
         if (entry, link) in self.functions:
             return self.functions[entry, link]
         graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry)
-        if len(graph.feedback) != len(graph.loops) or len({l.head for l in graph.loops}) != len(graph.loops):
-            raise Unsupported("irreducible or shared-header cycle")
-        if any(len(l.exits) != 1 for l in graph.loops):
-            raise Unsupported("loop needs a unique exit")
+        self.regions[entry] = regions(graph)
         self.visiting.add((entry, link))
         body = self.region(graph, link, entry, None)
         self.visiting.remove((entry, link))
@@ -163,28 +218,35 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
         if outer:
             if index == outer.head and not entering:
                 return Fragment("Flow.again", "Flow.Sound.again")
-            if index in outer.exits:
+            if index == outer.stop:
                 return Fragment("Flow.leave", "Flow.Sound.leave", "Flow.Domain.leave")
-            if index not in outer.nodes:
+            if outer.stop is None and index in outer.exits:
+                # The returning path is a complete fragment ending at link.
+                # Sequence with leave to make the loop's back edge unreachable.
+                epilogue = self.region(g, link, index, None)
+                return Fragment(f"(Flow.seq {epilogue.fn} Flow.leave)",
+                    f"(Flow.Sound.seq (r := {link:#x}) {epilogue.proof} Flow.Sound.leave)")
+            if index not in outer.nodes and index not in outer.tails:
                 raise Unsupported("edge outside region")
-        end = self.addr[next(iter(outer.exits))] if outer else link
+        end = self.addr[outer.stop] if outer and outer.stop is not None else link
         back = self.addr[outer.head] if outer else link
         tail = lambda j: self.region(g, link, j, outer)
         pieces = []
         i = index
         while True:
             pc, op = self.addr[i], self.op[i]
-            sub = next((l for l in g.loops if l.head == i and l != outer), None)
-            if sub:
+            sub = self.regions[g.entry].get(i)
+            if sub and sub is not outer:
                 rank = variant(g, sub)
                 self.ranks[hex(pc)] = rank
                 body = self.region(g, link, i, sub, True)
-                stop = next(iter(sub.exits))
-                piece = self.define("loop", pc, self.addr[stop], self.addr[stop],
+                stop = sub.stop
+                dest = self.addr[stop] if stop is not None else link
+                piece = self.define("loop", pc, dest, dest,
                                     f"Flow.loop (fun v => {rank}) {body.fn}",
                                     f"exact Flow.Sound.iter {body.proof}")
-                pieces.append((piece, self.addr[stop]))
-                rest = tail(stop)
+                pieces.append((piece, dest))
+                rest = tail(stop) if stop is not None else Fragment("Flow.leave", "Flow.Sound.leave")
                 break
             if op.op in BRANCH:
                 dest = g.index[pc + op.args[2]]
@@ -234,7 +296,7 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
                 break
             pieces.append((self.data(i), self.addr[i+1]))
             i += 1
-            if i in g.leaders or (outer and i in outer.exits) or i in (l.head for l in g.loops) or len(pieces) >= 12:
+            if i in g.leaders or (outer and i == outer.stop) or i in self.regions[g.entry] or len(pieces) >= 12:
                 rest = tail(i)
                 break
         for part, dest in reversed(pieces):
@@ -254,10 +316,17 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
     def data(self, i):
         op = self.op[i]
         pc = self.addr[i]
-        if op.op in ("div","rem"):
-            raise Unsupported("signed division with exception split")
         if op.op not in LOADS and op.op not in STORES:
-            return self.assign(op.args[0], self.alu(op, lambda r: f"(v.get {r})", hex(pc)))
+            part = self.assign(op.args[0], self.alu(op, lambda r: f"(v.get {r})", hex(pc)))
+            if op.op in ("div", "rem"):
+                # The decoder tests for zero outside the write. Move that
+                # test into the value expression, preserving both arms.
+                s = f"(v.atPC {pc:#x})"
+                split = f"(selectReg {s} {op.args[0]} (v.get {op.args[2]} = 0) _ _)"
+                if self.c:
+                    split = f"(congrArg (C.data {self.w[i]} {s}) {split})"
+                part.proof = f"(Flow.Sound.assign (by decide) (fun v => {self.via} (by decide) {split}))"
+            return part
         a, b, off = op.args
         s = f"(v.atPC {pc:#x})"
         if op.op in LOADS:

@@ -23,4 +23,35 @@ LEAN
     echo "accepted altered helper" >&2
     exit 1
   fi
+
+  # Two early returns, both back edges and DIV/REM exceptional cases.
+  clang-19 --target=riscv32-unknown-elf -march="$isa" -mabi=ilp32 -c tests/exits.S -o build/exits.o
+  ld.lld-19 --no-relax -m elf32lriscv -T examples/link.ld -e walk build/exits.o -o build/exits.elf
+  bin/rv2lean build/exits.elf build/Exits.lean --report build/exits.json
+  grep -q 'guarded structured' build/exits.json
+  { echo "import Lean"; cat build/Exits.lean; } >build/CheckExits.lean
+  # Only substitute generated Lean names. The invariant and proof are shared.
+  blocks=$(awk '/^def loop_/ {exit} /^def (body|block)_/ {printf "%s, ",$2}' build/Exits.lean)
+  body=$(awk '/^def body_/ {print $2}' build/Exits.lean)
+  machine=machine
+  if [[ "$isa" == rv32imc ]]; then machine=C.machine; fi
+  sed -e "s/BLOCKS, /$blocks/" -e "s/BODY/$body/g" -e "s/MACHINE/$machine/g" \
+    tests/Exits.lean.in >>build/CheckExits.lean
+  lake env lean -DwarningAsError=true build/CheckExits.lean
+
+  clang-19 --target=riscv32-unknown-elf -march="$isa" -mabi=ilp32 -c tests/break.S -o build/break.o
+  ld.lld-19 --no-relax -m elf32lriscv -T examples/link.ld -e visit build/break.o -o build/break.elf
+  bin/rv2lean build/break.elf build/Breaks.lean --report build/break.json
+  grep -q 'guarded structured' build/break.json
+  cat >>build/Breaks.lean <<'LEAN'
+def visit (rows count stop : Nat) :=
+  let regs := fun r : Reg => if r = 11 then rows else if r = 12 then count else
+                            if r = 13 then stop else 0
+  (Breaks.structured ⟨regs, [], []⟩).map (fun p => p.1.get 10)
+example : visit 0 5 2 = some 0 := by decide +kernel
+example : visit 3 5 0 = some 45 := by decide +kernel
+example : visit 3 5 2 = some 69 := by decide +kernel
+example : visit 3 5 5 = some 60 := by decide +kernel
+LEAN
+  lake env lean -DwarningAsError=true build/Breaks.lean
 done

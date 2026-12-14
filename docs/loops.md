@@ -21,6 +21,35 @@ Python recursion. Keeping one parent per instruction removes the need for
 a full matrix of dominator sets. Listing nested loop bodies can still
 require quadratic space.
 
+## Follow several paths through one loop
+
+The [structured extractor](../tools/flow.py) groups back edges with the same
+header. It searches for counters whose updates all move in the same direction.
+If the exit test precedes all updates, a countdown can use the counter itself.
+For a test after the update, starting at the bound can mean a full cycle, so
+the proposed rank uses the modular distance minus one. The guard checks a
+strict decrease before **every** recursive call, including alternate latches.
+
+A normal exit and a break can perform different cleanup before reaching the
+same continuation. The extractor includes linear cleanup paths in the loop
+body. At the outermost level, separate return paths can each continue to the
+caller's link. Inner exits that would require two different continuations,
+loops without an exit and irreducible cycles fall back to the state proof.
+The report records `flow_skipped` when the structured extractor declines.
+
+[The test harness](../tests/flow.sh) builds two examples for RV32IM and IMC.
+
+* [walk](../tests/exits.S) has two back edges, two returns and signed DIV
+  and REM. Its [proof](../tests/Exits.lean.in) supplies an invariant for
+  the link, saved registers, memory and events. It proves the generated
+  guard succeeds for every initial register assignment with a zero link.
+  Each continuing path decreases a1, including the final step from one to
+  zero. The resulting `all_words` theorem gives a finite return even when
+  the divisor is zero. Concrete checks also cover signed overflow.
+* [visit](../tests/break.S) has a nested loop. The two inner exits update
+  the accumulator differently before joining the outer loop. Lean checks
+  concrete cases with zero rows, a full traversal and early exits.
+
 ## Read the proposed invariants
 
 * `invariant_registers` omits syntactically assigned registers and the

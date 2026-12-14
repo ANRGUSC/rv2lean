@@ -1,0 +1,75 @@
+namespace Exits
+open RV2Lean.Flow
+set_option maxHeartbeats 3000000
+
+def input (x n d : Nat) : Values :=
+  ⟨fun r => if r = 1 then 0 else if r = 10 then x else if r = 11 then n else
+    if r = 12 then d else 17, [], []⟩
+
+def evaluate (x n d : Nat) :=
+  (structured (input x n d)).map (fun p => p.1.get 10)
+
+example : evaluate 11 0 2 = some 14 := by decide +kernel
+example : evaluate 0 3 7 = some 77 := by decide +kernel
+example : evaluate 11 2 3 = some 3 := by decide +kernel
+example : evaluate 11 2 0 = some 2 := by decide +kernel
+example : evaluate 11 1 0 = some 2 := by decide +kernel
+example : evaluate 0x80000000 1 0xffffffff = some 0x80000003 := by decide +kernel
+
+def preserves (start u : Values) :=
+  u.get 1 = 0 ∧ frame (u.atPC 0) = frame (start.atPC image.entry) ∧
+  u.ram = start.ram ∧ u.log = start.log
+
+theorem get_other (v : Values) (d i : Reg) (x : Nat) (h : i ≠ d) :
+    (v.set d x).get i = v.get i := by
+  by_cases hd : d = 0 <;> simp [Values.get, Values.set, hd, h]
+
+theorem progress (start : Values) (link : start.get 1 = 0) :
+    ∃ w, structured start = some (w,false) ∧ preserves start w := by
+  have step : ∀ v : Values, preserves start v → ∃ w b, BODY v = some (w,b) ∧
+      (if b then preserves start w ∧ w.get 11 < v.get 11 else preserves start w) := by
+    intro v hv
+    obtain ⟨ret,fr,mem,log⟩ := hv
+    have zero : v.get 0 = 0 := rfl
+    have bound : v.get 11 < modulus := read_lt (v.atPC 0) 11
+    simp (disch := decide) only [BLOCKS, Flow.seq, Flow.assign, Flow.leave, Flow.again, Flow.fork, Flow.guardTarget,
+      bind, Option.bind, zero, Bool.false_eq_true, ite_false, ite_true, get_other, ret,
+      show addImm 0 0 &&& 0xfffffffe = 0 from rfl]
+    split
+    · refine ⟨_, _, rfl, ?_⟩
+      exact ⟨ret,fr,mem,log⟩
+    next nonzero =>
+      split
+      · refine ⟨_, _, rfl, ?_⟩
+        exact ⟨ret,fr,mem,log⟩
+      · have dec : mask (mask (addImm (v.get 11) (-1))) < v.get 11 := by
+          generalize v.get 11 = n at *
+          cases n with
+          | zero => contradiction
+          | succ n =>
+            rw [mask_mask, decrement bound, show mask n = n from Nat.mod_eq_of_lt (by omega)]
+            omega
+        split <;> refine ⟨_, _, rfl, ?_⟩ <;> exact And.intro ⟨ret,fr,mem,log⟩ dec
+  obtain ⟨w,run,post⟩ := Flow.invariant (rank := fun v => v.get 11)
+    (preserves start) (preserves start) step start ⟨link,rfl,rfl,rfl⟩
+  refine ⟨w,?_,post⟩
+  change Flow.seq (Flow.loop _ BODY) Flow.leave start = _
+  rw [Flow.seq,run]
+  rfl
+
+/-- For arbitrary input registers, RAM and log, returning to zero is the
+    only hypothesis. The guard is discharged for the entire word range. -/
+theorem all_words (start : Values) (link : start.get 1 = 0) :
+    ∃ answer, Total (MACHINE image) (start.atPC image.entry) answer start.ram start.log := by
+  obtain ⟨w,run,_,fr,mem,log⟩ := progress start link
+  have done := structured_total start w run fr
+  rw [mem,log] at done
+  exact ⟨_,done⟩
+
+open Lean in
+run_meta do
+  for ax in ← collectAxioms ``all_words do
+    unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+      throwError "Unexpected dependency {ax} in multi-exit proof"
+
+end Exits
