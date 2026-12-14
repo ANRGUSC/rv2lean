@@ -1,0 +1,63 @@
+open RV2Lean.Stride
+
+/-- Element function on raw little-endian input values. -/
+def element (factor x : Nat) : Nat :=
+  let a := mask (unsigned (sext @BITS x))
+  let b := factor
+  let v := mask (@EXPR)
+  mask (@SCALED)
+
+def streams (x z dx dz : Nat) : Pair :=
+  ⟨mask x, mask z, @STRIDES⟩
+
+def array (x z count factor dx dz : Nat) (ram : List Byte) (log : List Event) :=
+  mapWalk @WIDTH (element (mask factor)) (streams x z dx dz) ⟨ram, log⟩ count
+
+private theorem finish (seed : State) (hr : read seed 1 = 0) :
+    Total @TICK (resume seed @pc@EXIT) 0 seed.memory seed.events := by
+  let a := resume seed @pc@EXIT
+@FINISH
+
+private theorem scan (n : Nat) @INDEX (w : Pair) (b : Buffer) (factor : Nat)
+    (seed : State) (hr : read seed 1 = 0)
+    (hx : read seed 10 = w.x) (hz : read seed 11 = w.z)
+    (hdx : read seed @DX = w.dx) (hdz : read seed @DZ = w.dz)
+    (hs : read seed 13 = factor) (hm : seed.memory = b.ram) (hl : seed.events = b.log)
+    (safe : Pair.Safe b.ram.length @WIDTH w (n+1))
+    @RANK :
+    Total @TICK (resume seed @pc@HEAD) 0
+      (mapWalk @WIDTH (element factor) w b (n+1)).ram
+      (mapWalk @WIDTH (element factor) w b (n+1)).log := by
+  induction n using Nat.strongRecOn generalizing @GEN w b seed with
+  | ind n ih =>
+    obtain ⟨sx, sz, rest⟩ := safe
+    let x := fetch b.ram w.x @WIDTH
+    let out := element factor x
+    let buf := mapStep @WIDTH (element factor) w b
+    have tailSafe : Pair.Safe buf.ram.length @WIDTH w.advance n := by
+      rw [show buf.ram.length = b.ram.length from length_put ..]
+      exact rest
+    rw [mapWalk]
+    let a := resume seed @pc@HEAD
+@BODY
+    have ram : @LAST.memory = buf.ram := rfl
+    have log : @LAST.events = buf.log := by
+      change (seed.events ++ [Event.load w.x @WIDTH]) ++ [Event.store w.z @WIDTH out] = _
+      rw [hl]
+      rfl
+@NEXT
+
+/-- Arbitrary positive signed count, valid non-null entry pointers and safe
+    accesses. Input and output can overlap. -/
+theorem array_correct (x z count factor dx dz : Nat) (s : State)
+    (nx : mask x ≠ 0) (nz : mask z ≠ 0)
+    (pos : 0 < count) (small : count < 2^31)
+    (safe : Pair.Safe s.memory.length @WIDTH (streams x z dx dz) count) :
+    Total (@ISAmachine image) (enter8 image.entry x z count factor dx dz 0 0 s) 0
+      (array x z count factor dx dz s.memory s.events).ram
+      (array x z count factor dx dz s.memory s.events).log := by
+  rw [@ISAspecialize checked]
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt pos)
+  let a := enter8 image.entry x z (n+1) factor dx dz 0 0 s
+  have hn : read a 12 = n+1 := Nat.mod_eq_of_lt (show n+1 < modulus by unfold modulus; omega)
+@INIT

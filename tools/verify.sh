@@ -10,6 +10,7 @@ lake env lean -DwarningAsError=true Audit.lean
 python3 tests/test_lift.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
+tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh
 tools/compile-imc.sh

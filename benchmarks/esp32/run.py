@@ -141,7 +141,7 @@ def prove_contracts(output_dir):
     paths = []
     for cc in COMPILERS:
         directory = output_dir / cc
-        for name in ("dsp_is_power_of_two", "dsp_power_of_two", *vectors):
+        for name in ("dsp_is_power_of_two", "dsp_power_of_two", "dsps_mulc_s16_ansi", *vectors):
             module = directory / f"Esp32_{cc}_{name}.lean"
             sp.run(["lake", "env", "lean", "-DwarningAsError=true", "-R", directory,
                     "-o", module.with_suffix(".olean"), module], cwd=ROOT, check=True)
@@ -150,7 +150,7 @@ def prove_contracts(output_dir):
     if env.get("LEAN_PATH"):
         paths.append(env["LEAN_PATH"])
     env["LEAN_PATH"] = os.pathsep.join(paths)
-    for proof in ("Power.lean", "Vectors.lean"):
+    for proof in ("Power.lean", "Vectors.lean", "Scale.lean"):
         sp.run(["lake", "env", "lean", "-DwarningAsError=true", HERE / proof],
                cwd=ROOT, env=env, check=True)
         print(f"{proof} specifications and axiom audit passed", flush=True)

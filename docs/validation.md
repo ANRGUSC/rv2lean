@@ -7,8 +7,8 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 | Check | Observation |
 |---|---|
 | Clean source compilation and relift | 18 ELF hashes matched. All 18 modules reproduce with a required total summary |
-| Lean build | 38 jobs, including all-input C/Rust application proofs in both instruction formats |
-| [Axiom gate](../Audit.lean) | 501 theorems in the audited namespaces, including auxiliary declarations. The observed transitive dependencies were propext, Quot.sound and Classical.choice |
+| Lean build | 40 jobs, including all-input C/Rust application proofs in both instruction formats |
+| [Axiom gate](../Audit.lean) | 635 theorems in the audited namespaces, including auxiliary declarations. The observed transitive dependencies were propext, Quot.sound and Classical.choice |
 | Declaration replay | leanchecker replayed the vendored, core, generated and application modules from their imports |
 | [Instruction fixture](../tests/opcodes.S) | 45 distinct instruction forms lifted and certified together. One encoding per form. No claim of exhaustive instruction testing |
 | [Compressed decoding](../tests/check_compressed.py) | All 49,152 halfwords with low bits other than 11 were presented to both decoders. All 28,460 accepted by Lean agreed with LLVM 19 on the expanded operation and operands. RV2Lean rejected 20,692. |
@@ -17,9 +17,11 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 | [Edge cases](../tests/Outcomes.lean) | Includes exact budget, exhaustion, fault priority, bad fetch, division overflow, zero divisor, signed remainder and shift masking |
 | [Differential tests](../tests/differential.py) | 1,440 vectors across Python, Lean, QEMU and Spike. The earlier 720 IM cases also passed on the Sail simulator |
 | [Targeted probes](../benchmarks/) | All 51 ELF digests match the original run. 48 total summaries and three explicit indirect-call rejections. Lean checks the same nested-loop specification on GCC, Clang and rustc. |
-| [Espressif components](../benchmarks/esp32/) | 60 state proofs including 32 total summaries across two compilers and two optimization levels. The 46 distinct entry byte sequences split evenly between total and state-only. All four linked images pass QEMU vectors. The two power helpers cover every word. Six paired vector theorems check all safe positive counts and both compilers. |
+| [Espressif components](../benchmarks/esp32/) | 60 state proofs including 36 total summaries across two compilers and two optimization levels. The 46 distinct entry byte sequences include 26 total summaries and 20 state-only results. All four linked images pass QEMU vectors. The two power helpers cover every word. Seven paired vector theorems cover safe positive counts and both compilers. |
+| [Call composition](../tests/pipeline.sh) | Two callees, three sites, relaxed JAL and AUIPC/JALR, both instruction widths and two compilers. Replacing one callee proof with the wrong proof fails. |
+| [ESP-IDF](../examples/esp-idf/) | The C3 bootloader starts a FreeRTOS application in Espressif QEMU. A timer ISR notifies a task. A separate theorem proves the selected function in this application for all input words. Rehashed code changes are rejected. |
 | [C3 environment](firmware.md) | A linked application executes five direct calls with RAM, ROM and MMIO. Interrupt/return and unmapped RAM have separate checks. Stripped ELF selection and malformed segment tests run in CI. |
-| [ESP-NOW](../examples/protocol/RecordProof.lean) | G-counter scalar merge, fixed 2PC scenario and the arbitrary-state Rust vote transition. The independent one-round network proof covers arbitrary finite traces and infinite schedules, with explicit delivery hypotheses for convergence. |
+| [ESP-NOW](../examples/protocol/RecordProof.lean) | G-counter scalar merge, fixed 2PC scenario and the arbitrary-state Rust vote transition. Five additional wire handlers cover two-byte decoding, encoding, the initial timer and participant responses. [The network proof](../examples/protocol/WireProof.lean) covers authentic messages, unlimited loss and duplication, progress under a delivery condition, and a counterexample without transaction isolation. |
 
 ## How the checks fit together
 
@@ -48,8 +50,8 @@ The [control-flow analysis](../tools/cfg.py) proposes natural loops, nested rela
 
 * The [array certificate](../Generated/IMCCBump.lean) uses induction over the input list. Its length and offset must sum to less than 2³². Reads and writes are proved in bounds and the access trace records the untruncated source of every store.
 * The [strided vector proofs](../benchmarks/esp32/Vectors.lean) check six pairs of compiled kernels against a shared fixed-point specification. [Stride.frame](../RV2Lean/Stride.lean) proves that bytes outside the destination footprints remain unchanged. The specification permits aliasing, uses RV32 address arithmetic and requires every element to fit in RAM without straddling the end of the address space.
-* The [call certificate](../Generated/IMCCCaller.lean) specializes a proved leaf effect at the call site. It quantifies over the base of an allocated stack frame. A `StackSlot` hypothesis describes storing and reloading zero at the inferred offset and fixes the resulting RAM. No zero-filled stack prefix is required.
+* The [call certificate](../Generated/IMCCCaller.lean) specializes a proved leaf effect at the call site. It quantifies over the base of an allocated stack frame. A `StackSlot` hypothesis describes storing and reloading zero at the inferred offset and fixes the resulting RAM. The `call_in_bounds` corollary discharges this hypothesis by proving the slot fits. No zero-filled stack prefix is required.
 * The [nested-loop certificate](../Generated/IMCCNested.lean) handles both zero counts and uses a pair of inductions. During the inner loop, the compiler maintains a negative index modulo 2³². The [auxiliary lemmas](../RV2Lean/Total.lean) identify the remaining iteration count even when that index wraps. [Advanced.lean](../Advanced.lean) connects both binaries to an independent recurrence.
-* [The formal Sail comparison](../bridge/) covers 21 instruction effects, several field lemmas and conditional composition. It has its own audit because the upstream dispatcher transitively mentions 68 external functions. These assumptions are absent from the main 501-theorem audit.
+* [The formal Sail comparison](../bridge/) covers 27 instruction effects, field lemmas, conditional composition and all-input functional agreement on the entire C maximum binary. It has its own audit because the upstream dispatcher transitively mentions 68 external functions. These assumptions are absent from the main 501-theorem audit.
 
 See [remaining work](../README.md#what-remains) for the boundary between a supported function, a linked application trace and complete firmware verification. The [dependency study](feasibility.md) records the original architecture decision.

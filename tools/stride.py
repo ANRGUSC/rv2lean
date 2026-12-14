@@ -1,4 +1,4 @@
-"""Infer paired input streams, scalar expression and loop variant from a natural loop."""
+"""Infer one or two input streams, scalar expression and loop variant from a natural loop."""
 from textwrap import indent
 
 from cfg import RETURN
@@ -18,25 +18,35 @@ def generate(L, start, loop, alu):
     code, graph = L.code, L.graph
     h, k = loop.head, loop.latch
     need(start < h < k and loop.nodes.issubset(range(h, k+1)) and k-start < 48)
+    # Infer the loop-carried counter, stream arity and invariant argument.
+    # The two ABI profiles differ in which argument holds the signed bound.
     top_test = code[k].op == "jal"
     if top_test:
-        need(code[k].args[0] == 0 and code[h].op == "blt" and code[h].args[1] == 13)
-        counter = code[h].args[0]
-        first = graph.index[L.pc[h] + code[h].args[-1]]
+        need(code[k].args[0] == 0 and code[h].op == "blt")
+        counter, bound, delta = code[h].args
+        first = graph.index[L.pc[h] + delta]
         exit_pc = h+1
-        need(counter in VOLATILE - set(range(10,18)) and h+1 < first < k)
+        need(h+1 < first < k)
     else:
-        need(code[k].op == "bne" and code[k].args[0] == 13)
-        other = code[k].args[1]
-        need(other == 0 or other in VOLATILE - set(range(10,18)))
-        first, counter, exit_pc = h, other or 13, k+1
-    up = counter != 13
+        need(code[k].op == "bne")
+        bound, other, _ = code[k].args
+        first, counter, exit_pc = h, other or bound, k+1
+    up = counter != bound
     need(loop.exits == {exit_pc} and set(range(first,k+1)) <= loop.nodes)
     loads = [i for i in range(first,k) if code[i].op in ("lb","lh")]
-    need(len(loads) == 2)
+    need(len(loads) in (1,2))
+    unary = len(loads) == 1
+    pointers = [10,11] if unary else [10,11,12]
+    keys = "xz" if unary else "xyz"
+    param = 13 if unary else 17
+    output = pointers[-1]
+    fixed = {*pointers,bound,param}
+    need(bound == output+1 and (not up or counter in VOLATILE-fixed))
+    need(not top_test or up)
     width = 1 if code[loads[0]].op == "lb" else 2
-    need([code[i].args[1:] for i in loads] == [(10,0),(11,0)])
-    need(code[loads[1]].op == code[loads[0]].op)
+    need([code[i].args[1:] for i in loads] == [(r,0) for r in pointers[:-1]])
+    need(all(code[i].op == code[loads[0]].op for i in loads))
+    step_roles = dict(enumerate(("d"+key for key in keys),14))
 
     # Emit explicit projections. Nested updates make definitional equality
     # compare whole symbolic states at every step (especially after stores).
@@ -95,23 +105,23 @@ def generate(L, start, loop, alu):
         op, args = code[i].op, code[i].args
         d = args[0]
         if op == "beq":
-            need(roles.get(d) in (10,11,12) and args[1] == 0)
+            need(roles.get(d) in pointers and args[1] == 0)
             role = roles[d]
             guarded.add(role)
-            key = "xyz"[role-10]
+            key = keys[role-10]
             init += [f"have ne{i} : ¬ read {prev} {d} = 0 := fun e => n{key} ((show read {prev} {d} = mask {key} from {evidence[d]}).symm.trans e)",
                      f"let q{i} := @next{i} {prev}",
                      f"@step {i} q{i} branch {prev} no ne{i} read {prev} {d} = 0"]
         elif op == "bge":
-            need(not top_test and args[:2] == (0,13) and roles.get(13) == 13)
+            need(not top_test and args[:2] == (0,bound) and roles.get(bound) == bound)
             signed = True
-            test = f"signed32 0 ≥ signed32 (read {prev} 13)"
+            test = f"signed32 0 ≥ signed32 (read {prev} {bound})"
             init += [f"have ne{i} : ¬ {test} := by",
-                     f"  rw [show read {prev} 13 = n+1 from hn, positive_signed small, show signed32 0 = 0 from rfl]",
+                     f"  rw [show read {prev} {bound} = n+1 from hn, positive_signed small, show signed32 0 = 0 from rfl]",
                      "  omega", f"let q{i} := @next{i} {prev}",
                      f"@step {i} q{i} branch {prev} no ne{i} {test}"]
         else:
-            need(op in ("lui","addi","add","slli") and d not in (13,17))
+            need(op in ("lui","addi","add","slli") and d not in (bound,param))
             write(i, prev, init)
             role, proof = None, "rfl"
             if op == "add" and args[1] == 0 and roles.get(args[2]) == 10:
@@ -122,32 +132,34 @@ def generate(L, start, loop, alu):
                          f"  exact {evidence[args[2]]}"]
             elif op == "addi" and args[1:] == (0,0):
                 role = "zero"
-            elif op == "slli" and args[2] == 1 and roles.get(args[1]) in (14,15,16):
+            elif op == "slli" and args[2] == 1 and roles.get(args[1]) in step_roles:
                 source = roles[args[1]]
                 role = ("scaled", source)
-                name = {14: "dx", 15: "dy", 16: "dz"}[source]
+                name = step_roles[source]
                 proof = f"(mask_mask (mask {name} * 2^1))"
             roles[d], evidence[d] = role, proof
         prev = f"q{i}"
-    need(guarded == {10,11,12} and (top_test or signed))
-    need(all(roles.get(j)==j for j in [10,11,12,13,17]))
+    need(guarded == set(pointers) and (top_test or signed))
+    need(all(roles.get(j)==j for j in fixed))
     need(not up or roles.get(counter) == "zero")
     strides = []
-    for role in (14,15,16):
+    for role in step_roles:
         expected = role if width == 1 else ("scaled", role)
         regs = [r for r, v in roles.items() if v == expected]
         need(len(regs)==1)
         strides.append(regs[0])
     need(counter not in strides)
-    proofs = " ".join(evidence[r] for r in [10,11,12,*strides])
-    init += [f"exact scan n {'0 ' if up else ''}(streams x y z dx dy dz) ⟨s.memory, s.events⟩ (mask shift) {prev}",
+    proofs = " ".join(evidence[r] for r in pointers + strides)
+    streams = "x z dx dz" if unary else "x y z dx dy dz"
+    arg = "factor" if unary else "shift"
+    init += [f"exact scan n {'0 ' if up else ''}(streams {streams}) ⟨s.memory, s.events⟩ (mask {arg}) {prev}",
              f"  rfl {proofs} rfl rfl rfl safe " + ("rfl (by rw [Nat.zero_add]; exact hn) (by simpa using small)" if up else "hn small")]
 
     body, prev = [], "a"
     if top_test:
-        test = f"signed32 (read a {counter}) < signed32 (read a 13)"
+        test = f"signed32 (read a {counter}) < signed32 (read a {bound})"
         body += [f"have take : {test} := by",
-                 f"  rw [show read a {counter} = j from idx, show read a 13 = j+(n+1) from limit,",
+                 f"  rw [show read a {counter} = j from idx, show read a {bound} = j+(n+1) from limit,",
                  "    positive_signed small, positive_signed (show j < 2^31 by omega)]",
                  "  omega", f"let beginLoop := {{a with pc := @pc{first}}}",
                  f"@step {h} beginLoop branch a yes take {test}"]
@@ -156,7 +168,10 @@ def generate(L, start, loop, alu):
     values, expr = {}, None
     advances, changed, stored = set(), False, False
     pointer_facts = []
-    live = {10,11,12,13,17,counter,*strides}
+    live = fixed | {counter,*strides}
+    scaled = None
+    if unary:
+        values[param] = ("b","factor","hs")
     for i in range(first,k):
         op, args = code[i].op, code[i].args
         need(len(args)==3)
@@ -171,15 +186,15 @@ def generate(L, start, loop, alu):
                      f"@step {i} q{i} volatile {prev} {d} change loadResult {prev} (addr {prev} {a} 0) {width} (fun v => next (write {prev} {d} (unsigned (sext {8*width} v)))) = _; rw [addr_zero, show read {prev} {a} = w.{key} from h{key}]; unfold loadResult; rw [ld{i}]; rfl"]
             values[d] = ("a" if a==10 else "b", f"mask ({val})", f"(mask_mask ({val}))")
         elif op == ("sb" if width==1 else "sh"):
-            need(d==12 and b==0 and 12 not in advances and not stored and values.get(a,(None,))[0]=="out")
+            need(d==output and b==0 and output not in advances and not stored and values.get(a,(None,))[0]=="out")
             stored = True
             body += [state(i, prev, event=f"Event.store w.z {width} out", mem="buf.ram"),
                      f"have st := put_ok (next {prev}) b.ram w.z {width} out hm sz",
-                     f"@step {i} q{i} memory change storeResult {prev} (addr {prev} 12 0) {width} (read {prev} {a}) = _; rw [addr_zero, show read {prev} 12 = w.z from hz, show read {prev} {a} = out from {values[a][2]}]; unfold storeResult; rw [st]; rfl"]
-        elif op == "add" and d in (10,11,12):
+                     f"@step {i} q{i} memory change storeResult {prev} (addr {prev} {output} 0) {width} (read {prev} {a}) = _; rw [addr_zero, show read {prev} {output} = w.z from hz, show read {prev} {a} = out from {values[a][2]}]; unfold storeResult; rw [st]; rfl"]
+        elif op == "add" and d in pointers:
             need(a==d and b==strides[d-10] and d not in advances)
             advances.add(d)
-            key = "xyz"[d-10]
+            key = keys[d-10]
             write(i,prev,body)
             # State each invariant directly on the state passed to the induction
             # hypothesis. Comparing projections of different intermediate
@@ -197,46 +212,53 @@ def generate(L, start, loop, alu):
                          "  rw [mask_mask, idx, add_one, mask_mask]",
                          "  exact Nat.mod_eq_of_lt (by unfold modulus; omega)"]
             else:
-                body += [f"have dec : read q{i} 13 = n := by",
-                         "  change mask (mask (addImm (read seed 13) (-1))) = _",
+                body += [f"have dec : read q{i} {bound} = n := by",
+                         f"  change mask (mask (addImm (read seed {bound}) (-1))) = _",
                          "  rw [mask_mask, count, decrement (by unfold modulus; omega)]",
                          "  exact Nat.mod_eq_of_lt (by unfold modulus; omega)"]
-        elif op in ("add","mul","sub","and","or","xor","sra"):
+        elif op in ("add","mul","sub","and","or","xor","sra","srai","srli"):
             need(d in VOLATILE-live and a in values)
-            if op=="sra":
-                need(values[a][0]=="mix" and b==17)
+            shift = op in ("sra","srai","srli")
+            if shift:
+                need(values[a][0]=="mix")
+                need((unary and op.endswith("i")) or (not unary and op=="sra" and b==param))
                 target, role = "out", "out"
+                scaled = expression(code[i],lambda _: "v")
             else:
                 need(expr is None and b in values and {values[a][0],values[b][0]}=={"a","b"})
                 expr = expression(code[i],lambda r: values[r][0])
                 target, role = f"mask ({expression(code[i],lambda r: '('+values[r][1]+')')})", "mix"
             term = expression(code[i], lambda r: f"(read {prev} {r})")
             write(i,prev,body)
-            rhs = f"show read {prev} {b} = shift from hs" if b==17 else f"show read {prev} {b} = {values[b][1]} from {values[b][2]}"
+            operands = [a] if shift and unary else [a,b]
+            facts = []
+            for r in operands:
+                value, proof = ("shift","hs") if not unary and r==param else values[r][1:]
+                facts.append(f"show read {prev} {r} = {value} from {proof}")
             body += [f"have v{i} : read q{i} {d} = {target} := by",
                      f"  change mask (mask ({term})) = _",
-                     f"  rw [mask_mask, show read {prev} {a} = {values[a][1]} from {values[a][2]}, {rhs}]"]
-            if op=="sra":
+                     f"  rw [mask_mask, {', '.join(facts)}]"]
+            if shift:
                 body += ["  rfl"]
             values[d] = (role,target,f"v{i}")
         else:
             raise Mismatch
         prev = f"q{i}"
-    need(stored and changed and advances=={10,11,12})
+    need(stored and changed and advances==set(pointers))
     body += [line.replace("@LAST", prev) for line in pointer_facts]
 
-    recurse = "hr px py pz hdx hdy hdz hs ram log tailSafe"
+    recurse = "hr px pz hdx hdz hs ram log tailSafe" if unary else "hr px py pz hdx hdy hdz hs ram log tailSafe"
     if up:
-        rank = f"(idx : read seed {counter} = j) (limit : read seed 13 = j+(n+1)) (small : j+(n+1) < 2^31)"
+        rank = f"(idx : read seed {counter} = j) (limit : read seed {bound} = j+(n+1)) (small : j+(n+1) < 2^31)"
     else:
-        rank = "(count : read seed 13 = n+1) (small : n+1 < 2^31)"
+        rank = f"(count : read seed {bound} = n+1) (small : n+1 < 2^31)"
     if top_test:
-        test = f"signed32 (read back {counter}) < signed32 (read back 13)"
+        test = f"signed32 (read back {counter}) < signed32 (read back {bound})"
         jump = f"C.jumpTo {prev} {L.widths[k]}" if L.c else f"jump {prev}"
         follow = [f"let back := {{{prev} with pc := @pc{h}}}",
                   f"@step {k} back change {jump} 0 (unsigned (Int.ofNat {prev}.pc + ({code[k].args[-1]}))) = _; rw [show {prev}.pc = @pc{k} from rfl]; rfl",
                   f"have nextIdx : read back {counter} = j+1 := inc",
-                  "have lastBound : read back 13 = j+(n+1) := limit",
+                  f"have lastBound : read back {bound} = j+(n+1) := limit",
                   "cases n with",
                   "| zero =>",
                   f"  have done : ¬ {test} := by rw [nextIdx, lastBound]; exact Int.lt_irrefl _",
@@ -250,9 +272,9 @@ def generate(L, start, loop, alu):
                   f"    {recurse} nextIdx (by rw [lastBound, Nat.add_right_comm j 1 (r+1)]; rfl) (by rw [Nat.add_right_comm j 1 (r+1)]; exact small)"]
     elif up:
         # Rotated loop with a forward induction variable and a latch test.
-        test = f"read {prev} 13 ≠ read {prev} {counter}"
+        test = f"read {prev} {bound} ≠ read {prev} {counter}"
         follow = [f"have nextIdx : read {prev} {counter} = j+1 := inc",
-                  f"have lastBound : read {prev} 13 = j+(n+1) := limit",
+                  f"have lastBound : read {prev} {bound} = j+(n+1) := limit",
                   "cases n with",
                   "| zero =>",
                   f"  have done : ¬ {test} := by rw [nextIdx, lastBound]; exact not_not_intro rfl",
@@ -268,7 +290,7 @@ def generate(L, start, loop, alu):
                   f"  exact ih r (by omega) (j+1) w.advance buf {prev}",
                   f"    {recurse} nextIdx (by rw [lastBound, Nat.add_right_comm j 1 (r+1)]; rfl) (by rw [Nat.add_right_comm j 1 (r+1)]; exact small)"]
     else:
-        test = f"read {prev} 13 ≠ 0"
+        test = f"read {prev} {bound} ≠ 0"
         follow = ["cases n with",
                   "| zero =>",
                   f"  have done : ¬ {test} := fun f => f dec",
@@ -283,12 +305,12 @@ def generate(L, start, loop, alu):
                   f"  @step {k} t branch {prev} yes more {test}",
                   f"  exact ih r (by omega) w.advance buf {prev}",
                   f"    {recurse} dec (by omega)"]
-    src = L.template("stride")
-    stride = ", ".join(f"mask (mask {d} * 2^1)" if width==2 else f"mask {d}" for d in ("dx","dy","dz"))
+    src = L.template("map" if unary else "stride")
+    stride = ", ".join(f"mask (mask {d} * 2^1)" if width==2 else f"mask {d}" for d in step_roles.values())
     for key,value in {"@STRIDES":stride, "@BITS":8*width, "@WIDTH":width, "@EXPR":expr,
                       "@INDEX":"(j : Nat)" if up else "", "@GEN":"j" if up else "",
                       "@HEAD":h, "@EXIT":exit_pc, "@DX":strides[0], "@DY":strides[1],
-                      "@DZ":strides[2], "@RANK":rank, "@LAST":prev,
+                      "@DZ":strides[-1], "@SCALED":scaled, "@RANK":rank, "@LAST":prev,
                       "@BODY":indent("\n".join(body),"    "), "@NEXT":indent("\n".join(follow),"    "),
                       "@INIT":indent("\n".join(init),"  "), "@FINISH":indent("\n".join(finish),"  ")}.items():
         src = src.replace(key,str(value))

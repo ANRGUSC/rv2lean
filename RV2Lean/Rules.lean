@@ -176,3 +176,34 @@ theorem store_step (t : State) (a r : Reg) (off : Int) (p v : Nat) (m : List Byt
   rw [ok]
   rfl
 end RV2Lean
+
+namespace RV2Lean
+open Stride
+
+/-- A checked range suffices for the private return-address slot.
+The caller stores the harness's zero continuation. -/
+theorem StackSlot.of_fits (s : State) (p : Nat) (ok : Fits s.memory.length 4 p) :
+    StackSlot s p (put s.memory p 4 0) := by
+  refine ⟨put_ok _ _ _ _ _ rfl ok, ?_⟩
+  have inside : Fits (put s.memory p 4 0).length 4 p := by rw [length_put]; exact ok
+  rw [fetch_ok _ _ _ _ rfl inside]
+  unfold Fits at ok
+  have at0 : mask p = p := Nat.mod_eq_of_lt (by omega)
+  have at1 : mask (p+1) = p+1 := Nat.mod_eq_of_lt (by omega)
+  have at2 : mask (p+2) = p+2 := Nat.mod_eq_of_lt (by omega)
+  have at3 : mask (p+3) = p+3 := Nat.mod_eq_of_lt (by omega)
+  simp [Stride.fetch,put,show List.range 4 = [0,1,2,3] from rfl,at0,at1,at2,at3,List.getElem?_set,
+    show p < s.memory.length by omega,show p+1 < s.memory.length by omega,
+    show p+2 < s.memory.length by omega,show p+3 < s.memory.length by omega]
+
+/-- Memory outside the four saved bytes is unaffected, including the rest
+of the allocated frame and any disjoint data regions. -/
+theorem StackSlot.frame (s : State) (p i : Nat) (ok : Fits s.memory.length 4 p)
+    (away : i < p ∨ p+4 ≤ i) :
+    (put s.memory p 4 0)[i]? = s.memory[i]? := by
+  apply get_put
+  intro j hj
+  unfold Fits at ok
+  rw [mask,Nat.mod_eq_of_lt (by omega)]
+  omega
+end RV2Lean

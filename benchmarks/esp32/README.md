@@ -7,12 +7,12 @@ The tests execute that same ELF in QEMU and select individual functions for Lean
 
 | Compiler and flags | Functions | Total summary | State-only | Rejected |
 | --- | ---: | ---: | ---: | ---: |
-| GCC 14.2.0 `-Os` | 15 | 8 | 7 | 0 |
-| GCC 14.2.0 `-O2` | 15 | 8 | 7 | 0 |
-| Clang 19.1.7 `-Os` | 15 | 8 | 7 | 0 |
-| Clang 19.1.7 `-O2` | 15 | 8 | 7 | 0 |
-| **All compilations** | **60** | **32** | **28** | **0** |
-| **Distinct entry byte sequences** | **46** | **23** | **23** | **0** |
+| GCC 14.2.0 `-Os` | 15 | 9 | 6 | 0 |
+| GCC 14.2.0 `-O2` | 15 | 9 | 6 | 0 |
+| Clang 19.1.7 `-Os` | 15 | 9 | 6 | 0 |
+| Clang 19.1.7 `-O2` | 15 | 9 | 6 | 0 |
+| **All compilations** | **60** | **36** | **24** | **0** |
+| **Distinct entry byte sequences** | **46** | **26** | **20** | **0** |
 
 Repeated builds can produce identical function bodies. [The comparison](compare.py)
 groups the raw bytes in the sized entry symbol, excluding any additional
@@ -45,12 +45,12 @@ nonzero shift. Clang branches directly to the return on a zero shift. The
 
 The [initial release](https://github.com/ANRGUSC/rv2lean/tree/55f7b0492237b57037afca779a6e2c823f890a5f/benchmarks/esp32)
 proved one helper per compiler. [Adding the exponent loop](https://github.com/ANRGUSC/rv2lean/tree/06df422bba977b82bfffb667e3791fe769533ded/benchmarks/esp32)
-brought the total to two per compiler. The same `-Os` ELF digests now yield **eight
-per compiler**. The independently built `-O2` images reach the same coverage. The additional six are signed addition, subtraction and
-multiplication, each on 8-bit and 16-bit elements.
+brought the total to two per compiler. The same `-Os` ELF digests now yield **nine
+per compiler**. The independently built `-O2` images reach the same coverage. The seven vector routines implement signed addition, subtraction and
+multiplication on 8-bit and 16-bit elements, plus scaling a 16-bit stream.
 
-[The generator](../../tools/stride.py) follows two load streams, the expression
-feeding a store and three pointer updates. GCC tests an ascending index at the header
+[The generator](../../tools/stride.py) follows one or two load streams, the expression
+feeding a store and two or three pointer updates. GCC tests an ascending index at the header
 under `-Os`. Under `-O2`, GCC guards entry and compares the incremented index
 with the bound at the latch. Clang guards entry and decrements the count
 at the latch. The generated proof uses the remaining element count as a
@@ -72,11 +72,25 @@ For example, start with RAM `[0, 2, 7, 3]`, read consecutive bytes from address
 The first sum overwrites 7 with 5. The second sum therefore uses 5 and writes
 8. Lean checks that the resulting RAM is `[0, 2, 5, 8]`.
 
+## Multiplication by a constant
+
+[Scale.lean](Scale.lean) checks `dsps_mulc_s16_ansi` from the same images.
+The generated definition reads a signed halfword and multiplies by the
+loop-invariant argument. GCC uses SRAI and Clang uses SRLI, both by 15.
+Only the low 16 bits are written. The proof shows that these bytes agree
+for every product. [map_agreement](../../RV2Lean/Stride.lean) lifts this
+to equal final RAM over arbitrary valid strides, counts and overlapping
+buffers. Each generated theorem specifies its own sequence of events,
+since the store event records all 32 source bits. The contract requires
+positive signed counts and non-null starting pointers. `Pair.of_spans`
+derives access safety from two affine ranges. `Pair.frame` preserves
+every byte outside the output footprint.
+
 ## Remaining coverage
 
 State-only means Lean checked agreement between machine execution and the
 generated state transformer for any fuel and stop address. Functional results,
-termination, bounds, and frame conditions for these seven routines per compiler
+termination, bounds, and frame conditions for the six remaining routines per compiler
 remain open. The QEMU vectors provide separate regression evidence.
 
 ## Reproduce

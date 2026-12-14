@@ -35,3 +35,16 @@ The opt-in `--uart-rom` flag admits an AUIPC/JALR pair targeting the [C3 ROM UAR
 The FIFO model records the low byte of a word written to the [UART0 register base](https://github.com/espressif/esp-idf/blob/master/components/soc/esp32c3/register/soc/reg_base.h) using the [UART register map](https://github.com/espressif/esp-idf/blob/master/components/soc/esp32c3/register/soc/uart_reg.h). The [memory bounds](https://github.com/espressif/esp-idf/blob/master/components/soc/esp32c3/include/soc/soc.h) screen virtual ranges. An interrupt may transfer to a decoded handler in the image. A modeled return restores the interrupted context and preserves memory and effects. Nested interrupts are refused.
 
 These are environment contracts. They omit boot, MMU aliases, actual ROM internals, UART timing and readiness, CSR-level interrupt entry, RTOS scheduling, radio and DMA. The [Espressif component benchmark](../benchmarks/esp32/) executes real component code in QEMU user mode. Neither experiment establishes physical device behavior.
+
+## Bootable ESP-IDF images
+
+The [separate C3 boot test](../examples/esp-idf/) uses the official SDK,
+bootloader, partition table and Espressif QEMU. Pass `--esp32-c3 --idf-app app.bin`
+with a symbol or a bounded address in the application ELF. This profile
+recognizes linker padding, DROM, writable instruction RAM and initialized
+application segments. It checks the selected instruction bytes in both
+files and writes the exact application offset to the JSON report. The
+application descriptor binds its ELF digest, including ELF debug data.
+Keep the original ELF with its generated BIN. A stripped or relinked copy
+has a different digest. Code on hardware that can write IRAM must still
+establish that the selected code remains unchanged during execution.

@@ -45,28 +45,32 @@ theorem correspondence (stop fuel : Nat) (s : State) :
   rfl
 
 def leaf (x : Nat) := (mask (x * x))
-def call (x : Nat) := (mask (addImm (leaf (mask x)) 1))
 
-def leafEffect (seed : State) : State :=
+def leafEffect (seed : State) (link : Nat) : State :=
   let r0 := resume seed 0x42010000
   let r1 := C.fall 4 (write r0 10 ((read r0 10) * (read r0 10)))
-  let last := {r1 with pc := 0x4201000c}
+  let last := {r1 with pc := link}
   last
 
-/-- Reusable machine contract at this link address, for arbitrary remaining fuel. -/
-theorem leaf_segment (seed : State) (ra : read seed 1 = 0x4201000c) (n : Nat) :
+/-- Reusable at any aligned return address with arbitrary remaining fuel. -/
+theorem leaf_segment (seed : State) (link : Nat)
+    (ra : addr seed 1 0 &&& 0xfffffffe = link)
+    (aligned : link % 2 = 0) (n : Nat) :
     drive (C.dispatch image.base blocks) 0 (n + 2) (resume seed 0x42010000) =
-      drive (C.dispatch image.base blocks) 0 n (leafEffect seed) := by
+      drive (C.dispatch image.base blocks) 0 n (leafEffect seed link) := by
   let r0 := resume seed 0x42010000
   let r1 := C.fall 4 (write r0 10 ((read r0 10) * (read r0 10)))
-  let last := {r1 with pc := 0x4201000c}
+  let last := {r1 with pc := link}
   rw [C.advance 0x42010000 r1 rfl rfl (by decide) (by rfl) (by decide)]
-  rw [C.advance 0x42010004 last rfl rfl (by decide) (by change C.jumpTo r1 2 0 (addr r1 1 0 &&& 0xfffffffe) = _; unfold addr; rw [show read r1 1 = 0x4201000c from ra]; rfl) (by decide)]
+  rw [C.advance 0x42010004 last rfl rfl (by decide) (by change C.jumpTo r1 2 0 (addr r1 1 0 &&& 0xfffffffe) = _; rw [show addr r1 1 0 &&& 0xfffffffe = link from ra]; unfold C.jumpTo; simp only [aligned,ite_true]; rfl) (by decide)]
   rfl
 
-theorem leaf_result (seed : State) : read (leafEffect seed) 10 = leaf (read seed 10) := by
+theorem leaf_result (seed : State) (link : Nat) :
+    read (leafEffect seed link) 10 = leaf (read seed 10) := by
   change (mask (mask ((read seed 10) * (read seed 10)))) = _
   simp only [leaf, mask_mask]
+
+def call (x : Nat) := (mask (addImm (leaf (mask x)) 1))
 
 /-- p is the address of the private frame after allocation. -/
 theorem call_correct (x y z p : Nat) (s : State) (m : List Byte)
@@ -80,28 +84,30 @@ theorem call_correct (x y z p : Nat) (s : State) (m : List Byte)
     change mask (mask (addImm (read s 2) (-Int.ofNat 16))) = p
     rw [sp, shiftSP _ 16 (by omega) bound, Nat.add_sub_cancel]
   have ok : p + 12 < modulus := by omega
-  let c := {C.fall 2 b with memory := m, events := s.events ++ [Event.store (p+12) 4 0]}
   refine ⟨9, ?_⟩
   rw [C.specialize checked]
   rw [C.advance 0x42010006 b rfl rfl (by decide) (by rfl) (by decide)]
-  rw [C.advance 0x42010008 c rfl rfl (by decide) (by change C.data 2 b (storeResult b (addr b 2 (Int.ofNat 12)) 4 (read b 1)) = _; rw [stackAddr b p 12 low ok, show read b 1 = 0 from rfl]; unfold storeResult; rw [slot.spillAt b rfl]; rfl) (by decide)]
-  let d := {write c 1 0x4201000c with pc := 0x42010000}
-  rw [C.advance 0x4201000a d rfl rfl (by decide) (by change C.jumpTo c 2 1 (unsigned (Int.ofNat c.pc + (-10))) = _; rw [show c.pc = 1107361802 from rfl]; rfl) (by decide)]
-  rw [show drive (C.dispatch image.base blocks) 0 6 d = drive (C.dispatch image.base blocks) 0 4 (leafEffect d) from leaf_segment d rfl 4]
-  let e := leafEffect d
-  have leafValue : read e 10 = leaf (mask x) := leaf_result d
-  let t0 := C.fall 2 (write e 10 (addImm (read e 10) 1))
-  rw [C.advance 0x4201000c t0 rfl rfl (by decide) (by rfl) (by decide)]
-  let t1 := {C.fall 2 (write t0 1 0) with events := t0.events ++ [Event.load (p+12) 4]}
-  rw [C.advance 0x4201000e t1 rfl rfl (by decide) (by change C.data 2 t0 (loadResult t0 (addr t0 2 (Int.ofNat 12)) 4 (fun v => next (write t0 1 v))) = _; rw [stackAddr t0 p 12 low ok]; unfold loadResult; rw [slot.loadAt t0 rfl]; rfl) (by decide)]
-  let t2 := C.fall 2 (write t1 2 (addImm (read t1 2) 16))
-  rw [C.advance 0x42010010 t2 rfl rfl (by decide) (by rfl) (by decide)]
-  let u := {t2 with pc := 0}
-  rw [C.advance 0x42010012 u rfl rfl (by decide) (by exact C.ret_zero t2 2 rfl) (by decide)]
-  have hx : read u 10 = call x := by
-    change (mask (mask (addImm (read e 10) 1))) = _
-    rw [leafValue]
-    simp only [call, mask_mask]
+  let t3 := {C.fall 2 b with memory := m, events := s.events ++ [Event.store (p+12) 4 0]}
+  rw [C.advance 0x42010008 t3 rfl rfl (by decide) (by change C.data 2 b (storeResult b (addr b 2 (Int.ofNat 12)) 4 (read b 1)) = _; rw [stackAddr b p 12 low ok, show read b 1 = 0 from rfl]; unfold storeResult; rw [slot.spillAt b rfl]; rfl) (by decide)]
+  let invoke4 := {write t3 1 0x4201000c with pc := 0x42010000}
+  rw [C.advance 0x4201000a invoke4 rfl rfl (by decide) (by change C.jumpTo t3 2 1 (unsigned (Int.ofNat t3.pc + (-10))) = _; rw [show t3.pc = 1107361802 from rfl]; rfl) (by decide)]
+  let t4 := leafEffect invoke4 0x4201000c
+  rw [show drive (C.dispatch image.base blocks) 0 6 invoke4 = drive (C.dispatch image.base blocks) 0 4 t4 from leaf_segment invoke4 0x4201000c (by unfold addr; rw [show read invoke4 1 = 0x4201000c from rfl]; rfl) rfl 4]
+  have v4 : read t4 10 = leaf (mask x) := by
+    rw [show read t4 10 = leaf (read invoke4 10) from leaf_result invoke4 0x4201000c,
+        show read invoke4 10 = (mask x) from rfl]
+  let t5 := C.fall 2 (write t4 10 (addImm (read t4 10) 1))
+  rw [C.advance 0x4201000c t5 rfl rfl (by decide) (by rfl) (by decide)]
+  have v5 : read t5 10 = (mask (addImm (leaf (mask x)) 1)) := by
+    change mask (mask (addImm (read t4 10) 1)) = _
+    rw [mask_mask, show read t4 10 = (leaf (mask x)) from v4]
+  let t6 := {C.fall 2 (write t5 1 0) with events := t5.events ++ [Event.load (p+12) 4]}
+  rw [C.advance 0x4201000e t6 rfl rfl (by decide) (by change C.data 2 t5 (loadResult t5 (addr t5 2 (Int.ofNat 12)) 4 (fun v => next (write t5 1 v))) = _; rw [stackAddr t5 p 12 low ok]; unfold loadResult; rw [slot.loadAt t5 rfl]; rfl) (by decide)]
+  let t7 := C.fall 2 (write t6 2 (addImm (read t6 2) 16))
+  rw [C.advance 0x42010010 t7 rfl rfl (by decide) (by rfl) (by decide)]
+  let u := {t7 with pc := 0}
+  rw [C.advance 0x42010012 u rfl rfl (by decide) (by exact C.ret_zero t7 2 rfl) (by decide)]
+  have hx : read u 10 = call x := v5
   have hs : read u 2 = read a 2 := by
     change mask (mask (addImm (read b 2) (Int.ofNat 16))) = read s 2
     rw [low, raiseSP p 16 bound, sp]
@@ -109,5 +115,17 @@ theorem call_correct (x y z p : Nat) (s : State) (m : List Byte)
     unfold frame; rw [List.map_cons, List.map_cons, hs]; rfl
   rw [← hx, show frame (enter image.entry x y z s) = frame u from fr.symm]
   rfl
+
+/-- A frame wholly in RAM suffices. The result describes every modified byte. -/
+theorem call_in_bounds (x y z p : Nat) (s : State)
+    (sp : read s 2 = p+16) (bound : p+16 < modulus)
+    (fits : p+16 ≤ s.memory.length) :
+    let mem := Stride.put s.memory (p+12) 4 0
+    Total (C.machine image) (enter image.entry x y z s) (call x) mem
+      ((s.events ++ [Event.store (p+12) 4 0]) ++ [Event.load (p+12) 4]) ∧
+    ∀ i, i < p+12 ∨ p+12+4 ≤ i → mem[i]? = s.memory[i]? := by
+  have ok : Stride.Fits s.memory.length 4 (p+12) := by unfold Stride.Fits; omega
+  exact ⟨call_correct x y z p s _ sp bound (StackSlot.of_fits s _ ok),
+    fun i => StackSlot.frame s _ i ok⟩
 
 end IMCCCaller

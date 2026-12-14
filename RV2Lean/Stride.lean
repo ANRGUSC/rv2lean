@@ -139,4 +139,61 @@ theorem frame (width : Nat) (f : Nat → Nat → Nat) (c : Cursor) (b : Buffer)
     rw [walk, ih c.advance _ away.2]
     exact get_put _ _ _ _ _ away.1
 
+/-- A map with one input, one output and a loop-invariant parameter. -/
+structure Pair where
+  x : Nat
+  z : Nat
+  dx : Nat
+  dz : Nat
+
+def Pair.advance (c : Pair) : Pair :=
+  ⟨mask (c.x+c.dx), mask (c.z+c.dz), c.dx, c.dz⟩
+
+def Pair.Safe (size width : Nat) (c : Pair) : Nat → Prop
+  | 0 => True
+  | n+1 => Fits size width c.x ∧ Fits size width c.z ∧ Pair.Safe size width c.advance n
+
+theorem Pair.of_spans {size width : Nat} {c : Pair} {n : Nat}
+    (hw : 0 < width) (x : Span size width c.x c.dx n) (z : Span size width c.z c.dz n) :
+    Pair.Safe size width c n := by
+  induction n generalizing c with
+  | zero => trivial
+  | succ n ih =>
+    exact ⟨by simpa using x 0 (by omega), by simpa using z 0 (by omega),
+      ih (c := c.advance) (x.tail hw) (z.tail hw)⟩
+
+def mapStep (width : Nat) (f : Nat → Nat) (c : Pair) (b : Buffer) : Buffer :=
+  let v := f (fetch b.ram c.x width)
+  ⟨put b.ram c.z width v, (b.log ++ [.load c.x width]) ++ [.store c.z width v]⟩
+
+def mapWalk (width : Nat) (f : Nat → Nat) (c : Pair) (b : Buffer) : Nat → Buffer
+  | 0 => b
+  | n+1 => mapWalk width f c.advance (mapStep width f c b) n
+
+def Pair.Outside (i width : Nat) (c : Pair) : Nat → Prop
+  | 0 => True
+  | n+1 => (∀ j, j < width → mask (c.z + j) ≠ i) ∧ Pair.Outside i width c.advance n
+
+theorem Pair.frame (width : Nat) (f : Nat → Nat) (c : Pair) (b : Buffer)
+    (n i : Nat) (away : Pair.Outside i width c n) :
+    (mapWalk width f c b n).ram[i]? = b.ram[i]? := by
+  induction n generalizing c b with
+  | zero => rfl
+  | succ n ih =>
+    rw [mapWalk, ih c.advance _ away.2]
+    exact get_put _ _ _ _ _ away.1
+
+/-- Composition through the stored bytes. Store events retain the full source
+register, so different high bits may produce different logs. -/
+theorem map_agreement {width : Nat} (f g : Nat → Nat)
+    (agree : ∀ m p x, put m p width (f x) = put m p width (g x))
+    (c : Pair) (ram : List Byte) (a b : List Event) (n : Nat) :
+    (mapWalk width f c ⟨ram,a⟩ n).ram = (mapWalk width g c ⟨ram,b⟩ n).ram := by
+  induction n generalizing ram c a b with
+  | zero => rfl
+  | succ n ih =>
+    rw [mapWalk, mapWalk]
+    simp only [mapStep, agree]
+    exact ih _ _ _ _
+
 end RV2Lean.Stride
