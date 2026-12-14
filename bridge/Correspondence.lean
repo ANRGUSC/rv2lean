@@ -268,11 +268,11 @@ section
 open Lean Meta Elab Tactic
 set_option maxRecDepth 65000
 set_option maxHeartbeats 4000000
-private partial def queryStep (v : Expr) (hs : List Expr) : MetaM (Expr × Expr) := do
-  let x ← withCanUnfoldPred (fun _ i => pure (i.name != ``currentlyEnabled)) (whnf v)
+private partial def queryStep (v : Expr) (hs : List Expr) (stop : List Name) : MetaM (Expr × Expr) := do
+  let x ← withCanUnfoldPred (fun _ i => pure (!stop.contains i.name)) (whnf v)
   let args := x.getAppArgs
   if x.isAppOf `EStateM.bind.match_1 then
-    let (new, eq) ← queryStep args[4]! hs
+    let (new, eq) ← queryStep args[4]! hs stop
     let ty ← inferType args[4]!
     let fn := mkLambda `query .default ty (mkAppN x.getAppFn (args.set! 4 (mkBVar 0)))
     return (mkApp fn new, ← mkCongrArg fn eq)
@@ -284,7 +284,12 @@ elab "sailQuery " "[" hs:ident+ "]" : tactic => withMainContext do
   let tgt ← whnf (← getMainTarget)
   let some (_,l,r) := tgt.eq? | throwError "expected equality {tgt}"
   let hyps ← hs.toList.mapM fun h => return mkFVar (← getFVarId h)
-  let (new,p) ← queryStep l hyps
+  -- Stop before unfolding the supplied queries, including symbolic field decoders.
+  let stop ← hyps.mapM fun h => do
+    let some (_,lhs,_) := (← whnf (← inferType h)).eq? | throwError "expected query equality"
+    let some name := lhs.getAppFn.constName? | throwError "expected a named query"
+    pure name
+  let (new,p) ← queryStep l hyps stop
   let g ← mkFreshExprSyntheticOpaqueMVar (← mkEq new r)
   (← getMainGoal).assign (← mkEqTrans p g)
   replaceMainGoal [g.mvarId!]

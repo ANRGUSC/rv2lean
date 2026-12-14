@@ -169,12 +169,14 @@ The [machine](RV2Lean/Core.lean) uses the [vendored MIT RV32IM definitions](vend
 
 Lean checks both branches of maximum for [RV32IM](bridge/Maximum.lean) and [RV32IMC](bridge/Mixed.lean), and the [RV32IMC multiply-add](bridge/Multiply.lean), for all input words. Sail decodes the exact bytes, executes the instructions and returns the same value as the local certificate. The harness supplies immutable code and PC bookkeeping. The pinned Sail translation fixes Zca off. The compressed proofs use a separate build with that capability enabled.
 
+[Symbolic decoder proofs](bridge/Symbolic.lean) cover every register and immediate combination for LUI, AUIPC, JAL, JALR and all six branches. They also cover six immediate arithmetic and logic instructions, with a separate instruction-effect proof for ORI encodings that Sail treats as prefetch hints. [The coverage table](bridge/#symbolic-decoder-results) explains the scope.
+
 [Decoder replay](bridge/Replay.lean) covers all 18 fixture images. For any successful replay within the stated configuration, using RV2Lean's decoder in the Sail execution loop gives the same final Sail state as Sail's decoder. Both sides use Sail for instruction effects. The [byte load and store proofs](bridge/Memory.lean) relate success and access faults under matching memory replies. See [the audit and reproduction instructions](bridge/) for the 97 word and 30 halfword checks, effect lemmas for 48 RV32IM mnemonics, dependencies and limits.
 
 ## What remains
 
 1. Infer input conditions for the 16 guarded Espressif builds. Prove general loop progress, memory bounds and stack restoration for these functions. Extend extraction to multiple exits, indirect calls and recursion.
-2. Generalize decoder agreement from checked encodings to all legal operand fields. Prove register and RAM correspondence through arbitrary execution, including platform fetch, failure paths, trap handling and retirement.
+2. Extend symbolic decoding to shifts, register arithmetic, memory, system and compressed operations. Prove register and RAM correspondence through arbitrary execution, including platform fetch, failure paths, trap handling and retirement.
 3. Run on physical boards and verify the boot chain, ROM, scheduling, interrupts, DMA and radio. The [ESP-IDF example](examples/esp-idf/) boots in C3 QEMU, tests a timer interrupt and FreeRTOS task, and proves the merge function against the application bytes.
 4. Verify the networking and task implementation that moves messages between the proved handlers. The [wire proof](examples/protocol/) assumes authentic, isolated transactions, atomic deliveries and fixed peer willingness. Transport, synchronization, resets and persistent recovery remain open.
 

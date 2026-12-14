@@ -58,6 +58,7 @@ check_module Maximum
 sed 's/ite_eq_left/if_pos/g;s/ite_eq_right/if_neg/g' RV2Lean/Compressed.lean >"$out/RV2Lean/Compressed.lean"
 (cd "$out" && "$compiler" --tstack=90000 -o RV2Lean/Compressed.olean RV2Lean/Compressed.lean)
 check_module Decoder
+check_module Symbolic
 if [[ ${SAIL_ZCA:-0} == 1 ]]; then
   for mod in IMCCBigger IMCCMix; do
     sed 's/^import RV2Lean.Rules$/import RV2Lean.Compressed/;s/ite_eq_left/if_pos/g;s/ite_eq_right/if_neg/g' \

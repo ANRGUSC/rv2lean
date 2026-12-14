@@ -19,9 +19,25 @@ The script recompiles the generated Lean certificate using only its required Cor
 
 [Mixed.same_binary](Mixed.lean) checks the 8-byte IMC maximum image. BLTU may jump to a halfword boundary. The other path executes C.MV before C.JR. [Mixed.mix_binary](Multiply.lean) checks MUL, C.ADD and C.JR for every input triple and relates the result to the generated modular multiply-add. Both proofs supply witnesses for the entry conditions, use `misa = 0x40001104` and consume the Sail `ExecuteAs` result to execute the expanded operation. They check termination, the returned PC and a0. The local certificates include the ABI frame. These results do not establish a full Sail register or RAM invariant.
 
+## Symbolic decoder results
+
+[Symbolic.lean](Symbolic.lean) starts from a symbolic 32-bit word. Under the same `Config` as the word corpus, `WordOK` proves that the local decoder succeeds and that lowering its result gives exactly the instruction returned by the original Sail decoder. The Lean kernel checks the branch conditions, assembled signed offsets and register indices. The five decoder theorems use only the standard three axioms.
+
+| Theorem | Instructions | Operand coverage |
+|---|---|---|
+| `word_utype` | LUI, AUIPC | All destinations and 20-bit fields |
+| `word_jal` | JAL | All destinations and offsets |
+| `word_jalr` | JALR | All registers and immediates with funct3 = 0 |
+| `word_branch` | BEQ, BNE, BLT, BGE, BLTU, BGEU | All registers and offsets |
+| `word_immediate` | ADDI, SLTI, SLTIU, XORI, ORI, ANDI | All operands except `PrefetchHint` |
+
+These disjoint cases cover 155,176,960 encodings by field count (three 25-bit spaces and thirteen 22-bit spaces, less 12,288 prefetch encodings). This count describes instruction decoding. It gives no guarantee that a jump target is usable or an execution terminates.
+
+The extension configuration matters. For example, RV2Lean decodes `0x00006013` as ORI to x0 and Sail chooses PREFETCH.I. RV2Lean decodes `0x00200033` as ADD to x0 and Sail chooses NTL.P1. [The alias proofs](Symbolic.lean) check these differences directly. `all_prefetch` covers every ORI overlay with rd = 0, funct3 = 6 and low five immediate bits 0, 1 or 3. `all_ntl` covers the four non-temporal locality hints. The local instruction advances the PC and leaves data unchanged, while Sail retires without modifying its staged state. The dispatcher dependency audit applies here. These results do not model cache behavior or timing.
+
 ## Decoder coverage and replay
 
-[The word list generator](../tools/sail-corpus.py) takes raw packet bytes from the executable load segments of all 18 fixtures. It adds the [45 assembled instruction forms](../tests/opcodes.S) and canonical FENCE, ECALL and EBREAK encodings. CI checks the assembled words for drift. Duplicate encodings are checked once. The generator supplies no expected operands. [Decoder.lean](Decoder.lean) translates the local decoder's answer to a canonical Sail instruction. Lean proves each 32-bit word decodes to that instruction and each checked halfword expands to it via the compressed decoder and Sail execution. The checks cover **97 distinct full words** and **30 distinct halfwords**, including examples of every RV32IM mnemonic. This is finite coverage. Arbitrary register fields, immediates, reserved encodings and all possible compressed instructions remain open.
+[The word list generator](../tools/sail-corpus.py) takes raw packet bytes from the executable load segments of all 18 fixtures. It adds the [45 assembled instruction forms](../tests/opcodes.S) and canonical FENCE, ECALL and EBREAK encodings. CI checks the assembled words for drift. Duplicate encodings are checked once. The generator supplies no expected operands. [Decoder.lean](Decoder.lean) translates the local decoder's answer to a canonical Sail instruction. Lean proves each 32-bit word decodes to that instruction and each checked halfword expands to it via the compressed decoder and Sail execution. The checks cover **97 distinct full words** and **30 distinct halfwords**, including examples of every RV32IM mnemonic. This fixture coverage overlaps the symbolic proofs. Decoding for other operand families, reserved encodings and the general compressed instruction space remains open.
 
 [Mixed.replay_sound](Replay.lean) applies at any finite budget to an image with proofs for every packet. It fetches at each actual PC, selects instruction length, stages nextPC and commits the successor after a successful instruction. Before issuing an instruction, the replay checks machine mode, `mseccfg = 0` and `misa = 0x40001104`. If replay with the local decoder returns a state, the original Sail decoder and dispatcher under the same harness return that exact Sail state. The generator specializes this theorem to all 18 images. Both paths use Sail for execution. This theorem does not establish termination or substitute RV2Lean's memory model for Sail's.
 
