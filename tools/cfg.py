@@ -87,6 +87,35 @@ class CFG:
                 loops.append(Loop(head,tail,body,exits))
         return sorted(loops,key=lambda l:(len(l.nodes),l.head))
 
+    def path_budget(self, branches, max_depth=96, max_paths=64):
+        """Prove finiteness of the producer traversal, independent of layout.
+
+        Count syntactic alternatives even when both branch destinations agree.
+        Reject every reachable cycle, including irreducible ones. The generated
+        proof checks both successors and the maximum number of steps in Lean.
+        """
+        nodes = self.reachable
+        if len(nodes) > max_depth * max_paths:
+            return None
+        remaining = {i:len(self.succ[i]) for i in nodes}
+        todo = [i for i in nodes if not remaining[i]]
+        depth, paths = {}, {}
+        while todo:
+            i = todo.pop()
+            depth[i] = 1 + max((depth[j] for j in self.succ[i]), default=0)
+            paths[i] = sum(paths[j] for j in self.succ[i]) or 1
+            if self.ops[i].op in branches and len(self.succ[i]) == 1:
+                paths[i] *= 2
+            if depth[i] > max_depth or paths[i] > max_paths:
+                return None
+            for j in self.pred[i] & nodes:
+                remaining[j] -= 1
+                if remaining[j] == 0:
+                    todo.append(j)
+        if len(depth) != len(nodes):
+            return None
+        return depth[self.entry], paths[self.entry]
+
     def report(self):
         from analysis import hints, writes, CLOBBER
         addr=lambda i:hex(self.pc[i])

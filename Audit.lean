@@ -1,5 +1,5 @@
 import Lean
-import RV2Lean.Schedule
+import RV2Lean.Wire
 import RV2Lean.ESP32C3
 import Advanced
 open Lean
@@ -8,6 +8,8 @@ open Lean
 set_option maxHeartbeats 8000000 in
 run_meta do
   let mustExist := [``RV2Lean.Stride.frame, ``RV2Lean.Stride.of_spans,
+    ``RV2Lean.Protocol.Wire.refines, ``RV2Lean.Protocol.Wire.agreement, ``RV2Lean.Protocol.Wire.sessions,
+    ``RV2Lean.Protocol.Wire.commits_iff, ``RV2Lean.Protocol.Wire.converges,
     ``RV2Lean.Protocol.across_time, ``RV2Lean.Protocol.convergence, ``RV2Lean.Protocol.permanent_loss,
     ``RV2Lean.C3.interrupt_return, ``RV2Lean.C3.write_protected, ``RV2Lean.C3.fifo_effect,
     ``RV2Lean.Protocol.agreement, ``RV2Lean.Protocol.unanimous,

@@ -10,11 +10,28 @@ import hashlib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import lift
+from cfg import CFG, BRANCH
 
 
 class ProducerTests(unittest.TestCase):
     def setUp(self):
         self.raw = (ROOT / "artifacts/c_mix.elf").read_bytes()
+
+    def test_path_budget(self):
+        ret = lift.Insn("jalr", (0,1,0))
+        branch = lambda n: lift.Insn("beq", (10,11,n*4))
+        jump = lambda n: lift.Insn("jal", (0,n*4))
+        def budget(ops, entry=0, **limits):
+            return CFG(ops, range(0, len(ops)*4, 4), entry).path_budget(BRANCH, **limits)
+        # A backwards edge to an earlier common return block need not be a loop.
+        self.assertEqual(budget([ret, branch(-1), jump(-2)], 1), (3,2))
+        self.assertEqual(budget([jump(0), ret], 1), (1,1))
+        self.assertIsNone(budget([branch(0), ret]))
+        # Two entries to one cyclic component (no dominating natural header).
+        self.assertIsNone(budget([branch(2), jump(1), branch(-1), ret]))
+        self.assertEqual(budget([branch(1)]*6+[ret]), (7,64))
+        self.assertIsNone(budget([branch(1)]*7+[ret]))
+        self.assertIsNone(budget([jump(1),ret], max_depth=1))
 
     def test_unsupported(self):
         base, _, _, code = lift.extract(self.raw)

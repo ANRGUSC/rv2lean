@@ -41,15 +41,14 @@ theorem scalar_correct (x y z : Nat) (s : State) :
         return summary
     if any(i.op not in supported for i in program):
         return ""
-    if any((i.op in branches or i.op == "jal") and i.args[-1] <= 0 for i in program):
-        return ""
     if any(i.op == "jal" and i.args[0] != 0 for i in program):
         return ""
-    if sum(i.op in branches for i in program) > 6 or len(program) > 32:
+    budget = layout.graph.path_budget(branches)
+    if budget is None:
         return ""
     args8 = "x y z u v w p q"
     initial = {0:"0", **{i:f"(mask {a})" for i,a in enumerate(args8.split(),10)}}
-    fuel = len(program)-start
+    fuel = max(len(program)-start, budget[0])
 
     def visit(pc, env, names, depth, clean):
         ins = program[pc]

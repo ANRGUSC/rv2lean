@@ -11,5 +11,18 @@ rustc +1.85.0 --edition=2021 --target riscv32im-unknown-none-elf --crate-type li
 ld.lld-19 -m elf32lriscv --gc-sections --build-id=none -T examples/esp32c3.ld -e vote build/vote.o -o build/vote.elf
 ./bin/rv2lean build/vote.elf build/Vote.lean --esp32-c3 --require-scalar
 lake env lean -DwarningAsError=true -o build/Vote.olean build/Vote.lean
-lake build RV2Lean.Schedule
-LEAN_PATH="$PWD/build" lake env lean -DwarningAsError=true examples/protocol/RecordProof.lean
+lake build RV2Lean.Wire
+LEAN_PATH="$PWD/build" lake env lean -DwarningAsError=true -o build/RecordProof.olean examples/protocol/RecordProof.lean
+
+# Lift each ABI boundary out of the same multi-function C3-linked image.
+rustc +1.85.0 --edition=2021 --target riscv32im-unknown-none-elf --crate-type lib \
+  -C opt-level=3 -C panic=abort -C llvm-args=-inline-threshold=2000 --emit=obj \
+  examples/protocol/wire.rs -o build/wire.o
+ld.lld-19 -m elf32lriscv --build-id=none --gc-sections -T examples/esp32c3.ld \
+  -e parse -u prepare -u accept_decision -u timer -u encode_wire build/wire.o -o build/wire.elf
+for pair in parse:Parse timer:Timer prepare:Ready accept_decision:Receive encode_wire:Encode; do
+  name=${pair#*:}
+  bin/rv2lean build/wire.elf "build/$name.lean" --symbol "${pair%:*}" --esp32-c3 --require-scalar
+  lake env lean -DwarningAsError=true -o "build/$name.olean" "build/$name.lean"
+done
+LEAN_PATH="$PWD/build" lake env lean -DwarningAsError=true examples/protocol/WireProof.lean

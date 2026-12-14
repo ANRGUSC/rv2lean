@@ -1,4 +1,4 @@
-# A compiled two-phase commit vote in an asynchronous round
+# Compiled two-phase commit over lossy message streams
 
 Run `tools/vote.sh /path/to/espnow-protocols-rust` with the [pinned checkout](https://github.com/ANRGUSC/espnow-protocols-rust/tree/f54dda2aa9d5f9e83ceffd600c61083a43621aaf). The script checks the hash, includes the upstream transition module directly, compiles a Rust wrapper and generates the proof from its linked RV32IM instructions. CI rebuilds these locally within the job. The upstream sources and resulting object files stay in the external checkout and build directory.
 
@@ -9,3 +9,14 @@ The [wrapper](vote.rs) calls the upstream `record_vote` with P as the sending ro
 [Protocol.lean](../../RV2Lean/Protocol.lean) models arbitrary finite interleavings of start, votes, notification deliveries and losses. Votes may arrive early, late, out of order, repeatedly or with conflicting values. Each accepted slot keeps its first value. For every trace, reported decisions agree, a decision is stable, and commit is equivalent to three accepted yes votes. The progress theorem requires a delivered vote from each peer after start. An arbitrary number of losses alone leaves the coordinator undecided. The delivery model assumes one round, authentic identities and atomic steps. It abstracts the radio, packet parsing, interrupts, shared-memory races, crashes and persistent storage.
 
 `certified_safety` combines the invariant with an ABI execution theorem at every vote in the trace. Delivery, start and notification steps remain Lean definitions. This is a compositional proof with a compiled voting routine, not a verification of complete network firmware.
+
+## From wire bytes to peer reports
+
+The same command compiles [five more entry points](wire.rs) from the pinned upstream Rust module in a single ELF. [WireProof.lean](WireProof.lean) checks them against [Wire.lean](../../RV2Lean/Wire.lean).
+
+* `decode_all` covers all 65,536 two-byte inputs including invalid tags, invalid flags and the invalid Prepare payload. Frame length is fixed to two by the wrapper. The codec theorem checks little-endian serialization and parsing for every valid packet.
+* `start` checks the first START timer. The participant contracts check readiness, the next decision and the emitted plan for every combination of readiness, willingness, prior decision and delivered decision. A participant uses role P, the coordinator sender ID and canonical tag values. A caller supplies the register arguments and tags, rotates the sender slots for voting and moves results between calls.
+* `distributed` supplies a machine contract at the start and for every delivered event at every time, and proves agreement even between reports observed at different times. The assumptions are atomic deliveries, fixed peer willingness and authentic messages from this transaction. Peers may send duplicates, and packets may be lost or delayed indefinitely. A recorded vote implies a prior Prepare and the sender's willingness. Consequently an authentic decision implies readiness. Just one such decision delivery per peer suffices for permanent convergence to commit exactly when all three are willing. This condition already implies the coordinator received the votes. It does not guarantee delivery.
+* `sessions` proves agreement for each of arbitrarily interleaved, externally isolated transactions. `stale_replay` checks why isolation matters. A ready, willing P accepts a previous commit while Q accepts the current abort. Both participant outcomes are checked against the receiver bytes. This example violates transaction isolation. The two-byte format contains no transaction ID. A deployment must establish isolation separately.
+
+The model allows any previously enabled authentic message to recur and keeps the most recent peer state. It abstracts packet queues, transport identity checks, task synchronization, recovery, storage and radio behavior. Each ABI call is proved independently. The event scheduler and the glue that passes arguments between them remain assumptions.
