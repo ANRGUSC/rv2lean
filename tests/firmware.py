@@ -54,6 +54,12 @@ class FirmwareTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 select(bytes(raw),self.args,{})
 
+    def test_memory_transformers(self):
+        for name in ("AdvanceCounter", "TxFifo"):
+            report = json.loads(Path(f"build/{name}.json").read_text())
+            self.assertEqual(report["certificate"], "total transform + whole state")
+            self.assertIn("theorem transform_correct", Path(f"build/{name}.lean").read_text())
+
     def test_report(self):
         report=json.loads(Path("build/App.json").read_text())
         self.assertEqual([s["flags"] for s in report["segments"]],[5,4,6])

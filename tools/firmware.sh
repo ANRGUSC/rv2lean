@@ -21,8 +21,12 @@ lift App --symbol app_main --include mix_key --state-only --uart-rom
 {
   echo 'import Lean'
   echo 'import RV2Lean.ESP32C3'
-  echo 'import RV2Lean.Rules'
-  for name in MixKey AdvanceCounter TxFifo RomTx Echo Fallback App; do
+  # Keep the dependency of each generated proof when concatenating modules.
+  modules=(MixKey AdvanceCounter TxFifo RomTx Echo Fallback App)
+  for name in "${modules[@]}"; do
+    sed -n '/^import /p' "build/$name.lean"
+  done | sort -u
+  for name in "${modules[@]}"; do
     sed '/^import /d' "build/$name.lean"
   done
   cat examples/firmware/Proof.lean.in
