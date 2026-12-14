@@ -25,6 +25,7 @@ for mod in Logic/Model Machine/RiscV/Model/Specification Machine/RiscV/Decode/De
 done
 mkdir -p "$out"/{RV2Lean,Generated}
 "$compiler" --tstack=90000 -DwarningAsError=true -R bridge -o "$out/Correspondence.olean" bridge/Correspondence.lean
+"$compiler" --tstack=90000 -DwarningAsError=true bridge/Integer.lean
 for mod in Core Ops; do
   "$compiler" --tstack=90000 -o "$out/RV2Lean/$mod.olean" "RV2Lean/$mod.lean"
 done
