@@ -28,6 +28,10 @@ def numbers(f, symbol, address, size):
 
 
 def select(raw, args, report):
+    app = getattr(args, "idf_app", None)
+    if app:
+        from idf import region, inspect
+        require(args.esp32_c3, "--idf-app requires --esp32-c3")
     f=ELFFile(io.BytesIO(raw))
     require(f.elfclass==32 and f.little_endian and f["e_type"]=="ET_EXEC" and
             f["e_machine"]=="EM_RISCV" and f["e_flags"] in (0,1), "expected static RV32IM[C] ILP32")
@@ -50,26 +54,36 @@ def select(raw, args, report):
         a,n,k,off,flags,align=[seg[h] for h in ("p_vaddr","p_memsz","p_filesz","p_offset","p_flags","p_align")]
         require(k<=n and off+k<=len(raw) and a+n<=2**32,"truncated, oversized or wrapping segment")
         if not n: continue
-        require(flags in (4,5,6),"expected R, RW or RX segment")
+        if app:
+            kind = region(a,n)
+            require(kind and flags in {"dram":(4,6), "drom":(4,6), "iram":(5,7),
+                                      "irom":(5,), "rtc":(4,6)}[kind],
+                    "unexpected IDF segment permissions or address")
+        else:
+            require(flags in (4,5,6),"expected R, RW or RX segment")
         require(align in (0,1) or (align&(align-1)==0 and (a-off)%align==0),"invalid segment alignment")
         require(all(a+n<=x or y<=a for x,y in seen),"overlapping virtual segments")
         seen.append((a,a+n))
         data=raw[off:off+k]
         report["segments"].append(dict(vaddr=hex(a),paddr=hex(seg["p_paddr"]),flags=flags,
                                         filesz=k,memsz=n,offset=off,sha256=sha256(data).hexdigest()))
-        if flags==5:
+        if flags in (5,7):
             if a<=low and high<=a+k:
                 pos=off+low-a
                 text=(low,entry,pos,raw[pos:pos+high-low])
             continue
-        if args.esp32_c3:
+        if args.esp32_c3 and not app:
             permitted=[(0x3fc80000,0x3fce0000),(0x50000000,0x50002000)]
             if flags==4: permitted.append((0x3c000000,0x3c800000))
             require(any(x<=a and a+n<=y for x,y in permitted),"data outside ESP32-C3 DROM/DRAM/RTC")
         regions.append((a,n,flags==6,data))
     require(text is not None,"selection must be contained in one file-backed RX segment")
+    if app:
+        regions = inspect(app.read_bytes(), raw, f["e_entry"], text, report)
     report["selection"]=dict(start=hex(low),end=hex(high),entry=hex(entry),offset=text[2])
     desc=[f'  ⟨⟨{hex(a)}, {n}, {str(w).lower()}⟩, "{data.hex()}"⟩' for a,n,w,data in regions]
-    return text,("/-- Non-executable PT_LOAD contents, using virtual addresses. -/\n"
+    label = ("Initialized data from the IDF app. BSS, noinit and code aliases are excluded."
+             if app else "Non-executable PT_LOAD contents, using virtual addresses.")
+    return text,(f"/-- {label} -/\n"
                  "def dataImage : List DataSegment := [\n"+",\n".join(desc)+" ]\n\n"
                  "def initialized (s : State) := Mapped dataImage s\n\n")

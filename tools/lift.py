@@ -270,9 +270,17 @@ def main():
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
     parser.add_argument("--esp32-c3", action="store_true",
                         help="also require the segment to fit ESP32-C3 IROM or IRAM")
+    parser.add_argument("--idf-app", type=Path,
+                        help="verify a selected ESP32-C3 function against a matching ESP-IDF app.bin")
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
+    if args.idf_app:
+        require(args.esp32_c3 and (args.symbol or args.address is not None),
+                "--idf-app requires --esp32-c3 and a symbol or address")
+        require(args.output.resolve()!=args.idf_app.resolve() and
+                (not args.report or args.report.resolve()!=args.idf_app.resolve()),
+                "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
     subprocess.run(["lake", "build", "RV2Lean.Rules"], cwd=ROOT, check=True,
