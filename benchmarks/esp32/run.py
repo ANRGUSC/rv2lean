@@ -111,6 +111,8 @@ def lift(cc, elf, symbol, digest):
         kind = info["certificate"]
         if kind == "whole state only":
             status = "state-only"
+        elif kind == "guarded structured + whole state":
+            status = "guarded"
         elif kind.startswith("total ") and kind.endswith(" + whole state"):
             status = "total"
         else:
@@ -137,11 +139,11 @@ def check_missing_callee(elf):
 
 def prove_contracts(output_dir):
     # Build the modules used by the independent cross-compiler specifications.
-    vectors = [f"dsps_{op}_{bits}_ansi" for op in ("add", "sub", "mul") for bits in ("s8", "s16")]
+    symbols = [name for names in SOURCES.values() for name in names]
     paths = []
     for cc in COMPILERS:
         directory = output_dir / cc
-        for name in ("dsp_is_power_of_two", "dsp_power_of_two", "dsps_mulc_s16_ansi", "dsps_dp_s8_ansi", *vectors):
+        for name in symbols:
             module = directory / f"Esp32_{cc}_{name}.lean"
             sp.run(["lake", "env", "lean", "-DwarningAsError=true", "-R", directory,
                     "-o", module.with_suffix(".olean"), module], cwd=ROOT, check=True)
@@ -150,8 +152,8 @@ def prove_contracts(output_dir):
     if env.get("LEAN_PATH"):
         paths.append(env["LEAN_PATH"])
     env["LEAN_PATH"] = os.pathsep.join(paths)
-    for proof in ("Power.lean", "Vectors.lean", "Scale.lean", "Dot.lean"):
-        sp.run(["lake", "env", "lean", "-DwarningAsError=true", HERE / proof],
+    for proof in ("Power.lean", "Vectors.lean", "Scale.lean", "Dot.lean", "Runs.lean"):
+        sp.run(["lake", "env", "lean", "--tstack=90000", "-DwarningAsError=true", HERE / proof],
                cwd=ROOT, env=env, check=True)
         print(f"{proof} specifications and axiom audit passed", flush=True)
 
@@ -187,7 +189,7 @@ def main():
         digest = sha256(elf.read_bytes()).hexdigest()
         functions = {name: lift(cc, elf, name, digest) for names in SOURCES.values() for name in names}
         summary = {s: sum(f["status"] == s for f in functions.values())
-                   for s in ("total", "state-only", "rejected")}
+                   for s in ("total", "guarded", "state-only", "rejected")}
         print(cc, summary, flush=True)
         results[cc] = dict(sha256=digest, summary=summary, functions=functions)
     encoded = json.dumps(results, indent=2, sort_keys=True) + "\n"

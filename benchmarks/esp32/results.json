@@ -17,27 +17,27 @@
       },
       "dspi_dotprod_u8_ansi": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "loops": 2,
         "span_bytes": 186,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dspm_mult_mxn_1xm_int8_ansi": {
         "calls": 1,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "include": [
           "dsps_dp_s8_ansi"
         ],
         "loops": 1,
         "span_bytes": 110,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dspm_mult_s16_ansi": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "loops": 3,
         "span_bytes": 246,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dsps_add_s16_ansi": {
         "calls": 0,
@@ -55,10 +55,10 @@
       },
       "dsps_dotprod_s16_ansi": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "loops": 1,
         "span_bytes": 124,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dsps_dp_s8_ansi": {
         "calls": 0,
@@ -104,17 +104,18 @@
       },
       "yuv2rgb": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "total transform + whole state",
         "loops": 0,
         "span_bytes": 152,
-        "status": "state-only"
+        "status": "total"
       }
     },
     "sha256": "f48952b080933119149b2db555fc948e5338072a466e8af03667bb5a8622f813",
     "summary": {
+      "guarded": 4,
       "rejected": 0,
-      "state-only": 5,
-      "total": 10
+      "state-only": 0,
+      "total": 11
     }
   },
   "gcc": {
@@ -135,31 +136,31 @@
       },
       "dspi_dotprod_u8_ansi": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "loops": 2,
         "span_bytes": 182,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dspm_mult_mxn_1xm_int8_ansi": {
         "calls": 1,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "include": [
           "dsps_dp_s8_ansi"
         ],
         "loops": 1,
         "span_bytes": 120,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dspm_mult_s16_ansi": {
         "calls": 2,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "include": [
           "__ashldi3",
           "__ashrdi3"
         ],
         "loops": 3,
         "span_bytes": 336,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dsps_add_s16_ansi": {
         "calls": 0,
@@ -177,14 +178,14 @@
       },
       "dsps_dotprod_s16_ansi": {
         "calls": 4,
-        "certificate": "whole state only",
+        "certificate": "guarded structured + whole state",
         "include": [
           "__ashldi3",
           "__ashrdi3"
         ],
         "loops": 1,
         "span_bytes": 442,
-        "status": "state-only"
+        "status": "guarded"
       },
       "dsps_dp_s8_ansi": {
         "calls": 0,
@@ -230,17 +231,18 @@
       },
       "yuv2rgb": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "total transform + whole state",
         "loops": 0,
         "span_bytes": 154,
-        "status": "state-only"
+        "status": "total"
       }
     },
     "sha256": "1c4beb1f27e551f207b785a0f0cc3b92cbbceec8fcd21293a1fbc1329e70d380",
     "summary": {
+      "guarded": 4,
       "rejected": 0,
-      "state-only": 5,
-      "total": 10
+      "state-only": 0,
+      "total": 11
     }
   }
 }

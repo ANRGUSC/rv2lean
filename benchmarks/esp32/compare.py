@@ -30,13 +30,13 @@ def symbols(elf_path, report):
 
 def row(label, statuses):
     counts = Counter(statuses)
-    print(f"| {label} | {counts.total()} | {counts['total']} | {counts['state-only']} "
+    print(f"| {label} | {counts.total()} | {counts['total']} | {counts['guarded']} | {counts['state-only']} "
           f"| {counts['rejected']} | {counts['mixed']} |")
 
 
 def main():
-    print("| Scope | Count | Total | State only | Rejected | Mixed |")
-    print("|---|---:|---:|---:|---:|---:|")
+    print("| Scope | Count | Total | Guarded | State only | Rejected | Mixed |")
+    print("|---|---:|---:|---:|---:|---:|---:|")
     unique = defaultdict(set)
     by_compiler = defaultdict(lambda: defaultdict(set))
     corpus = None

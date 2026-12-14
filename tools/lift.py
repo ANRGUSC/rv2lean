@@ -180,6 +180,12 @@ def action(ins):
     return f"setReg s {d} ({alu(ins, reg)})"
 
 
+def finish_module(name, body, expr):
+    if "theorem structured_sound" in expr:
+        body = body.replace("import RV2Lean.Rules", "import RV2Lean.Domain")
+    return body + expr + f"end {name}\n"
+
+
 def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None, uart=False):
     def decoder(code,base,offsets=None):
         return decode(code,base,offsets,external=(0x40000068,) if uart else ())
@@ -196,14 +202,18 @@ def generate(raw, name, state_only=False, require_scalar=False, *, report=None, 
         from scalar import scalar_layer
         image = selection or extract(raw, compressed=True)
         def recover(program, start, offsets, widths):
-            analyze(program,start,image[0],offsets)
-            return "" if state_only else scalar_layer(program, start, image[0], alu, cond, lit, BRANCH, offsets, widths)
+            graph = analyze(program,start,image[0],offsets)
+            if state_only:
+                return ""
+            from flow import extract as flow
+            return (scalar_layer(program, start, image[0], alu, cond, lit, BRANCH, offsets, widths)
+                    or flow(graph, widths, True, alu, cond, lit, report))
         body, expr = generate_c(raw, name, image, decoder, action, lit, cond, BRANCH, recover, require)
         require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
-        return body + expr + f"end {name}\n"
+        return finish_module(name, body, expr)
     base, entry, offset, code = selection or extract(raw)
     program = decoder(code, base)
-    analyze(program,(entry-base)//4,base,range(0,len(code),4))
+    graph = analyze(program,(entry-base)//4,base,range(0,len(code),4))
     cells = [", ".join(f"0x{b:02x}" for b in code[i:i+4]) for i in range(0, len(code), 4)]
     text = ",\n    ".join(f"({cell})" for cell in cells)
     lines = ",\n    ".join(f"/- {base+4*i:08x} {op.pretty()} -/ fun s => {action(op)}"
@@ -247,8 +257,11 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
 '''
     from scalar import scalar_layer
     expr = "" if state_only else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
+    if not expr and not state_only:
+        from flow import extract as flow
+        expr = flow(graph, [4]*len(program), False, alu, cond, lit, report)
     require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
-    return body + expr + f"end {name}\n"
+    return finish_module(name, body, expr)
 
 
 def main():
@@ -265,7 +278,7 @@ def main():
     group.add_argument("--state-only", action="store_true", help="only emit the checked whole-state transformer")
     group.add_argument("--require-scalar", action="store_true", help="fail unless a total scalar expression is certified")
     group.add_argument("--require-summary", action="store_true",
-                       help="require a total functional certificate (scalar, array or call)")
+                       help="require a total functional certificate, excluding guarded functions")
     parser.add_argument("--report", type=Path, help="write CFG, natural loops, calls and certificate kind as JSON")
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
     parser.add_argument("--esp32-c3", action="store_true",
@@ -283,7 +296,7 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Rules"], cwd=ROOT, check=True,
+    subprocess.run(["lake", "build", "RV2Lean.Domain"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
@@ -308,6 +321,7 @@ def main():
     layer = ("total scalar" if "theorem scalar_correct" in code else
              "total read-only" if "theorem read_correct" in code else
              "total array" if "theorem array_correct" in code else
+             "total transform" if "theorem transform_correct" in code else
              "total call" if "theorem call_correct" in code else "")
     require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
     if not layer:
@@ -352,6 +366,8 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                        cwd=ROOT, check=True)
         if not args.check:
             output.write_text(code)
+    if not layer and "theorem structured_sound" in code:
+        layer = "guarded structured"
     layer = layer + " + whole state" if layer else "whole state only"
     if args.report:
         report["certificate"]=layer

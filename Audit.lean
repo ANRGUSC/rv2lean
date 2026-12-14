@@ -1,3 +1,4 @@
+import RV2Lean.Domain
 import Lean
 import RV2Lean.Wire
 import RV2Lean.ESP32C3
@@ -7,7 +8,9 @@ open Lean
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``RV2Lean.Stride.frame, ``RV2Lean.Stride.of_spans,
+  let mustExist := [``RV2Lean.Flow.invariant, ``RV2Lean.Flow.Sound.iter, ``RV2Lean.Flow.Sound.seq,
+    ``RV2Lean.Flow.Sound.returns, ``RV2Lean.Flow.Domain.total,
+    ``RV2Lean.Stride.frame, ``RV2Lean.Stride.of_spans,
     ``RV2Lean.Reduction.frame, ``RV2Lean.Reduction.congr,
     ``RV2Lean.byCutpointsWF, ``RV2Lean.byCutpoints,
     ``RV2Lean.StackSlot.restore, ``RV2Lean.StackSlot.outside, ``RV2Lean.StackSlot.disjoint,

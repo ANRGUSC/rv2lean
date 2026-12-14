@@ -49,7 +49,8 @@ def check(job):
         status = "rejected"
     else:
         msg = ""
-        status = "state-only" if "whole state only" in log else "total"
+        status = ("state-only" if "whole state only" in log else
+                  "guarded" if "guarded structured" in log else "total")
         if "whole state" not in log:
             raise RuntimeError(f"Unrecognized output for {elf}")
     print(elf.stem,status,msg,flush=True)
@@ -71,7 +72,7 @@ def main():
     (OUT/"actual.json").write_text(encoded)
     for cc in ["clang","gcc","rustc"]:
         print(cc,*[sum(r["status"]==s for k,r in results.items() if k.startswith(cc+"-"))
-                   for s in ("total","state-only","rejected")])
+                   for s in ("total","guarded","state-only","rejected")])
     if args.write:
         args.write.write_text(encoded)
     elif encoded!=(ROOT/"benchmarks/results.json").read_text():

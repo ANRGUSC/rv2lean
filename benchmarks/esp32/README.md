@@ -5,14 +5,14 @@ Can RV2Lean lift production routines compiled for RV32IMC? This corpus exercises
 multi-function ELF with separate code, read-only and writable load segments.
 The tests execute that same ELF in QEMU and select individual functions for Lean.
 
-| Compiler and flags | Functions | Total summary | State-only | Rejected |
-| --- | ---: | ---: | ---: | ---: |
-| GCC 14.2.0 `-Os` | 15 | 10 | 5 | 0 |
-| GCC 14.2.0 `-O2` | 15 | 10 | 5 | 0 |
-| Clang 19.1.7 `-Os` | 15 | 10 | 5 | 0 |
-| Clang 19.1.7 `-O2` | 15 | 10 | 5 | 0 |
-| **All compilations** | **60** | **40** | **20** | **0** |
-| **Distinct entry byte sequences** | **46** | **29** | **17** | **0** |
+| Compiler and flags | Functions | Total summary | Guarded | State-only | Rejected |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GCC 14.2.0 `-Os` | 15 | 11 | 4 | 0 | 0 |
+| GCC 14.2.0 `-O2` | 15 | 11 | 4 | 0 | 0 |
+| Clang 19.1.7 `-Os` | 15 | 11 | 4 | 0 | 0 |
+| Clang 19.1.7 `-O2` | 15 | 11 | 4 | 0 | 0 |
+| **All compilations** | **60** | **44** | **16** | **0** | **0** |
+| **Distinct entry byte sequences** | **46** | **32** | **14** | **0** | **0** |
 
 Repeated builds can produce identical function bodies. [The comparison](compare.py)
 groups the raw bytes in the sized entry symbol, excluding any additional
@@ -45,8 +45,7 @@ nonzero shift. Clang branches directly to the return on a zero shift. The
 
 The [initial release](https://github.com/ANRGUSC/rv2lean/tree/55f7b0492237b57037afca779a6e2c823f890a5f/benchmarks/esp32)
 proved one helper per compiler. [Adding the exponent loop](https://github.com/ANRGUSC/rv2lean/tree/06df422bba977b82bfffb667e3791fe769533ded/benchmarks/esp32)
-brought the total to two per compiler. The same `-Os` ELF digests now yield **ten
-per compiler**. The independently built `-O2` images reach the same coverage. The seven vector routines implement signed addition, subtraction and
+brought the total to two per compiler. The same `-Os` ELF digests now yield **eleven total summaries per compiler**. The independently built `-O2` images reach the same coverage. The seven vector routines implement signed addition, subtraction and
 multiplication on 8-bit and 16-bit elements, plus scaling a 16-bit stream.
 
 [The generator](../../tools/stride.py) follows one or two load streams, the expression
@@ -102,12 +101,13 @@ and `Reduction.frame` preserves every byte outside the store. A separate
 The regression test changes XOR to addition in its generated definition
 and requires Lean to reject the changed certificate.
 
-## Remaining coverage
+## Camera conversion and nested loops
 
-State-only means Lean checked agreement between machine execution and the
-generated state transformer for any fuel and stop address. Functional results,
-termination, bounds, and frame conditions for the five remaining routines per compiler
-remain open. The QEMU vectors provide separate regression evidence.
+[The previous baseline](https://github.com/ANRGUSC/rv2lean/tree/16a8ba10884282b17579f5ed7760a96d88c29175/benchmarks/esp32) counted 40 total summaries and 20 state-only lifts. With unchanged ELF digests, all four `yuv2rgb` builds now have a total memory transformer. [The proof](../../RV2Lean/Domain.lean) derives a sufficient condition from the entry registers and RAM size. It checks access ranges on both arms of branches, quantifies over possible load values and checks the return address. The caller supplies the memory contents. Proving the intended color conversion also requires relating the DROM table to the ELF and specifying clipping and rounding.
+
+The other 16 builds have [guarded functions](../../RV2Lean/Flow.lean). They use register values, RAM and events with no PC dispatch or fuel. The producer factors the control-flow graph into branches, ranked loops and proved calls. A call proves a segment ending at the saved link address. The matrix-vector loop composes the signed byte dot-product segment each iteration. The 16-bit matrix product nests three loops. The GCC size-optimized version calls both libgcc helpers and reloads an outer bound after the loop header. Here the variant measures distance to the signed endpoint.
+
+The guard returns `none` if a byte range is invalid, the link target differs or a back edge fails to decrease the proposed rank. This need not imply a machine fault. A successful result implies finite execution with the exact final state. ABI restoration is a separate obligation for these functions. [Runs.lean](Runs.lean) proves actual finite returns, the preserved ABI frame, zero status and expected output bytes on the matrix-vector, wide dot product, matrix product and 2D filter reference inputs. The two matrix results are `[6,18]` and `[14,20,30,44]`. CI checks these with the Lean kernel for both compilers and both optimization levels. These concrete proofs leave the general domain and arbitrary-input specifications open.
 
 ## Reproduce
 

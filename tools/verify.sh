@@ -11,6 +11,7 @@ python3 tests/test_lift.py -v
 python3 tests/test_cfg.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
+tests/flow.sh
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh

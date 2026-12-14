@@ -6,14 +6,16 @@
 
 The contribution is the combination of automatic extraction from a linked RV32 ELF, readable functional summaries for supported code, and Lean proofs of execution, termination, the result and the memory frame under explicit assumptions. The [three-compiler nested-loop proof](benchmarks/Nested.lean) and [Espressif application proofs](benchmarks/esp32/Power.lean) demonstrate the distinction. The [related work](#how-rv2lean-builds-on-prior-work) includes earlier verified binary lifters and decompilers in several proof systems.
 
-| Checked workload | Total summaries | State only | Rejected |
-|---|---:|---:|---:|
-| [Targeted compiler probes](benchmarks/) at [05a4443](https://github.com/ANRGUSC/rv2lean/commit/05a44436d5ba21696af9a9f43b42f07e03b777b9) | 15 | 31 | 5 |
-| Same 51 binaries now, 17 functions each from Clang, GCC and rustc | **48** | 0 | 3 |
-| [Espressif ESP-DSP and esp32-camera](benchmarks/esp32/), 15 functions × GCC and Clang × `-Os` and `-O2` | **40** | 20 | 0 |
-| Same Espressif corpus, counting each [distinct entry byte sequence](benchmarks/esp32/compare.py) once | **29** | 17 | 0 |
+| Checked workload | Total summaries | Guarded functions | State only | Rejected |
+|---|---:|---:|---:|---:|
+| [Targeted compiler probes](benchmarks/) at [05a4443](https://github.com/ANRGUSC/rv2lean/commit/05a44436d5ba21696af9a9f43b42f07e03b777b9) | 15 | 0 | 31 | 5 |
+| Same 51 binaries now, 17 functions each from Clang, GCC and rustc | **48** | 0 | 0 | 3 |
+| [Espressif ESP-DSP and esp32-camera](benchmarks/esp32/), 15 functions × GCC and Clang × `-Os` and `-O2` | **44** | **16** | 0 | 0 |
+| Same Espressif corpus, counting each [distinct entry byte sequence](benchmarks/esp32/compare.py) once | **32** | **14** | 0 | 0 |
 
-**State only** means Lean proves execution correspondence for every initial state, stop address and step budget, including faults and exhaustion. It gives no automatic termination or application correctness guarantee. Use `--require-summary` to reject this fallback. All three current probe rejections are indirect calls. The targeted probes measure progress on known cases. The remaining production cases include dot products, matrix operations, camera conversion and library calls.
+**Total** means Lean proves a return for every input satisfying the stated entry conditions. **Guarded** means RV2Lean also recovered a function with structured branches, loops and calls. A successful evaluation proves a finite machine return, including all register, RAM and event values. Its guards check bounds, return targets and progress during evaluation. [Sixteen concrete return proofs](benchmarks/esp32/Runs.lean) cover the remaining Espressif builds on reference inputs. General input conditions for those loops are open.
+
+**State only** means Lean proves execution correspondence for every initial state, stop address and step budget, including faults and exhaustion. It gives no automatic termination or application correctness guarantee. Use `--require-summary` to reject both guarded and state-only results. All three current probe rejections are indirect calls. The targeted probes measure progress on known cases.
 
 The [vector proofs](benchmarks/esp32/Vectors.lean) give a concrete example. GCC counts up and changes where it tests the bound at `-O2`. Clang counts down. Lean checks the same result, final memory and ordered access trace for both binaries on six signed byte and halfword operations. The contracts require non-null pointers, a positive signed count and in-bounds accesses. The streams may overlap.
 
@@ -71,7 +73,7 @@ lake build Generated.Demo
 ./bin/rv2lean artifacts/imc/c_nested.elf Generated/NestedDemo.lean --require-scalar
 ```
 
-The output file name supplies the Lean namespace. Use a capitalized name or pass `--name Demo`. The `--check` option detects a stale file without replacing it. Use `--state-only` to skip functional extraction, `--require-scalar` to demand an ordinary scalar result, or `--require-summary` to accept any total scalar, read-only, array or call contract. A nonzero exit means the requested lift failed. An existing output may still describe a previous image.
+The output file name supplies the Lean namespace. Use a capitalized name or pass `--name Demo`. The `--check` option detects a stale file without replacing it. Use `--state-only` to skip functional extraction, `--require-scalar` to demand an ordinary scalar result, or `--require-summary` to accept a total scalar, read-only, array, call or memory-transform contract. A nonzero exit means the requested lift failed. An existing output may still describe a previous image.
 
 Create a separate Lean file for application proofs. This example uses the new Demo module.
 
@@ -148,7 +150,8 @@ Each module exposes the following interface.
 * `array_correct` takes a decomposition of RAM into `left ++ (xs ++ right)` and a proof that `left.length + xs.length < 2^32`. It supplies the starting offset and count and proves the returned sum, resulting RAM, preserved registers and complete event history. [An invalid example](Advanced.lean) instead proves a bounds fault.
 * `read_correct` takes successful little-endian load hypotheses. It proves the returned expression, unchanged RAM and exact load log.
 * `call_correct` applies `leaf_segment` and `leaf_result` at each call site. The stack base is a parameter. [Stack lemmas](RV2Lean/Rules.lean) reconstruct saved words and show that later spills preserve earlier ones. For multiple slots, `callMemory` and `callEvents` describe the exact resulting RAM and ordered accesses. `call_in_bounds` derives safety from the frame bounds and proves that memory outside the frame is unchanged. [The multi-call test](tests/pipeline.sh) checks the same [result](tests/SharedProof.lean) with Clang and GCC on IM and IMC.
-* State-only modules offer `prove_return` for natural ranks and `prove_return_wf` for any well-founded order, including nested counters. Supply an invariant and segment proofs about `lifted`. The conclusion concerns the original bytes. See [the loop guide](docs/loops.md) and [echo_by_hand](examples/firmware/Proof.lean.in).
+* [Structured functions](tools/flow.py) compose [certified fragments](RV2Lean/Flow.lean) at their actual continuation addresses. `structured_returns` proves a successful result against the machine. `Flow.invariant` discharges the loop guard from a per-iteration invariant. For supported acyclic code, `entryConditions` depends only on the entry registers and RAM size. `transform_correct` establishes a return with the ABI frame, result, RAM and events under that [generated condition](RV2Lean/Domain.lean).
+* State-only and guarded modules offer `prove_return` for natural ranks and `prove_return_wf` for any well-founded order, including nested counters. Supply an invariant and segment proofs about `lifted`. The conclusion concerns the original bytes. See [the loop guide](docs/loops.md) and [echo_by_hand](examples/firmware/Proof.lean.in).
 
 * [`Total`](RV2Lean/Total.lean) and `C.Correct` require some finite execution returning at zero with the stated observation. The latter preserves all RAM and prior events. The IM scalar contract uses the inductive `Returns` relation.
 
@@ -158,7 +161,7 @@ Use a static little-endian ELF32 RISC-V executable with soft-float ILP32. The co
 
 * All instructions in the selected span must decode. Unsupported instructions, arbitrary indirect jumps, misaligned static targets, FENCE, ECALL and EBREAK are rejected. Static calls may use JAL or a recognized adjacent AUIPC/JALR pair. Runtime exits, faults and exhaustion are distinct outcomes.
 * [Scalar extraction](tools/scalar.py) supports up to eight integer argument registers, LUI and AUIPC constants, signed division and remainder, high multiplication and acyclic conditionals in either layout direction. The producer bounds the longest scalar path to 96 instructions, counts at most 64 paths and limits expression growth. A backward jump to a shared return block is allowed. Reachable cycles require a separate loop proof. [Read-only extraction](tools/readonly.py) handles straight-line loads.
-* [Control-flow recovery](tools/cfg.py) finds natural loops and cutpoints for cycles with multiple entries. [Data-flow analysis](tools/analysis.py) reports candidate induction variables, bounds, address strides and memory regions. [Byte folds](tools/slices.py), [early exits](tools/early.py), [countdowns](tools/structured.py) and [nested recurrences](tools/nested.py) use specialized induction rules with inferred operands and explicit invariants. The [direct-call pass](tools/calls.py) handles up to eight calls to straight-line unary leaves, with a saved return address and optional callee-saved registers in distinct word slots. It reuses each leaf theorem at all its call sites. Other code may receive only the state theorem.
+* [Control-flow recovery](tools/cfg.py) finds natural loops and cutpoints for cycles with multiple entries. [Data-flow analysis](tools/analysis.py) reports candidate induction variables, bounds, address strides and memory regions. [Byte folds](tools/slices.py), [early exits](tools/early.py), [countdowns](tools/structured.py) and [nested recurrences](tools/nested.py) use specialized induction rules with inferred operands and explicit invariants. The [direct-call pass](tools/calls.py) handles up to eight calls to straight-line unary leaves, with a saved return address and optional callee-saved registers in distinct word slots. It reuses each leaf theorem at all its call sites. The general pass can also compose nonrecursive JAL calls to branching or looping callees. Each discovered loop needs a single exit and an affine counter candidate. Unsupported shapes retain the state theorem.
 
 The [machine](RV2Lean/Core.lean) uses the [vendored MIT RV32IM definitions](vendor/README.md), immutable code and separate, bounded, zero-based little-endian data RAM. Misaligned data access is permitted. Invalid addresses trap. Store events record the source word before narrowing. A loader must supply the displayed bytes at the stated addresses and a compatible data environment. SHA-256 checks help identify the original ELF. Compiler correctness, source-language semantics and the ELF-to-memory mapping remain outside the theorem.
 
@@ -168,7 +171,7 @@ The [machine](RV2Lean/Core.lean) uses the [vendored MIT RV32IM definitions](vend
 
 ## What remains
 
-1. Broaden automatic invariant discovery, memory and alias analysis, and compositional contracts for branching or indirect callees, recursion, dynamically sized frames and overlapping slot lifetimes. User-supplied invariants remain necessary for unfamiliar loop families.
+1. Infer input conditions for the 16 guarded Espressif builds. Prove general loop progress, memory bounds and stack restoration for these functions. Extend extraction to multiple exits, indirect calls and recursion.
 2. Generalize the Sail comparison beyond the maximum function. Prove full state and memory simulation, faults, platform fetch and retirement, and compressed instruction correspondence.
 3. Run on physical boards and verify the boot chain, ROM, scheduling, interrupts, DMA and radio. The [ESP-IDF example](examples/esp-idf/) boots in C3 QEMU, tests a timer interrupt and FreeRTOS task, and proves the merge function against the application bytes.
 4. Verify the networking and task implementation that moves messages between the proved handlers. The [wire proof](examples/protocol/) assumes authentic, isolated transactions, atomic deliveries and fixed peer willingness. Transport, synchronization, resets and persistent recovery remain open.
