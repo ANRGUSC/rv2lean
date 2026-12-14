@@ -152,7 +152,7 @@ def prove_contracts(output_dir):
     if env.get("LEAN_PATH"):
         paths.append(env["LEAN_PATH"])
     env["LEAN_PATH"] = os.pathsep.join(paths)
-    for proof in ("Power.lean", "Vectors.lean", "Scale.lean", "Dot.lean", "Runs.lean"):
+    for proof in ("Power.lean", "Vectors.lean", "Scale.lean", "Dot.lean", "Runs.lean", "Camera.lean"):
         sp.run(["lake", "env", "lean", "--tstack=90000", "-DwarningAsError=true", HERE / proof],
                cwd=ROOT, env=env, check=True)
         print(f"{proof} specifications and axiom audit passed", flush=True)

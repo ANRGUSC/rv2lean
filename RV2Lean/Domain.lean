@@ -104,4 +104,35 @@ theorem total {tick : Action} {p : Nat} (dom : Domain f) (cert : Sound tick p 0 
   exact cert.total run fr
 
 end Domain
+
+/- Simplify a symbolic register read before touching expressions for registers
+   that were overwritten. Eager unfolding can duplicate entire branch bodies. -/
+theorem sketch_get_self (regs : Reg → Nat) (d : Reg) (x : Nat) (hd : d ≠ 0) :
+    (sketch ((sketch regs).set d x).regs).get d = mask x := by
+  simp [sketch,Values.set,Values.get,hd,mask_mask]
+
+theorem sketch_get_other (regs : Reg → Nat) (d r : Reg) (x : Nat) (h : r ≠ d) :
+    (sketch ((sketch regs).set d x).regs).get r = (sketch regs).get r := by
+  by_cases hd : d = 0 <;> simp [sketch,Values.set,Values.get,hd,h]
+
+theorem addImm_nonneg (x : Nat) (k : Int) (h : 0 ≤ k) : addImm x k = mask (x + k.toNat) := by
+  unfold addImm signed32 unsigned sext mask modulus
+  simp only [Int.ofNat_eq_natCast,Int.natCast_pow]
+  split <;> omega
+
+theorem mask_of_bound (x : Nat) (h : x < 4294967296) : mask x = x := Nat.mod_eq_of_lt h
+
+/-- Split a generated acyclic domain into arithmetic goals. The argument is
+    the caller's register initializer. Bounds on addresses that omega cannot
+    infer stay visible as proof obligations. -/
+macro "rv_domain_bounds " layout:ident : tactic =>
+  `(tactic| (
+    repeat' first | (intro) | apply And.intro | exact True.intro
+    all_goals try simp (disch := decide) only [↓sketch_get_self, ↓sketch_get_other]
+    all_goals try decide +kernel
+    all_goals try simp +decide (disch := decide) only
+      [sketch, Values.get, $layout:ident, addImm_nonneg, ite_false, ite_true]
+    all_goals try simp (disch := omega) only [Int.reduceToNat, mask_of_bound, modulus]
+    all_goals try omega))
+
 end RV2Lean.Flow
