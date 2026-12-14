@@ -8,6 +8,7 @@ python3 tests/paths.py
 lake build
 lake env lean -DwarningAsError=true Audit.lean
 python3 tests/test_lift.py -v
+python3 tests/test_cfg.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
 tests/pipeline.sh

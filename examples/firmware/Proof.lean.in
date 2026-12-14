@@ -40,8 +40,9 @@ theorem echo_by_hand (x : Nat) :
   intro start
   let a := next (write start 15 (74565*4096))
   let mid := next (write a 15 (addImm (read a 15) 1656))
-  apply Fallback.prove_return start _ (fun s => s = start ∨ s = mid)
-    (fun s => if s.pc = Fallback.image.entry then 1 else 0) (Or.inl rfl)
+  -- A phase change permits an arbitrary increase in the second coordinate.
+  apply Fallback.prove_return_wf (α := Nat × Nat) start _ (fun s => s = start ∨ s = mid)
+    (fun s => if s.pc = Fallback.image.entry then (1,0) else (0,read s 10)) (Or.inl rfl)
   intro s h
   rcases h with h|h
   · subst s
@@ -51,8 +52,7 @@ theorem echo_by_hand (x : Nat) :
       unfold Fallback.lifted
       refine Eq.trans (C.advance 0x42010028 a rfl rfl (by decide) rfl (by decide)) ?_
       exact C.advance 0x4201002c mid rfl rfl (by decide) rfl (by decide)
-    · change 0 < 1
-      decide
+    · exact Prod.Lex.left (read mid 10) 0 (show 0 < 1 by decide)
   · subst s
     let b := C.fall 2 (write mid 10 (read mid 10 ^^^ read mid 15))
     let out := {b with pc := 0}

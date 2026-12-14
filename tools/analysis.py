@@ -64,3 +64,70 @@ def hints(graph):
                              width=(LOADS if read else STORES)[ins.op],register=base,
                              base=name,offset=off))
     return dict(stack_adjustments=stack,memory_accesses=accesses)
+
+
+def induction(graph, loop, invariant):
+    """Propose header-relative recurrences. Rank and span obligations are
+    hints only. No hint bypasses a path, a load check or a Lean step.
+    """
+    # A second latch or internal cycle can change the update frequency.
+    # Decline these cases unless a future analysis proves an exact count.
+    if (any(other.head == loop.head and other.latch != loop.latch for other in graph.loops)
+            or any(i in loop.nodes and j in loop.nodes and j != loop.head
+                   for i,j in graph.feedback)):
+        return []
+    stores = {}
+    for i in sorted(loop.nodes):
+        for r in writes(graph.ops[i]) | (CLOBBER if i in graph.calls else set()):
+            stores.setdefault(r, []).append(i)
+    candidates = []
+    for reg, sites in sorted(stores.items()):
+        if len(sites) != 1:
+            continue
+        at = sites[0]
+        ins = graph.ops[at]
+        if (ins.op != "addi" or ins.args[:2] != (reg, reg) or not ins.args[2]
+                or not graph.dominates(at, loop.latch)):
+            continue
+        delta = ins.args[2]
+        streams, guards = [], []
+        for i in sorted(loop.nodes):
+            op, args = graph.ops[i].op, graph.ops[i].args
+            pc = hex(graph.pc[i])
+            if op in LOADS or op in STORES:
+                base = args[1] if op in LOADS else args[0]
+                if base != reg:
+                    continue
+                if graph.dominates(at, i):
+                    extra = delta
+                elif graph.dominates(i, at):
+                    extra = 0
+                else:
+                    continue
+                streams.append(dict(pc=pc, mode="read" if op in LOADS else "write",
+                                    width=(LOADS if op in LOADS else STORES)[op],
+                                    offset=args[2]+extra, byte_step=delta))
+            elif op in BRANCHES and reg in args[:2]:
+                bound = args[1] if args[0] == reg else args[0]
+                if bound and bound not in invariant:
+                    continue
+                inside = graph.succ[i] & loop.nodes
+                if len(inside) != 1 or len(graph.succ[i]) != 2:
+                    continue
+                taken = graph.index[graph.pc[i]+args[2]] in inside
+                # Normalize the comparison that continues the loop.
+                cmp = {"beq":"==", "bne":"!=", "blt":"<", "bltu":"<",
+                       "bge":">=", "bgeu":">="}[op]
+                if not taken:
+                    cmp = {"==":"!=", "!=":"==", "<":">=", ">=":"<"}[cmp]
+                if reg != args[0]:
+                    cmp = {"<":">", ">=":"<="}.get(cmp, cmp)
+                if cmp != "!=" and cmp not in (("<","<=") if delta > 0 else (">",">=")):
+                    continue
+                guards.append(dict(pc=pc, bound_register=bound, continue_if=cmp,
+                                   signed=op in {"blt","bge"},
+                                   distance="bound - value" if delta > 0 else "value - bound",
+                                   requires_exact_hit=cmp == "!="))
+        candidates.append(dict(register=reg, update=hex(graph.pc[at]), delta=delta,
+                               rank_candidates=guards, streams=streams))
+    return candidates

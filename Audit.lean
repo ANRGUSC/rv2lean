@@ -9,6 +9,8 @@ set_option maxHeartbeats 8000000 in
 run_meta do
   let mustExist := [``RV2Lean.Stride.frame, ``RV2Lean.Stride.of_spans,
     ``RV2Lean.Reduction.frame, ``RV2Lean.Reduction.congr,
+    ``RV2Lean.byCutpointsWF, ``RV2Lean.byCutpoints,
+    ``RV2Lean.StackSlot.restore, ``RV2Lean.StackSlot.outside, ``RV2Lean.StackSlot.disjoint,
     ``RV2Lean.StackSlot.of_fits, ``RV2Lean.StackSlot.frame, ``CCaller.call_in_bounds, ``IMCCCaller.call_in_bounds,
     ``RV2Lean.Stride.Pair.frame, ``RV2Lean.Stride.Pair.of_spans, ``RV2Lean.Stride.map_agreement,
     ``RV2Lean.Protocol.Wire.refines, ``RV2Lean.Protocol.Wire.agreement, ``RV2Lean.Protocol.Wire.sessions,

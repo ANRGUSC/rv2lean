@@ -50,17 +50,25 @@ theorem byInvariant {tick : Action} {s : State} {v : Nat} {m : List Byte} {l : L
 def Ensures (tick : Action) (s : State) (post : State → Prop) :=
   ∃ k t, drive tick 0 k s = .returned t ∧ post t
 
-theorem byCutpoints {tick : Action} {s : State} {post : State → Prop}
-    (inv : State → Prop) (rank : State → Nat) (start : inv s)
+theorem byCutpointsWF {α : Type} [order : WellFoundedRelation α]
+    {tick : Action} {s : State} {post : State → Prop}
+    (inv : State → Prop) (rank : State → α) (start : inv s)
     (step : ∀ t, inv t → Ensures tick t post ∨
-      ∃ k u, Segment tick k t u ∧ inv u ∧ rank u < rank t) :
+      ∃ k u, Segment tick k t u ∧ inv u ∧ order.rel (rank u) (rank t)) :
     Ensures tick s post := by
-  induction s using (measure rank).wf.induction with
+  induction s using (InvImage.wf rank order.wf).induction with
   | h s ih =>
     rcases step s start with done | ⟨k,u,pre,hu,lt⟩
     · exact done
     · obtain ⟨n,t,ret,ok⟩ := ih u lt hu
       exact ⟨k+n,t,(pre n).trans ret,ok⟩
+
+theorem byCutpoints {tick : Action} {s : State} {post : State → Prop}
+    (inv : State → Prop) (rank : State → Nat) (start : inv s)
+    (step : ∀ t, inv t → Ensures tick t post ∨
+      ∃ k u, Segment tick k t u ∧ inv u ∧ rank u < rank t) :
+    Ensures tick s post := by
+  exact byCutpointsWF inv rank start step
 
 /-- Safety and frame conditions for a subregion within one concrete RAM. -/
 def Region.contains (r : Region) (a n : Nat) :=
@@ -161,6 +169,17 @@ theorem volatile_write (s : State) (rd : Reg) (value : Nat)
 end RV2Lean
 
 namespace RV2Lean
+/-- Transport a value through the epilogue without reducing the saved
+    arithmetic expression in the kernel. -/
+theorem read_after_other_write (s t : State) (d : Reg) (v : Nat) (r : Reg)
+    (diff : r ≠ d) (eq : t.regs = (write s d v).regs) :
+    read t r = read s r := by
+  unfold Machine.RiscV.read
+  rw [eq]
+  by_cases h : d = 0 <;> simp [write,h,diff]
+theorem read_same_regs (s t : State) (r : Reg) (eq : t.regs = s.regs) :
+    read t r = read s r := by simp [Machine.RiscV.read, eq]
+
 theorem frame_regs (s t : State) (eq : s.regs = t.regs) : frame s = frame t := by
   simp [frame, Machine.RiscV.read,eq]
 end RV2Lean
@@ -180,6 +199,80 @@ end RV2Lean
 namespace RV2Lean
 open Stride
 
+private theorem packWord (v : Nat) : v % 256 + (v / 256 % 256 * 256 + (v / 256 ^ 2 % 256 * 256^2 + v / 256 ^ 3 % 256 * 256^3)) = mask v := by
+  have join (a : Nat) : v % (a*256) = v % a + (v/a%256)*a :=
+    Nat.mod_mul.trans (congrArg (v % a + ·) (Nat.mul_comm a _))
+  have h : v % (((256*256)*256)*256) = v%256 + (v/256%256*256 +
+      (v/(256*256)%256*(256*256) + v/(256*256*256)%256*(256*256*256))) := by
+    rw [join (256*256*256), join (256*256), join 256]
+    simp only [Nat.add_assoc]
+  simp only [mask,modulus,show 2^32 = 4294967296 from rfl,
+    show 256^2 = 65536 from rfl,show 256^3 = 16777216 from rfl]
+  simp only [show 256*256 = 65536 from rfl,show 65536*256 = 16777216 from rfl,
+    show 16777216*256 = 4294967296 from rfl] at h
+  exact h.symm
+
+private theorem fourSum (f : Nat → Nat) :
+    ((List.range 4).map f).sum = f 0 + (f 1 + (f 2 + f 3)) := by
+  simp only [show List.range 4 = [0,1,2,3] from rfl,List.map_cons,List.map_nil,List.sum_cons,
+    List.sum_nil,Nat.add_zero]
+
+private theorem readFour (m : List Byte) (p : Nat) (ok : Fits m.length 4 p) (f : Nat → Byte) :
+    Stride.fetch ((List.range 4).foldl (fun acc i => acc.set (mask (p+i)) (f i)) m) p 4 =
+      (f 0).val + ((f 1).val * 256 + ((f 2).val * 256^2 + (f 3).val * 256^3)) := by
+  unfold Fits at ok
+  have at0 : mask p = p := Nat.mod_eq_of_lt (by omega)
+  have at1 : mask (p+1) = p+1 := Nat.mod_eq_of_lt (by omega)
+  have at2 : mask (p+2) = p+2 := Nat.mod_eq_of_lt (by omega)
+  have at3 : mask (p+3) = p+3 := Nat.mod_eq_of_lt (by omega)
+  have get (j : Nat) (hj : j ∈ List.range 4) :
+      (((List.range 4).foldl (fun (acc : List Byte) i =>
+        acc.set (mask (p+i)) (f i)) m)[mask (p+j)]?).getD 0 = f j := by
+    rw [List.mem_range] at hj
+    have cases : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
+    rcases cases with rfl|rfl|rfl|rfl <;>
+      simp [show List.range 4 = [0,1,2,3] from rfl,at0,at1,at2,at3,
+        show p < m.length by omega,show p+1 < m.length by omega,
+        show p+2 < m.length by omega,show p+3 < m.length by omega]
+  unfold Stride.fetch
+  refine Eq.trans (b := ((List.range 4).map (fun j => (f j).val * 256^j)).sum) ?_ ?_
+  · apply congrArg List.sum
+    apply List.map_congr_left
+    intro j hj
+    rw [get j hj]
+  · rw [fourSum]
+    simp only [Nat.pow_zero,Nat.pow_one,Nat.mul_one]
+
+/-- Reading a saved word reconstructs its low 32 bits, little endian. -/
+theorem StackSlot.restore (m : List Byte) (p v : Nat) (ok : Fits m.length 4 p) :
+    Stride.fetch (put m p 4 v) p 4 = mask v := by
+  let f (i : Nat) : Byte := ⟨v / 256^i % 256, by omega⟩
+  refine (readFour m p ok f).trans ?_
+  simp only [f,Nat.pow_zero,Nat.pow_one,Nat.div_one]
+  exact packWord v
+
+/-- A spill preserves each byte outside its slot. -/
+theorem StackSlot.outside (m : List Byte) (p v i : Nat) (ok : Fits m.length 4 p)
+    (away : i < p ∨ p+4 ≤ i) :
+    (put m p 4 v)[i]? = m[i]? := by
+  apply get_put
+  intro j hj
+  unfold Fits at ok
+  rw [mask,Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- The value saved in an earlier slot survives a later, disjoint spill. -/
+theorem StackSlot.disjoint (m : List Byte) (p v q : Nat)
+    (ok : Fits m.length 4 p) (limit : q + 4 ≤ modulus) (away : q+4 ≤ p ∨ p+4 ≤ q) :
+    Stride.fetch (put m p 4 v) q 4 = Stride.fetch m q 4 := by
+  unfold Stride.fetch
+  congr 1
+  apply List.map_congr_left
+  intro j hj
+  rw [List.mem_range] at hj
+  have small : mask (q+j) = q+j := Nat.mod_eq_of_lt (by omega)
+  rw [small,StackSlot.outside _ _ _ _ ok (by omega)]
+
 /-- A checked range suffices for the private return-address slot.
 The caller stores the harness's zero continuation. -/
 theorem StackSlot.of_fits (s : State) (p : Nat) (ok : Fits s.memory.length 4 p) :
@@ -187,23 +280,13 @@ theorem StackSlot.of_fits (s : State) (p : Nat) (ok : Fits s.memory.length 4 p) 
   refine ⟨put_ok _ _ _ _ _ rfl ok, ?_⟩
   have inside : Fits (put s.memory p 4 0).length 4 p := by rw [length_put]; exact ok
   rw [fetch_ok _ _ _ _ rfl inside]
-  unfold Fits at ok
-  have at0 : mask p = p := Nat.mod_eq_of_lt (by omega)
-  have at1 : mask (p+1) = p+1 := Nat.mod_eq_of_lt (by omega)
-  have at2 : mask (p+2) = p+2 := Nat.mod_eq_of_lt (by omega)
-  have at3 : mask (p+3) = p+3 := Nat.mod_eq_of_lt (by omega)
-  simp [Stride.fetch,put,show List.range 4 = [0,1,2,3] from rfl,at0,at1,at2,at3,List.getElem?_set,
-    show p < s.memory.length by omega,show p+1 < s.memory.length by omega,
-    show p+2 < s.memory.length by omega,show p+3 < s.memory.length by omega]
+  rw [StackSlot.restore _ _ _ ok]
+  rfl
 
 /-- Memory outside the four saved bytes is unaffected, including the rest
 of the allocated frame and any disjoint data regions. -/
 theorem StackSlot.frame (s : State) (p i : Nat) (ok : Fits s.memory.length 4 p)
     (away : i < p ∨ p+4 ≤ i) :
     (put s.memory p 4 0)[i]? = s.memory[i]? := by
-  apply get_put
-  intro j hj
-  unfold Fits at ok
-  rw [mask,Nat.mod_eq_of_lt (by omega)]
-  omega
+  exact StackSlot.outside _ _ _ _ ok away
 end RV2Lean

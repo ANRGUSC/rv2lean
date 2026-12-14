@@ -45,8 +45,10 @@ class CFG:
                 raise ValueError(f"invalid fall-through at {pc[i]:#x}")
             self.succ[i] = set(edges)
             for j in edges: self.pred[j].add(i)
-        self.reachable = self.visit(entry)
-        self.loops = self.discover(self.reachable,entry)
+        self.order = self._order()
+        self.reachable = set(self.order)
+        self._dominators(self.order)
+        self.loops = self.discover()
         self.leaders = {entry,*self.calls.values()}
         self.leaders.discard(None)
         for i,edges in self.succ.items():
@@ -63,29 +65,110 @@ class CFG:
                 todo.extend(self.succ[i])
         return seen
 
-    def discover(self, nodes, entry):
-        # Dominators on the reachable caller graph. Returning calls are summarized.
-        dom = {i:({entry} if i==entry else nodes.copy()) for i in nodes}
+    def _order(self):
+        """Iterative DFS. Removing the active-ancestor edges breaks every cycle."""
+        active, seen, post, feedback = set(), set(), [], []
+        todo = [(self.entry, False)]
+        while todo:
+            i, closing = todo.pop()
+            if closing:
+                active.remove(i)
+                post.append(i)
+            elif i not in seen:
+                seen.add(i)
+                active.add(i)
+                todo.append((i, True))
+                for j in sorted(self.succ[i], reverse=True):
+                    if j in active:
+                        feedback.append((i,j))
+                    elif j not in seen:
+                        todo.append((j, False))
+        self.feedback = sorted(feedback)
+        return post[::-1]
+
+    def _dominators(self, order):
+        """Intersect predecessor chains in reverse postorder. Store a tree,
+        avoiding a quadratic matrix of Python sets for long straight lines.
+        """
+        position = {i:n for n,i in enumerate(order)}
+        parent = {self.entry:self.entry}
         changed = True
         while changed:
-            changed=False
-            for i in sorted(nodes-{entry}):
-                new = {i} | set.intersection(*(dom[p] for p in self.pred[i]&nodes))
-                if new!=dom[i]:
-                    dom[i]=new
-                    changed=True
-        loops=[]
-        for tail in sorted(nodes):
-            for head in self.succ[tail]&dom[tail]:
-                body, todo = {head}, [tail]
-                while todo:
-                    x=todo.pop()
-                    if x not in body:
-                        body.add(x)
-                        todo.extend(self.pred[x]&nodes)
-                exits=set().union(*(self.succ[b] for b in body))-body
-                loops.append(Loop(head,tail,body,exits))
+            changed = False
+            for i in order[1:]:
+                ready = iter(p for p in self.pred[i] if p in parent)
+                x = next(ready)  # The DFS parent has already been visited.
+                for y in ready:
+                    while x != y:
+                        if position[x] > position[y]:
+                            x = parent[x]
+                        else:
+                            y = parent[y]
+                if parent.get(i) != x:
+                    parent[i] = x
+                    changed = True
+        children = defaultdict(list)
+        for i in order[1:]:
+            children[parent[i]].append(i)
+        # A tree ancestor dominates all nodes in its half-open DFS interval.
+        self.begin, self.end = {}, {}
+        todo = [(self.entry, False)]
+        while todo:
+            i, closing = todo.pop()
+            if closing:
+                self.end[i] = len(self.begin)
+            else:
+                self.begin[i] = len(self.begin)
+                todo.append((i, True))
+                todo.extend((j, False) for j in children[i])
+
+    def dominates(self, x, y):
+        return self.begin[x] <= self.begin[y] < self.end[x]
+
+    def cycles(self):
+        """Strongly connected regions including multiple-entry control flow."""
+        pending = self.reachable.copy()
+        for root in self.order:
+            if root not in pending:
+                continue
+            pending.remove(root)
+            component, todo = {root}, [root]
+            while todo:
+                for p in self.pred[todo.pop()]:
+                    if p in pending:
+                        pending.remove(p)
+                        component.add(p)
+                        todo.append(p)
+            if len(component) > 1 or root in self.succ[root]:
+                yield component
+
+    def discover(self):
+        loops = []
+        for tail, head in self.feedback:
+            if not self.dominates(head, tail):
+                continue
+            body, todo = {head}, [tail]
+            while todo:
+                x = todo.pop()
+                if x not in body:
+                    body.add(x)
+                    todo.extend(self.pred[x] & self.reachable)
+            exits = {j for i in body for j in self.succ[i] if j not in body}
+            loops.append(Loop(head,tail,body,exits))
         return sorted(loops,key=lambda l:(len(l.nodes),l.head))
+
+    def cycle_report(self):
+        addr = lambda i: hex(self.pc[i])
+        for body in self.cycles():
+            entries = [i for i in sorted(body) if i == self.entry or
+                       any(j in self.reachable and j not in body for j in self.pred[i])]
+            back = [(i,j) for i,j in self.feedback if i in body]
+            yield dict(entries=[addr(i) for i in entries],
+                       cutpoints=[addr(i) for i in sorted({j for _,j in back})],
+                       exits=[addr(i) for i in sorted({j for i in body for j in self.succ[i]} - body)],
+                       irreducible=any(not self.dominates(j,i) for i,j in back),
+                       feedback_edges=[dict(source=addr(i), target=addr(j),
+                                            natural=self.dominates(j,i)) for i,j in back])
 
     def path_budget(self, branches, max_depth=96, max_paths=64):
         """Prove finiteness of the producer traversal, independent of layout.
@@ -117,7 +200,7 @@ class CFG:
         return depth[self.entry], paths[self.entry]
 
     def report(self):
-        from analysis import hints, writes, CLOBBER
+        from analysis import hints, induction, writes, CLOBBER
         addr=lambda i:hex(self.pc[i])
         facts=[]
         for loop in self.loops:
@@ -126,12 +209,15 @@ class CFG:
             changed=set().union(*(writes(self.ops[j]) for j in loop.nodes))
             if self.calls.keys() & loop.nodes: changed.update(CLOBBER)
             parents=[p for p in self.loops if loop.nodes < p.nodes]
-            facts.append(dict(invariant_registers=sorted(set(range(1,32))-changed),
+            stable = set(range(1,32))-changed
+            facts.append(dict(invariant_registers=sorted(stable),
+                              induction=induction(self,loop,stable),
                               parent_header=addr(parents[0].head) if parents else None,
                               header=addr(loop.head),latch=addr(loop.latch),
                               exits=[addr(j) for j in sorted(loop.exits)],
                               blocks=[addr(j) for j in sorted(loop.nodes&self.leaders)],
                               candidate_strides=regs))
-        return dict(analysis_hints=hints(self),entry=addr(self.entry),blocks=[addr(j) for j in sorted(self.leaders)],
+        return dict(analysis_hints=hints(self),cycle_regions=list(self.cycle_report()),
+                    entry=addr(self.entry),blocks=[addr(j) for j in sorted(self.leaders)],
                     calls=[dict(site=addr(i),callee=addr(t) if t is not None else hex(self.external[i]),continuation=addr(i+1))
                            for i,t in self.calls.items()],loops=facts)

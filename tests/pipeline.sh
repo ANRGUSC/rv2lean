@@ -19,6 +19,10 @@ for isa in rv32im rv32imc; do
     test "$(grep -c 'from leaf2_segment invoke' "$out/Pipeline.lean")" -eq 1
     lake env lean -DwarningAsError=true -R "$out" -o "$out/Pipeline.olean" "$out/Pipeline.lean"
     LEAN_PATH="$out" lake env lean -DwarningAsError=true tests/Composition.lean
+    ld.lld-19 -m elf32lriscv -T examples/link.ld -e shared "${linker[@]}" "$out/pipe.o" -o "$out/shared.elf"
+    python3 tests/spills.py "$out"
+    lake env lean -DwarningAsError=true -R "$out" -o "$out/Shared.olean" "$out/Shared.lean"
+    LEAN_PATH="$out" lake env lean -DwarningAsError=true tests/SharedProof.lean
   done
 done
 # Substituting the first leaf for the other callee must invalidate the proof.
