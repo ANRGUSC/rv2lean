@@ -71,3 +71,16 @@ if cmp -s build/Changed.lean build/Streams.lean || \
   exit 1
 fi
 grep -q 'error:' build/Changed.log
+
+# A second operator and a non-compressed code layout use the reduction rule.
+clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -O2 -ffreestanding \
+  -fno-unroll-loops -c tests/reduce.c -o build/checksum.o
+ld.lld-19 -m elf32lriscv -T examples/link.ld -e checksum build/checksum.o -o build/checksum.elf
+bin/rv2lean build/checksum.elf build/Checksum.lean --require-summary
+grep -q '^def combine .*\^\^\^' build/Checksum.lean
+sed '/^def combine /s/\^\^\^/+/' build/Checksum.lean >build/BadReduction.lean
+if lake env lean build/BadReduction.lean >build/BadReduction.log 2>&1; then
+  echo 'Incorrect accumulator operation was accepted' >&2
+  exit 1
+fi
+grep -q 'error:' build/BadReduction.log

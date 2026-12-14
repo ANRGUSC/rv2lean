@@ -10,8 +10,9 @@ def scalar_layer(program, start, base, alu, cond, lit, branches, offsets=None, w
     from calls import compose
     from early import early
     from stride import recover as strided
+    from reduction import recover as reduction
     layout = Layout(base, program, offsets, widths, start)
-    if summary := strided(layout,start,alu) or layout.array(start) or layout.nested(start) or early(layout,start,alu) or compose(layout, start, alu):
+    if summary := reduction(layout,start,alu) or strided(layout,start,alu) or layout.array(start) or layout.nested(start) or early(layout,start,alu) or compose(layout, start, alu):
         return summary
     if layout.graph.calls:
         return ""

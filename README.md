@@ -10,14 +10,16 @@ The contribution is the combination of automatic extraction from a linked RV32 E
 |---|---:|---:|---:|
 | [Targeted compiler probes](benchmarks/) at [05a4443](https://github.com/ANRGUSC/rv2lean/commit/05a44436d5ba21696af9a9f43b42f07e03b777b9) | 15 | 31 | 5 |
 | Same 51 binaries now, 17 functions each from Clang, GCC and rustc | **48** | 0 | 3 |
-| [Espressif ESP-DSP and esp32-camera](benchmarks/esp32/), 15 functions × GCC and Clang × `-Os` and `-O2` | **36** | 24 | 0 |
-| Same Espressif corpus, counting each [distinct entry byte sequence](benchmarks/esp32/compare.py) once | **26** | 20 | 0 |
+| [Espressif ESP-DSP and esp32-camera](benchmarks/esp32/), 15 functions × GCC and Clang × `-Os` and `-O2` | **40** | 20 | 0 |
+| Same Espressif corpus, counting each [distinct entry byte sequence](benchmarks/esp32/compare.py) once | **29** | 17 | 0 |
 
 **State only** means Lean proves execution correspondence for every initial state, stop address and step budget, including faults and exhaustion. It gives no automatic termination or application correctness guarantee. Use `--require-summary` to reject this fallback. All three current probe rejections are indirect calls. The targeted probes measure progress on known cases. The remaining production cases include dot products, matrix operations, camera conversion and library calls.
 
 The [vector proofs](benchmarks/esp32/Vectors.lean) give a concrete example. GCC counts up and changes where it tests the bound at `-O2`. Clang counts down. Lean checks the same result, final memory and ordered access trace for both binaries on six signed byte and halfword operations. The contracts require non-null pointers, a positive signed count and in-bounds accesses. The streams may overlap.
 
 [Scalar multiplication of a vector](benchmarks/esp32/Scale.lean) shows why the memory specification matters. GCC emits an arithmetic shift. Clang emits a logical shift. The two instructions can leave different high bits in a register. Lean proves that every halfword stored agrees, even if an earlier store changes a later input.
+
+For the [signed-byte dot product](benchmarks/esp32/Dot.lean), GCC and Clang use different loop bounds. Both compute the same integer sum of products modulo 2³². Lean also proves the order of the reads and the final write, even when the output overlaps an input.
 
 ## Why this is useful
 

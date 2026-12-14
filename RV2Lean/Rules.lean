@@ -1,6 +1,6 @@
 import RV2Lean.Memory
 import RV2Lean.Total
-import RV2Lean.Stride
+import RV2Lean.Reduction
 
 open Machine.RiscV
 namespace RV2Lean

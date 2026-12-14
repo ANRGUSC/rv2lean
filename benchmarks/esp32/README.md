@@ -7,12 +7,12 @@ The tests execute that same ELF in QEMU and select individual functions for Lean
 
 | Compiler and flags | Functions | Total summary | State-only | Rejected |
 | --- | ---: | ---: | ---: | ---: |
-| GCC 14.2.0 `-Os` | 15 | 9 | 6 | 0 |
-| GCC 14.2.0 `-O2` | 15 | 9 | 6 | 0 |
-| Clang 19.1.7 `-Os` | 15 | 9 | 6 | 0 |
-| Clang 19.1.7 `-O2` | 15 | 9 | 6 | 0 |
-| **All compilations** | **60** | **36** | **24** | **0** |
-| **Distinct entry byte sequences** | **46** | **26** | **20** | **0** |
+| GCC 14.2.0 `-Os` | 15 | 10 | 5 | 0 |
+| GCC 14.2.0 `-O2` | 15 | 10 | 5 | 0 |
+| Clang 19.1.7 `-Os` | 15 | 10 | 5 | 0 |
+| Clang 19.1.7 `-O2` | 15 | 10 | 5 | 0 |
+| **All compilations** | **60** | **40** | **20** | **0** |
+| **Distinct entry byte sequences** | **46** | **29** | **17** | **0** |
 
 Repeated builds can produce identical function bodies. [The comparison](compare.py)
 groups the raw bytes in the sized entry symbol, excluding any additional
@@ -45,7 +45,7 @@ nonzero shift. Clang branches directly to the return on a zero shift. The
 
 The [initial release](https://github.com/ANRGUSC/rv2lean/tree/55f7b0492237b57037afca779a6e2c823f890a5f/benchmarks/esp32)
 proved one helper per compiler. [Adding the exponent loop](https://github.com/ANRGUSC/rv2lean/tree/06df422bba977b82bfffb667e3791fe769533ded/benchmarks/esp32)
-brought the total to two per compiler. The same `-Os` ELF digests now yield **nine
+brought the total to two per compiler. The same `-Os` ELF digests now yield **ten
 per compiler**. The independently built `-O2` images reach the same coverage. The seven vector routines implement signed addition, subtraction and
 multiplication on 8-bit and 16-bit elements, plus scaling a 16-bit stream.
 
@@ -86,11 +86,27 @@ positive signed counts and non-null starting pointers. `Pair.of_spans`
 derives access safety from two affine ranges. `Pair.frame` preserves
 every byte outside the output footprint.
 
+## Signed dot product
+
+[Dot.lean](Dot.lean) specifies `dsps_dp_s8_ansi` as an integer sum of signed
+byte products, reduced modulo 2³² once at the end. [The extractor](../../tools/reduction.py)
+recovers the two input streams, the accumulator expression and the exit test
+from either a moving pointer with an end address or an ascending index.
+The proof covers both compiler outputs at both optimization levels.
+
+[`ValidRanges`](../../RV2Lean/Reduction.lean) requires a positive signed count,
+two in-bounds streams with nonwrapping end addresses and a valid four-byte
+output. All reads precede the store. Input and output regions can overlap,
+and `Reduction.frame` preserves every byte outside the store. A separate
+[XOR checksum](../../tests/reduce.c) exercises another accumulator operation.
+The regression test changes XOR to addition in its generated definition
+and requires Lean to reject the changed certificate.
+
 ## Remaining coverage
 
 State-only means Lean checked agreement between machine execution and the
 generated state transformer for any fuel and stop address. Functional results,
-termination, bounds, and frame conditions for the six remaining routines per compiler
+termination, bounds, and frame conditions for the five remaining routines per compiler
 remain open. The QEMU vectors provide separate regression evidence.
 
 ## Reproduce

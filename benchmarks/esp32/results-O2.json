@@ -62,10 +62,10 @@
       },
       "dsps_dp_s8_ansi": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "total array + whole state",
         "loops": 1,
         "span_bytes": 38,
-        "status": "state-only"
+        "status": "total"
       },
       "dsps_mul_s16_ansi": {
         "calls": 0,
@@ -113,8 +113,8 @@
     "sha256": "17e5005d7ebaf53ddb86af07c3fa6a3883c957c1227bcdc1241905cca7d94436",
     "summary": {
       "rejected": 0,
-      "state-only": 6,
-      "total": 9
+      "state-only": 5,
+      "total": 10
     }
   },
   "gcc": {
@@ -180,10 +180,10 @@
       },
       "dsps_dp_s8_ansi": {
         "calls": 0,
-        "certificate": "whole state only",
+        "certificate": "total array + whole state",
         "loops": 1,
         "span_bytes": 44,
-        "status": "state-only"
+        "status": "total"
       },
       "dsps_mul_s16_ansi": {
         "calls": 0,
@@ -231,8 +231,8 @@
     "sha256": "a057b44a609a56b55d26ad7963e846e1bdac83a6f2150d31ea474af5c27d6073",
     "summary": {
       "rejected": 0,
-      "state-only": 6,
-      "total": 9
+      "state-only": 5,
+      "total": 10
     }
   }
 }

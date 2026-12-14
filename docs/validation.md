@@ -7,8 +7,8 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 | Check | Observation |
 |---|---|
 | Clean source compilation and relift | 18 ELF hashes matched. All 18 modules reproduce with a required total summary |
-| Lean build | 40 jobs, including all-input C/Rust application proofs in both instruction formats |
-| [Axiom gate](../Audit.lean) | 635 theorems in the audited namespaces, including auxiliary declarations. The observed transitive dependencies were propext, Quot.sound and Classical.choice |
+| Lean build | 41 jobs, including all-input C/Rust application proofs in both instruction formats |
+| [Axiom gate](../Audit.lean) | 646 theorems in the audited namespaces, including auxiliary declarations. The observed transitive dependencies were propext, Quot.sound and Classical.choice |
 | Declaration replay | leanchecker replayed the vendored, core, generated and application modules from their imports |
 | [Instruction fixture](../tests/opcodes.S) | 45 distinct instruction forms lifted and certified together. One encoding per form. No claim of exhaustive instruction testing |
 | [Compressed decoding](../tests/check_compressed.py) | All 49,152 halfwords with low bits other than 11 were presented to both decoders. All 28,460 accepted by Lean agreed with LLVM 19 on the expanded operation and operands. RV2Lean rejected 20,692. |
@@ -17,7 +17,7 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 | [Edge cases](../tests/Outcomes.lean) | Includes exact budget, exhaustion, fault priority, bad fetch, division overflow, zero divisor, signed remainder and shift masking |
 | [Differential tests](../tests/differential.py) | 1,440 vectors across Python, Lean, QEMU and Spike. The earlier 720 IM cases also passed on the Sail simulator |
 | [Targeted probes](../benchmarks/) | All 51 ELF digests match the original run. 48 total summaries and three explicit indirect-call rejections. Lean checks the same nested-loop specification on GCC, Clang and rustc. |
-| [Espressif components](../benchmarks/esp32/) | 60 state proofs including 36 total summaries across two compilers and two optimization levels. The 46 distinct entry byte sequences include 26 total summaries and 20 state-only results. All four linked images pass QEMU vectors. The two power helpers cover every word. Seven paired vector theorems cover safe positive counts and both compilers. |
+| [Espressif components](../benchmarks/esp32/) | 60 state proofs including 40 total summaries across two compilers and two optimization levels. The 46 distinct entry byte sequences include 29 total summaries and 17 state-only results. All four linked images pass QEMU vectors. The two power helpers cover every word. Seven paired vector theorems and the [signed dot product](../benchmarks/esp32/Dot.lean) cover safe positive counts for both compilers. |
 | [Call composition](../tests/pipeline.sh) | Two callees, three sites, relaxed JAL and AUIPC/JALR, both instruction widths and two compilers. Replacing one callee proof with the wrong proof fails. |
 | [ESP-IDF](../examples/esp-idf/) | The C3 bootloader starts a FreeRTOS application in Espressif QEMU. A timer ISR notifies a task. A separate theorem proves the selected function in this application for all input words. Rehashed code changes are rejected. |
 | [C3 environment](firmware.md) | A linked application executes five direct calls with RAM, ROM and MMIO. Interrupt/return and unmapped RAM have separate checks. Stripped ELF selection and malformed segment tests run in CI. |

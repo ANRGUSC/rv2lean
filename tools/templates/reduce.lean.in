@@ -1,0 +1,56 @@
+open RV2Lean.Stride RV2Lean.Reduction
+
+def combine (v a b : Nat) := @EXPR
+
+def array (x y z n : Nat) (ram : List Byte) (log : List Event) :=
+  result ram (mask z) (Reduction.fold combine ram (mask x) (mask y) 0 n 0 log)
+
+private theorem finish (s : State) (ram : List Byte) (log : List Event) (z v : Nat)
+    (hr : read s 1 = 0) (hz : read s 12 = z) (hv : read s @ACC = v)
+    (hm : s.memory = ram) (hl : s.events = log) (ok : Fits ram.length 4 z) :
+    Total @TICK (resume s @pc@EXIT) 0
+      (put ram z 4 v) (log ++ [Event.store z 4 v]) := by
+  let a := resume s @pc@EXIT
+@FINISH
+
+private theorem scan (n i : Nat) (seed : State) (ram : List Byte) (log : List Event)
+    (x y z v : Nat) (hr : read seed 1 = 0) (hz : read seed 12 = z)
+    (hv : read seed @ACC = v) (hm : seed.memory = ram) (hl : seed.events = log)
+    (ok : ValidRanges ram.length x y z (i+(n+1)))
+    @INV :
+    let r := result ram z (Reduction.fold combine ram x y i (n+1) v log)
+    Total @TICK (resume seed @pc@HEAD) 0 r.ram r.log := by
+  induction n using Nat.strongRecOn generalizing i seed log v with
+  | ind n ih =>
+    have xb := ok.xb
+    have yb := ok.yb
+    have xl := ok.xlim
+    have yl := ok.ylim
+    have small := ok.small
+    let a := resume seed @pc@HEAD
+    let left := mask (unsigned (sext 8 (Stride.fetch ram (x+i) 1)))
+    let right := mask (unsigned (sext 8 (Stride.fetch ram (y+i) 1)))
+    let nextValue := combine v left right
+    let events := (log ++ [Event.load (x+i) 1]) ++ [Event.load (y+i) 1]
+    rw [Reduction.fold]
+@BODY
+    have mem : @LAST.memory = ram := hm
+    have logs : @LAST.events = events := by
+      change ((seed.events ++ [Event.load (x+i) 1]) ++ [Event.load (y+i) 1]) = _
+      rw [hl]
+@FOLLOW
+
+/-- Checked for positive signed lengths and nonwrapping ranges.
+All loads precede the store, so output aliasing is allowed. -/
+theorem array_correct (x y z count : Nat) (s : State)
+    (ok : ValidRanges s.memory.length (mask x) (mask y) (mask z) count) :
+    Total (@ISAmachine image) (enter8 image.entry x y z count 0 0 0 0 s) 0
+      (array x y z count s.memory s.events).ram (array x y z count s.memory s.events).log := by
+  rw [@ISAspecialize checked]
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt ok.pos)
+  let a := enter8 image.entry x y z (n+1) 0 0 0 0 s
+  have hn : read a 13 = n+1 := Nat.mod_eq_of_lt (show n+1 < modulus by
+    have small := ok.small
+    unfold modulus
+    omega)
+@INIT
