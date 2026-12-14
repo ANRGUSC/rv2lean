@@ -2,13 +2,30 @@
 
 Run `tools/sail-bridge.sh` to build [the pinned RV32D translation](https://github.com/NethermindEth/sail-riscv-lean/tree/a0bf6df1ddd5c22821edc310acff37bbfc2b9f9a) and check the same local RV32 model against it with Lean 4.26. The main Lean 4.35 proofs have no Sail dependency.
 
-## One complete function
+CI builds two configurations. The following commands use separate build directories.
+
+```sh
+tools/sail-bridge.sh
+SAIL_ZCA=1 tools/sail-bridge.sh
+```
+
+The upstream [hart capability table](https://github.com/NethermindEth/sail-riscv-lean/blob/a0bf6df1ddd5c22821edc310acff37bbfc2b9f9a/LeanRV32D/Extensions.lean#L675) sets `Ext_Zca` to false. Changing `misa` alone cannot enable the integer compressed decoder. The second command archives the pinned sources in `build/bridge-c/source`, checks for one matching capability setting, switches it to true and rebuilds. The original checkout, generated decoders, expansion functions and execution functions are unchanged. This is a configurable Lean model experiment. It does not establish that a particular chip uses the same configuration.
+
+## Three whole-function results
 
 [Maximum.same_binary](Maximum.lean) checks the [C maximum binary](../artifacts/c_bigger.elf) for **every pair of 32-bit inputs**. The Sail runner fetches from [CBigger.image](../Generated/CBigger.lean) itself. Both paths terminate within three instructions. BLTU skips the move if a0 is already greater. Otherwise ADDI copies a1 into a0. JALR returns to zero. The theorem relates the final Sail register and PC to the generated function, the independent unsigned maximum and the RV2Lean return theorem.
 
 The script recompiles the generated Lean certificate using only its required Core and Ops dependencies and the Lean 4.26 spellings of two conditional lemmas. The main workflow regenerates it from the ELF. The theorem `inhabited` constructs a valid Sail entry state for any input pair. `Ready` specifies the entry PC, return sentinel, argument registers, machine mode, mseccfg and misa. The small harness uses immutable instruction memory, preloads nextPC with the fall-through address and copies it to PC after successful execution. Sail performs the decode, extension queries, conditional transfer, register updates and indirect return. No hypothesis states what the decoder or a complete instruction should return.
 
-This result concerns the return value and control flow of that image. General instruction fetch via virtual memory, unrestricted machine states, traps, interrupts, compressed instructions, arbitrary programs and a full machine-state simulation remain open.
+[Mixed.same_binary](Mixed.lean) checks the 8-byte IMC maximum image. BLTU may jump to a halfword boundary. The other path executes C.MV before C.JR. [Mixed.mix_binary](Multiply.lean) checks MUL, C.ADD and C.JR for every input triple and relates the result to the generated modular multiply-add. Both proofs supply witnesses for the entry conditions, use `misa = 0x40001104` and consume the Sail `ExecuteAs` result to execute the expanded operation. They check termination, the returned PC and a0. The local certificates include the ABI frame. These results do not establish a full Sail register or RAM invariant.
+
+## Decoder coverage and replay
+
+[The word list generator](../tools/sail-corpus.py) takes raw packet bytes from the executable load segments of all 18 fixtures. It adds the [45 assembled instruction forms](../tests/opcodes.S) and canonical FENCE, ECALL and EBREAK encodings. CI checks the assembled words for drift. Duplicate encodings are checked once. The generator supplies no expected operands. [Decoder.lean](Decoder.lean) translates the local decoder's answer to a canonical Sail instruction. Lean proves each 32-bit word decodes to that instruction and each checked halfword expands to it via the compressed decoder and Sail execution. The checks cover **97 distinct full words** and **30 distinct halfwords**, including examples of every RV32IM mnemonic. This is finite coverage. Arbitrary register fields, immediates, reserved encodings and all possible compressed instructions remain open.
+
+[Mixed.replay_sound](Replay.lean) applies at any finite budget to an image with proofs for every packet. It fetches at each actual PC, selects instruction length, stages nextPC and commits the successor after a successful instruction. Before issuing an instruction, the replay checks machine mode, `mseccfg = 0` and `misa = 0x40001104`. If replay with the local decoder returns a state, the original Sail decoder and dispatcher under the same harness return that exact Sail state. The generator specializes this theorem to all 18 images. Both paths use Sail for execution. This theorem does not establish termination or substitute RV2Lean's memory model for Sail's.
+
+[Memory.lean](Memory.lean) checks the LBU and SB in the compressed C bump image. Successful reads relate writeback, and successful writes relate the stored byte and local event. Given a failing local access and the corresponding access-fault response from Sail virtual memory, the proofs show local trap 1 and the Sail memory exception. These results stop at the exception request. A separate platform theorem must establish the bus replies and relate the memories over time.
 
 ## Reusable lemmas
 
@@ -24,4 +41,4 @@ The register field, branch function codes and I-immediate have individual decodi
 
 ## Transitive dependencies
 
-The audit in Correspondence checks 42 named lemmas. Integer checks 30 more and accepts only the standard three Lean axioms. The register, immediate, decoder and control proofs use the standard Lean whitelist. The upstream [platform interface](https://github.com/NethermindEth/sail-riscv-lean/blob/a0bf6df1ddd5c22821edc310acff37bbfc2b9f9a/LeanRV32D/RiscvExtras.lean) declares external functions as axioms. For memory the additional dependencies are `plat_term_write` and either `load_reservation` or `match_reservation`. Dispatcher theorems transitively reference **68** upstream externs, including floating-point functions in unrelated cases. Correspondence pins the complete names. Maximum checks the whole-function proof against that same inventory and the local certificate against only the standard whitelist. A change to either inventory fails the build.
+The audit in Correspondence checks 42 named lemmas. Integer checks 30 more and accepts only the standard three Lean axioms. The register, immediate, decoder and control proofs use the standard Lean whitelist. The upstream [platform interface](https://github.com/NethermindEth/sail-riscv-lean/blob/a0bf6df1ddd5c22821edc310acff37bbfc2b9f9a/LeanRV32D/RiscvExtras.lean) declares external functions as axioms. For memory the additional dependencies are `plat_term_write` and either `load_reservation` or `match_reservation`. Dispatcher theorems transitively reference **68** upstream externs, including floating-point functions in unrelated cases. Correspondence pins the complete names. Maximum checks the whole-function proof against that same inventory and the local certificate against only the standard whitelist. The compressed program theorems, replay, generated decoder and image proofs and memory proofs are audited against the same inventory. A new external dependency fails the build.

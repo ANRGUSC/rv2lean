@@ -1,14 +1,20 @@
 name: Sail correspondence
 on:
   push:
-    paths: ['bridge/**', 'Generated/CBigger.lean', 'RV2Lean/Core.lean', 'RV2Lean/Ops.lean', 'artifacts/c_bigger.elf', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
+    paths: ['bridge/**', 'Generated/**', 'RV2Lean/Core.lean', 'RV2Lean/Ops.lean', 'RV2Lean/Compressed.lean', 'artifacts/**', 'tools/sail-corpus.py', 'tests/opcodes.S', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
   pull_request:
-    paths: ['bridge/**', 'Generated/CBigger.lean', 'RV2Lean/Core.lean', 'RV2Lean/Ops.lean', 'artifacts/c_bigger.elf', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
+    paths: ['bridge/**', 'Generated/**', 'RV2Lean/Core.lean', 'RV2Lean/Ops.lean', 'RV2Lean/Compressed.lean', 'artifacts/**', 'tools/sail-corpus.py', 'tests/opcodes.S', 'vendor/**', 'tools/sail-bridge.sh', '.github/workflows/sail.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  register-effects:
+  correspondence:
+    strategy:
+      fail-fast: false
+      matrix:
+        zca: [0, 1]
+    env:
+      SAIL_ZCA: ${{ matrix.zca }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:

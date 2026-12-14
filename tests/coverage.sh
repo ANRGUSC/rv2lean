@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 -c tests/opcodes.S -o build/ops.o
 ld.lld-19 --no-relax -m elf32lriscv -T examples/link.ld -e entry build/ops.o -o build/ops.elf
+python3 tools/sail-corpus.py --check-ops build/ops.elf
 ./bin/rv2lean build/ops.elf build/AllOps.lean
 test "$(awk '$1 == "/-" {print $3}' build/AllOps.lean | sort -u | wc -l)" -eq 45
 
