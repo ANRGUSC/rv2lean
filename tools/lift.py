@@ -66,22 +66,33 @@ class Insn:
         return self.op + " " + ", ".join(map(str, self.args))
 
 
+def decode_words(words, driver):
+    """Share the Lean decoder and bound command-line size on large images."""
+    for i in range(0,len(words),8192):
+        batch = words[i:i+8192]
+        lines = subprocess.check_output(["lake", "env", "lean", "--run", driver, *batch],
+                                        cwd=ROOT, text=True).splitlines()
+        require(len(lines)==len(batch), "unexpected decoder output")
+        for line in lines:
+            if not line.startswith("Machine.RiscV.Instr."):
+                yield None
+                continue
+            op, *params = line.split(".")[-1].split()
+            yield Insn(op,tuple(int(p.strip("()")) for p in params))
+
+
 def decode(code, base, offsets=None, external=(), indirect=None, refused=(), callbacks=()):
     indirect = indirect or {}
     driver = "tools/DecodeC.lean" if offsets is not None else "tools/Decode.lean"
     if offsets is None:
         offsets = list(range(0, len(code), 4))
     words = [str(int.from_bytes(code[i:j], "little")) for i,j in zip(offsets, offsets[1:] + [len(code)])]
-    lines = subprocess.check_output(["lake", "env", "lean", "--run", driver, *words],
-                                    cwd=ROOT, text=True).splitlines()
-    require(len(lines) == len(words), "unexpected decoder output")
     boundaries = set(offsets)
     insns = []
-    for i, line in enumerate(lines):
+    for i, ins in enumerate(decode_words(words,driver)):
         at = f"at 0x{base+offsets[i]:08x}"
-        require(line.startswith("Machine.RiscV.Instr."), f"illegal or unsupported instruction {at}")
-        op, *params = line.split(".")[-1].split()
-        args = tuple(int(p.strip("()")) for p in params)
+        require(ins is not None, f"illegal or unsupported instruction {at}")
+        op, args = ins.op, ins.args
         require(op not in ("ecall", "ebreak", "fence"), f"unsupported {op} {at}")
         pc = base+offsets[i]
         if pc in callbacks or pc in indirect:
@@ -242,6 +253,9 @@ def generate(raw, name, state_only=False, require_scalar=False, *, report=None, 
         require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
         return finish_module(name, body, expr)
     base, entry, offset, code = selection or extract(raw)
+    if (report or {}).get("sparse"):
+        from sparse import generate_sparse
+        return generate_sparse(raw,name,selection,report,indirect,refused,decode_words,action,alu,cond,lit)
     program = decoder(code, base)
     graph = analyze(program,(entry-base)//4,base,range(0,len(code),4))
     if explore and not linked:
@@ -381,6 +395,8 @@ def main():
                         help="export a reusable Lean contract for a closed RV32IM helper with --auto")
     parser.add_argument("--open-calls", action="store_true",
                         help="prove a conditional summary over caller-supplied callback contracts with --auto")
+    parser.add_argument("--sparse", action="store_true",
+                        help="use original PCs for disjoint RV32IM paths, requires --auto --require-summary")
     parser.add_argument("--explore", action="store_true",
                         help="search for witnessed RV32IM domains and explicitly refuse unresolved paths")
     parser.add_argument("--auto", action="store_true", help="discover direct RV32IM callees and infer input conditions")
@@ -396,6 +412,10 @@ def main():
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
+    if args.sparse:
+        require(args.auto and args.require_summary and not (args.open_calls or args.export_contract or args.idf_app),
+                "--sparse needs --auto --require-summary without open calls, contract export or IDF images")
+        args.explore = True
     if args.export_contract:
         require(args.auto and not (args.open_calls or args.explore or args.layout or args.require_summary
                                    or args.state_only or args.require_scalar),
@@ -415,10 +435,13 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Explore" if args.explore else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout"], cwd=ROOT, check=True,
-                   stdout=sys.stderr)
+    target = ("RV2Lean.Sparse" if args.sparse else "RV2Lean.Explore" if args.explore
+              else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout")
+    subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
+    if args.sparse:
+        report["sparse"] = True
     if args.export_contract:
         report["export_contract"] = True
     if args.open_calls:
@@ -464,7 +487,7 @@ def main():
              "total array" if "theorem array_correct" in code else
              "total transform" if "theorem transform_correct" in code else
              "total call" if "theorem call_correct" in code else "")
-    if not layer:
+    if not layer and not args.sparse:
         machine = "C.machine" if "def image : C.Image" in code else "machine"
         rule = f"""
 /-- Supply a cutpoint predicate, a decreasing rank and proofs about the
@@ -504,7 +527,6 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
         if args.auto and not args.open_calls and not layer and "def layoutCheck :" in code:
             from inputs import with_inputs, with_fields, field_candidates
             name = args.name or output.stem
-            fields = field_candidates(report)
             if args.explore:
                 from inputs import explored
                 plans = report.pop("proposals")
@@ -519,10 +541,15 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                         continue
                     seen.add(key)
                     kind = "descriptors" if plan["fields"] else "inputs"
-                    attempts.append((kind, explored(code, name, plan), plan))
+                    proposal = explored(code, name, plan)
+                    if args.sparse:
+                        from sparse import loaded_theorem
+                        proposal = loaded_theorem(proposal, name, kind)
+                    attempts.append((kind, proposal, plan))
                     if len(attempts) == 3:
                         break
             else:
+                fields = field_candidates(report)
                 attempts = [("inputs", with_inputs(code, name), None)]
                 if fields:
                     attempts.append(("fields", with_fields(code, name, fields), None))
@@ -563,7 +590,10 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
         layer = "callee contract"
     if not layer and "theorem structured_sound" in code:
         layer = "conditional callbacks" if args.open_calls else "guarded structured"
-    layer = layer + " + whole state" if layer else "whole state only"
+    if args.sparse:
+        layer += " + sparse state"
+    else:
+        layer = layer + " + whole state" if layer else "whole state only"
     if args.report:
         report["certificate"]=layer
         require(args.report.resolve() not in (output,args.elf.resolve()),"report must use a separate path")

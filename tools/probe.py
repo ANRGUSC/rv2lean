@@ -56,6 +56,8 @@ def table_guards(g, tables):
         i = g.index[int(site,0)]
         for j in range(i-1,max(i-12,-1),-1):
             op = g.ops[j]
+            if op is None or g.pc[j]+4 != g.pc[j+1]:
+                break
             if op.op in BRANCHES:
                 if op.op in ("bltu","bgeu") and g.pc[j]+op.args[2] > g.pc[i]:
                     guards.add(j)

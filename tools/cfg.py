@@ -24,7 +24,7 @@ class CFG:
         self.external = {}
         self.calls, self.succ, self.pred = {}, {}, defaultdict(set)
         for i,ins in enumerate(ops):
-            a = ins.args
+            a = ins.args if ins is not None else ()
             if pc[i] in callbacks:
                 if a[0]:
                     self.calls[i] = None

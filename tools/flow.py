@@ -166,7 +166,8 @@ def address(pc):
 
 def extract(graph, widths, compressed, alu, cond, lit, report, auto=False, export=False):
     try:
-        return Compiler(graph, widths, compressed, alu, cond, lit, auto, export).emit(report)
+        return Compiler(graph, widths, compressed, alu, cond, lit, auto, export,
+                        bool((report or {}).get("sparse"))).emit(report)
     except (Unsupported, RecursionError) as error:
         if report is not None:
             report["flow_skipped"] = str(error)
@@ -174,7 +175,7 @@ def extract(graph, widths, compressed, alu, cond, lit, report, auto=False, expor
 
 
 class Compiler:
-    def __init__(self, graph, widths, compressed, alu, cond, lit, auto=False, export=False):
+    def __init__(self, graph, widths, compressed, alu, cond, lit, auto=False, export=False, sparse=False):
         self.auto, self.parameter = auto, False
         self.explore = isinstance(graph.refused, dict)
         self.cuts = {}
@@ -194,6 +195,11 @@ class Compiler:
         self.env = f" (_env : Flow.{context} image)" if self.linked else ""
         self.tick = "_env.tick" if self.linked else f"{self.isa}dispatch image.base blocks"
         self.via = "(_env.atI checked)" if self.linked else "Flow.atC" if compressed else "Flow.atI"
+
+        if sparse:
+            self.isa = "Sparse."
+            self.tick = "Sparse.dispatch image.locations blocks"
+            self.via = "Sparse.atI"
 
     def ref(self, name, args=""):
         params = (" _env" if self.linked else "") + args

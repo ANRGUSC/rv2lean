@@ -97,7 +97,9 @@ def select(raw, args, report):
         targets = {pc:tuple(sorted(ds)) for pc,ds in targets.items()}
         if getattr(args, "explore", False):
             from discover import discover
-            low,high = discover(f,entry,length,report,targets,symbols)
+            sparse = getattr(args, "sparse", False)
+            low,high = discover(f,entry,length,report,targets,symbols,
+                                limit=2**32 if sparse else 2048, sparse=sparse)
         else:
             low,high = direct_span(f,entry,length,report,targets,symbols)
     require(all(a%step==0 and n%step==0 for a,n in spans),"misaligned function boundary")

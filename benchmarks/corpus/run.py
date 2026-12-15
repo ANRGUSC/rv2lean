@@ -45,7 +45,12 @@ def run_one(root, directory, item, options):
     if (info["sha256"] != item["sha256"] or int(info["selection"]["entry"],16)!=item["address"]
             or "theorem correspondence " not in code):
         raise ValueError(f"Certificate mismatch for {key}")
-    cert = info["certificate"].removesuffix(" + whole state")
+    if "--sparse" in options:
+        if not info["certificate"].endswith(" + sparse state") or "theorem transform_loaded " not in code:
+            raise ValueError("Missing sparse transfer proof "+key)
+        cert = info["certificate"].removesuffix(" + sparse state")
+    else:
+        cert = info["certificate"].removesuffix(" + whole state")
     if cert == "whole state only":
         return key,["state",""]
     if cert == "conditional callbacks":

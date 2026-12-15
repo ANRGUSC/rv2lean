@@ -1,5 +1,7 @@
 # RV32IM function benchmarks
 
+The [sparse recovery study](../../docs/binary-analysis.md) reports all [217 development retries](recovery.csv), including 50 additional checked summaries.
+
 See the [indirect-call and switch-table study](DISPATCH.md) for the conditional callback results, six-arm Zstandard proof and symbol-index measurements.
 
 The [domain exploration study](DOMAINS.md) adds [200 fresh functions](fresh.jsonl) from five more projects. It reports ordinary and restricted proofs separately. See the [development results](dev-domains.csv), [fresh results](fresh-domains.csv) and [independent Mbed TLS proof](Zeroize.lean.in).

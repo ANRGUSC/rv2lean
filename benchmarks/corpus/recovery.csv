@@ -1,0 +1,218 @@
+project,symbol,status,method,instructions,span,blocked,steps,fields,stores,diagnostic
+lvgl,lv_spangroup_set_overflow,total,restricted-descriptors,85,6072,6,85,5,41,
+lvgl,_lv_txt_set_text_vfmt,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_canvas_set_px_color,total,restricted-descriptors,110,7704,6,110,5,50,
+lvgl,lv_line_set_y_invert,total,restricted-descriptors,82,7080,6,82,5,41,
+lvgl,lv_obj_invalidate,total,restricted-descriptors,75,6028,5,75,4,40,
+zstd,ZSTD_getParams,total,descriptors,336,1344,0,643,1,140,
+lvgl,_lv_img_decoder_init,rejected,,,,,,,,no returning sparse probe
+lz4,LZ4_compress_fast,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_scroll_to,rejected,,,,,,,,sparse proof exceeds 512 instructions
+lua,luaZ_fill,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_scrollbar_invalidate,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_style_set_img_recolor,total,restricted-descriptors,45,472,3,45,2,24,
+lz4,LZ4_compress_withState,total,restricted-inputs,109,7612,10,127,0,69,
+lua,lua_rawgeti,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_gradient_set_cache_size,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_bg_img_opa,rejected,,,,,,,,no returning sparse probe
+zstd,ZSTD_getCParamsFromCCtxParams,error,,,,,,,,witness reduction failed
+lvgl,lv_obj_set_style_outline_pad,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_chart_set_ext_y_array,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_obj_del_async,total,restricted-descriptors,106,14756,8,106,3,44,
+lvgl,lv_style_set_flex_grow,total,restricted-descriptors,47,1280,3,47,3,24,
+lua,luaS_clearcache,rejected,,,,,,,,no returning sparse probe
+zstd,ZSTD_getCParams,total,descriptors,328,1312,0,635,1,124,
+lvgl,lv_obj_set_style_arc_color,rejected,,,,,,,,no returning sparse probe
+zstd,HUF_decompress1X_usingDTable,total,restricted-descriptors,34,1144,6,34,2,16,
+lvgl,lv_obj_set_style_bg_color,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_des_setkey_enc,total,descriptors,345,1380,0,2669,8,188,
+zstd,ZSTDMT_updateCParams_whileCompressing,error,,,,,,,,witness reduction failed
+lvgl,lv_obj_set_grid_align,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_border_color,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_spangroup_del_span,total,restricted-descriptors,221,7708,18,310,9,93,
+lvgl,lv_indev_scroll_get_snap_dist,total,restricted-descriptors,103,1344,4,103,1,68,
+mbedtls,mbedtls_sha1_ret,rejected,,,,,,,,sparse proof exceeds 512 instructions
+lvgl,lv_msgbox_close_async,total,restricted-descriptors,123,15652,9,123,4,44,
+lvgl,lv_obj_set_style_grid_cell_y_align,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_psa_get_stats,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_layout,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_aes_crypt_cfb8,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_lru_remove,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_blowfish_init,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_bg_grad_dir,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_chart_set_update_mode,total,restricted-descriptors,85,6072,6,85,5,41,
+lvgl,lv_style_set_shadow_color,total,restricted-descriptors,45,472,3,45,2,24,
+lvgl,lv_obj_add_state,total,restricted-descriptors,69,9456,3,69,2,90,
+lvgl,lv_obj_set_style_bg_grad_stop,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_textarea_set_placeholder_text,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_style_set_line_color,total,restricted-descriptors,45,472,3,45,2,24,
+lvgl,lv_obj_set_style_y,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_align,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_text_line_space,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_spinbox_set_range,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_draw_sw_bg,total,restricted-descriptors,73,2416,2,73,3,68,
+lvgl,lv_obj_set_style_width,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_meter_add_scale,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_meter_add_scale_lines,rejected,,,,,,,,no returning sparse probe
+lua,luaH_free,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_bg_grad,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_opa,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_dropdown_close,total,restricted-descriptors,211,24412,18,227,12,106,
+lz4,LZ4_compress_default,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_textarea_cursor_up,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_textarea_del_char_forward,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_max_height,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_calculate_style_text_align,rejected,,,,,,,,inner exits require a common continuation
+lvgl,_lv_obj_style_apply_color_filter,total,restricted-descriptors,133,2560,13,133,2,100,
+lvgl,lv_calendar_create,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_tick_get,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_obj_set_style_pad_left,rejected,,,,,,,,no returning sparse probe
+nanopb,pb_field_iter_begin,error,,,,,,,,witness reduction failed
+lvgl,lv_canvas_set_palette,total,restricted-descriptors,146,7336,6,161,6,44,
+lvgl,lv_list_add_text,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_anim_timeline_create,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_indev_delete,total,restricted-descriptors,352,1408,17,296,13,121,
+lvgl,lv_group_create,rejected,,,,,,,,no returning sparse probe
+lua,lua_rawgetp,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_menu_set_mode_header,rejected,,,,,,,,no total summary for this control flow or memory pattern
+nanopb,pb_field_iter_find_extension,error,,,,,,,,witness reduction failed
+lvgl,lv_font_get_glyph_width,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_y,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_des3_set2key_enc,error,,,,,,,,witness reduction failed
+lvgl,_lv_img_cache_open,rejected,,,,,,,,no total summary for this control flow or memory pattern
+mbedtls,mbedtls_ccm_auth_decrypt,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_text_opa,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_pad_row,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_led_off,total,restricted-descriptors,80,6052,6,80,5,41,
+mbedtls,mbedtls_poly1305_mac,rejected,,,,,,,,sparse proof exceeds 512 instructions
+zstd,ZSTD_updateTree,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_mem_realloc,total,restricted-descriptors,63,2840,10,63,1,32,
+zstd,ZSTD_compressBlock_doubleFast_extDict,total,restricted-descriptors,169,28660,9,169,8,104,
+mbedtls,mbedtls_aes_crypt_ecb,rejected,,,,,,,,no returning sparse probe
+lvgl,_lv_indev_read,error,,,,,,,,witness reduction failed
+mbedtls,mbedtls_arc4_crypt,error,,,,,,,,witness reduction failed
+lvgl,lv_obj_update_snap,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_obj_set_flex_grow,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_keyboard_set_popovers,rejected,,,,,,,,no total summary for this control flow or memory pattern
+nanopb,pb_field_iter_find,error,,,,,,,,witness reduction failed
+lvgl,lv_group_remove_all_objs,total,restricted-descriptors,34,7148,3,34,2,16,
+lvgl,lv_obj_set_style_img_recolor,rejected,,,,,,,,no returning sparse probe
+zstd,POOL_tryAdd,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_shadow_color,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_table_set_col_width,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_shadow_ofs_y,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_width,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_clean,total,restricted-descriptors,209,21160,11,262,5,68,
+lvgl,lv_spinner_create,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_spinbox_set_cursor_pos,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_disp_remove,rejected,,,,,,,,no returning sparse probe
+zstd,ZSTD_estimateCCtxSize_usingCCtxParams,error,,,,,,,,witness reduction failed
+lvgl,lv_obj_set_style_anim_time,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_bg_img_recolor,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_del,total,restricted-descriptors,94,12232,7,115,4,56,
+lvgl,lv_spangroup_get_max_line_h,total,restricted-descriptors,25,2064,1,25,1,24,
+mbedtls,mbedtls_cipher_auth_encrypt_ext,rejected,,,,,,,,no returning sparse probe
+lz4,LZ4_compress_destSize_extState,total,restricted-descriptors,78,4532,7,78,1,69,
+lvgl,lv_timer_create,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_label_set_text_static,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_obj_set_style_line_width,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_chart_add_cursor,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_invalidate_area,total,restricted-descriptors,46,4808,4,46,3,24,
+lvgl,lv_obj_set_content_width,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_extra_init,rejected,,,,,,,,no returning sparse probe
+nanopb,pb_encode_ex,error,,,,,,,,witness reduction failed
+lvgl,lv_tabview_create,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_dropdown_set_dir,total,restricted-descriptors,83,7084,6,83,5,41,
+lvgl,lv_img_decoder_get_info,error,,,,,,,,witness reduction failed
+littlefs,lfs_fs_mkconsistent,error,,,,,,,,witness reduction failed
+lua,luaS_remove,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_meter_set_indicator_end_value,total,restricted-descriptors,421,10412,28,1642,18,180,
+lvgl,lv_timer_create_basic,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_spinbox_set_value,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_indev_reset_long_press,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_obj_set_style_transform_zoom,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_bar_set_range,total,restricted-descriptors,107,11676,8,107,7,56,
+lvgl,lv_obj_set_style_transform_width,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_ssl_set_timer_cb,rejected,,,,,,,,no returning sparse probe
+lvgl,_lv_anim_core_init,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_meter_set_scale_ticks,total,restricted-descriptors,80,6048,5,80,4,48,
+lvgl,lv_obj_set_flex_flow,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_radius,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_transform_angle,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_scroll_to_view,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_win_create,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_chachapoly_encrypt_and_tag,rejected,,,,,,,,sparse proof exceeds 512 instructions
+lvgl,lv_img_decoder_create,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_ctr_drbg_update,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_transform_pivot_y,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_cipher_setup,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_spinbox_decrement,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_line_dash_gap,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_bg_img_src,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_dropdown_set_text,total,restricted-descriptors,79,7068,6,79,5,44,
+nanopb,pb_encode_varint,error,,,,,,,,witness reduction failed
+lvgl,lv_draw_mask_angle_init,total,descriptors,318,3872,0,541,4,159,
+lvgl,lv_obj_set_scroll_snap_x,total,restricted-descriptors,29,196,1,29,1,24,
+lvgl,lv_obj_set_style_pad_top,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_textarea_set_password_bullet,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_draw_mask_line_angle_init,total,descriptors,259,2680,0,242,2,72,
+lvgl,lv_colorwheel_set_rgb,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lua,lua_rawget,rejected,,,,,,,,no returning sparse probe
+lvgl,lv_obj_set_style_img_recolor_opa,rejected,,,,,,,,no returning sparse probe
+lua,luaZ_read,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_disp_trig_activity,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_obj_set_style_arc_opa,rejected,,,,,,,,no returning sparse probe
+nanopb,pb_field_iter_begin_extension,error,,,,,,,,witness reduction failed
+lz4,LZ4_decompress_safe_usingDict,total,restricted-descriptors,99,3144,8,99,1,93,
+littlefs,lfs_file_read,total,restricted-descriptors,60,5028,2,60,3,52,
+lvgl,lv_obj_set_style_outline_opa,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_cipher_auth_encrypt,rejected,,,,,,,,no returning sparse probe
+littlefs,lfs_fs_size,rejected,,,,,,,,no returning sparse probe
+zstd,HIST_countFast_wksp,error,,,,,,,,witness reduction failed
+lvgl,lv_refr_now,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lvgl,lv_img_set_size_mode,total,restricted-descriptors,85,7092,6,85,5,42,
+mbedtls,mbedtls_aes_xts_setkey_enc,total,restricted-inputs,18,100,1,18,0,16,
+mbedtls,mbedtls_blowfish_free,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_ssl_resend,total,restricted-descriptors,187,3668,5,319,7,149,
+mbedtls,mbedtls_gcm_auth_decrypt,rejected,,,,,,,,no returning sparse probe
+zstd,ZSTD_estimateCStreamSize,rejected,,,,,,,,sparse proof exceeds 512 instructions
+lua,luaD_rawrunprotected,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_md5_ret,rejected,,,,,,,,sparse proof exceeds 512 instructions
+lz4,LZ4_compress,rejected,,,,,,,,no returning sparse probe
+zstd,HUF_compress1X_repeat,rejected,,,,,,,,no returning sparse probe
+lua,luaT_gettm,rejected,,,,,,,,no total summary for this control flow or memory pattern
+zstd,ZSTD_CCtx_setParams,error,,,,,,,,witness reduction failed
+lz4,LZ4_resetStream,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_ccm_star_encrypt_and_tag,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_x509_key_size_helper,rejected,,,,,,,,no returning sparse probe
+lz4,LZ4_resetStreamState,rejected,,,,,,,,no returning sparse probe
+littlefs,lfs_getattr,total,restricted-descriptors,176,4716,11,188,5,108,
+mbedtls,mbedtls_chachapoly_starts,rejected,,,,,,,,sparse proof exceeds 512 instructions
+mbedtls,mbedtls_ctr_drbg_update_ret,rejected,,,,,,,,no returning sparse probe
+zstd,HIST_count_simple,error,,,,,,,,witness reduction failed
+zstd,ZSTD_estimateCDictSize,total,descriptors,355,1420,0,679,1,128,
+zstd,ZSTD_estimateCStreamSize_usingCParams,rejected,,,,,,,,sparse proof exceeds 512 instructions
+mbedtls,mbedtls_arc4_setup,error,,,,,,,,witness reduction failed
+mbedtls,mbedtls_ctr_drbg_seed,error,,,,,,,,witness reduction failed
+lua,luaV_modf,rejected,,,,,,,,no returning sparse probe
+zstd,HIST_countFast,error,,,,,,,,witness reduction failed
+mbedtls,mbedtls_des3_set3key_dec,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_ccm_star_auth_decrypt,rejected,,,,,,,,no returning sparse probe
+mbedtls,mbedtls_ccm_encrypt_and_tag,rejected,,,,,,,,no returning sparse probe
+lua,luaH_getstr,rejected,,,,,,,,no total summary for this control flow or memory pattern
+lua,luaF_freeproto,rejected,,,,,,,,no returning sparse probe
+lz4,LZ4F_compressFrameBound,error,,,,,,,,witness reduction failed
+mbedtls,mbedtls_chachapoly_auth_decrypt,rejected,,,,,,,,no returning sparse probe
+zstd,HUF_compress4X_repeat,rejected,,,,,,,,no returning sparse probe
+lua,luaE_freethread,rejected,,,,,,,,no returning sparse probe
+lua,luaM_free_,rejected,,,,,,,,no returning sparse probe
+zstd,ZSTD_decompressBound,error,,,,,,,,witness reduction failed
+nanopb,pb_get_encoded_size,error,,,,,,,,witness reduction failed
+nanopb,pb_decode_ex,error,,,,,,,,witness reduction failed
+lua,luaH_getshortstr,rejected,,,,,,,,no total summary for this control flow or memory pattern
+zstd,ZSTD_decompressBlock_deprecated,total,restricted-descriptors,253,50336,20,259,3,158,
+zstd,ZSTD_findFrameCompressedSize,error,,,,,,,,witness reduction failed
+littlefs,lfs_stat,total,restricted-descriptors,156,4852,9,173,4,103,
+nanopb,pb_encode_svarint,error,,,,,,,,witness reduction failed
+zstd,ZSTD_estimateCCtxSize,rejected,,,,,,,,no returning sparse probe
+cJSON,cJSON_Version,rejected,,,,,,,,no returning sparse probe

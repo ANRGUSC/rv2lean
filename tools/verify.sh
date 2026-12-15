@@ -8,6 +8,7 @@ python3 benchmarks/corpus/contracts.py
 python3 benchmarks/corpus/domains.py dev
 python3 benchmarks/corpus/domains.py fresh
 python3 benchmarks/corpus/dispatch.py --check
+python3 benchmarks/corpus/recovery.py --check
 (cd vendor && sha256sum -c SHA256SUMS)
 (cd artifacts && sha256sum -c SHA256SUMS)
 lake build
@@ -21,6 +22,7 @@ tests/auto.sh
 tests/contracts.sh
 tests/explore.sh
 tests/dispatch.sh
+tests/sparse.sh
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh

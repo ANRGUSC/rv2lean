@@ -74,7 +74,7 @@ def table(value, regions, symbols, start, end, link):
     return choices, cells
 
 
-def discover(f, entry, length, report, targets, symbols, limit=2048):
+def discover(f, entry, length, report, targets, symbols, limit=2048, *, sparse=False):
     require(f["e_flags"] == 0 and entry % 4 == length % 4 == 0, "exploration requires aligned RV32IM")
     segments = [p for p in f.iter_segments() if p["p_type"] == "PT_LOAD"]
     text = next((p for p in segments if p["p_flags"] == 5 and p["p_vaddr"] <= entry
@@ -140,7 +140,9 @@ def discover(f, entry, length, report, targets, symbols, limit=2048):
                 if len(cells)>1:
                     tables[hex(pc)] = dict(base=hex(min(cells)),entries=len(cells),targets=len(choices))
     destinations(report,targets,indirect)
-    for pc in range(low,high,4):
+    if sparse:
+        report["discovered_pcs"] = sorted(seen)
+    for pc in (() if sparse else range(low,high,4)):
         if pc in seen:
             continue
         w = int.from_bytes(data[pc-base:pc-base+4], "little")
