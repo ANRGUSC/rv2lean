@@ -36,6 +36,12 @@ In the [frozen first experiment](benchmarks/corpus/PROTOCOL.md), we used [1,000 
 
 All five held-out projects improved. Of the remaining 134 functions, 37 received guarded summaries, 21 received state-only proofs, 75 were rejected and one failed during checking. The most common obstacle was the 384-byte limit on the span of direct calls. Total summaries remain conditional on their generated entry conditions. See the [paired results and limits](benchmarks/corpus/RESULTS.md) and [reproduction instructions](benchmarks/corpus/README.md).
 
+### Subsequent development results
+
+The [deterministic contract pass](benchmarks/corpus/CONTRACTS.md) raised total summaries from **278 to 326 of 800** on the development split. Of the 48 gains, 17 use register and RAM-size conditions and 31 additionally expose selected memory words. All 278 previous totals were retained. The earlier held-out score applies only to the frozen first experiment.
+
+For a concrete application, the [LVGL list proof](benchmarks/corpus/ListLength.lean.in) shows that the compiled `_lv_ll_get_len` returns the exact length of every well-formed finite chain whose length fits in 32 bits, preserving RAM and ABI-preserved registers. This hand-written proof uses the generated loop and register invariants. It also demonstrates an input outside the automatic precondition.
+
 ## Why this is useful
 
 Suppose you replace a C routine with Rust and want to keep the same correctness requirement. You can write the specification once and prove it against each compiled implementation, even when the compilers choose different instructions.

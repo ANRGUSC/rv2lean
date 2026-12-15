@@ -1,0 +1,801 @@
+project,symbol,status,detail,span,contracts,loops,indirect,words,shared
+lvgl,lv_imgbtn_get_src_middle,total,transform,16,0,0,0,0,0
+lvgl,lv_spangroup_set_overflow,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_theme_get_font_normal,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_md_alg_from_hash,total,scalar,28,0,0,0,0,0
+mbedtls,mbedtls_des_key_check_key_parity,guarded,,60,0,1,0,0,0
+lua,lua_pushthread,total,transform,48,0,0,0,0,0
+lvgl,lv_draw_mask_remove_custom,total,inputs,56,0,1,0,0,0
+mbedtls,mbedtls_md5_update_ret,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_x509_get_alg_null,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_txt_set_text_vfmt,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_canvas_set_px_color,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_line_set_y_invert,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_invalidate,rejected,direct call span exceeds 768 bytes,,,,,,
+libyaml,yaml_stream_start_event_initialize,total,inputs,116,1,1,0,0,1
+zstd,ZSTD_getParams,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_img_decoder_init,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4_compress_fast,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_img_get_pivot,total,transform,20,0,0,0,0,0
+lz4,XXH32_digest,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_scroll_to,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaZ_fill,rejected,unsupported indirect transfer at 0x20020,,,,,,
+lvgl,lv_colorwheel_get_color_mode_fixed,total,transform,16,0,0,0,0,0
+lvgl,lv_anim_path_ease_in,total,inputs,284,2,0,0,0,0
+zstd,ZSTD_XXH32_hashFromCanonical,total,transform,44,0,0,0,0,0
+lvgl,lv_animimg_set_src,total,transform,24,0,0,0,0,0
+mbedtls,mbedtls_sha256_update_ret,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_cache_set_timeout,total,transform,20,0,0,0,0,0
+mbedtls,mbedtls_ecp_keypair_init,total,inputs,212,2,0,0,0,1
+zstd,ZSTD_selectBlockCompressor,total,transform,96,0,0,0,0,0
+lvgl,lv_obj_scrollbar_invalidate,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_mpi_cmp_mpi,total,fields,248,0,3,0,6,0
+lvgl,lv_style_set_img_recolor,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_hash_setup,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_obj_destruct,rejected,unsupported indirect transfer at 0x20020,,,,,,
+mbedtls,mbedtls_mpi_get_bit,total,transform,52,0,0,0,0,0
+nanopb,pb_encode_tag,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+nanopb,pb_decode_bool,rejected,unsupported indirect transfer at 0x20190,,,,,,
+lz4,LZ4_compress_withState,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,COVER_best_start,total,transform,20,0,0,0,0,0
+libyaml,yaml_document_get_root_node,total,transform,28,0,0,0,0,0
+lua,lua_rawgeti,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_ll_chg_list,guarded,,336,1,0,0,0,0
+lvgl,lv_indev_get_scroll_dir,total,transform,44,0,0,0,0,0
+lvgl,lv_disp_get_scr_prev,total,inputs,48,1,0,0,0,0
+lvgl,lv_chart_get_y_array,state,,16,0,0,0,0,0
+lvgl,lv_obj_is_scrolling,state,,212,0,0,0,0,0
+lvgl,lv_gradient_set_cache_size,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_draw_sw_blend,rejected,unsupported indirect transfer at 0x20044,,,,,,
+zstd,COVER_dictSelectionIsError,total,transform,32,0,0,0,0,0
+lvgl,lv_obj_set_style_bg_img_opa,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_getCParamsFromCCtxParams,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_oid_get_certificate_policies,total,fields,152,1,1,0,2,0
+mbedtls,mbedtls_ssl_get_ciphersuite_id,guarded,,120,1,2,0,0,0
+lua,luaV_tointegerns,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,COVER_best_wait,state,,20,0,0,0,0,0
+mbedtls,mbedtls_md_hmac_finish,rejected,unsupported indirect transfer at 0x20030,,,,,,
+mbedtls,mbedtls_ssl_dtls_replay_reset,total,transform,20,0,0,0,0,0
+mbedtls,mbedtls_chacha20_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+mbedtls,mbedtls_ctr_drbg_init,total,inputs,92,1,1,0,0,0
+lvgl,lv_obj_set_style_outline_pad,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_event_get_key,total,transform,36,0,0,0,0,0
+mbedtls,psa_validate_key_persistence,total,scalar,24,0,0,0,0,0
+mbedtls,mbedtls_asn1_get_bool,guarded,,444,1,0,0,0,0
+mbedtls,mbedtls_platform_zeroize,rejected,unsupported indirect transfer at 0x20014,,,,,,
+lvgl,lv_chart_set_ext_y_array,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_del_async,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_style_set_flex_grow,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_aes_crypt_ofb,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaS_clearcache,state,,88,0,0,0,0,0
+mbedtls,mbedtls_asn1_write_oid,total,fields,576,2,1,0,1,0
+zstd,ZSTD_getCParams,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_chart_get_x_start_point,state,,36,0,0,0,0,0
+lvgl,lv_obj_set_style_arc_color,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_isFrame,total,transform,96,0,0,0,0,0
+lvgl,lv_tlsf_check_pool,rejected,unsupported indirect transfer at 0x20068,,,,,,
+zstd,HUF_decompress1X_usingDTable,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_img_buf_set_palette,total,fields,236,0,1,0,2,0
+mbedtls,mbedtls_asn1_write_ia5_string,total,fields,608,2,1,0,1,0
+lvgl,lv_group_set_wrap,total,transform,24,0,0,0,0,0
+lvgl,lv_obj_set_style_bg_color,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_md_update,rejected,unsupported indirect transfer at 0x20030,,,,,,
+mbedtls,mbedtls_des_setkey_enc,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTDMT_updateCParams_whileCompressing,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_grid_align,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_border_color,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_draw_img_dsc_init,total,inputs,232,1,4,0,0,0
+lvgl,lv_spangroup_del_span,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_indev_scroll_get_snap_dist,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_get_local_style_prop,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_sig_hash_set_add,total,transform,52,0,0,0,0,0
+mbedtls,mbedtls_sha1_ret,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_get_self_width,rejected,unsupported indirect transfer at 0x200a8,,,,,,
+mbedtls,mbedtls_oid_get_md_hmac,guarded,,188,1,2,0,0,0
+lvgl,lv_anim_path_ease_in_out,total,inputs,284,2,0,0,0,0
+lvgl,lv_msgbox_close_async,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_grid_cell_y_align,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_initialize_key_slots,total,transform,24,0,0,0,0,0
+lvgl,get_tick_gsc,total,transform,76,0,0,0,0,0
+lvgl,lv_anim_init,total,inputs,404,1,4,0,0,0
+mbedtls,mbedtls_debug_print_msg,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4F_getBlockSize,total,transform,52,0,0,0,0,0
+lua,luaC_barrierback_,rejected,unsupported indirect transfer at 0x200a8,,,,,,
+zstd,ZSTD_getBlockSize,total,transform,28,0,0,0,0,0
+mbedtls,mbedtls_psa_get_stats,guarded,,232,1,2,0,0,0
+lvgl,lv_obj_set_style_layout,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_key_derivation_set_capacity,total,transform,44,0,0,0,0,0
+lvgl,lv_draw_rect_dsc_init,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_aes_crypt_cfb8,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_lru_remove,rejected,unsupported indirect transfer at 0x201c8,,,,,,
+mbedtls,mbedtls_blowfish_init,guarded,,44,0,1,0,0,0
+lvgl,lv_obj_set_style_bg_grad_dir,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_tick_inc,total,transform,28,0,0,0,0,0
+mbedtls,mbedtls_ssl_check_timer,rejected,unsupported indirect transfer at 0x2001c,,,,,,
+mbedtls,mbedtls_ssl_cache_set_max_entries,total,transform,20,0,0,0,0,0
+zstd,ZSTD_copyDDictParameters,total,transform,180,0,0,0,0,0
+lvgl,lv_chart_set_update_mode,rejected,direct call span exceeds 768 bytes,,,,,,
+cJSON,cJSON_DetachItemViaPointer,total,transform,88,0,0,0,0,0
+lvgl,_lv_group_init,total,transform,40,0,0,0,0,0
+lvgl,lv_style_set_shadow_color,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_nextInputType,total,transform,56,0,0,0,0,0
+zstd,ZSTDMT_toFlushNow,total,transform,84,0,0,0,0,0
+lvgl,lv_obj_add_state,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_bg_grad_stop,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_textarea_set_placeholder_text,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_readSkippableFrame,total,inputs,288,1,1,0,0,0
+mbedtls,mbedtls_ecp_get_type,total,transform,32,0,0,0,0,0
+zstd,HUF_getNbBitsFromCTable,total,transform,32,0,0,0,0,0
+lvgl,lv_style_set_line_color,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_draw_mask_get_cnt,total,inputs,44,0,1,0,0,0
+mbedtls,mbedtls_pk_encrypt,rejected,unsupported indirect transfer at 0x20018,,,,,,
+lvgl,lv_obj_set_style_y,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ecp_point_cmp,guarded,,340,1,3,0,0,1
+lvgl,lv_theme_get_font_large,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_align,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_x509write_crt_init,total,inputs,108,2,1,0,0,0
+lvgl,lv_obj_set_style_text_line_space,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,lua_toboolean,guarded,,200,1,0,0,0,0
+lvgl,lv_deinit,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_spinbox_set_range,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_disp_draw_buf_init,total,inputs,252,1,4,0,0,0
+lvgl,lv_disp_get_layer_top,total,inputs,48,1,0,0,0,0
+zstd,ZSTD_sizeof_DDict,total,transform,40,0,0,0,0,0
+lvgl,lv_draw_sw_bg,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_img_get_antialias,total,transform,16,0,0,0,0,0
+mbedtls,mbedtls_ssl_cookie_init,total,inputs,84,1,1,0,0,0
+lvgl,lv_spinbox_set_rollover,total,transform,24,0,0,0,0,0
+lvgl,lv_obj_set_style_width,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_meter_add_scale,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_estimateDStreamSize,total,transform,68,0,0,0,0,0
+lvgl,lv_indev_get_point,total,transform,68,0,0,0,0,0
+lvgl,lv_palette_lighten,total,transform,76,0,0,0,0,0
+lvgl,lv_meter_add_scale_lines,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaH_free,rejected,unsupported indirect transfer at 0x20130,,,,,,
+lvgl,qrcodegen_isAlphanumeric,state,,148,0,0,0,0,0
+zstd,ZSTD_fseBitCost,guarded,,180,0,1,0,0,0
+mbedtls,mbedtls_ssl_read_version,total,transform,72,0,0,0,0,0
+lvgl,lv_obj_set_style_bg_grad,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_fs_is_ready,rejected,unsupported indirect transfer at 0x20020,,,,,,
+mbedtls,mbedtls_des_key_set_parity,guarded,,44,0,1,0,0,0
+lvgl,lv_obj_set_style_opa,rejected,direct call span exceeds 768 bytes,,,,,,
+cJSON,cJSON_GetArraySize,guarded,,28,0,1,0,0,0
+mbedtls,mbedtls_oid_get_oid_by_sig_alg,guarded,,72,0,1,0,0,0
+lvgl,lv_dropdown_close,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4_initStream,total,inputs,108,1,1,0,0,0
+lz4,LZ4_compress_default,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_mem_free,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_textarea_cursor_up,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_theme_get_color_secondary,state,,348,0,0,0,0,0
+lvgl,lv_textarea_del_char_forward,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_table_get_selected_cell,total,transform,20,0,0,0,0,0
+lvgl,lv_textarea_set_password_mode,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_psa_hash_clone,rejected,unsupported indirect transfer at 0x20044,,,,,,
+lvgl,lv_anim_timeline_start,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_max_height,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_sha1_starts,total,transform,72,0,0,0,0,0
+lvgl,lv_table_get_cell_user_data,total,transform,64,0,0,0,0,0
+lvgl,lv_obj_calculate_style_text_align,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_obj_style_apply_color_filter,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_default_field_callback,rejected,unsupported indirect transfer at 0x20044,,,,,,
+lvgl,lv_calendar_create,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaL_buffinit,total,transform,60,0,0,0,0,0
+lvgl,lv_tick_get,state,,32,0,0,0,0,0
+mbedtls,psa_driver_wrapper_hash_abort,rejected,unsupported indirect transfer at 0x20030,,,,,,
+lvgl,lv_disp_get_theme,total,inputs,44,1,0,0,0,0
+lvgl,lv_obj_set_style_pad_left,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaF_unlinkupval,total,transform,28,0,0,0,0,0
+nanopb,pb_field_iter_begin,guarded,,548,1,1,0,0,0
+lua,luaS_eqlngstr,total,fields,116,1,1,0,2,0
+lvgl,lv_canvas_set_palette,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_list_add_text,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_ll_remove,total,transform,132,0,0,0,0,0
+mbedtls,mbedtls_sha1_update_ret,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_anim_timeline_create,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_dParam_getBounds,rejected,unsupported indirect transfer at 0x2002c,,,,,,
+lvgl,lv_indev_delete,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4F_headerSize,total,transform,132,0,0,0,0,0
+lvgl,lv_group_create,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_aes_xts_free,rejected,unsupported indirect transfer at 0x2004c,,,,,,
+lua,lua_rawgetp,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_menu_set_mode_header,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_sig_from_pk_alg,total,scalar,40,0,0,0,0,0
+lvgl,lv_disp_get_offset_x,guarded,,220,1,0,0,0,1
+mbedtls,psa_key_derivation_setup,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_get_y2,rejected,direct call span exceeds 768 bytes,,,,,,
+cJSON,cJSON_IsTrue,total,transform,20,0,0,0,0,0
+mbedtls,mbedtls_cipher_setkey,rejected,unsupported indirect transfer at 0x20064,,,,,,
+mbedtls,mbedtls_md_hmac_update,rejected,unsupported indirect transfer at 0x20030,,,,,,
+nanopb,pb_field_iter_find_extension,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_mpi_bitlen,total,fields,136,0,2,0,2,0
+mbedtls,mbedtls_ecdh_init,total,inputs,292,3,0,0,0,2
+lvgl,lv_indev_set_button_points,total,transform,24,0,0,0,0,0
+lvgl,lv_font_get_glyph_width,rejected,unsupported indirect transfer at 0x20058,,,,,,
+lvgl,lv_obj_set_y,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_unlock_key_slot,total,transform,48,0,0,0,0,0
+mbedtls,mbedtls_cipher_free,rejected,unsupported indirect transfer at 0x20028,,,,,,
+zstd,FSE_compressBound,total,scalar,16,0,0,0,0,0
+lvgl,lv_disp_get_layer_sys,total,inputs,48,1,0,0,0,0
+mbedtls,mbedtls_des3_set2key_enc,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_img_cache_open,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ccm_auth_decrypt,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_text_opa,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_oid_get_sig_alg_desc,guarded,,212,2,2,0,0,0
+mbedtls,mbedtls_ssl_get_input_max_frag_len,total,transform,196,0,0,0,0,0
+zstd,ZSTD_getErrorCode,total,scalar,20,0,0,0,0,0
+lvgl,lv_obj_get_disp,state,,176,0,0,0,0,0
+lvgl,lv_anim_get_playtime,total,transform,112,0,0,0,0,0
+lvgl,lv_obj_set_style_pad_row,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_CCtx_setParameter,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_led_off,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_hash_from_md_alg,total,scalar,28,0,0,0,0,0
+mbedtls,mbedtls_poly1305_mac,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_chart_set_x_start_point,state,,24,0,0,0,0,0
+zstd,ZSTD_updateTree,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_mem_realloc,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_getCParamsFromCDict,total,inputs,68,1,1,0,0,0
+lvgl,lv_draw_wait_for_finish,rejected,unsupported indirect transfer at 0x20008,,,,,,
+zstd,ZSTD_compressBlock_doubleFast_extDict,rejected,direct call span exceeds 768 bytes,,,,,,
+libyaml,yaml_emitter_set_width,total,transform,16,0,0,0,0,0
+mbedtls,mbedtls_aes_crypt_ecb,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_XXH64_hashFromCanonical,total,transform,84,0,0,0,0,0
+zstd,ZDICT_getDictID,total,transform,112,0,0,0,0,0
+lvgl,_lv_indev_read,rejected,unsupported indirect transfer at 0x20084,,,,,,
+lz4,LZ4_initStreamHC,total,inputs,128,1,1,0,0,0
+mbedtls,mbedtls_arc4_crypt,guarded,,120,0,1,0,0,0
+mbedtls,mbedtls_mpi_cmp_int,guarded,,316,1,3,0,0,0
+lvgl,_lv_ll_get_len,total,fields,48,0,1,0,2,0
+zstd,ZSTD_checkCParams,total,transform,124,0,0,0,0,0
+lvgl,lv_fs_up,guarded,,172,1,3,0,0,0
+lvgl,lv_obj_update_snap,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_flex_grow,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_keyboard_set_popovers,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_field_iter_find,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_md_info_from_type,total,transform,44,0,0,0,0,0
+mbedtls,mbedtls_chacha20_init,rejected,unsupported indirect transfer at 0x20058,,,,,,
+lvgl,lv_group_set_refocus_policy,total,transform,28,0,0,0,0,0
+lvgl,lv_group_remove_all_objs,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_img_recolor,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_tlsf_create_with_pool,state,,576,0,0,0,0,0
+lua,luaF_getlocalname,total,fields,72,0,1,0,2,0
+mbedtls,mbedtls_chachapoly_update_aad,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_event_get_cover_area,total,transform,32,0,0,0,0,0
+lvgl,lv_disp_set_theme,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,POOL_tryAdd,rejected,unsupported indirect transfer at 0x2000c,,,,,,
+mbedtls,mbedtls_ssl_get_verify_result,total,transform,32,0,0,0,0,0
+lvgl,lv_obj_set_style_shadow_color,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_table_set_col_width,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_shadow_ofs_y,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_ciphersuite_from_string,guarded,,120,1,2,0,0,0
+lvgl,lv_tlsf_block_size,total,transform,16,0,0,0,0,0
+lvgl,lv_obj_set_width,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_arc_set_value,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_clean,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_area_is_equal,total,transform,64,0,0,0,0,0
+lvgl,lv_spinner_create,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_spinbox_set_cursor_pos,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_cipher_crypt,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_field_iter_next,guarded,,636,2,0,0,0,0
+mbedtls,psa_driver_wrapper_cipher_abort,rejected,unsupported indirect transfer at 0x20030,,,,,,
+lvgl,lv_group_swap_obj,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_disp_remove,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_estimateCCtxSize_usingCCtxParams,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_get_ciphersuite,total,fields,84,0,1,0,1,0
+lvgl,lv_obj_set_style_anim_time,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_bg_img_recolor,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_indev_set_group,total,transform,32,0,0,0,0,0
+lvgl,lv_group_focus_freeze,total,transform,20,0,0,0,0,0
+zstd,ZSTD_sizeof_CDict,total,transform,48,0,0,0,0,0
+lvgl,lv_obj_del,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_spangroup_get_max_line_h,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_cipher_abort,rejected,unsupported indirect transfer at 0x20058,,,,,,
+lua,lua_pushnumber,total,transform,36,0,0,0,0,0
+mbedtls,mbedtls_cipher_auth_encrypt_ext,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4_compress_destSize_extState,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_sqrt,total,inputs,56,0,1,0,0,0
+mbedtls,mbedtls_pk_can_do,rejected,unsupported indirect transfer at 0x20014,,,,,,
+lvgl,lv_timer_create,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_label_set_text_static,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_line_width,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_chart_add_cursor,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_invalidate_area,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_imgbtn_get_src_left,total,transform,16,0,0,0,0,0
+zstd,FSE_compress_usingCTable,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_pk_check_pair,rejected,unsupported indirect transfer at 0x20040,,,,,,
+lua,lua_getmetatable,guarded,,292,1,0,0,0,0
+lua,luaO_hexavalue,total,transform,44,0,0,0,0,0
+mbedtls,mbedtls_mpi_size,guarded,,168,1,2,0,0,0
+lvgl,lv_obj_set_content_width,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,FSE_writeNCount,state,,708,0,0,0,0,0
+lvgl,lv_extra_init,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,HIST_count_wksp,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_md,rejected,unsupported indirect transfer at 0x2002c,,,,,,
+mbedtls,mbedtls_ssl_transform_init,total,inputs,124,3,1,0,0,1
+nanopb,pb_encode_ex,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_tabview_create,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_update_out_pointers,total,transform,124,0,0,0,0,0
+mbedtls,mbedtls_ssl_ticket_free,rejected,unsupported indirect transfer at 0x20060,,,,,,
+zstd,COVER_best_init,total,inputs,76,0,1,0,0,0
+mbedtls,mbedtls_ssl_get_peer_cert,total,transform,20,0,0,0,0,0
+lua,lua_dump,rejected,unsupported indirect transfer at 0x20078,,,,,,
+lvgl,lv_roller_get_option_cnt,total,transform,56,0,0,0,0,0
+lvgl,lv_gradient_cleanup,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_des_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+lvgl,lv_img_set_antialias,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_dropdown_set_dir,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_indev_set_cursor,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_img_decoder_get_info,rejected,unsupported indirect transfer at 0x2007c,,,,,,
+littlefs,lfs_fs_mkconsistent,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ecp_write_key,total,fields,648,2,5,0,5,1
+mbedtls,psa_driver_wrapper_cipher_set_iv,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_asn1_get_alg_null,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_get_height,total,transform,28,0,0,0,0,0
+lua,luaS_remove,state,,72,0,0,0,0,0
+lvgl,lv_draw_mask_map_init,total,transform,60,0,0,0,0,0
+zstd,ZSTD_compressBlock_deprecated,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_sizeof_DCtx,guarded,,120,1,0,0,0,0
+lvgl,lv_meter_set_indicator_end_value,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_timer_create_basic,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_spinbox_set_value,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_indev_reset_long_press,state,,92,0,0,0,0,0
+lvgl,lv_obj_set_style_transform_zoom,rejected,direct call span exceeds 768 bytes,,,,,,
+cJSON,cJSON_DetachItemFromArray,total,fields,144,0,1,0,1,0
+mbedtls,psa_driver_wrapper_hash_setup,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_indev_enable,state,,164,0,0,0,0,0
+mbedtls,mbedtls_sha256_starts,total,transform,184,0,0,0,0,0
+lvgl,lv_bar_set_range,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_label_get_recolor,total,transform,16,0,0,0,0,0
+mbedtls,mbedtls_aes_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+lz4,LZ4_saveDictHC,guarded,,260,1,1,0,0,0
+lz4,LZ4_compressBound,error,Lean or generator failure,,,,,,
+lvgl,qrcodegen_version2size,total,scalar,28,0,0,0,0,0
+lvgl,lv_obj_set_style_transform_width,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_set_timer_cb,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,_lv_anim_core_init,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_memset_00,total,inputs,160,0,4,0,0,0
+lvgl,_lv_ll_ins_tail,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4_slideInputBufferHC,guarded,,248,2,1,0,0,0
+lvgl,lv_anim_path_overshoot,total,inputs,284,2,0,0,0,0
+lvgl,lv_meter_set_scale_ticks,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_export_key_internal,total,inputs,288,2,2,0,0,0
+lua,lua_pushinteger,total,transform,36,0,0,0,0,0
+lvgl,lv_obj_set_flex_flow,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_theme_get_from_obj,state,,256,0,0,0,0,0
+mbedtls,mbedtls_pk_decrypt,rejected,unsupported indirect transfer at 0x20018,,,,,,
+lvgl,lv_obj_set_style_radius,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_chart_get_cursor_point,state,,16,0,0,0,0,0
+lua,luaF_closeupval,rejected,unsupported indirect transfer at 0x20278,,,,,,
+lvgl,lv_menu_clear_history,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_transform_angle,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_oid_get_oid_by_ec_grp,state,,88,0,0,0,0,0
+lvgl,lv_roller_get_options,guarded,,92,1,0,0,0,0
+cJSON,cJSONUtils_SortObject,state,,636,0,0,0,0,0
+lvgl,lv_obj_scroll_to_view,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_dropdown_get_selected_highlight,total,transform,16,0,0,0,0,0
+lvgl,lv_obj_get_width,total,transform,28,0,0,0,0,0
+lvgl,lv_obj_check_type,total,transform,20,0,0,0,0,0
+lvgl,lv_win_create,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_chachapoly_encrypt_and_tag,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_draw_dsc_init,total,inputs,216,1,4,0,0,0
+lvgl,_lv_timer_core_init,total,inputs,72,1,0,0,0,0
+lvgl,lv_area_move,total,transform,52,0,0,0,0,0
+lvgl,lv_textarea_get_text_selection,total,transform,16,0,0,0,0,0
+lvgl,lv_spangroup_get_child_cnt,total,fields,64,0,1,0,2,0
+lvgl,lv_img_decoder_create,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ctr_drbg_update,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_transform_pivot_y,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ct_memcpy_offset,total,inputs,72,0,2,0,0,0
+lvgl,lv_group_get_editing,total,transform,20,0,0,0,0,0
+mbedtls,mbedtls_cipher_setup,rejected,unsupported indirect transfer at 0x20038,,,,,,
+mbedtls,mbedtls_sha512_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+lvgl,lv_draw_arc,rejected,unsupported indirect transfer at 0x20020,,,,,,
+lvgl,lv_menu_back_btn_is_root,total,transform,44,0,0,0,0,0
+lua,lua_setallocf,total,transform,16,0,0,0,0,0
+lvgl,lv_dropdown_get_selected_str,total,fields,248,1,3,0,1,0
+libyaml,yaml_sequence_end_event_initialize,total,inputs,100,1,1,0,0,1
+mbedtls,mbedtls_ssl_session_save,total,fields,656,1,1,0,12,1
+mbedtls,mbedtls_ssl_conf_ciphersuites,total,transform,20,0,0,0,0,0
+lvgl,lv_spinbox_decrement,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_line_dash_gap,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_x509_get_serial,total,fields,456,1,0,0,2,0
+lvgl,lv_obj_set_style_bg_img_src,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_dropdown_set_text,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_encode_varint,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+zstd,ZSTD_resetSeqStore,total,transform,24,0,0,0,0,0
+lvgl,lv_draw_mask_remove_id,total,transform,48,0,0,0,0,0
+lvgl,lv_draw_mask_angle_init,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_img_cf_has_alpha,total,scalar,24,0,0,0,0,0
+lvgl,lv_obj_set_scroll_snap_x,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_pad_top,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_textarea_set_password_bullet,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_draw_img_decoded,rejected,unsupported indirect transfer at 0x20008,,,,,,
+mbedtls,mbedtls_mpi_mod_int,total,fields,180,0,1,0,3,0
+zstd,ZSTD_crossEntropyCost,guarded,,112,0,1,0,0,0
+lvgl,lv_draw_mask_line_angle_init,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_chart_get_series_next,total,transform,44,0,0,0,0,0
+lvgl,lv_colorwheel_set_rgb,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_lru_remove_lru_item,rejected,unsupported indirect transfer at 0x200ec,,,,,,
+cJSON,cJSON_GetErrorPtr,total,read-only,24,0,0,0,0,0
+zstd,ZSTD_writeSkippableFrame,total,inputs,180,1,1,0,0,0
+mbedtls,mbedtls_hmac_drbg_init,total,inputs,84,1,1,0,0,0
+lvgl,lv_disp_drv_use_generic_set_px_cb,total,transform,52,0,0,0,0,0
+lua,lua_atpanic,total,transform,16,0,0,0,0,0
+lvgl,lv_event_get_self_size_info,total,transform,28,0,0,0,0,0
+lua,lua_rawget,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_img_recolor_opa,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaZ_read,rejected,unsupported indirect transfer at 0x20020,,,,,,
+lvgl,lv_btnmatrix_set_selected_btn,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_draw_mask_free_param,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_disp_trig_activity,state,,100,0,0,0,0,0
+lvgl,lv_obj_move_children_by,state,,260,0,0,0,0,0
+mbedtls,mbedtls_asn1_write_octet_string,total,fields,576,2,1,0,1,0
+mbedtls,mbedtls_ctr_drbg_set_nonce_len,total,transform,40,0,0,0,0,0
+zstd,ZSTD_compressRleLiteralsBlock,total,transform,132,0,0,0,0,0
+lvgl,lv_obj_set_style_arc_opa,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_disp_get_offset_y,guarded,,220,1,0,0,0,1
+mbedtls,mbedtls_ct_mpi_uint_cond_assign,total,inputs,56,0,1,0,0,0
+libyaml,yaml_emitter_set_output_file,total,transform,24,0,0,0,0,0
+lz4,LZ4_favorDecompressionSpeed,total,transform,20,0,0,0,0,0
+nanopb,pb_field_iter_begin_extension,guarded,,608,2,1,0,0,0
+lz4,LZ4_decompress_safe_usingDict,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ssl_close_notify,rejected,direct call span exceeds 768 bytes,,,,,,
+littlefs,lfs_file_read,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_set_style_outline_opa,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_driver_wrapper_hash_clone,rejected,unsupported indirect transfer at 0x20074,,,,,,
+mbedtls,mbedtls_cipher_auth_encrypt,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_textarea_get_one_line,total,transform,16,0,0,0,0,0
+mbedtls,psa_is_valid_key_id,total,scalar,36,0,0,0,0,0
+libyaml,yaml_mapping_end_event_initialize,total,inputs,100,1,1,0,0,1
+lvgl,lv_obj_is_group_def,state,,32,0,0,0,0,0
+lvgl,lv_obj_allocate_spec_attr,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_disp_is_invalidation_enabled,total,inputs,52,1,0,0,0,0
+lvgl,lv_obj_hit_test,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4_setStreamDecode,total,transform,32,0,0,0,0,0
+lvgl,lv_event_get_draw_ctx,total,transform,32,0,0,0,0,0
+zstd,ZSTD_noCompressLiterals,total,inputs,192,1,1,0,0,0
+littlefs,lfs_fs_size,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,HIST_countFast_wksp,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_refr_now,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_decodeLiteralsBlock_wrapper,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_rand,total,transform,56,0,0,0,0,0
+lvgl,lv_img_set_size_mode,rejected,direct call span exceeds 768 bytes,,,,,,
+lvgl,lv_obj_get_child_cnt,total,transform,16,0,0,0,0,0
+mbedtls,mbedtls_version_get_string,total,inputs,52,0,1,0,0,0
+libyaml,yaml_document_end_event_initialize,total,inputs,116,1,1,0,0,1
+zstd,ZSTD_sequenceBound,timeout,90s,,,,,,
+mbedtls,mbedtls_sha256_starts_ret,total,transform,188,0,0,0,0,0
+mbedtls,mbedtls_md_finish,rejected,unsupported indirect transfer at 0x20030,,,,,,
+mbedtls,mbedtls_ssl_pk_alg_from_sig,total,scalar,28,0,0,0,0,0
+lz4,XXH64_canonicalFromHash,total,inputs,156,1,1,0,0,0
+lua,lua_sethook,state,,88,0,0,0,0,0
+mbedtls,mbedtls_chacha20_starts,rejected,unsupported indirect transfer at 0x200dc,,,,,,
+zstd,ZSTD_resetDStream,total,transform,48,0,0,0,0,0
+mbedtls,mbedtls_ssl_write_version,total,transform,44,0,0,0,0,0
+mbedtls,mbedtls_ssl_get_output_max_frag_len,total,transform,200,0,0,0,0,0
+mbedtls,mbedtls_asn1_write_raw_buffer,total,fields,120,1,1,0,1,0
+lua,lua_getupvalue,guarded,,444,2,0,0,0,0
+mbedtls,mbedtls_aes_xts_setkey_enc,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,lua_getiuservalue,guarded,,296,1,0,0,0,0
+zstd,ZSTDMT_nextInputSizeHint,total,transform,32,0,0,0,0,0
+lua,luaK_exp2const,rejected,unsupported indirect transfer at 0x20030,,,,,,
+mbedtls,mbedtls_psa_cipher_set_iv,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_version_check_feature,guarded,,140,1,2,0,0,0
+mbedtls,mbedtls_ecdsa_can_do,total,scalar,16,0,0,0,0,0
+zstd,HUF_validateCTable,total,inputs,80,0,1,0,0,0
+mbedtls,mbedtls_ssl_reset_in_out_pointers,total,transform,172,0,0,0,0,0
+mbedtls,mbedtls_ssl_cache_init,total,inputs,92,1,1,0,0,0
+lua,luaO_ceillog2,total,inputs,72,0,1,0,0,0
+mbedtls,mbedtls_entropy_free,rejected,unsupported indirect transfer at 0x20064,,,,,,
+zstd,ZSTD_insertBlock,total,inputs,136,1,0,0,0,0
+mbedtls,mbedtls_asn1_get_bitstring_null,guarded,,444,1,0,0,0,0
+lua,luaK_getlabel,total,transform,16,0,0,0,0,0
+mbedtls,mbedtls_blowfish_free,rejected,unsupported indirect transfer at 0x20028,,,,,,
+mbedtls,mbedtls_md_clone,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+cJSON,cJSON_GetArrayItem,guarded,,44,0,1,0,0,0
+mbedtls,mbedtls_ssl_resend,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_decode_fixed64,rejected,unsupported indirect transfer at 0x20050,,,,,,
+cJSON,cJSON_GetStringValue,total,transform,32,0,0,0,0,0
+libyaml,yaml_parser_set_input_file,total,transform,24,0,0,0,0,0
+zstd,ZSTD_compressBound,total,transform,68,0,0,0,0,0
+mbedtls,mbedtls_x509_get_sig,guarded,,584,2,0,0,0,0
+mbedtls,mbedtls_pk_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+mbedtls,psa_get_key_domain_parameters,total,fields,112,1,1,0,2,0
+mbedtls,mbedtls_md_starts,rejected,unsupported indirect transfer at 0x20030,,,,,,
+mbedtls,mbedtls_des_setkey_dec,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_gcm_auth_decrypt,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,lua_setmetatable,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_gcm_free,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+cJSON,cJSON_IsNull,total,transform,20,0,0,0,0,0
+cJSON,cJSON_SetNumberHelper,total,inputs,708,3,0,0,0,0
+zstd,ZSTD_estimateCStreamSize,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaD_rawrunprotected,rejected,unsupported indirect transfer at 0x20050,,,,,,
+mbedtls,mbedtls_ecp_is_zero,guarded,,352,2,3,0,0,0
+mbedtls,mbedtls_md5_ret,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4_compress,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_driver_wrapper_hash_update,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_psa_crypto_configure_entropy_sources,total,transform,48,0,0,0,0,0
+mbedtls,mbedtls_asn1_write_named_bitstring,guarded,,760,2,2,0,0,0
+lz4,LZ4F_compressBound,total,transform,212,0,0,0,0,0
+littlefs,lfs_file_size,total,transform,40,0,0,0,0,0
+mbedtls,mbedtls_ssl_get_current_mtu,total,transform,100,0,0,0,0,0
+zstd,HUF_compress1X_repeat,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_md_info_from_psa,total,transform,52,0,0,0,0,0
+zstd,HUF_decompress1X2_DCtx_wksp,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_psa_hash_update,rejected,unsupported indirect transfer at 0x20034,,,,,,
+mbedtls,mbedtls_mpi_write_binary,total,fields,260,1,3,0,2,0
+mbedtls,mbedtls_poly1305_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+lua,lua_pushlightuserdata,total,transform,32,0,0,0,0,0
+mbedtls,mbedtls_ssl_set_timer,rejected,unsupported indirect transfer at 0x20064,,,,,,
+zstd,ZSTD_ldm_getMaxNbSeq,total,transform,32,0,0,0,0,0
+zstd,ZSTD_getcBlockSize,total,transform,104,0,0,0,0,0
+lz4,XXH64_reset,total,inputs,284,2,2,0,0,0
+lua,lua_typename,total,transform,24,0,0,0,0,0
+lua,luaT_gettm,state,,192,0,0,0,0,0
+mbedtls,mbedtls_psa_mac_abort,rejected,unsupported indirect transfer at 0x20080,,,,,,
+mbedtls,mbedtls_ssl_list_ciphersuites,state,,172,0,0,0,0,0
+mbedtls,mbedtls_ssl_ciphersuite_uses_ec,total,transform,48,0,0,0,0,0
+zstd,ZSTD_CCtxParams_init,total,inputs,112,1,1,0,0,0
+cJSON,cJSON_GetNumberValue,total,transform,40,0,0,0,0,0
+zstd,ZSTD_estimateDStreamSize_fromFrame,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaE_setdebt,total,transform,48,0,0,0,0,0
+mbedtls,mbedtls_des3_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+mbedtls,mbedtls_version_get_string_full,total,inputs,52,0,1,0,0,0
+mbedtls,mbedtls_ccm_free,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+mbedtls,mbedtls_ssl_conf_ciphersuites_for_version,total,transform,28,0,0,0,0,0
+mbedtls,mbedtls_asn1_get_tag,total,transform,344,0,0,0,0,0
+zstd,ZSTD_CCtx_setParams,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,lua_setiuservalue,rejected,unsupported indirect transfer at 0x201f8,,,,,,
+mbedtls,mbedtls_pk_get_bitlen,rejected,unsupported indirect transfer at 0x20014,,,,,,
+lz4,LZ4_setCompressionLevel,total,transform,40,0,0,0,0,0
+lz4,LZ4_resetStream,guarded,,44,0,1,0,0,0
+lua,lua_getallocf,total,transform,28,0,0,0,0,0
+zstd,ZSTD_cycleLog,total,scalar,16,0,0,0,0,0
+libyaml,yaml_emitter_set_indent,total,transform,24,0,0,0,0,0
+zstd,ZSTD_sizeof_CCtx,total,transform,132,0,0,0,0,0
+zstd,ZSTD_mergeBlockDelimiters,guarded,,124,0,1,0,0,0
+mbedtls,mbedtls_sha256_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+mbedtls,mbedtls_arc4_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+zstd,ZSTD_checkContinuity,total,transform,56,0,0,0,0,0
+zstd,ZSTD_decompressBegin_usingDDict,total,inputs,548,4,0,0,0,1
+libyaml,yaml_document_get_node,total,transform,56,0,0,0,0,0
+lua,luaS_hash,guarded,,64,0,1,0,0,0
+lua,lua_copy,rejected,direct call span exceeds 768 bytes,,,,,,
+libyaml,yaml_parser_set_input_string,total,transform,36,0,0,0,0,0
+cJSON,cJSON_InsertItemInArray,total,fields,212,0,1,0,2,0
+mbedtls,mbedtls_ssl_check_curve_tls_id,guarded,,144,1,2,0,0,0
+nanopb,pb_encode_string,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+lua,luaK_setoneret,total,transform,108,0,0,0,0,0
+lua,luaZ_init,total,transform,24,0,0,0,0,0
+mbedtls,mbedtls_ct_memcmp,total,inputs,64,0,1,0,0,0
+zstd,FSE_getErrorName,rejected,unsupported indirect transfer at 0x2003c,,,,,,
+mbedtls,mbedtls_mpi_cmp_abs,total,fields,184,0,3,0,4,0
+nanopb,pb_ostream_from_buffer,total,transform,32,0,0,0,0,0
+lz4,LZ4_slideInputBuffer,total,read-only,16,0,0,0,0,0
+lua,lua_tocfunction,guarded,,220,1,0,0,0,0
+mbedtls,mbedtls_ccm_star_encrypt_and_tag,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_CCtxParams_init_advanced,total,inputs,520,4,2,0,0,1
+zstd,HUF_cardinality,guarded,,52,0,1,0,0,0
+mbedtls,mbedtls_ct_base64_dec_value,total,transform,200,0,0,0,0,0
+mbedtls,mbedtls_md5_starts_ret,total,transform,64,0,0,0,0,0
+mbedtls,mbedtls_rsa_check_pubkey,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaH_realasize,total,transform,144,0,0,0,0,0
+zstd,ZSTD_CCtx_refThreadPool,total,transform,32,0,0,0,0,0
+mbedtls,mbedtls_chachapoly_free,rejected,unsupported indirect transfer at 0x2006c,,,,,,
+cJSON,cJSON_IsRaw,total,transform,20,0,0,0,0,0
+mbedtls,mbedtls_debug_print_ret,rejected,unsupported indirect transfer at 0x20094,,,,,,
+zstd,ZSTD_ldm_skipRawSeqStoreBytes,total,fields,136,0,1,0,4,0
+mbedtls,mbedtls_ssl_set_calc_verify_md,total,transform,96,0,0,0,0,0
+libyaml,yaml_stream_end_event_initialize,total,inputs,100,1,1,0,0,1
+mbedtls,mbedtls_rsa_init,total,inputs,104,1,1,0,0,0
+zstd,ZSTD_getDictID_fromCDict,total,transform,20,0,0,0,0,0
+lua,luaC_barrier_,rejected,unsupported indirect transfer at 0x201c4,,,,,,
+cJSON,cJSON_HasObjectItem,state,,360,0,0,0,0,0
+mbedtls,mbedtls_ssl_check_sig_hash,guarded,,56,0,1,0,0,0
+zstd,FSE_buildCTable_rle,total,transform,40,0,0,0,0,0
+lz4,LZ4F_getErrorCode,total,scalar,20,0,0,0,0,0
+mbedtls,mbedtls_x509_get_ext,guarded,,512,1,0,0,0,1
+cJSON,cJSON_IsObject,total,transform,20,0,0,0,0,0
+lz4,XXH32_canonicalFromHash,total,inputs,116,1,1,0,0,0
+mbedtls,psa_driver_wrapper_export_key,total,inputs,312,2,2,0,0,0
+zstd,ZSTD_DCtx_getParameter,rejected,unsupported indirect transfer at 0x2002c,,,,,,
+mbedtls,psa_driver_wrapper_cipher_finish,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ctr_drbg_free,rejected,unsupported indirect transfer at 0x20070,,,,,,
+mbedtls,mbedtls_oid_get_oid_by_md,state,,88,0,0,0,0,0
+lz4,LZ4_decoderRingBufferSize,total,scalar,44,0,0,0,0,0
+mbedtls,mbedtls_mpi_lsb,state,,88,0,0,0,0,0
+mbedtls,mbedtls_aes_xts_init,total,inputs,84,1,1,0,0,0
+zstd,ZSTD_CCtx_setParametersUsingCCtxParams,total,inputs,104,1,1,0,0,0
+mbedtls,mbedtls_x509_key_size_helper,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_mpi_write_binary_le,total,fields,220,1,3,0,2,0
+mbedtls,mbedtls_mpi_lt_mpi_ct,total,fields,236,0,1,0,6,0
+mbedtls,mbedtls_ct_base64_enc_char,total,transform,184,0,0,0,0,0
+mbedtls,mbedtls_ssl_conf_max_frag_len,total,transform,36,0,0,0,0,0
+mbedtls,mbedtls_ssl_get_ciphersuite_sig_alg,total,transform,48,0,0,0,0,0
+mbedtls,mbedtls_x509write_crt_set_validity,guarded,,244,2,3,0,0,2
+mbedtls,mbedtls_pk_setup,rejected,unsupported indirect transfer at 0x20030,,,,,,
+lz4,LZ4_resetStreamState,guarded,,68,1,1,0,0,0
+zstd,ZSTD_writeLastEmptyBlock,total,transform,40,0,0,0,0,0
+mbedtls,mbedtls_ssl_set_bio,total,transform,20,0,0,0,0,0
+nanopb,pb_make_string_substream,rejected,unsupported indirect transfer at 0x20190,,,,,,
+zstd,ZSTD_DCtx_setFormat,total,transform,52,0,0,0,0,0
+mbedtls,mbedtls_psa_hash_abort,rejected,unsupported indirect transfer at 0x20040,,,,,,
+mbedtls,psa_mac_abort,rejected,unsupported indirect transfer at 0x2008c,,,,,,
+zstd,ZSTD_ldm_getTableSize,total,transform,68,0,0,0,0,0
+zstd,ZSTD_referenceExternalSequences,total,transform,28,0,0,0,0,0
+mbedtls,mbedtls_cipher_write_tag,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ecp_curve_info_from_tls_id,guarded,,40,0,1,0,0,0
+cJSON,cJSON_DetachItemFromObjectCaseSensitive,state,,464,0,0,0,0,0
+zstd,ZSTD_getFrameContentSize,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_istream_from_buffer,total,transform,28,0,0,0,0,0
+littlefs,lfs_getattr,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,lua_tothread,guarded,,200,1,0,0,0,0
+mbedtls,mbedtls_ssl_get_ciphersuite_name,guarded,,56,0,1,0,0,0
+mbedtls,mbedtls_asn1_write_printable_string,total,fields,608,2,1,0,1,0
+zstd,ZSTD_decompressBegin,total,transform,200,0,0,0,0,0
+zstd,ZSTD_ldm_skipSequences,total,fields,164,0,1,0,3,0
+mbedtls,mbedtls_chachapoly_starts,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ctr_drbg_update_ret,rejected,direct call span exceeds 768 bytes,,,,,,
+littlefs,lfs_setattr,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,XXH32_reset,total,inputs,196,2,2,0,0,0
+lz4,LZ4_resetStreamHC,guarded,,140,1,1,0,0,0
+zstd,ZSTD_nextSrcSizeToDecompress,total,read-only,16,0,0,0,0,0
+lua,luaK_settablesize,guarded,,252,1,1,0,0,0
+mbedtls,mbedtls_ecp_curve_info_from_grp_id,guarded,,40,0,1,0,0,0
+mbedtls,mbedtls_ssl_conf_session_tickets_cb,total,transform,16,0,0,0,0,0
+littlefs,lfs_crc,guarded,,92,0,1,0,0,0
+zstd,HIST_count_simple,state,,256,0,0,0,0,0
+zstd,COVER_dictSelectionError,total,transform,16,0,0,0,0,0
+zstd,ZSTD_XXH32_digest,state,,348,0,0,0,0,0
+zstd,ZSTD_estimateCDictSize,rejected,direct call span exceeds 768 bytes,,,,,,
+lz4,LZ4_saveDict,guarded,,184,1,1,0,0,0
+mbedtls,psa_driver_wrapper_hash_finish,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_oid_get_sig_alg,guarded,,232,2,2,0,0,0
+zstd,ZSTD_getDecompressedSize,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_decode_svarint,rejected,unsupported indirect transfer at 0x2011c,,,,,,
+mbedtls,psa_hash_clone,rejected,unsupported indirect transfer at 0x20084,,,,,,
+lua,lua_topointer,guarded,,284,1,0,0,0,0
+zstd,HUF_compressBound,total,scalar,16,0,0,0,0,0
+zstd,ZSTD_estimateCStreamSize_usingCParams,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_arc4_setup,guarded,,120,0,2,0,0,0
+lua,lua_rawlen,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_XXH64_reset,total,inputs,228,1,1,0,0,0
+lua,luaE_warning,rejected,unsupported indirect transfer at 0x20010,,,,,,
+mbedtls,mbedtls_cipher_reset,total,transform,36,0,0,0,0,0
+mbedtls,mbedtls_asn1_write_tag,total,transform,40,0,0,0,0,0
+lua,lua_isinteger,guarded,,188,1,0,0,0,0
+mbedtls,mbedtls_psa_cipher_abort,rejected,unsupported indirect transfer at 0x20064,,,,,,
+littlefs,lfs_dir_close,state,,36,0,0,0,0,0
+lz4,LZ4_attach_HC_dictionary,total,transform,16,0,0,0,0,0
+zstd,HUF_readStats,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_decode_fixed32,rejected,unsupported indirect transfer at 0x20050,,,,,,
+mbedtls,mbedtls_ctr_drbg_seed,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ct_size_mask_ge,total,scalar,16,0,0,0,0,0
+mbedtls,mbedtls_cipher_set_iv,rejected,unsupported indirect transfer at 0x201cc,,,,,,
+mbedtls,mbedtls_camellia_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+mbedtls,mbedtls_cipher_set_padding_mode,total,transform,104,0,0,0,0,0
+cJSON,cJSON_IsFalse,total,transform,20,0,0,0,0,0
+lua,lua_setupvalue,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_skip_field,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,psa_validate_key_location,total,scalar,16,0,0,0,0,0
+mbedtls,mbedtls_ecp_tls_write_point,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_encode_tag_for_field,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+mbedtls,mbedtls_ct_uint_if,total,scalar,16,0,0,0,0,0
+mbedtls,mbedtls_ssl_optimize_checksum,total,transform,72,0,0,0,0,0
+littlefs,lfs_fs_grow,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaV_modf,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,HIST_countFast,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_des3_set3key_dec,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ecp_curve_info_from_name,guarded,,120,1,2,0,0,0
+mbedtls,mbedtls_ecp_grp_id_list,total,inputs,92,0,1,0,0,0
+mbedtls,mbedtls_ssl_conf_session_cache,total,transform,16,0,0,0,0,0
+zstd,ZSTD_estimateCDictSize_advanced,total,transform,120,0,0,0,0,0
+mbedtls,mbedtls_ccm_star_auth_decrypt,rejected,direct call span exceeds 768 bytes,,,,,,
+cJSON,cJSON_IsArray,total,transform,20,0,0,0,0,0
+mbedtls,mbedtls_asn1_write_bool,total,transform,100,0,0,0,0,0
+mbedtls,mbedtls_pk_get_name,total,transform,32,0,0,0,0,0
+mbedtls,mbedtls_xtea_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+mbedtls,psa_hash_abort,rejected,unsupported indirect transfer at 0x20048,,,,,,
+lua,lua_type,guarded,,220,1,0,0,0,0
+mbedtls,mbedtls_ccm_encrypt_and_tag,rejected,direct call span exceeds 768 bytes,,,,,,
+mbedtls,mbedtls_ecp_tls_read_group_id,guarded,,128,0,1,0,0,0
+mbedtls,mbedtls_asn1_write_null,total,transform,68,0,0,0,0,0
+mbedtls,mbedtls_low_level_strerr,total,transform,68,0,0,0,0,0
+mbedtls,mbedtls_chachapoly_init,rejected,unsupported indirect transfer at 0x2009c,,,,,,
+mbedtls,mbedtls_psa_cipher_finish,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,HUF_estimateCompressedSize,total,inputs,68,0,1,0,0,0
+mbedtls,mbedtls_high_level_strerr,total,transform,80,0,0,0,0,0
+lz4,LZ4_attach_dictionary,total,transform,64,0,0,0,0,0
+lua,luaH_getstr,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaF_freeproto,rejected,unsupported indirect transfer at 0x200e8,,,,,,
+mbedtls,mbedtls_ct_mpi_uint_lt,total,scalar,32,0,0,0,0,0
+zstd,ZSTD_getDictID_fromDDict,total,transform,20,0,0,0,0,0
+lua,luaS_hashlongstr,total,fields,100,0,1,0,2,0
+zstd,ZSTD_CCtx_setFParams,total,transform,64,0,0,0,0,0
+mbedtls,mbedtls_ecp_group_init,total,inputs,148,1,0,0,0,1
+mbedtls,mbedtls_mpi_init,total,transform,20,0,0,0,0,0
+zstd,ZSTD_getFrameProgression,total,transform,104,0,0,0,0,0
+mbedtls,mbedtls_sha1_free,rejected,unsupported indirect transfer at 0x20024,,,,,,
+zstd,ZSTD_decodingBufferSize_min,total,transform,100,0,0,0,0,0
+cJSON,cJSON_IsBool,total,transform,20,0,0,0,0,0
+mbedtls,mbedtls_asn1_write_tagged_string,total,fields,584,2,1,0,1,0
+mbedtls,mbedtls_pk_debug,rejected,unsupported indirect transfer at 0x20020,,,,,,
+mbedtls,mbedtls_asn1_get_bitstring,guarded,,500,1,0,0,0,0
+lz4,LZ4F_compressFrameBound,guarded,,332,3,2,0,0,0
+lua,lua_pushvalue,guarded,,236,1,0,0,0,0
+mbedtls,mbedtls_asn1_find_named_data,state,,156,0,0,0,0,0
+zstd,COVER_computeEpochs,total,scalar,56,0,0,0,0,0
+mbedtls,mbedtls_pk_sign,rejected,unsupported indirect transfer at 0x200e0,,,,,,
+lua,lua_xmove,guarded,,88,0,1,0,0,0
+mbedtls,mbedtls_chachapoly_auth_decrypt,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,lua_upvalueid,guarded,,328,1,0,0,0,1
+lz4,LZ4_resetStreamHC_fast,guarded,,176,1,1,0,0,0
+mbedtls,mbedtls_ssl_sig_from_pk,rejected,unsupported indirect transfer at 0x20068,,,,,,
+cJSON,cJSON_DetachItemFromObject,state,,464,0,0,0,0,0
+zstd,ZSTD_CCtxParams_registerSequenceProducer,total,transform,24,0,0,0,0,0
+lz4,LZ4F_getErrorName,total,transform,44,0,0,0,0,0
+lua,lua_iscfunction,guarded,,200,1,0,0,0,0
+cJSON,cJSON_IsInvalid,total,transform,16,0,0,0,0,0
+zstd,HUF_compress4X_repeat,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaE_freethread,rejected,unsupported indirect transfer at 0x20100,,,,,,
+lua,lua_touserdata,guarded,,248,1,0,0,0,0
+nanopb,pb_close_string_substream,rejected,unsupported indirect transfer at 0x20050,,,,,,
+lua,luaM_free_,rejected,unsupported indirect transfer at 0x20024,,,,,,
+lua,lua_isstring,guarded,,192,1,0,0,0,0
+lua,luaO_utf8esc,total,inputs,100,0,1,0,0,0
+zstd,ZSTD_initStaticDCtx,total,transform,168,0,0,0,0,0
+lz4,LZ4_resetStreamStateHC,guarded,,312,2,1,0,0,1
+littlefs,lfs_file_rewind,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_decode_tag,rejected,unsupported indirect transfer at 0x20190,,,,,,
+lua,lua_getstack,guarded,,92,0,1,0,0,0
+zstd,ZSTD_invalidateRepCodes,total,transform,36,0,0,0,0,0
+zstd,ZSTD_decompressBound,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaV_shiftl,total,transform,176,0,0,0,0,0
+nanopb,pb_get_encoded_size,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,lua_setlocal,guarded,,464,2,1,0,0,0
+libyaml,yaml_get_version,total,transform,24,0,0,0,0,0
+zstd,ZSTD_CCtxParams_reset,total,inputs,104,1,1,0,0,0
+lua,lua_absindex,total,transform,48,0,0,0,0,0
+nanopb,pb_decode_ex,rejected,direct call span exceeds 768 bytes,,,,,,
+libyaml,yaml_emitter_set_output_string,total,transform,36,0,0,0,0,0
+lua,lua_pushnil,total,transform,24,0,0,0,0,0
+lua,luaH_getshortstr,state,,104,0,0,0,0,0
+zstd,HUF_minTableLog,total,transform,136,0,0,0,0,0
+zstd,ZSTD_reset_compressedBlockState,total,transform,56,0,0,0,0,0
+zstd,ZSTD_decompressBlock_deprecated,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_ldm_adjustParameters,total,transform,120,0,0,0,0,0
+lua,lua_gettop,total,transform,28,0,0,0,0,0
+zstd,ZSTD_DCtx_setMaxWindowSize,total,transform,64,0,0,0,0,0
+lua,luaT_gettmbyobj,state,,208,0,0,0,0,0
+nanopb,pb_write,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+zstd,COVER_sum,total,inputs,36,0,1,0,0,0
+littlefs,lfs_fs_stat,rejected,direct call span exceeds 768 bytes,,,,,,
+lua,luaE_shrinkCI,rejected,unsupported indirect transfer at 0x2009c,,,,,,
+zstd,ZSTD_findFrameCompressedSize,rejected,direct call span exceeds 768 bytes,,,,,,
+littlefs,lfs_stat,rejected,direct call span exceeds 768 bytes,,,,,,
+nanopb,pb_encode_svarint,rejected,unsupported indirect transfer at 0x2005c,,,,,,
+lz4,XXH32_hashFromCanonical,total,inputs,120,1,1,0,0,0
+zstd,ZSTD_XXH32_reset,total,inputs,140,1,1,0,0,0
+nanopb,pb_decode_varint,rejected,unsupported indirect transfer at 0x2011c,,,,,,
+cJSON,cJSONUtils_SortObjectCaseSensitive,state,,636,0,0,0,0,0
+cJSON,cJSON_IsNumber,total,transform,20,0,0,0,0,0
+lz4,XXH64_hashFromCanonical,total,inputs,160,1,1,0,0,0
+lz4,LZ4F_resetDecompressionContext,total,transform,28,0,0,0,0,0
+lua,lua_getlocal,guarded,,528,2,1,0,0,0
+zstd,FSE_NCountWriteBound,total,scalar,36,0,0,0,0,0
+lua,lua_isuserdata,guarded,,200,1,0,0,0,0
+zstd,ZSTD_isSkippableFrame,total,transform,80,0,0,0,0,0
+lua,luaG_getfuncline,total,fields,176,0,2,0,3,0
+zstd,ZSTD_estimateCCtxSize,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_estimateDDictSize,total,scalar,28,0,0,0,0,0
+lua,luaC_fix,total,transform,44,0,0,0,0,0
+zstd,ZSTD_resetCStream,total,transform,56,0,0,0,0,0
+zstd,ZSTD_getDictID_fromFrame,rejected,direct call span exceeds 768 bytes,,,,,,
+zstd,ZSTD_registerSequenceProducer,total,transform,24,0,0,0,0,0
+zstd,ZSTD_CCtx_setPledgedSrcSize,total,transform,48,0,0,0,0,0
+cJSON,cJSON_Version,rejected,direct call span exceeds 768 bytes,,,,,,
+cJSON,cJSON_IsString,total,transform,20,0,0,0,0,0
+lua,luaY_nvarstack,guarded,,112,0,1,0,0,0
+zstd,HUF_selectDecoder,total,transform,84,0,0,0,0,0
+lua,lua_setwarnf,total,transform,16,0,0,0,0,0
+lz4,LZ4_resetStream_fast,guarded,,156,1,1,0,0,0
+lua,lua_pushboolean,total,transform,36,0,0,0,0,0

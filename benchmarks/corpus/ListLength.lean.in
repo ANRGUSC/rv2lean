@@ -1,0 +1,225 @@
+
+namespace ListLength
+open RV2Lean RV2Lean.Flow Case8abbc786d8274461
+
+-- The next pointer is a four-byte word following the payload and the
+-- previous pointer. The payload and previous pointer are never inspected.
+def wordAt (m : List Byte) (p : Nat) := mask (id (Stride.fetch m p 4))
+
+inductive Chain (m : List Byte) (size : Nat) : Nat → Nat → Prop
+  | nil : Chain m size 0 0
+  | link {p n : Nat} (nz : p ≠ 0) (ok : Stride.Fits m.length 4 (p + size + 4))
+      (rest : Chain m size (wordAt m (p + size + 4)) n) : Chain m size p (n+1)
+
+private theorem uncons {m size p n} (c : Chain m size p (n+1)) :
+    p ≠ 0 ∧ Stride.Fits m.length 4 (p + size + 4) ∧ Chain m size (wordAt m (p+size+4)) n := by
+  cases c with
+  | link nz ok rest => exact ⟨nz,ok,rest⟩
+
+private theorem mask_small {n : Nat} (h : n < modulus) : mask n = n := Nat.mod_eq_of_lt h
+
+private theorem plus4 {p : Nat} (fits : p + 4 < modulus) : addImm p 4 = p + 4 := by
+  unfold addImm signed32 unsigned sext modulus
+  unfold modulus at fits
+  simp only [Int.ofNat_eq_natCast, Int.natCast_pow]
+  split <;> omega
+
+private theorem get_set (v : Values) (r d : Reg) (x : Nat) :
+    (v.set d x).get r = if r = d ∧ d ≠ 0 then mask x else v.get r := by
+  by_cases h : d = 0
+  · simp [Values.set,h]
+  by_cases e : r = d
+  · subst r; simp [Values.get,Values.set,h,mask_mask]
+  · simp [Values.get,Values.set,h,e]
+
+private theorem ram_set (v : Values) (d : Reg) (x : Nat) :
+    (v.set d x).ram = v.ram := by unfold Values.set; split <;> rfl
+
+private theorem zero (v : Values) : v.get 0 = 0 := rfl
+
+private def loadWord (v : Values) (r : Reg) (p : Nat) : Values :=
+  {v.set r (id (Stride.fetch v.ram p 4)) with log := v.log ++ [.load p 4]}
+
+private theorem read_word (v : Values) (r : Reg) (a : Values → Nat) (p : Nat)
+    (eq : a v = p) (fits : Stride.Fits v.ram.length 4 p) :
+    Flow.load r 4 a id v = some (loadWord v r p,false) := by
+  subst p
+  unfold Stride.Fits at fits
+  exact ite_eq_left fits
+
+private theorem get_word (v : Values) (r d : Reg) (p : Nat) :
+    (loadWord v d p).get r = if r = d ∧ d ≠ 0 then wordAt v.ram p else v.get r :=
+  get_set v r d (id (Stride.fetch v.ram p 4))
+
+private theorem ram_word (v : Values) (d : Reg) (p : Nat) :
+    (loadWord v d p).ram = v.ram := ram_set v d (id (Stride.fetch v.ram p 4))
+
+private theorem run_seq {f : Fn} {v u : Values} (h : f v = some (u,false)) (g : Fn) :
+    Flow.seq f g v = g u := by rw [Flow.seq,h]; rfl
+
+private theorem run_set (v : Values) (d : Reg) (rhs : Values → Nat) (g : Fn) :
+    Flow.seq (Flow.assign d rhs) g v = g (v.set d (rhs v)) := rfl
+
+-- At the start of an iteration the current node is live. The processed
+-- count plus the number of remaining links is the specified length.
+private def Inv (m : List Byte) (size n : Nat) (v : Values) :=
+  v.ram = m ∧ v.get 12 = size ∧ v.get 1 = 0 ∧
+  ∃ k, Chain m size (v.get 11) (k+1) ∧ v.get 10 + k + 1 = n
+
+private def Done (m : List Byte) (n : Nat) (v : Values) :=
+  v.ram = m ∧ v.get 1 = 0 ∧ v.get 10 = n
+
+set_option maxHeartbeats 1500000 in
+private theorem traverse {m : List Byte} {size n : Nat} (small : n < modulus)
+    (v : Values) (h : Inv m size n v) :
+    ∃ w, loop_20014_3 v = some (w,false) ∧ Done m n w := by
+  apply Flow.invariant (Inv m size n) (Done m n) _ v h
+  rintro x ⟨mem,sz,ra,k,chain,count⟩
+  obtain ⟨_,ok,rest⟩ := uncons chain
+  let p := x.get 11 + size + 4
+  let u := x.set 11 (x.get 11 + x.get 12)
+  let y := loadWord u 11 p
+  let z := y.set 10 (addImm (y.get 10) 1)
+  have lim := ok.2
+  have addr : addImm (u.get 11) 4 = p := by
+    simp [u,get_set,sz,mask_small (show x.get 11 + size < modulus by omega)]
+    exact plus4 (by omega)
+  have read := read_word u 11 (fun s => addImm (s.get 11) 4) p addr
+    (by simpa only [u,ram_set,mem] using ok)
+  have update : z.get 10 = x.get 10 + 1 := by
+    simp [z,y,u,get_set,get_word,add_one,mask_small (show x.get 10+1 < modulus by omega)]
+  have ptr : z.get 11 = wordAt m p := by simp [z,y,u,get_word,get_set,ram_set,mem]
+  have zm : z.ram = m := by simp [z,y,u,ram_word,ram_set,mem]
+  have zr : z.get 1 = 0 := by simp [z,y,u,get_word,get_set,ra]
+  have zs : z.get 12 = size := by simp [z,y,u,get_word,get_set,sz]
+  have tail : Chain m size (z.get 11) k := by rw [ptr]; exact rest
+  unfold body_20014_2
+  rw [run_set, run_seq read, run_set]
+  change ∃ w b, Flow.fork _ _ _ z = some (w,b) ∧ _
+  generalize eq : z.get 11 = q at tail
+  cases tail with
+  | nil =>
+    refine ⟨z,false,?_,zm,zr,by omega⟩
+    simp [Flow.fork,Flow.leave,zero,eq]
+  | @link q j ne fits next =>
+    refine ⟨z,true,?_,?_⟩
+    · simp [Flow.fork,Flow.again,zero,eq,ne]
+    · refine ⟨⟨zm,zs,zr,j,by rw [eq]; exact .link ne fits next,by omega⟩,?_⟩
+      unfold modulus at small
+      omega
+
+private theorem ret (v : Values) (h : v.get 1 = 0) :
+    block_20024_0 v = some (v,false) := by
+  unfold block_20024_0
+  have ok : Flow.guardTarget (fun w => addImm (w.get 1) 0 &&& 0xfffffffe) 0 v =
+      some (v,false) := by
+    unfold Flow.guardTarget
+    dsimp only
+    rw [ite_eq_left (show addImm (v.get 1) 0 &&& 0xfffffffe = 0 by rw [h]; rfl)]
+    rfl
+  exact run_seq ok Flow.leave
+
+/-- The ABI points to a header with node payload size at offset zero and
+    the first node at offset four. Each live next field is safe to read. -/
+def Header (v : Values) (n : Nat) :=
+  v.get 1 = 0 ∧ v.get 10 ≠ 0 ∧ Stride.Fits v.ram.length 8 (v.get 10) ∧
+    Chain v.ram (wordAt v.ram (v.get 10)) (wordAt v.ram (v.get 10 + 4)) n
+
+private theorem enter_list (v : Values) (n : Nat) (small : n < modulus) (h : Header v n) :
+    ∃ w, structured v = some (w,false) ∧ Done v.ram n w := by
+  obtain ⟨link,nz,⟨length,lim⟩,chain⟩ := h
+  let p := v.get 10
+  let u := loadWord v 11 (p+4)
+  have ptr : u.get 11 = wordAt v.ram (p+4) := by simp [u,get_word]
+  have ur : u.get 1 = 0 := by simp [u,get_word,link]
+  have up : u.get 10 = p := by simp [u,get_word,p]
+  have um : u.ram = v.ram := ram_word ..
+  have start := read_word v 11 (fun x => addImm (x.get 10) 4) (p+4)
+    (plus4 (by omega)) (by constructor <;> unfold p <;> omega)
+  unfold structured block_20000_7 Flow.fork
+  dsimp only
+  rw [ite_eq_right (show v.get 10 ≠ v.get 0 from nz)]
+  unfold block_20004_6
+  rw [run_seq start,Flow.fork]
+  change ∃ w, (if u.get 11 = u.get 0 then block_20028_1 u else block_2000c_5 u) = some (w,false) ∧ _
+  simp only [zero]
+  cases n with
+  | zero =>
+    have nil {m s q} (a : Chain m s q 0) : q = 0 := by cases a; rfl
+    simp only [ptr.trans (nil chain), ite_true]
+    let w := u.set 10 (addImm (u.get 0) 0)
+    refine ⟨w,?_,by simp [w,ram_set,um],by simp [w,get_set,ur],?_⟩
+    · unfold block_20028_1
+      rw [run_set]
+      exact ret w (by simp [w,get_set,ur])
+    · simp [w,get_set,zero]; rfl
+  | succ k =>
+    have live : u.get 11 ≠ 0 := by rw [ptr]; exact (uncons chain).1
+    simp only [live, ite_false]
+    let y := loadWord u 12 p
+    let z := y.set 10 (addImm (y.get 0) 0)
+    have read := read_word u 12 (fun x => addImm (x.get 10) 0) p
+      (by rw [up,add_zero,mask_small (show p < modulus by unfold p; omega)])
+      (by rw [um]; constructor <;> unfold p <;> omega)
+    have inv : Inv v.ram (wordAt v.ram p) (k+1) z := by
+      refine ⟨?_,?_,?_,k,?_,?_⟩
+      · simp [z,y,ram_set,ram_word,um]
+      · simp [z,y,get_set,get_word,um]
+      · simp [z,y,get_set,get_word,ur]
+      · simpa [z,y,get_set,get_word,ptr] using chain
+      · have e : z.get 10 = 0 := by simp [z,get_set,zero]; rfl
+        rw [e,Nat.zero_add]
+    obtain ⟨w,run,post⟩ := traverse small z inv
+    refine ⟨w,?_,post⟩
+    unfold block_2000c_5 block_20014_4
+    rw [run_seq read,run_set,run_seq run]
+    exact ret w post.2.1
+
+/-- Every well-formed finite chain whose length fits a word is counted
+    exactly. All RAM and all ABI-preserved registers survive unchanged. -/
+theorem length_correct (v : Values) (n : Nat) (small : n < modulus) (h : Header v n) :
+    ∃ log, Total (machine image) (v.atPC image.entry) n v.ram log := by
+  obtain ⟨w,run,mem,_,count⟩ := enter_list v n small h
+  have stable : Flow.Layout.Cert.preserved.all layoutCheck.effect.stable = true := by decide +kernel
+  have fr : frame (w.atPC 0) = frame (v.atPC image.entry) := by
+    apply List.map_congr_left
+    intro r hr
+    exact layoutCheck.effect.keep run r (List.all_eq_true.mp stable r hr)
+  have proof := structured_total v w run fr
+  rw [mem,count] at proof
+  exact ⟨_,proof⟩
+
+-- A concrete three-node layout with a four-byte payload per node.
+def sample : Values :=
+  ⟨fun r => if r = 10 then 4 else 0,
+   [0,0,0,0, 4,0,0,0, 16,0,0,0, 40,0,0,0,
+    7,0,0,0, 0,0,0,0, 28,0,0,0,
+    8,0,0,0, 16,0,0,0, 40,0,0,0,
+    9,0,0,0, 28,0,0,0, 0,0,0,0], []⟩
+
+theorem sample_header : Header sample 3 := by
+  refine ⟨rfl,by decide +kernel,?_,?_⟩
+  · unfold Stride.Fits; decide +kernel
+  · change Chain sample.ram 4 16 3
+    apply Chain.link (by decide +kernel) (by unfold Stride.Fits; decide +kernel)
+    change Chain sample.ram 4 28 2
+    apply Chain.link (by decide +kernel) (by unfold Stride.Fits; decide +kernel)
+    change Chain sample.ram 4 40 1
+    apply Chain.link (by decide +kernel) (by unfold Stride.Fits; decide +kernel)
+    exact Chain.nil
+
+-- The automatic header-only precondition cannot see the next pointers.
+-- The application proof covers this nonempty layout independently.
+theorem sample_not_automatic : ¬ entryConditions sample := by
+  have bad : accepts (publicLayout sample) = false := by decide +kernel
+  exact fun h => Bool.false_ne_true (bad.symm.trans h.2)
+
+theorem sample_correct :
+    ∃ log, Total (machine image) (sample.atPC image.entry) 3 sample.ram log :=
+  length_correct sample 3 (by decide) sample_header
+
+#print axioms sample_not_automatic
+#print axioms sample_correct
+#print axioms sample_header
+#print axioms length_correct
+end ListLength

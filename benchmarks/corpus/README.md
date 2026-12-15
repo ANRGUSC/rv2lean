@@ -2,7 +2,7 @@
 
 [Development manifest](dev.jsonl) · [Held-out manifest](test.jsonl) · [Source revisions](projects.json) · [Experiment protocol](PROTOCOL.md)
 
-[Results](RESULTS.md) · [All 800 development outcomes](dev-results.csv) · [All 200 held-out outcomes](test-results.csv)
+[Contract pass and LVGL proof](CONTRACTS.md) · [Frozen results](RESULTS.md) · [All 800 development outcomes](dev-results.csv) · [All 200 held-out outcomes](test-results.csv)
 
 Each row identifies one global function built from a pinned upstream translation unit. Rebuild the data to get the ELF at `build/<project>/images/<symbol>.elf`. The two JSONL files are independent of RV2Lean's success or failure. A row includes the source path, symbol, entry address, byte count and three SHA-256 digests. `obj` hashes the prelink body, `code` hashes the linked entry bytes and `sha256` hashes the complete ELF. Upstream sources and binary objects stay in the local build directory under their respective licenses.
 
@@ -45,7 +45,9 @@ python3 benchmarks/corpus/artifacts.py test
 
 The files `build/dev-bytes.jsonl` and `build/test-bytes.jsonl` under this directory include each manifest row and an `entry_hex` field. After reproducing both runs below, add `--audit` to each export command to compare the generated Lean images of every successful lift with the ELF. The audit checks the entire selected instruction range, including any additional callees.
 
-## Reproduce the comparison
+## Reproduce the frozen comparison
+
+The current contract pass uses additional proof rules. To rerun the original comparison, use a checkout of [the first published results](https://github.com/ANRGUSC/rv2lean/tree/5f6087645e4bf9cf5423688aa8a4c1e9e3127d62) for the entire build and evaluation below. For the newer development-only run use [the contract experiment](CONTRACTS.md).
 
 Create a separate checkout for the baseline and run the paired commands. The evaluation script uses the ordinary CLI and saves generated Lean, JSON and logs alongside the score files. The only candidate-specific option is `--auto`. Durations, memory failures and timeouts depend on the host. Use the same worker count for both sides of a new comparison.
 
@@ -60,7 +62,7 @@ done
 
 `check.py --split dev --pair BASE/scores.json CANDIDATE/scores.json` records paired results in `dev-results.csv`. The corresponding command with `--split test` records held-out scores. These commands replace the respective CSV, so use a scratch checkout for new comparisons. Run `python3 benchmarks/corpus/check.py` to audit both published tables. Errors and timeouts never count as lifts.
 
-## What the new mode proves
+## What the first automatic mode proves
 
 For example, after building the corpus run
 

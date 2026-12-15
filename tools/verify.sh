@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 python3 tests/paths.py
 python3 benchmarks/corpus/check.py
+python3 benchmarks/corpus/contracts.py
 (cd vendor && sha256sum -c SHA256SUMS)
 (cd artifacts && sha256sum -c SHA256SUMS)
 lake build
