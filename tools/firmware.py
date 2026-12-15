@@ -46,7 +46,14 @@ def select(raw, args, report):
     high=max(a+n for a,n in spans)
     if getattr(args, "auto", False):
         require(not args.include, "use either --auto or --include")
-        low,high = direct_span(f,entry,length,report)
+        targets = {}
+        for spec in getattr(args, "target", []):
+            site, sep, symbol = spec.partition("=")
+            require(sep and symbol, "expected --target PC=SYMBOL")
+            pc = int(site, 0)
+            require(pc not in targets, "duplicate indirect site")
+            targets[pc] = numbers(f,symbol,None,None)[0]
+        low,high = direct_span(f,entry,length,report,targets=targets)
     require(all(a%step==0 and n%step==0 for a,n in spans),"misaligned function boundary")
     regions, seen, text = [], [], None
     report["segments"]=[]
@@ -92,8 +99,27 @@ def select(raw, args, report):
                  "def initialized (s : State) := Mapped dataImage s\n\n")
 
 
-def direct_span(f, entry, length, report, limit=384):
-    """Find a bounded contiguous RV32IM span closed under JAL (including tail calls).
+def address_pair(data, offset, pc, w):
+    """Suggest a JALR target from a preceding AUIPC/LUI and optional ADDI.
+    This pattern never justifies the edge. The generated guard checks rs1."""
+    src = (w >> 15) & 31
+    if not src or offset < 4:
+        return None
+    delta = (w >> 20) - ((w >> 31) << 12)
+    prev = int.from_bytes(data[offset-4:offset],"little")
+    pc -= 4
+    if prev & 0x707f == 0x13 and (prev >> 7) & 31 == src and offset >= 8:
+        delta += (prev >> 20) - ((prev >> 31) << 12)
+        src = (prev >> 15) & 31
+        prev = int.from_bytes(data[offset-8:offset-4],"little")
+        pc -= 4
+    if not src or (prev >> 7) & 31 != src or prev & 127 not in (0x17,0x37):
+        return None
+    return ((pc if prev & 127 == 0x17 else 0) + (prev & ~4095) + delta) & 0xfffffffe
+
+
+def direct_span(f, entry, length, report, limit=768, *, targets=None):
+    """Find a contiguous RV32IM span closed under JAL and proposed JALR edges.
 
     Symbols and this cheap J-immediate scan are only hints. The normal selector
     checks the final file/segment range and Lean verifies every selected word.
@@ -108,14 +134,23 @@ def direct_span(f, entry, length, report, limit=384):
     data, base = seg.data(), seg["p_vaddr"]
     low, high = entry, end
     hints, sizes = [], None
+    targets, indirect = targets or {}, {}
+    # An explicitly sized entry may already be wider. Only cap expansion.
     while True:
         previous = (low, high)
         for pc in range(low, high, 4):
             w = int.from_bytes(data[pc-base:pc-base+4], "little")
-            if w & 127 != 0x6f:
+            if w & 127 == 0x6f:
+                delta = ((w >> 21 & 1023) << 1) + ((w >> 20 & 1) << 11) + (w & 0xff000) - ((w >> 31) << 20)
+                target = pc + delta
+            elif w & 0x707f == 0x67 and w != 0x8067 and (w >> 7) & 31 in (0,1):
+                target = targets.get(pc)
+                if target is None:
+                    target = address_pair(data,pc-base,pc,w)
+                require(target is not None, f"unsupported indirect transfer at {pc:#x}")
+                indirect[pc] = target
+            else:
                 continue
-            delta = ((w >> 21 & 1023) << 1) + ((w >> 20 & 1) << 11) + (w & 0xff000) - ((w >> 31) << 20)
-            target = pc + delta
             if low <= target < high:
                 continue
             if sizes is None:
@@ -134,5 +169,7 @@ def direct_span(f, entry, length, report, limit=384):
             require(high-low <= limit, f"direct call span exceeds {limit} bytes")
             hints.append(dict(pc=hex(pc), target=hex(target), size=size))
         if previous == (low,high):
-            report["direct"] = hints
+            require(targets.keys() <= indirect.keys(), "unused or invalid indirect site")
+            report["indirect"] = {hex(k):hex(v) for k,v in indirect.items()}
+            report["direct"] = [item for item in hints if int(item["pc"],0) not in indirect]
             return low,high

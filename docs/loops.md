@@ -50,6 +50,26 @@ The report records `flow_skipped` when the structured extractor declines.
   the accumulator differently before joining the outer loop. Lean checks
   concrete cases with zero rows, a full traversal and early exits.
 
+## Check automatically proved register invariants
+
+For RV32IM `--auto`, each structured loop exports a theorem named
+`loop_<address>_<index>_invariant`. It applies to every successful
+evaluation of that loop. To show that a register keeps its initial value,
+supply the evaluation equation and reduce the loop certificate's
+`effect.stable` predicate on the register. The [effect proof](../RV2Lean/Effect.lean)
+combines both branch arms, nested loops and callee effects. It makes no
+ABI assumption and can conservatively discard a register that was written
+and then restored. The [two-call example](contracts.md) checks the stack
+pointer through a shift loop and verifies that its counter is excluded.
+
+If an exit test uses loaded data, the extractor also searches for a
+monotone increment, decrement or logical right shift on every back-edge
+path. Each candidate must cover every latch. An ascending pointer uses
+the remaining distance to the maximum word. Decrements and shifts use
+the current value. A wrap or stalled shift that fails the decrease check
+stops the structured evaluation. The register invariant alone does not
+establish termination or a numerical loop result.
+
 ## Read the proposed invariants
 
 * `invariant_registers` omits syntactically assigned registers and the

@@ -50,7 +50,7 @@ def run_one(root, directory, item, options):
         return key,["state",""]
     if cert == "guarded structured":
         return key,["guarded",""]
-    if cert == "total inputs" and not all("theorem " + n + " " in code
+    if cert in ("total inputs","total fields") and not all("theorem " + n + " " in code
                                         for n in ("domain_inhabited", "transform_correct")):
         raise ValueError(f"Missing domain proof for {key}")
     if cert.startswith("total "):
@@ -68,7 +68,7 @@ def main():
     args = a.parse_args()
     manifests()
     root = args.root.resolve()
-    sp.run(["lake","build","RV2Lean.Inputs" if args.auto else "RV2Lean.Layout"],cwd=root,check=True)
+    sp.run(["lake","build","RV2Lean.Fields" if args.auto else "RV2Lean.Layout"],cwd=root,check=True)
     directory = OUT/(args.split+"-"+args.label)
     directory.mkdir(parents=True,exist_ok=True)
     items = [json.loads(s) for s in (HERE/(args.split+".jsonl")).read_text().splitlines()]

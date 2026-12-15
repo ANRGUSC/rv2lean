@@ -1,4 +1,4 @@
-import RV2Lean.Layout
+import RV2Lean.Contracts
 
 /-! Public-input domains for composed functions. Abstract execution may only
     inspect register arguments, the stack pointer and a lower bound on RAM.

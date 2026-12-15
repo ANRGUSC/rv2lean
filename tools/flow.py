@@ -85,7 +85,30 @@ def regions(g):
     return by_head
 
 
-def variant(graph, loop):
+def progress(graph, loop):
+    """A scan may exit on data instead of comparing its moving pointer.
+    Propose a potential only when every latch traverses a monotone update.
+    The actual decrease is still checked, including across calls and wrap."""
+    choices = []
+    for reg in range(1,32):
+        sites = [j for j in sorted(loop.nodes) if reg in writes(graph.ops[j])]
+        if not sites or not all(any(graph.dominates(j, k) for j in sites) for k in loop.latches):
+            continue
+        if reg in CLOBBER and graph.calls.keys() & loop.nodes:
+            continue
+        ops = [graph.ops[j] for j in sites]
+        if any(op.args[1] != reg for op in ops):
+            continue
+        if all(op.op == "srli" and op.args[2] > 0 for op in ops):
+            choices.append((0,reg,f"v.get {reg}"))
+        elif all(op.op == "addi" and op.args[2] < 0 for op in ops):
+            choices.append((1,reg,f"v.get {reg}"))
+        elif all(op.op == "addi" and op.args[2] > 0 for op in ops):
+            choices.append((2,reg,f"4294967295 - v.get {reg}"))
+    return min(choices)[2] if choices else None
+
+
+def variant(graph, loop, auto=False):
     """Prefer the branch's moving argument over other affine addresses.
     The hypothesized distance is checked at *every* traversal of a back edge.
     This includes paths returning from inner loops and calls.
@@ -127,13 +150,21 @@ def variant(graph, loop):
             covered = all(any(graph.dominates(j, latch) for j in sites) for latch in loop.latches)
             candidates.append((not covered, i, expr))
     if not candidates:
+        if auto:
+            rank = progress(graph, loop)
+            if rank:
+                return rank
         raise Unsupported("no affine exit counter")
     return min(candidates)[2]
 
 
-def extract(graph, widths, compressed, alu, cond, lit, report):
+def address(pc):
+    return hex(pc) if isinstance(pc, int) else pc
+
+
+def extract(graph, widths, compressed, alu, cond, lit, report, auto=False):
     try:
-        return Compiler(graph, widths, compressed, alu, cond, lit).emit(report)
+        return Compiler(graph, widths, compressed, alu, cond, lit, auto).emit(report)
     except (Unsupported, RecursionError) as error:
         if report is not None:
             report["flow_skipped"] = str(error)
@@ -141,24 +172,29 @@ def extract(graph, widths, compressed, alu, cond, lit, report):
 
 
 class Compiler:
-    def __init__(self, graph, widths, compressed, alu, cond, lit):
+    def __init__(self, graph, widths, compressed, alu, cond, lit, auto=False):
+        self.auto, self.parameter = auto, False
+        self.contracts = {}
         self.g, self.w, self.c = graph, widths, compressed
         self.op, self.addr = graph.ops, graph.pc
         self.alu, self.cond, self.lit = alu, cond, lit
         self.lines, self.memo, self.visiting, self.functions = [], {}, set(), {}
         self.ranks, self.regions = {}, {}
-        self.acyclic = not graph.feedback and all(
+        self.acyclic = not graph.feedback and not (graph.indirect.keys() & graph.reachable) and all(
             i not in graph.calls and writes(graph.ops[i]) <= CLOBBER - {1} for i in graph.order)
         self.isa = "C." if compressed else ""
         self.via = "Flow.atC" if compressed else "Flow.atI"
 
     def define(self, label, pc, end, back, expr, proof, domain="", check=""):
         name = f"{label}_{pc:x}_{len(self.lines)}"
-        self.lines.append(f"""def {name} : Flow.Fn :=
+        binder = " (_link : Nat)" if self.parameter else ""
+        aligned = " (_aligned : _link % 4 = 0)" if self.parameter else ""
+        ref = lambda n: f"({n} _link)" if self.parameter else n
+        self.lines.append(f"""def {name}{binder} : Flow.Fn :=
   {expr}
 
-theorem {name}_sound : Flow.Sound ({self.isa}dispatch image.base blocks)
-    {pc:#x} {end:#x} {back:#x} {name} := by
+theorem {name}_sound{binder}{aligned} : Flow.Sound ({self.isa}dispatch image.base blocks)
+    {pc:#x} {address(end)} {address(back)} {ref(name)} := by
   unfold {name}
   {proof}
 """)
@@ -170,16 +206,29 @@ def {name}_domain : Flow.Domain {name} := by
 """
         else:
             self.lines[-1] += f"""
-def layout_{name} : Flow.Layout.Cert {name} :=
+def layout_{name}{binder} : Flow.Layout.Cert {ref(name)} :=
   {check}
 """
-        return Fragment(name, name + "_sound", name + "_domain", "layout_" + name)
+        if self.auto and label == "loop":
+            cert = ref("layout_"+name)
+            self.lines[-1] += f"""
+/-- A register outside the computed write set is invariant across any
+    number of successful iterations, including nested calls and exits. -/
+theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
+    (h : {ref(name)} v = some (w,b)) (r : Reg)
+    (stable : {cert}.effect.stable r = true) : w.get r = v.get r :=
+  {cert}.effect.keep h r stable
+"""
+        proof_ref = f"({name}_sound _link _aligned)" if self.parameter else name + "_sound"
+        return Fragment(ref(name), proof_ref, name + "_domain", ref("layout_" + name))
 
     def emit(self, report):
         main = self.function(self.g.entry, 0)
         if report is not None:
             report["flow"] = dict(ranks=self.ranks, functions=len(self.functions),
                                   fragments=len(self.lines))
+            if self.auto:
+                report["flow"]["contracts"] = {hex(self.addr[k]): v for k,v in self.contracts.items()}
         result = "\n".join(self.lines) + f"""
 /-- A partial function on register values, RAM and events. The domain
     checks access bounds, link targets and progress on back edges. -/
@@ -230,12 +279,32 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
 """
         return result
 
+    def call(self, entry, link):
+        if not self.auto:
+            return self.function(entry, link)
+        if entry not in self.contracts:
+            outer = self.parameter
+            self.parameter = True
+            body = self.function(entry, "_link")
+            self.parameter = outer
+            pc = self.addr[entry]
+            name = f"helper_{pc:x}"
+            self.lines.append(f"""def {name} : Flow.Contract (dispatch image.base blocks) {pc:#x} where
+  run _link := {body.fn}
+  sound _link _aligned := {body.proof}
+  cert _link := {body.check}
+""")
+            self.contracts[entry] = name
+        name = self.contracts[entry]
+        return Fragment(f"({name}.run {address(link)})", f"({name}.sound {address(link)} (by decide))",
+                        check=f"({name}.cert {address(link)})")
+
     def function(self, entry, link):
         if entry is None or any(e == entry for e, _ in self.visiting):
             raise Unsupported("external or recursive call")
         if (entry, link) in self.functions:
             return self.functions[entry, link]
-        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry)
+        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets)
         self.regions[entry] = regions(graph)
         self.visiting.add((entry, link))
         body = self.region(graph, link, entry, None)
@@ -259,7 +328,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 # Sequence with leave to make the loop's back edge unreachable.
                 epilogue = self.region(g, link, index, None)
                 return Fragment(f"(Flow.seq {epilogue.fn} Flow.leave)",
-                    f"(Flow.Sound.seq (r := {link:#x}) {epilogue.proof} Flow.Sound.leave)",
+                    f"(Flow.Sound.seq (r := {address(link)}) {epilogue.proof} Flow.Sound.leave)",
                     check=f"(Flow.Layout.Cert.seq {epilogue.check} Flow.Layout.Cert.leave)")
             if index not in outer.nodes and index not in outer.tails:
                 raise Unsupported("edge outside region")
@@ -272,7 +341,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             pc, op = self.addr[i], self.op[i]
             sub = self.regions[g.entry].get(i)
             if sub and sub is not outer:
-                rank = variant(g, sub)
+                rank = variant(g, sub, self.auto)
                 self.ranks[hex(pc)] = rank
                 body = self.region(g, link, i, sub, True)
                 stop = sub.stop
@@ -295,11 +364,21 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     step = (f"(fun v => Flow.atI (by decide) (by change some (if {test} then "
                             f"{branch} else next {state}) = _; unfold branchOrTrap; "
                             f"rw [show {state}.pc = {pc:#x} from rfl]; rfl))")
+                checker = "branch" if self.auto else "fork"
                 rest = Fragment(f"(Flow.fork (fun v => {test}) {yes.fn} {no.fn})",
                                 f"(Flow.Sound.fork (r := {self.addr[dest]:#x}) (t := {self.addr[i+1]:#x}) "
                                 f"(by decide) {step} {yes.proof} {no.proof})",
                                 f"(Flow.Domain.fork {yes.domain} {no.domain})",
-                                f"(Flow.Layout.Cert.fork {operands(test)} {yes.check} {no.check})")
+                                f"(Flow.Layout.Cert.{checker} {operands(test)} {yes.check} {no.check})")
+                break
+            if op.op == "jalr" and i in g.indirect:
+                target = g.indirect[i]
+                pieces.append((self.indirect(i, target), self.addr[target]))
+                if op.args[0] == 1:
+                    pieces.append((self.call(target, self.addr[i+1]), self.addr[i+1]))
+                    rest = tail(i+1)
+                else:
+                    rest = tail(target)
                 break
             if op.op == "jalr":
                 if op.args != RETURN:
@@ -307,11 +386,12 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 rest = Fragment("Flow.leave", "Flow.Sound.leave", "Flow.Domain.leave", "Flow.Layout.Cert.leave")
                 target = "addImm (v.get 1) 0 &&& 0xfffffffe"
                 jump = f"C.jumpTo (v.atPC {pc:#x}) {self.w[i]}" if self.c else f"jump (v.atPC {pc:#x})"
+                finish = "dsimp only [jump]; rw [ite_eq_left _aligned]; rfl" if self.parameter else "rfl"
                 proof = (f"(Flow.Sound.target (by decide) (by intro v h; apply {self.via} (by decide); change {jump} 0 "
-                         f"({target}) = _; change {target} = {link:#x} at h; rw [h]; rfl))")
-                pieces.append((Fragment(f"(Flow.guardTarget (fun v => {target}) {link:#x})", proof,
+                         f"({target}) = _; change {target} = {address(link)} at h; rw [h]; {finish}))")
+                pieces.append((Fragment(f"(Flow.guardTarget (fun v => {target}) {address(link)})", proof,
                                         "Flow.Domain.target (fun _ => rfl)",
-                                        f"(Flow.Layout.Cert.target {link:#x})"), link))
+                                        f"(Flow.Layout.Cert.target {address(link)})"), link))
                 break
             if op.op == "jal":
                 dest = g.index[pc + op.args[1]]
@@ -327,7 +407,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 if op.args[0]:
                     if op.args[0] != 1:
                         raise Unsupported("non-ABI call")
-                    callee = self.function(dest, self.addr[i+1])
+                    callee = self.call(dest, self.addr[i+1])
                     pieces.append((callee, self.addr[i+1]))
                     rest = tail(i+1)
                 else:
@@ -340,13 +420,25 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 break
         for part, dest in reversed(pieces):
             rest = Fragment(f"(Flow.seq {part.fn}\n    {rest.fn})",
-                            f"(Flow.Sound.seq (r := {dest:#x}) {part.proof}\n    {rest.proof})",
+                            f"(Flow.Sound.seq (r := {address(dest)}) {part.proof}\n    {rest.proof})",
                             f"({part.domain}\n    {rest.domain})" if self.acyclic else "",
                             f"(Flow.Layout.Cert.seq {part.check}\n    {rest.check})" if not self.acyclic else "")
         result = self.define("body" if entering else "block", self.addr[index], end, back,
                              rest.fn, "exact " + rest.proof, rest.domain, rest.check)
         self.memo[key] = result
         return result
+
+    def indirect(self, i, target):
+        pc, dest = self.addr[i], self.addr[target]
+        d, src, off = self.op[i].args
+        eff = f"addImm (v.get {src}) {self.lit(off)} &&& 0xfffffffe"
+        return Fragment(
+            f"(Flow.seq (Flow.guardTarget (fun v => {eff}) {dest:#x}) "
+            f"(Flow.assign {d} (fun _ => {pc+4:#x})))",
+            f"(Flow.Sound.indirect (by decide) (by intro v h; apply Flow.atI (by decide); "
+            f"change jump (v.atPC {pc:#x}) {d} ({eff}) = _; change {eff} = {dest:#x} at h; rw [h]; rfl))",
+            check=f"(Flow.Layout.Cert.seq (Flow.Layout.Cert.indirect {src} {self.lit(off)} {dest:#x}) "
+                  f"(Flow.Layout.Cert.assign {d} 0 0 (fun _ _ => {pc+4:#x})))")
 
     def assign(self, d, expr):
         rhs = f"fun v => {expr}" if "v.get" in expr else f"fun _ => {expr}"

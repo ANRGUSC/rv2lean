@@ -15,7 +15,8 @@ class Loop:
 
 
 class CFG:
-    def __init__(self, ops, pc, entry):
+    def __init__(self, ops, pc, entry, targets=None):
+        self.targets, self.indirect = targets or {}, {}
         self.ops, self.pc, self.entry = ops, pc, entry
         self.index = {a:i for i,a in enumerate(pc)}
         self.external = {}
@@ -32,7 +33,15 @@ class CFG:
                 else:
                     edges = [target]
             elif ins.op == "jalr":
-                if a == RETURN:
+                if pc[i] in self.targets:
+                    dest = self.index[self.targets[pc[i]]]
+                    self.indirect[i] = dest
+                    if a[0]:
+                        self.calls[i] = dest
+                        edges = [i+1]
+                    else:
+                        edges = [dest]
+                elif a == RETURN:
                     edges = []
                 else:
                     dest = (pc[i-1]+ops[i-1].args[1]*4096+a[2]) & 0xfffffffe

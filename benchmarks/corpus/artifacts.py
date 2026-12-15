@@ -41,7 +41,7 @@ def inspect(row, runs):
                 and low+len(cells)==int(span["end"],16) and entry==address
                 and 0<=start<=offset and offset+size<=start+len(cells)
                 and seg.data()[start:start+len(cells)]==cells, f"Lean byte mismatch for {key}")
-        if status=="total" and detail=="inputs":
+        if status=="total" and detail in ("inputs", "fields"):
             require("theorem domain_inhabited " in code and "theorem transform_correct " in code,
                     f"missing input-domain theorem for {key}")
         counts["matched"] += 1

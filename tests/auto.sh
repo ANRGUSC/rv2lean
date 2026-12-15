@@ -34,6 +34,6 @@ example : ¬entryConditions (regs 44 0) 48 := by
 LEAN
 lake env lean -DwarningAsError=true build/Auto.lean
 bin/rv2lean build/auto.elf build/Unknown.lean --auto --symbol uncertain --report build/unknown.json
-grep -q 'guarded structured' build/unknown.json
+grep -q "total fields" build/unknown.json
 if bin/rv2lean build/auto.elf build/Remote.lean --auto --symbol remote >build/distant.log 2>&1; then exit 1; fi
 grep -q 'direct call span exceeds' build/distant.log

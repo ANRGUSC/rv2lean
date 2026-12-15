@@ -66,7 +66,8 @@ class Insn:
         return self.op + " " + ", ".join(map(str, self.args))
 
 
-def decode(code, base, offsets=None, external=()):
+def decode(code, base, offsets=None, external=(), indirect=None):
+    indirect = indirect or {}
     driver = "tools/DecodeC.lean" if offsets is not None else "tools/Decode.lean"
     if offsets is None:
         offsets = list(range(0, len(code), 4))
@@ -81,7 +82,11 @@ def decode(code, base, offsets=None, external=()):
         op, *params = line.split(".")[-1].split()
         args = tuple(int(p.strip("()")) for p in params)
         require(op not in ("ecall", "ebreak", "fence"), f"unsupported {op} {at}")
-        if op == "jalr" and args != (0,1,0):
+        if base+offsets[i] in indirect:
+            require(op == "jalr" and args != (0,1,0) and args[0] in (0,1)
+                    and (args[0] == 0 or i+1 < len(words))
+                    and indirect[base+offsets[i]] - base in offsets, f"invalid indirect site or target {at}")
+        elif op == "jalr" and args != (0,1,0):
             require(i > 0 and args[:2] == (1,1) and insns[-1].op=="auipc"
                     and insns[-1].args[0]==1, f"unsupported indirect transfer {at}")
             dest = (base+offsets[i-1]+insns[-1].args[1]*4096+args[2]) & 0xfffffffe
@@ -94,7 +99,7 @@ def decode(code, base, offsets=None, external=()):
         insns.append(Insn(op, args))
     targets = {offsets[j]+i.args[-1] for j,i in enumerate(insns) if i.op in BRANCH or i.op=="jal"}
     for j,i in enumerate(insns):
-        if i.op=="jalr" and i.args!=(0,1,0):
+        if i.op=="jalr" and i.args!=(0,1,0) and base+offsets[j] not in indirect:
             require(offsets[j] not in targets, "transfer splits AUIPC/JALR call")
     require(any(i.op=="jalr" and i.args==(0,1,0) for i in insns), "no return instruction")
     return insns
@@ -162,7 +167,7 @@ def action(ins):
     if op == "jal":
         return f"jump s {a[0]} (unsigned (Int.ofNat s.pc + {lit(a[1])}))"
     if op == "jalr":
-        return f"jump s {a[0]} (addr s 1 {lit(a[2])} &&& 0xfffffffe)"
+        return f"jump s {a[0]} (addr s {a[1]} {lit(a[2])} &&& 0xfffffffe)"
     if op in ("lui", "auipc"):
         extra = "s.pc + " if op == "auipc" else ""
         return f"setReg s {a[0]} ({extra}{a[1]} * 4096)"
@@ -187,13 +192,14 @@ def finish_module(name, body, expr):
 
 
 def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None, uart=False, auto=False):
+    indirect = {int(k,0):int(v,0) for k,v in (report or {}).get("indirect",{}).items()}
     def decoder(code,base,offsets=None):
-        return decode(code,base,offsets,external=(0x40000068,) if uart else ())
+        return decode(code,base,offsets,external=(0x40000068,) if uart else (),indirect=indirect)
     def analyze(program, start, base, offsets):
         from cfg import CFG
-        require(program[start].op!="jalr" or program[start].args==(0,1,0),
+        require(program[start].op!="jalr" or program[start].args==(0,1,0) or base+offsets[start] in indirect,
                 "entry splits AUIPC/JALR call")
-        graph=CFG(program,[base+o for o in offsets],start)
+        graph=CFG(program,[base+o for o in offsets],start,indirect)
         if report is not None: report.update(graph.report())
         return graph
     require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
@@ -256,7 +262,7 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
 
 '''
     from scalar import scalar_layer
-    expr = "" if state_only else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
+    expr = "" if state_only or indirect else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
     if auto and not require_scalar and expr:
         # Sharing the structured fragments avoids reducing long
         # chains of masked symbolic arithmetic in a single kernel equality.
@@ -266,9 +272,12 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
             expr = ""
     if not expr and not state_only:
         from flow import extract as flow
-        expr = flow(graph, [4]*len(program), False, alu, cond, lit, report)
+        expr = flow(graph, [4]*len(program), False, alu, cond, lit, report, auto)
     require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
-    return finish_module(name, body, expr)
+    result = finish_module(name, body, expr)
+    if auto:
+        result = result.replace("import RV2Lean.Layout", "import RV2Lean.Inputs")
+    return result
 
 
 def layout_contract(layout, code, name):
@@ -326,6 +335,8 @@ def main():
     group.add_argument("--require-summary", action="store_true",
                        help="require a total functional certificate, excluding guarded functions")
     parser.add_argument("--auto", action="store_true", help="discover direct RV32IM callees and infer input conditions")
+    parser.add_argument("--target", action="append", default=[], metavar="PC=SYMBOL",
+                        help="guard an RV32IM JALR site against this helper in --auto mode")
     parser.add_argument("--layout", type=Path, help="prove a total structured summary for public layout JSON")
     parser.add_argument("--report", type=Path, help="write CFG, natural loops, calls and certificate kind as JSON")
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
@@ -336,6 +347,7 @@ def main():
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
+    require(not args.target or args.auto, "--target requires --auto")
     if args.idf_app:
         require(args.esp32_c3 and (args.symbol or args.address is not None),
                 "--idf-app requires --esp32-c3 and a symbol or address")
@@ -344,7 +356,7 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Inputs" if args.auto else "RV2Lean.Layout"], cwd=ROOT, check=True,
+    subprocess.run(["lake", "build", "RV2Lean.Fields" if args.auto else "RV2Lean.Layout"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
@@ -415,16 +427,23 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
         cmd = ["lake", "env", "lean", "-DwarningAsError=true", str(candidate)]
         verified = False
         if args.auto and not layer and "def layoutCheck :" in code:
-            from inputs import with_inputs
-            proposal = with_inputs(code, args.name or output.stem)
-            candidate.write_text(proposal)
-            # A failed optimization cannot certify anything. Recheck the
-            # original guarded definition from scratch, and record the miss.
-            trial = subprocess.run(cmd[:-1]+["-M1024",cmd[-1]], cwd=ROOT, capture_output=True, text=True)
-            if not trial.returncode:
-                code, layer, verified = proposal, "total inputs", True
-            else:
-                report["inputs_skipped"] = ("witness rejected" if "is false" in trial.stdout
+            from inputs import with_inputs, with_fields, field_candidates
+            name = args.name or output.stem
+            fields = field_candidates(report)
+            attempts = [("inputs", with_inputs(code, name))]
+            if fields:
+                attempts.append(("fields", with_fields(code, name, fields)))
+            for kind, proposal in attempts:
+                candidate.write_text(proposal)
+                # A failed witness never enters the certificate. Check the
+                # original guarded definition if neither proposal succeeds.
+                trial = subprocess.run(cmd[:-1]+["-M1024",cmd[-1]], cwd=ROOT, capture_output=True, text=True)
+                if not trial.returncode:
+                    code, layer, verified = proposal, "total " + kind, True
+                    if kind == "fields":
+                        report["public_words"] = [dict(register=r, offset=n) for r,n in fields]
+                    break
+                report[kind+"_skipped"] = ("witness rejected" if "is false" in trial.stdout
                     else "witness not verified")
         require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
         if args.check:

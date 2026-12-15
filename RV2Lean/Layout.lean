@@ -1,4 +1,5 @@
 import RV2Lean.Domain
+import RV2Lean.Effect
 
 /-! A certified abstraction for data-independent control and addressing.
 Only public arguments and metadata are numbers. A saved register keeps its
@@ -160,19 +161,23 @@ structure Cert (f : Fn) where
   check : Store → Option (Store × Bool)
   safe : ∀ {base s v t b}, Matches base s v → check s = some (t,b) →
     ∃ w, f v = some (w,b) ∧ Matches base t w
+  effect : Effect f := ⟨fun _ => false, by simp⟩
 
 namespace Cert
 variable {f g : Fn}
 
 def leave : Cert Flow.leave where
+  effect := Effect.leave
   check s := some (s,false)
   safe := by intro _ _ v _ _ h e; cases e; exact ⟨v,rfl,h⟩
 
 def again : Cert Flow.again where
+  effect := Effect.again
   check s := some (s,true)
   safe := by intro _ _ v _ _ h e; cases e; exact ⟨v,rfl,h⟩
 
 def seq (a : Cert f) (b : Cert g) : Cert (Flow.seq f g) where
+  effect := Effect.seq a.effect b.effect
   check s := match a.check s with
     | some (u,false) => b.check u
     | _ => none
@@ -186,6 +191,7 @@ def seq (a : Cert f) (b : Cert g) : Cert (Flow.seq f g) where
 
 def assign (d a b : Reg) (op : Nat → Nat → Nat) :
     Cert (Flow.assign d (fun v => op (v.get a) (v.get b))) where
+  effect := Effect.assign
   check s := some (s.set d (match s.reg a, s.reg b with
     | .known x, .known y => .known (mask (op x y))
     | _, _ => .unknown),false)
@@ -206,6 +212,7 @@ def assign (d a b : Reg) (op : Nat → Nat → Nat) :
 def fork (a b : Reg) (cond : Nat → Nat → Prop) [∀ x y, Decidable (cond x y)]
     (yes : Cert f) (no : Cert g) :
     Cert (Flow.fork (fun v => cond (v.get a) (v.get b)) f g) where
+  effect := Effect.fork yes.effect no.effect
   check s := match s.reg a, s.reg b with
     | .known x, .known y => if cond x y then yes.check s else no.check s
     | _, _ => none
@@ -227,6 +234,7 @@ def fork (a b : Reg) (cond : Nat → Nat → Prop) [∀ x y, Decidable (cond x y
 
 def target (q : Nat) :
     Cert (Flow.guardTarget (fun v => addImm (v.get 1) 0 &&& 0xfffffffe) q) where
+  effect := Effect.target
   check s := match s.reg 1 with
     | .known x => if addImm x 0 &&& 0xfffffffe = q then some (s,false) else none
     | _ => none
@@ -249,6 +257,7 @@ private def readAt (d : Reg) (n : Nat) (a : Reg) (off : Int) (ext : Nat → Nat)
     (read : ∀ {base s v}, Matches base s v → ∀ p, p+n ≤ modulus →
       (cell s p).rep base (mask (ext (Stride.fetch v.ram p n)))) :
     Cert (Flow.load d n (fun v => addImm (v.get a) off) ext) where
+  effect := Effect.load
   check s := match s.reg a with
     | .known x =>
       let p := addImm x off
@@ -289,6 +298,7 @@ def load (d : Reg) (n : Nat) (a : Reg) (off : Int) (ext : Nat → Nat) :
 
 def store (n : Nat) (a src : Reg) (off : Int) :
     Cert (Flow.store n (fun v => addImm (v.get a) off) (fun v => v.get src)) where
+  effect := Effect.store
   check s := match s.reg a with
     | .known x =>
       let p := addImm x off
@@ -348,6 +358,7 @@ decreasing_by exact (by assumption : _ ∧ _ ∧ _).1
 
 def loop (a b : Reg) (rank : Nat → Nat → Nat) (body : Cert f) :
     Cert (Flow.loop (fun v => rank (v.get a) (v.get b)) f) where
+  effect := Effect.loop body.effect
   check := checkLoop a b rank body
   safe := by
     intro base s v t flag h e
