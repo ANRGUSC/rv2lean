@@ -1,0 +1,801 @@
+project,symbol,baseline,baseline_detail,candidate,candidate_detail
+lvgl,lv_imgbtn_get_src_middle,total,read-only,total,transform
+lvgl,lv_spangroup_set_overflow,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+lvgl,lv_theme_get_font_normal,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_md_alg_from_hash,total,scalar,total,scalar
+mbedtls,mbedtls_des_key_check_key_parity,guarded,,guarded,
+lua,lua_pushthread,total,transform,total,transform
+lvgl,lv_draw_mask_remove_custom,guarded,,guarded,
+mbedtls,mbedtls_md5_update_ret,rejected,invalid target at 0x00020fa8,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_x509_get_alg_null,rejected,invalid target at 0x00020008,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_txt_set_text_vfmt,rejected,invalid target at 0x00020034,rejected,direct call span exceeds 384 bytes
+lvgl,lv_canvas_set_px_color,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_line_set_y_invert,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_invalidate,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+libyaml,yaml_stream_start_event_initialize,rejected,invalid target at 0x00020020,total,inputs
+zstd,ZSTD_getParams,rejected,invalid target at 0x000204f8,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_img_decoder_init,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_compress_fast,rejected,invalid target at 0x00021d94,rejected,direct call span exceeds 384 bytes
+lvgl,lv_img_get_pivot,total,transform,total,transform
+lz4,XXH32_digest,rejected,invalid target at 0x00020080,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_scroll_to,rejected,invalid target at 0x00020a5c,rejected,direct call span exceeds 384 bytes
+lua,luaZ_fill,rejected,unsupported indirect transfer at 0x00020020,rejected,unsupported indirect transfer at 0x00020020
+lvgl,lv_colorwheel_get_color_mode_fixed,error,Lean or generator failure,total,transform
+lvgl,lv_anim_path_ease_in,rejected,invalid target at 0x00020024,guarded,
+zstd,ZSTD_XXH32_hashFromCanonical,timeout,90s,total,transform
+lvgl,lv_animimg_set_src,total,transform,total,transform
+mbedtls,mbedtls_sha256_update_ret,rejected,invalid target at 0x00021020,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_cache_set_timeout,total,transform,total,transform
+mbedtls,mbedtls_ecp_keypair_init,rejected,invalid target at 0x00020090,total,inputs
+zstd,ZSTD_selectBlockCompressor,total,transform,total,transform
+lvgl,lv_obj_scrollbar_invalidate,rejected,invalid target at 0x00020f34,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_mpi_cmp_mpi,guarded,,guarded,
+lvgl,lv_style_set_img_recolor,rejected,invalid target at 0x0002000c,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_hash_setup,rejected,invalid target at 0x0002038c,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_obj_destruct,rejected,unsupported indirect transfer at 0x00020020,rejected,unsupported indirect transfer at 0x00020020
+mbedtls,mbedtls_mpi_get_bit,total,transform,total,transform
+nanopb,pb_encode_tag,rejected,invalid target at 0x0002017c,rejected,unsupported indirect transfer at 0x0002005c
+nanopb,pb_decode_bool,rejected,invalid target at 0x00020204,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_compress_withState,rejected,invalid target at 0x00021d94,rejected,direct call span exceeds 384 bytes
+zstd,COVER_best_start,total,transform,total,transform
+libyaml,yaml_document_get_root_node,total,read-only,total,transform
+lua,lua_rawgeti,rejected,invalid target at 0x000200b8,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_ll_chg_list,rejected,invalid target at 0x000200a8,guarded,
+lvgl,lv_indev_get_scroll_dir,total,transform,total,transform
+lvgl,lv_disp_get_scr_prev,rejected,invalid target at 0x0002000c,total,inputs
+lvgl,lv_chart_get_y_array,state,,state,
+lvgl,lv_obj_is_scrolling,rejected,invalid target at 0x0002001c,state,
+lvgl,lv_gradient_set_cache_size,rejected,invalid target at 0x00020020,rejected,direct call span exceeds 384 bytes
+lvgl,lv_draw_sw_blend,rejected,invalid target at 0x00020030,rejected,unsupported indirect transfer at 0x00020044
+zstd,COVER_dictSelectionIsError,total,transform,total,transform
+lvgl,lv_obj_set_style_bg_img_opa,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_getCParamsFromCCtxParams,rejected,invalid target at 0x00020368,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_oid_get_certificate_policies,rejected,invalid target at 0x00020038,guarded,
+mbedtls,mbedtls_ssl_get_ciphersuite_id,rejected,invalid target at 0x00020028,state,
+lua,luaV_tointegerns,rejected,invalid target at 0x00020110,rejected,direct call span exceeds 384 bytes
+zstd,COVER_best_wait,state,,state,
+mbedtls,mbedtls_md_hmac_finish,rejected,invalid target at 0x000201a0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_dtls_replay_reset,total,transform,total,transform
+mbedtls,mbedtls_chacha20_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+mbedtls,mbedtls_ctr_drbg_init,rejected,invalid target at 0x00020018,total,inputs
+lvgl,lv_obj_set_style_outline_pad,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_event_get_key,total,transform,total,transform
+mbedtls,psa_validate_key_persistence,total,scalar,total,scalar
+mbedtls,mbedtls_asn1_get_bool,rejected,invalid target at 0x0002016c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_platform_zeroize,rejected,unsupported indirect transfer at 0x00020014,rejected,unsupported indirect transfer at 0x00020014
+lvgl,lv_chart_set_ext_y_array,rejected,invalid target at 0x00020038,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_del_async,rejected,invalid target at 0x00020358,rejected,direct call span exceeds 384 bytes
+lvgl,lv_style_set_flex_grow,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_aes_crypt_ofb,rejected,invalid target at 0x000207b4,rejected,direct call span exceeds 384 bytes
+lua,luaS_clearcache,state,,state,
+mbedtls,mbedtls_asn1_write_oid,rejected,invalid target at 0x000201ac,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_getCParams,rejected,invalid target at 0x000204ec,rejected,direct call span exceeds 384 bytes
+lvgl,lv_chart_get_x_start_point,state,,state,
+lvgl,lv_obj_set_style_arc_color,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_isFrame,total,transform,total,transform
+lvgl,lv_tlsf_check_pool,rejected,invalid target at 0x000200cc,rejected,unsupported indirect transfer at 0x00020068
+zstd,HUF_decompress1X_usingDTable,rejected,invalid target at 0x000204d8,rejected,direct call span exceeds 384 bytes
+lvgl,lv_img_buf_set_palette,guarded,,guarded,
+mbedtls,mbedtls_asn1_write_ia5_string,rejected,invalid target at 0x00020238,rejected,direct call span exceeds 384 bytes
+lvgl,lv_group_set_wrap,total,transform,total,transform
+lvgl,lv_obj_set_style_bg_color,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_md_update,rejected,unsupported indirect transfer at 0x00020030,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_des_setkey_enc,rejected,invalid target at 0x00020550,rejected,direct call span exceeds 384 bytes
+zstd,ZSTDMT_updateCParams_whileCompressing,rejected,invalid target at 0x00020034,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_grid_align,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_border_color,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lvgl,lv_draw_img_dsc_init,rejected,invalid target at 0x00020014,total,inputs
+lvgl,lv_spangroup_del_span,rejected,invalid target at 0x00020030,rejected,direct call span exceeds 384 bytes
+lvgl,lv_indev_scroll_get_snap_dist,rejected,invalid target at 0x000204b8,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_get_local_style_prop,rejected,invalid target at 0x00020048,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_sig_hash_set_add,total,transform,total,transform
+mbedtls,mbedtls_sha1_ret,rejected,invalid target at 0x00021c7c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_get_self_width,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_oid_get_md_hmac,rejected,invalid target at 0x00020048,state,
+lvgl,lv_anim_path_ease_in_out,rejected,invalid target at 0x00020024,guarded,
+lvgl,lv_msgbox_close_async,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_grid_cell_y_align,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_initialize_key_slots,total,transform,total,transform
+lvgl,get_tick_gsc,total,scalar,total,transform
+lvgl,lv_anim_init,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_debug_print_msg,rejected,invalid target at 0x00020074,rejected,direct call span exceeds 384 bytes
+lz4,LZ4F_getBlockSize,total,transform,total,transform
+lua,luaC_barrierback_,rejected,invalid target at 0x00020034,rejected,unsupported indirect transfer at 0x000200a8
+zstd,ZSTD_getBlockSize,total,transform,total,transform
+mbedtls,mbedtls_psa_get_stats,rejected,invalid target at 0x00020018,guarded,
+lvgl,lv_obj_set_style_layout,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_key_derivation_set_capacity,total,transform,total,transform
+lvgl,lv_draw_rect_dsc_init,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_aes_crypt_cfb8,rejected,invalid target at 0x000207ac,rejected,direct call span exceeds 384 bytes
+lvgl,lv_lru_remove,rejected,invalid target at 0x000200dc,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_blowfish_init,rejected,invalid target at 0x0002000c,timeout,90s
+lvgl,lv_obj_set_style_bg_grad_dir,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_tick_inc,total,transform,total,transform
+mbedtls,mbedtls_ssl_check_timer,rejected,unsupported indirect transfer at 0x0002001c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_cache_set_max_entries,total,transform,total,transform
+zstd,ZSTD_copyDDictParameters,total,transform,total,transform
+lvgl,lv_chart_set_update_mode,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_DetachItemViaPointer,total,transform,total,transform
+lvgl,_lv_group_init,rejected,invalid target at 0x0002000c,total,transform
+lvgl,lv_style_set_shadow_color,rejected,invalid target at 0x0002000c,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_nextInputType,total,transform,total,transform
+zstd,ZSTDMT_toFlushNow,total,transform,total,transform
+lvgl,lv_obj_add_state,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_bg_grad_stop,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_textarea_set_placeholder_text,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_readSkippableFrame,rejected,invalid target at 0x000200c4,total,inputs
+mbedtls,mbedtls_ecp_get_type,total,transform,total,transform
+zstd,HUF_getNbBitsFromCTable,total,transform,total,transform
+lvgl,lv_style_set_line_color,rejected,invalid target at 0x0002000c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_draw_mask_get_cnt,guarded,,total,inputs
+mbedtls,mbedtls_pk_encrypt,rejected,unsupported indirect transfer at 0x00020018,rejected,unsupported indirect transfer at 0x00020018
+lvgl,lv_obj_set_style_y,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ecp_point_cmp,rejected,invalid target at 0x00020018,guarded,
+lvgl,lv_theme_get_font_large,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_align,rejected,invalid target at 0x0002018c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_x509write_crt_init,rejected,invalid target at 0x00020018,total,inputs
+lvgl,lv_obj_set_style_text_line_space,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lua,lua_toboolean,rejected,invalid target at 0x000200a0,guarded,
+lvgl,lv_deinit,rejected,invalid target at 0x00020008,rejected,direct call span exceeds 384 bytes
+lvgl,lv_spinbox_set_range,rejected,invalid target at 0x00020224,rejected,direct call span exceeds 384 bytes
+lvgl,lv_disp_draw_buf_init,rejected,invalid target at 0x0002002c,total,inputs
+lvgl,lv_disp_get_layer_top,rejected,invalid target at 0x0002000c,total,inputs
+zstd,ZSTD_sizeof_DDict,total,transform,total,transform
+lvgl,lv_draw_sw_bg,rejected,invalid target at 0x00020948,rejected,direct call span exceeds 384 bytes
+lvgl,lv_img_get_antialias,timeout,90s,total,transform
+mbedtls,mbedtls_ssl_cookie_init,rejected,invalid target at 0x00020010,total,inputs
+lvgl,lv_spinbox_set_rollover,total,transform,total,transform
+lvgl,lv_obj_set_style_width,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_meter_add_scale,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_estimateDStreamSize,timeout,90s,total,transform
+lvgl,lv_indev_get_point,total,transform,total,transform
+lvgl,lv_palette_lighten,total,transform,total,transform
+lvgl,lv_meter_add_scale_lines,rejected,invalid target at 0x00020040,rejected,direct call span exceeds 384 bytes
+lua,luaH_free,rejected,invalid target at 0x000200c8,rejected,unsupported indirect transfer at 0x00020130
+lvgl,qrcodegen_isAlphanumeric,rejected,invalid target at 0x0002002c,state,
+zstd,ZSTD_fseBitCost,guarded,,guarded,
+mbedtls,mbedtls_ssl_read_version,total,transform,total,transform
+lvgl,lv_obj_set_style_bg_grad,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_fs_is_ready,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020020
+mbedtls,mbedtls_des_key_set_parity,guarded,,guarded,
+lvgl,lv_obj_set_style_opa,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_GetArraySize,state,,state,
+mbedtls,mbedtls_oid_get_oid_by_sig_alg,state,,state,
+lvgl,lv_dropdown_close,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_initStream,rejected,invalid target at 0x00020038,total,inputs
+lz4,LZ4_compress_default,rejected,invalid target at 0x00021d94,rejected,direct call span exceeds 384 bytes
+lvgl,lv_mem_free,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+lvgl,lv_textarea_cursor_up,rejected,invalid target at 0x00020590,rejected,direct call span exceeds 384 bytes
+lvgl,lv_theme_get_color_secondary,rejected,invalid target at 0x0002002c,state,
+lvgl,lv_textarea_del_char_forward,rejected,invalid target at 0x0002088c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_table_get_selected_cell,total,transform,total,transform
+lvgl,lv_textarea_set_password_mode,rejected,invalid target at 0x000204e0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_psa_hash_clone,rejected,unsupported indirect transfer at 0x00020044,rejected,unsupported indirect transfer at 0x00020044
+lvgl,lv_anim_timeline_start,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_max_height,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_sha1_starts,total,transform,total,transform
+lvgl,lv_table_get_cell_user_data,total,transform,total,transform
+lvgl,lv_obj_calculate_style_text_align,rejected,invalid target at 0x000202c8,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_obj_style_apply_color_filter,rejected,invalid target at 0x000202e8,rejected,direct call span exceeds 384 bytes
+nanopb,pb_default_field_callback,rejected,unsupported indirect transfer at 0x00020044,rejected,unsupported indirect transfer at 0x00020044
+lvgl,lv_calendar_create,rejected,invalid target at 0x0002018c,rejected,direct call span exceeds 384 bytes
+lua,luaL_buffinit,rejected,invalid target at 0x00020018,total,transform
+lvgl,lv_tick_get,state,,state,
+mbedtls,psa_driver_wrapper_hash_abort,rejected,invalid target at 0x00020010,rejected,unsupported indirect transfer at 0x00020030
+lvgl,lv_disp_get_theme,rejected,invalid target at 0x0002000c,total,inputs
+lvgl,lv_obj_set_style_pad_left,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lua,luaF_unlinkupval,total,transform,total,transform
+nanopb,pb_field_iter_begin,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+lua,luaS_eqlngstr,rejected,invalid target at 0x00020020,guarded,
+lvgl,lv_canvas_set_palette,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_list_add_text,rejected,invalid target at 0x00020020,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_ll_remove,total,transform,total,transform
+mbedtls,mbedtls_sha1_update_ret,rejected,invalid target at 0x00021a38,rejected,direct call span exceeds 384 bytes
+lvgl,lv_anim_timeline_create,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_dParam_getBounds,rejected,unsupported indirect transfer at 0x0002002c,rejected,unsupported indirect transfer at 0x0002002c
+lvgl,lv_indev_delete,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+lz4,LZ4F_headerSize,total,transform,total,transform
+lvgl,lv_group_create,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_aes_xts_free,rejected,invalid target at 0x00020018,rejected,unsupported indirect transfer at 0x0002004c
+lua,lua_rawgetp,rejected,invalid target at 0x000200b0,rejected,direct call span exceeds 384 bytes
+lvgl,lv_menu_set_mode_header,rejected,invalid target at 0x000201e0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_sig_from_pk_alg,total,scalar,total,scalar
+lvgl,lv_disp_get_offset_x,rejected,invalid target at 0x000200a4,guarded,
+mbedtls,psa_key_derivation_setup,rejected,invalid target at 0x0002047c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_get_y2,rejected,invalid target at 0x000200a8,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_IsTrue,total,transform,total,transform
+mbedtls,mbedtls_cipher_setkey,rejected,unsupported indirect transfer at 0x00020064,rejected,unsupported indirect transfer at 0x00020064
+mbedtls,mbedtls_md_hmac_update,rejected,invalid target at 0x0002007c,rejected,direct call span exceeds 384 bytes
+nanopb,pb_field_iter_find_extension,rejected,invalid target at 0x00020290,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_mpi_bitlen,state,,state,
+mbedtls,mbedtls_ecdh_init,rejected,invalid target at 0x00020010,total,inputs
+lvgl,lv_indev_set_button_points,total,transform,total,transform
+lvgl,lv_font_get_glyph_width,rejected,invalid target at 0x00020168,rejected,unsupported indirect transfer at 0x00020058
+lvgl,lv_obj_set_y,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_unlock_key_slot,total,transform,total,transform
+mbedtls,mbedtls_cipher_free,rejected,unsupported indirect transfer at 0x00020028,rejected,unsupported indirect transfer at 0x00020028
+zstd,FSE_compressBound,total,scalar,total,scalar
+lvgl,lv_disp_get_layer_sys,rejected,invalid target at 0x0002000c,total,inputs
+mbedtls,mbedtls_des3_set2key_enc,rejected,invalid target at 0x00020558,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_img_cache_open,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ccm_auth_decrypt,rejected,invalid target at 0x0002058c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_text_opa,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_oid_get_sig_alg_desc,rejected,invalid target at 0x00020010,state,
+mbedtls,mbedtls_ssl_get_input_max_frag_len,total,transform,total,transform
+zstd,ZSTD_getErrorCode,total,scalar,total,scalar
+lvgl,lv_obj_get_disp,rejected,invalid target at 0x00020034,state,
+lvgl,lv_anim_get_playtime,total,transform,total,transform
+lvgl,lv_obj_set_style_pad_row,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_CCtx_setParameter,rejected,invalid target at 0x00020258,rejected,direct call span exceeds 384 bytes
+lvgl,lv_led_off,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_hash_from_md_alg,total,scalar,total,scalar
+mbedtls,mbedtls_poly1305_mac,rejected,invalid target at 0x00020864,rejected,direct call span exceeds 384 bytes
+lvgl,lv_chart_set_x_start_point,state,,state,
+zstd,ZSTD_updateTree,rejected,invalid target at 0x00020054,rejected,direct call span exceeds 384 bytes
+lvgl,lv_mem_realloc,rejected,invalid target at 0x00020088,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_getCParamsFromCDict,rejected,invalid target at 0x00020010,total,inputs
+lvgl,lv_draw_wait_for_finish,rejected,unsupported indirect transfer at 0x00020008,rejected,unsupported indirect transfer at 0x00020008
+zstd,ZSTD_compressBlock_doubleFast_extDict,rejected,invalid target at 0x00025570,rejected,direct call span exceeds 384 bytes
+libyaml,yaml_emitter_set_width,total,transform,total,transform
+mbedtls,mbedtls_aes_crypt_ecb,rejected,invalid target at 0x00020ec0,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_XXH64_hashFromCanonical,timeout,90s,total,transform
+zstd,ZDICT_getDictID,total,transform,total,transform
+lvgl,_lv_indev_read,rejected,invalid target at 0x00020020,rejected,unsupported indirect transfer at 0x00020084
+lz4,LZ4_initStreamHC,rejected,invalid target at 0x0002003c,total,inputs
+mbedtls,mbedtls_arc4_crypt,guarded,,guarded,
+mbedtls,mbedtls_mpi_cmp_int,rejected,invalid target at 0x0002012c,guarded,
+lvgl,_lv_ll_get_len,state,,state,
+zstd,ZSTD_checkCParams,total,transform,total,transform
+lvgl,lv_fs_up,rejected,invalid target at 0x00020010,state,
+lvgl,lv_obj_update_snap,rejected,invalid target at 0x00020ba4,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_flex_grow,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+lvgl,lv_keyboard_set_popovers,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+nanopb,pb_field_iter_find,rejected,invalid target at 0x0002029c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_md_info_from_type,total,transform,total,transform
+mbedtls,mbedtls_chacha20_init,rejected,invalid target at 0x0002001c,rejected,unsupported indirect transfer at 0x00020058
+lvgl,lv_group_set_refocus_policy,total,transform,total,transform
+lvgl,lv_group_remove_all_objs,rejected,invalid target at 0x00020100,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_img_recolor,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lvgl,lv_tlsf_create_with_pool,rejected,invalid target at 0x00020228,rejected,direct call span exceeds 384 bytes
+lua,luaF_getlocalname,guarded,,guarded,
+mbedtls,mbedtls_chachapoly_update_aad,rejected,invalid target at 0x00020030,rejected,direct call span exceeds 384 bytes
+lvgl,lv_event_get_cover_area,total,transform,total,transform
+lvgl,lv_disp_set_theme,rejected,invalid target at 0x000200ac,rejected,direct call span exceeds 384 bytes
+zstd,POOL_tryAdd,rejected,unsupported indirect transfer at 0x0002000c,rejected,unsupported indirect transfer at 0x0002000c
+mbedtls,mbedtls_ssl_get_verify_result,total,transform,total,transform
+lvgl,lv_obj_set_style_shadow_color,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lvgl,lv_table_set_col_width,rejected,invalid target at 0x00020438,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_shadow_ofs_y,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_ciphersuite_from_string,rejected,invalid target at 0x00020028,state,
+lvgl,lv_tlsf_block_size,total,transform,total,transform
+lvgl,lv_obj_set_width,rejected,invalid target at 0x0002008c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_arc_set_value,rejected,invalid target at 0x00020534,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_clean,rejected,invalid target at 0x000202ac,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_area_is_equal,total,transform,total,transform
+lvgl,lv_spinner_create,rejected,invalid target at 0x000200f0,rejected,direct call span exceeds 384 bytes
+lvgl,lv_spinbox_set_cursor_pos,rejected,invalid target at 0x00020244,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_cipher_crypt,rejected,invalid target at 0x000206a8,rejected,direct call span exceeds 384 bytes
+nanopb,pb_field_iter_next,rejected,invalid target at 0x000201c8,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_driver_wrapper_cipher_abort,rejected,invalid target at 0x00020010,rejected,unsupported indirect transfer at 0x00020030
+lvgl,lv_group_swap_obj,rejected,invalid target at 0x000200f8,rejected,direct call span exceeds 384 bytes
+lvgl,lv_disp_remove,rejected,invalid target at 0x000200a8,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_estimateCCtxSize_usingCCtxParams,rejected,invalid target at 0x0002063c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_get_ciphersuite,rejected,invalid target at 0x00020010,state,
+lvgl,lv_obj_set_style_anim_time,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_bg_img_recolor,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lvgl,lv_indev_set_group,total,transform,total,transform
+lvgl,lv_group_focus_freeze,total,transform,total,transform
+zstd,ZSTD_sizeof_CDict,total,transform,total,transform
+lvgl,lv_obj_del,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lvgl,lv_spangroup_get_max_line_h,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_cipher_abort,rejected,invalid target at 0x0002001c,rejected,unsupported indirect transfer at 0x00020058
+lua,lua_pushnumber,total,transform,total,transform
+mbedtls,mbedtls_cipher_auth_encrypt_ext,rejected,invalid target at 0x00020538,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_compress_destSize_extState,rejected,invalid target at 0x00021d7c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_sqrt,state,,state,
+mbedtls,mbedtls_pk_can_do,rejected,unsupported indirect transfer at 0x00020014,rejected,unsupported indirect transfer at 0x00020014
+lvgl,lv_timer_create,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_label_set_text_static,rejected,invalid target at 0x000207a4,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_line_width,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_chart_add_cursor,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_invalidate_area,rejected,invalid target at 0x0002047c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_imgbtn_get_src_left,total,read-only,total,transform
+zstd,FSE_compress_usingCTable,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_pk_check_pair,rejected,unsupported indirect transfer at 0x00020040,rejected,unsupported indirect transfer at 0x00020040
+lua,lua_getmetatable,rejected,invalid target at 0x000200a8,guarded,
+lua,luaO_hexavalue,total,transform,total,transform
+mbedtls,mbedtls_mpi_size,rejected,invalid target at 0x00020090,state,
+lvgl,lv_obj_set_content_width,rejected,invalid target at 0x000200f0,rejected,direct call span exceeds 384 bytes
+zstd,FSE_writeNCount,rejected,invalid target at 0x00020048,rejected,direct call span exceeds 384 bytes
+lvgl,lv_extra_init,rejected,invalid target at 0x00020008,rejected,direct call span exceeds 384 bytes
+zstd,HIST_count_wksp,rejected,invalid target at 0x000204f0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_md,rejected,unsupported indirect transfer at 0x0002002c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_transform_init,rejected,invalid target at 0x00020018,total,inputs
+nanopb,pb_encode_ex,rejected,invalid target at 0x00020540,rejected,direct call span exceeds 384 bytes
+lvgl,lv_tabview_create,rejected,invalid target at 0x00020370,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_update_out_pointers,total,transform,total,transform
+mbedtls,mbedtls_ssl_ticket_free,rejected,invalid target at 0x00020014,rejected,unsupported indirect transfer at 0x00020060
+zstd,COVER_best_init,rejected,invalid target at 0x00020028,total,inputs
+mbedtls,mbedtls_ssl_get_peer_cert,total,transform,total,transform
+lua,lua_dump,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+lvgl,lv_roller_get_option_cnt,total,transform,total,transform
+lvgl,lv_gradient_cleanup,rejected,invalid target at 0x0002000c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_des_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+lvgl,lv_img_set_antialias,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+lvgl,lv_dropdown_set_dir,rejected,invalid target at 0x00020020,rejected,direct call span exceeds 384 bytes
+lvgl,lv_indev_set_cursor,rejected,invalid target at 0x0002004c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_img_decoder_get_info,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+littlefs,lfs_fs_mkconsistent,rejected,invalid target at 0x000202d4,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ecp_write_key,rejected,invalid target at 0x00020050,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_driver_wrapper_cipher_set_iv,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_asn1_get_alg_null,rejected,invalid target at 0x000202ac,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_get_height,total,transform,total,transform
+lua,luaS_remove,state,,state,
+lvgl,lv_draw_mask_map_init,total,transform,total,transform
+zstd,ZSTD_compressBlock_deprecated,rejected,invalid target at 0x0002100c,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_sizeof_DCtx,rejected,invalid target at 0x00020020,guarded,
+lvgl,lv_meter_set_indicator_end_value,rejected,invalid target at 0x0002042c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_timer_create_basic,rejected,invalid target at 0x0002000c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_spinbox_set_value,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_indev_reset_long_press,rejected,invalid target at 0x0002001c,state,
+lvgl,lv_obj_set_style_transform_zoom,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_DetachItemFromArray,rejected,invalid target at 0x0002007c,state,
+mbedtls,psa_driver_wrapper_hash_setup,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_indev_enable,rejected,invalid target at 0x00020030,state,
+mbedtls,mbedtls_sha256_starts,total,transform,total,transform
+lvgl,lv_bar_set_range,rejected,invalid target at 0x000201b8,rejected,direct call span exceeds 384 bytes
+lvgl,lv_label_get_recolor,error,Lean or generator failure,total,transform
+mbedtls,mbedtls_aes_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+lz4,LZ4_saveDictHC,rejected,invalid target at 0x00020060,guarded,
+lz4,LZ4_compressBound,error,Lean or generator failure,timeout,90s
+lvgl,qrcodegen_version2size,total,scalar,total,scalar
+lvgl,lv_obj_set_style_transform_width,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_set_timer_cb,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+lvgl,_lv_anim_core_init,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_memset_00,guarded,,total,inputs
+lvgl,_lv_ll_ins_tail,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_slideInputBufferHC,rejected,invalid target at 0x000200c4,guarded,
+lvgl,lv_anim_path_overshoot,rejected,invalid target at 0x00020024,guarded,
+lvgl,lv_meter_set_scale_ticks,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_export_key_internal,rejected,invalid target at 0x00020068,guarded,
+lua,lua_pushinteger,total,transform,total,transform
+lvgl,lv_obj_set_flex_flow,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+lvgl,lv_theme_get_from_obj,rejected,invalid target at 0x0002000c,state,
+mbedtls,mbedtls_pk_decrypt,rejected,unsupported indirect transfer at 0x00020018,rejected,unsupported indirect transfer at 0x00020018
+lvgl,lv_obj_set_style_radius,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_chart_get_cursor_point,state,,state,
+lua,luaF_closeupval,rejected,invalid target at 0x00020094,rejected,direct call span exceeds 384 bytes
+lvgl,lv_menu_clear_history,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_transform_angle,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_oid_get_oid_by_ec_grp,state,,state,
+lvgl,lv_roller_get_options,rejected,invalid target at 0x0002000c,guarded,
+cJSON,cJSONUtils_SortObject,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_scroll_to_view,rejected,invalid target at 0x00020b74,rejected,direct call span exceeds 384 bytes
+lvgl,lv_dropdown_get_selected_highlight,timeout,90s,total,transform
+lvgl,lv_obj_get_width,total,transform,total,transform
+lvgl,lv_obj_check_type,total,transform,total,transform
+lvgl,lv_win_create,rejected,invalid target at 0x000200f0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_chachapoly_encrypt_and_tag,rejected,invalid target at 0x00020368,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_draw_dsc_init,rejected,invalid target at 0x0002001c,total,inputs
+lvgl,_lv_timer_core_init,rejected,invalid target at 0x00020014,total,inputs
+lvgl,lv_area_move,total,transform,total,transform
+lvgl,lv_textarea_get_text_selection,timeout,90s,total,transform
+lvgl,lv_spangroup_get_child_cnt,rejected,invalid target at 0x00020008,state,
+lvgl,lv_img_decoder_create,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ctr_drbg_update,rejected,invalid target at 0x000203f0,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_transform_pivot_y,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ct_memcpy_offset,guarded,,total,inputs
+lvgl,lv_group_get_editing,total,transform,total,transform
+mbedtls,mbedtls_cipher_setup,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_sha512_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+lvgl,lv_draw_arc,rejected,unsupported indirect transfer at 0x00020020,rejected,unsupported indirect transfer at 0x00020020
+lvgl,lv_menu_back_btn_is_root,total,transform,total,transform
+lua,lua_setallocf,total,transform,total,transform
+lvgl,lv_dropdown_get_selected_str,rejected,invalid target at 0x00020028,state,
+libyaml,yaml_sequence_end_event_initialize,rejected,invalid target at 0x00020018,total,inputs
+mbedtls,mbedtls_ssl_session_save,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_conf_ciphersuites,total,transform,total,transform
+lvgl,lv_spinbox_decrement,rejected,invalid target at 0x00020250,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_line_dash_gap,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_x509_get_serial,rejected,invalid target at 0x00020050,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_bg_img_src,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_dropdown_set_text,rejected,invalid target at 0x0002000c,rejected,direct call span exceeds 384 bytes
+nanopb,pb_encode_varint,rejected,invalid target at 0x0002015c,rejected,unsupported indirect transfer at 0x0002005c
+zstd,ZSTD_resetSeqStore,total,transform,total,transform
+lvgl,lv_draw_mask_remove_id,total,transform,total,transform
+lvgl,lv_draw_mask_angle_init,rejected,invalid target at 0x000209b4,rejected,direct call span exceeds 384 bytes
+lvgl,lv_img_cf_has_alpha,total,scalar,total,scalar
+lvgl,lv_obj_set_scroll_snap_x,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_pad_top,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_textarea_set_password_bullet,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+lvgl,lv_draw_img_decoded,rejected,unsupported indirect transfer at 0x00020008,rejected,unsupported indirect transfer at 0x00020008
+mbedtls,mbedtls_mpi_mod_int,guarded,,guarded,
+zstd,ZSTD_crossEntropyCost,guarded,,guarded,
+lvgl,lv_draw_mask_line_angle_init,rejected,invalid target at 0x0002089c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_chart_get_series_next,rejected,invalid target at 0x00020008,total,transform
+lvgl,lv_colorwheel_set_rgb,rejected,invalid target at 0x00020274,rejected,direct call span exceeds 384 bytes
+lvgl,lv_lru_remove_lru_item,rejected,invalid target at 0x00020094,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_GetErrorPtr,total,read-only,total,read-only
+zstd,ZSTD_writeSkippableFrame,rejected,invalid target at 0x00020074,total,inputs
+mbedtls,mbedtls_hmac_drbg_init,rejected,invalid target at 0x00020018,total,inputs
+lvgl,lv_disp_drv_use_generic_set_px_cb,total,transform,total,transform
+lua,lua_atpanic,total,transform,total,transform
+lvgl,lv_event_get_self_size_info,total,transform,total,transform
+lua,lua_rawget,rejected,invalid target at 0x000200a8,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_img_recolor_opa,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lua,luaZ_read,rejected,invalid target at 0x000200a0,rejected,unsupported indirect transfer at 0x00020020
+lvgl,lv_btnmatrix_set_selected_btn,rejected,invalid target at 0x00020048,rejected,direct call span exceeds 384 bytes
+lvgl,lv_draw_mask_free_param,rejected,invalid target at 0x00020060,rejected,direct call span exceeds 384 bytes
+lvgl,lv_disp_trig_activity,rejected,invalid target at 0x00020014,state,
+lvgl,lv_obj_move_children_by,rejected,invalid target at 0x00020034,state,
+mbedtls,mbedtls_asn1_write_octet_string,rejected,invalid target at 0x000201ac,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ctr_drbg_set_nonce_len,total,transform,total,transform
+zstd,ZSTD_compressRleLiteralsBlock,total,transform,total,transform
+lvgl,lv_obj_set_style_arc_opa,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+lvgl,lv_disp_get_offset_y,rejected,invalid target at 0x000200a4,guarded,
+mbedtls,mbedtls_ct_mpi_uint_cond_assign,guarded,,total,inputs
+libyaml,yaml_emitter_set_output_file,total,transform,total,transform
+lz4,LZ4_favorDecompressionSpeed,total,transform,total,transform
+nanopb,pb_field_iter_begin_extension,rejected,invalid target at 0x0002020c,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_decompress_safe_usingDict,rejected,invalid target at 0x000216b8,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_close_notify,rejected,invalid target at 0x00021420,rejected,direct call span exceeds 384 bytes
+littlefs,lfs_file_read,rejected,invalid target at 0x0002003c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_set_style_outline_opa,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_driver_wrapper_hash_clone,rejected,invalid target at 0x0002001c,rejected,unsupported indirect transfer at 0x00020074
+mbedtls,mbedtls_cipher_auth_encrypt,rejected,invalid target at 0x00020404,rejected,direct call span exceeds 384 bytes
+lvgl,lv_textarea_get_one_line,error,Lean or generator failure,total,transform
+mbedtls,psa_is_valid_key_id,total,scalar,total,scalar
+libyaml,yaml_mapping_end_event_initialize,rejected,invalid target at 0x00020018,total,inputs
+lvgl,lv_obj_is_group_def,state,,state,
+lvgl,lv_obj_allocate_spec_attr,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+lvgl,lv_disp_is_invalidation_enabled,rejected,invalid target at 0x0002000c,total,inputs
+lvgl,lv_obj_hit_test,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_setStreamDecode,total,transform,total,transform
+lvgl,lv_event_get_draw_ctx,total,transform,total,transform
+zstd,ZSTD_noCompressLiterals,rejected,invalid target at 0x00020080,total,inputs
+littlefs,lfs_fs_size,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+zstd,HIST_countFast_wksp,rejected,invalid target at 0x000200ec,rejected,direct call span exceeds 384 bytes
+lvgl,lv_refr_now,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_decodeLiteralsBlock_wrapper,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+lvgl,lv_rand,total,transform,total,transform
+lvgl,lv_img_set_size_mode,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+lvgl,lv_obj_get_child_cnt,total,transform,total,transform
+mbedtls,mbedtls_version_get_string,rejected,invalid target at 0x0002000c,total,inputs
+libyaml,yaml_document_end_event_initialize,rejected,invalid target at 0x00020020,total,inputs
+zstd,ZSTD_sequenceBound,error,Lean or generator failure,timeout,90s
+mbedtls,mbedtls_sha256_starts_ret,total,transform,total,transform
+mbedtls,mbedtls_md_finish,rejected,unsupported indirect transfer at 0x00020030,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_pk_alg_from_sig,total,scalar,total,scalar
+lz4,XXH64_canonicalFromHash,rejected,invalid target at 0x00020068,total,inputs
+lua,lua_sethook,state,,state,
+mbedtls,mbedtls_chacha20_starts,rejected,invalid target at 0x000200a8,rejected,unsupported indirect transfer at 0x000200dc
+zstd,ZSTD_resetDStream,total,transform,total,transform
+mbedtls,mbedtls_ssl_write_version,total,transform,total,transform
+mbedtls,mbedtls_ssl_get_output_max_frag_len,total,transform,total,transform
+mbedtls,mbedtls_asn1_write_raw_buffer,rejected,invalid target at 0x00020038,guarded,
+lua,lua_getupvalue,rejected,invalid target at 0x000200b4,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_aes_xts_setkey_enc,rejected,invalid target at 0x000207ac,rejected,direct call span exceeds 384 bytes
+lua,lua_getiuservalue,rejected,invalid target at 0x000200b8,guarded,
+zstd,ZSTDMT_nextInputSizeHint,total,transform,total,transform
+lua,luaK_exp2const,rejected,unsupported indirect transfer at 0x00020030,rejected,unsupported indirect transfer at 0x00020030
+mbedtls,mbedtls_psa_cipher_set_iv,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_version_check_feature,rejected,invalid target at 0x00020034,state,
+mbedtls,mbedtls_ecdsa_can_do,total,scalar,total,scalar
+zstd,HUF_validateCTable,guarded,,guarded,
+mbedtls,mbedtls_ssl_reset_in_out_pointers,total,transform,total,transform
+mbedtls,mbedtls_ssl_cache_init,rejected,invalid target at 0x00020018,total,inputs
+lua,luaO_ceillog2,state,,state,
+mbedtls,mbedtls_entropy_free,rejected,invalid target at 0x00020024,rejected,unsupported indirect transfer at 0x00020064
+zstd,ZSTD_insertBlock,rejected,invalid target at 0x00020020,guarded,
+mbedtls,mbedtls_asn1_get_bitstring_null,rejected,invalid target at 0x0002016c,rejected,direct call span exceeds 384 bytes
+lua,luaK_getlabel,total,transform,total,transform
+mbedtls,mbedtls_blowfish_free,rejected,invalid target at 0x0002000c,rejected,unsupported indirect transfer at 0x00020028
+mbedtls,mbedtls_md_clone,rejected,unsupported indirect transfer at 0x0002005c,rejected,unsupported indirect transfer at 0x0002005c
+cJSON,cJSON_GetArrayItem,state,,state,
+mbedtls,mbedtls_ssl_resend,rejected,invalid target at 0x00020afc,rejected,direct call span exceeds 384 bytes
+nanopb,pb_decode_fixed64,rejected,invalid target at 0x0002014c,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_GetStringValue,total,transform,total,transform
+libyaml,yaml_parser_set_input_file,total,transform,total,transform
+zstd,ZSTD_compressBound,timeout,90s,total,transform
+mbedtls,mbedtls_x509_get_sig,rejected,invalid target at 0x00020034,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_pk_free,rejected,unsupported indirect transfer at 0x00020024,rejected,unsupported indirect transfer at 0x00020024
+mbedtls,psa_get_key_domain_parameters,rejected,invalid target at 0x0002002c,guarded,
+mbedtls,mbedtls_md_starts,rejected,unsupported indirect transfer at 0x00020030,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_des_setkey_dec,rejected,invalid target at 0x00020558,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_gcm_auth_decrypt,rejected,invalid target at 0x00020880,rejected,direct call span exceeds 384 bytes
+lua,lua_setmetatable,rejected,invalid target at 0x000200b0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_gcm_free,rejected,invalid target at 0x00020014,rejected,unsupported indirect transfer at 0x0002005c
+cJSON,cJSON_IsNull,total,transform,total,transform
+cJSON,cJSON_SetNumberHelper,rejected,invalid target at 0x00020038,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_estimateCStreamSize,rejected,invalid target at 0x00020b18,rejected,direct call span exceeds 384 bytes
+lua,luaD_rawrunprotected,rejected,invalid target at 0x00020040,rejected,unsupported indirect transfer at 0x00020050
+mbedtls,mbedtls_ecp_is_zero,rejected,invalid target at 0x00020010,guarded,
+mbedtls,mbedtls_md5_ret,rejected,invalid target at 0x000211c8,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_compress,rejected,invalid target at 0x00021db8,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_driver_wrapper_hash_update,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_psa_crypto_configure_entropy_sources,total,transform,total,transform
+mbedtls,mbedtls_asn1_write_named_bitstring,rejected,invalid target at 0x000201c0,rejected,direct call span exceeds 384 bytes
+lz4,LZ4F_compressBound,rejected,invalid target at 0x000200c8,total,transform
+littlefs,lfs_file_size,total,transform,total,transform
+mbedtls,mbedtls_ssl_get_current_mtu,total,transform,total,transform
+zstd,HUF_compress1X_repeat,rejected,invalid target at 0x000219a4,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_md_info_from_psa,total,transform,total,transform
+zstd,HUF_decompress1X2_DCtx_wksp,rejected,invalid target at 0x00020614,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_psa_hash_update,rejected,unsupported indirect transfer at 0x00020034,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_mpi_write_binary,rejected,invalid target at 0x00020038,guarded,
+mbedtls,mbedtls_poly1305_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+lua,lua_pushlightuserdata,total,transform,total,transform
+mbedtls,mbedtls_ssl_set_timer,rejected,invalid target at 0x00020040,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_ldm_getMaxNbSeq,total,transform,total,transform
+zstd,ZSTD_getcBlockSize,total,transform,total,transform
+lz4,XXH64_reset,rejected,invalid target at 0x0002002c,total,inputs
+lua,lua_typename,error,Lean or generator failure,total,transform
+lua,luaT_gettm,rejected,invalid target at 0x0002001c,state,
+mbedtls,mbedtls_psa_mac_abort,rejected,invalid target at 0x00020030,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ssl_list_ciphersuites,state,,state,
+mbedtls,mbedtls_ssl_ciphersuite_uses_ec,total,transform,total,transform
+zstd,ZSTD_CCtxParams_init,rejected,invalid target at 0x00020024,total,inputs
+cJSON,cJSON_GetNumberValue,total,transform,total,transform
+zstd,ZSTD_estimateDStreamSize_fromFrame,rejected,invalid target at 0x00020438,rejected,direct call span exceeds 384 bytes
+lua,luaE_setdebt,total,transform,total,transform
+mbedtls,mbedtls_des3_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+mbedtls,mbedtls_version_get_string_full,rejected,invalid target at 0x0002000c,total,inputs
+mbedtls,mbedtls_ccm_free,rejected,invalid target at 0x00020014,rejected,unsupported indirect transfer at 0x0002005c
+mbedtls,mbedtls_ssl_conf_ciphersuites_for_version,total,transform,total,transform
+mbedtls,mbedtls_asn1_get_tag,rejected,invalid target at 0x00020148,total,transform
+zstd,ZSTD_CCtx_setParams,rejected,invalid target at 0x00020434,rejected,direct call span exceeds 384 bytes
+lua,lua_setiuservalue,rejected,invalid target at 0x000200b0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_pk_get_bitlen,rejected,unsupported indirect transfer at 0x00020014,rejected,unsupported indirect transfer at 0x00020014
+lz4,LZ4_setCompressionLevel,total,transform,total,transform
+lz4,LZ4_resetStream,rejected,invalid target at 0x0002000c,guarded,
+lua,lua_getallocf,total,transform,total,transform
+zstd,ZSTD_cycleLog,total,scalar,total,scalar
+libyaml,yaml_emitter_set_indent,total,transform,total,transform
+zstd,ZSTD_sizeof_CCtx,total,transform,total,transform
+zstd,ZSTD_mergeBlockDelimiters,guarded,,guarded,
+mbedtls,mbedtls_sha256_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+mbedtls,mbedtls_arc4_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+zstd,ZSTD_checkContinuity,total,transform,total,transform
+zstd,ZSTD_decompressBegin_usingDDict,rejected,invalid target at 0x000200fc,rejected,direct call span exceeds 384 bytes
+libyaml,yaml_document_get_node,total,transform,total,transform
+lua,luaS_hash,guarded,,guarded,
+lua,lua_copy,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+libyaml,yaml_parser_set_input_string,total,transform,total,transform
+cJSON,cJSON_InsertItemInArray,rejected,invalid target at 0x000200a8,state,
+mbedtls,mbedtls_ssl_check_curve_tls_id,rejected,invalid target at 0x00020014,state,
+nanopb,pb_encode_string,rejected,invalid target at 0x00020194,rejected,direct call span exceeds 384 bytes
+lua,luaK_setoneret,total,transform,total,transform
+lua,luaZ_init,total,transform,total,transform
+mbedtls,mbedtls_ct_memcmp,guarded,,total,inputs
+zstd,FSE_getErrorName,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_mpi_cmp_abs,guarded,,guarded,
+nanopb,pb_ostream_from_buffer,total,transform,total,transform
+lz4,LZ4_slideInputBuffer,total,read-only,total,read-only
+lua,lua_tocfunction,rejected,invalid target at 0x000200a0,guarded,
+mbedtls,mbedtls_ccm_star_encrypt_and_tag,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_CCtxParams_init_advanced,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+zstd,HUF_cardinality,guarded,,guarded,
+mbedtls,mbedtls_ct_base64_dec_value,timeout,90s,total,transform
+mbedtls,mbedtls_md5_starts_ret,total,transform,total,transform
+mbedtls,mbedtls_rsa_check_pubkey,rejected,invalid target at 0x00020184,rejected,direct call span exceeds 384 bytes
+lua,luaH_realasize,total,transform,total,transform
+zstd,ZSTD_CCtx_refThreadPool,total,transform,total,transform
+mbedtls,mbedtls_chachapoly_free,rejected,invalid target at 0x00020014,rejected,unsupported indirect transfer at 0x0002006c
+cJSON,cJSON_IsRaw,total,transform,total,transform
+mbedtls,mbedtls_debug_print_ret,rejected,invalid target at 0x00020074,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_ldm_skipRawSeqStoreBytes,state,,state,
+mbedtls,mbedtls_ssl_set_calc_verify_md,total,transform,total,transform
+libyaml,yaml_stream_end_event_initialize,rejected,invalid target at 0x00020018,total,inputs
+mbedtls,mbedtls_rsa_init,rejected,invalid target at 0x00020028,total,inputs
+zstd,ZSTD_getDictID_fromCDict,total,transform,total,transform
+lua,luaC_barrier_,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_HasObjectItem,rejected,invalid target at 0x00020134,state,
+mbedtls,mbedtls_ssl_check_sig_hash,state,,state,
+zstd,FSE_buildCTable_rle,total,transform,total,transform
+lz4,LZ4F_getErrorCode,total,scalar,total,scalar
+mbedtls,mbedtls_x509_get_ext,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_IsObject,total,transform,total,transform
+lz4,XXH32_canonicalFromHash,rejected,invalid target at 0x00020040,total,inputs
+mbedtls,psa_driver_wrapper_export_key,rejected,invalid target at 0x0002000c,guarded,
+zstd,ZSTD_DCtx_getParameter,rejected,unsupported indirect transfer at 0x0002002c,rejected,unsupported indirect transfer at 0x0002002c
+mbedtls,psa_driver_wrapper_cipher_finish,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ctr_drbg_free,rejected,invalid target at 0x00020018,rejected,unsupported indirect transfer at 0x00020070
+mbedtls,mbedtls_oid_get_oid_by_md,state,,state,
+lz4,LZ4_decoderRingBufferSize,total,scalar,total,scalar
+mbedtls,mbedtls_mpi_lsb,state,,state,
+mbedtls,mbedtls_aes_xts_init,rejected,invalid target at 0x00020018,total,inputs
+zstd,ZSTD_CCtx_setParametersUsingCCtxParams,rejected,invalid target at 0x00020030,guarded,
+mbedtls,mbedtls_x509_key_size_helper,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_mpi_write_binary_le,rejected,invalid target at 0x000200a4,guarded,
+mbedtls,mbedtls_mpi_lt_mpi_ct,guarded,,guarded,
+mbedtls,mbedtls_ct_base64_enc_char,timeout,90s,total,transform
+mbedtls,mbedtls_ssl_conf_max_frag_len,total,transform,total,transform
+mbedtls,mbedtls_ssl_get_ciphersuite_sig_alg,total,transform,total,transform
+mbedtls,mbedtls_x509write_crt_set_validity,rejected,invalid target at 0x0002002c,state,
+mbedtls,mbedtls_pk_setup,rejected,unsupported indirect transfer at 0x00020030,rejected,unsupported indirect transfer at 0x00020030
+lz4,LZ4_resetStreamState,rejected,invalid target at 0x00020014,guarded,
+zstd,ZSTD_writeLastEmptyBlock,total,transform,total,transform
+mbedtls,mbedtls_ssl_set_bio,total,transform,total,transform
+nanopb,pb_make_string_substream,rejected,invalid target at 0x0002020c,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_DCtx_setFormat,total,transform,total,transform
+mbedtls,mbedtls_psa_hash_abort,rejected,unsupported indirect transfer at 0x00020040,rejected,unsupported indirect transfer at 0x00020040
+mbedtls,psa_mac_abort,rejected,invalid target at 0x00020050,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_ldm_getTableSize,total,transform,total,transform
+zstd,ZSTD_referenceExternalSequences,total,transform,total,transform
+mbedtls,mbedtls_cipher_write_tag,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ecp_curve_info_from_tls_id,state,,state,
+cJSON,cJSON_DetachItemFromObjectCaseSensitive,rejected,invalid target at 0x00020194,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_getFrameContentSize,rejected,invalid target at 0x00020438,rejected,direct call span exceeds 384 bytes
+nanopb,pb_istream_from_buffer,total,transform,total,transform
+littlefs,lfs_getattr,rejected,invalid target at 0x00020038,rejected,direct call span exceeds 384 bytes
+lua,lua_tothread,rejected,invalid target at 0x000200a0,guarded,
+mbedtls,mbedtls_ssl_get_ciphersuite_name,state,,state,
+mbedtls,mbedtls_asn1_write_printable_string,rejected,invalid target at 0x00020238,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_decompressBegin,total,transform,total,transform
+zstd,ZSTD_ldm_skipSequences,state,,state,
+mbedtls,mbedtls_chachapoly_starts,rejected,invalid target at 0x00020020,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ctr_drbg_update_ret,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+littlefs,lfs_setattr,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+lz4,XXH32_reset,rejected,invalid target at 0x00020024,total,inputs
+lz4,LZ4_resetStreamHC,rejected,invalid target at 0x00020034,guarded,
+zstd,ZSTD_nextSrcSizeToDecompress,total,read-only,total,read-only
+lua,luaK_settablesize,rejected,invalid target at 0x00020034,state,
+mbedtls,mbedtls_ecp_curve_info_from_grp_id,state,,state,
+mbedtls,mbedtls_ssl_conf_session_tickets_cb,total,transform,total,transform
+littlefs,lfs_crc,guarded,,guarded,
+zstd,HIST_count_simple,rejected,invalid target at 0x00020040,state,
+zstd,COVER_dictSelectionError,total,transform,total,transform
+zstd,ZSTD_XXH32_digest,rejected,invalid target at 0x0002007c,state,
+zstd,ZSTD_estimateCDictSize,rejected,invalid target at 0x000204f0,rejected,direct call span exceeds 384 bytes
+lz4,LZ4_saveDict,rejected,invalid target at 0x00020054,guarded,
+mbedtls,psa_driver_wrapper_hash_finish,rejected,invalid target at 0x00020010,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_oid_get_sig_alg,rejected,invalid target at 0x00020080,state,
+zstd,ZSTD_getDecompressedSize,rejected,invalid target at 0x00020438,rejected,direct call span exceeds 384 bytes
+nanopb,pb_decode_svarint,rejected,invalid target at 0x0002018c,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_hash_clone,rejected,invalid target at 0x00020044,rejected,direct call span exceeds 384 bytes
+lua,lua_topointer,rejected,invalid target at 0x000200a0,guarded,
+zstd,HUF_compressBound,total,scalar,total,scalar
+zstd,ZSTD_estimateCStreamSize_usingCParams,rejected,invalid target at 0x00020a6c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_arc4_setup,guarded,,guarded,
+lua,lua_rawlen,rejected,invalid target at 0x000200a0,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_XXH64_reset,rejected,invalid target at 0x00020028,total,inputs
+lua,luaE_warning,rejected,unsupported indirect transfer at 0x00020010,rejected,unsupported indirect transfer at 0x00020010
+mbedtls,mbedtls_cipher_reset,total,transform,total,transform
+mbedtls,mbedtls_asn1_write_tag,total,transform,total,transform
+lua,lua_isinteger,rejected,invalid target at 0x000200a0,guarded,
+mbedtls,mbedtls_psa_cipher_abort,rejected,invalid target at 0x00020024,rejected,unsupported indirect transfer at 0x00020064
+littlefs,lfs_dir_close,state,,state,
+lz4,LZ4_attach_HC_dictionary,total,transform,total,transform
+zstd,HUF_readStats,rejected,invalid target at 0x00020480,rejected,direct call span exceeds 384 bytes
+nanopb,pb_decode_fixed32,rejected,invalid target at 0x0002014c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ctr_drbg_seed,rejected,invalid target at 0x000204f4,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ct_size_mask_ge,total,scalar,total,scalar
+mbedtls,mbedtls_cipher_set_iv,rejected,invalid target at 0x00020084,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_camellia_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+mbedtls,mbedtls_cipher_set_padding_mode,total,transform,total,transform
+cJSON,cJSON_IsFalse,total,transform,total,transform
+lua,lua_setupvalue,rejected,invalid target at 0x00020168,rejected,direct call span exceeds 384 bytes
+nanopb,pb_skip_field,rejected,invalid target at 0x00020360,rejected,direct call span exceeds 384 bytes
+mbedtls,psa_validate_key_location,total,scalar,total,scalar
+mbedtls,mbedtls_ecp_tls_write_point,rejected,invalid target at 0x000201d4,rejected,direct call span exceeds 384 bytes
+nanopb,pb_encode_tag_for_field,rejected,invalid target at 0x000201b4,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ct_uint_if,total,scalar,total,scalar
+mbedtls,mbedtls_ssl_optimize_checksum,total,transform,total,transform
+littlefs,lfs_fs_grow,rejected,invalid target at 0x00020304,rejected,direct call span exceeds 384 bytes
+lua,luaV_modf,rejected,invalid target at 0x00020030,rejected,direct call span exceeds 384 bytes
+zstd,HIST_countFast,rejected,invalid target at 0x000204d0,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_des3_set3key_dec,rejected,invalid target at 0x0002060c,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ecp_curve_info_from_name,rejected,invalid target at 0x00020028,state,
+mbedtls,mbedtls_ecp_grp_id_list,guarded,,guarded,
+mbedtls,mbedtls_ssl_conf_session_cache,total,transform,total,transform
+zstd,ZSTD_estimateCDictSize_advanced,total,transform,total,transform
+mbedtls,mbedtls_ccm_star_auth_decrypt,rejected,invalid target at 0x0002052c,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_IsArray,total,transform,total,transform
+mbedtls,mbedtls_asn1_write_bool,total,transform,total,transform
+mbedtls,mbedtls_pk_get_name,total,transform,total,transform
+mbedtls,mbedtls_xtea_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+mbedtls,psa_hash_abort,rejected,invalid target at 0x0002001c,rejected,unsupported indirect transfer at 0x00020048
+lua,lua_type,rejected,invalid target at 0x000200a8,guarded,
+mbedtls,mbedtls_ccm_encrypt_and_tag,rejected,invalid target at 0x00020510,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_ecp_tls_read_group_id,state,,state,
+mbedtls,mbedtls_asn1_write_null,total,transform,total,transform
+mbedtls,mbedtls_low_level_strerr,total,transform,total,transform
+mbedtls,mbedtls_chachapoly_init,rejected,invalid target at 0x00020010,rejected,unsupported indirect transfer at 0x0002009c
+mbedtls,mbedtls_psa_cipher_finish,rejected,invalid target at 0x00020050,rejected,direct call span exceeds 384 bytes
+zstd,HUF_estimateCompressedSize,guarded,,total,inputs
+mbedtls,mbedtls_high_level_strerr,total,transform,total,transform
+lz4,LZ4_attach_dictionary,total,transform,total,transform
+lua,luaH_getstr,rejected,invalid target at 0x00020090,rejected,direct call span exceeds 384 bytes
+lua,luaF_freeproto,rejected,invalid target at 0x00020024,rejected,unsupported indirect transfer at 0x000200e8
+mbedtls,mbedtls_ct_mpi_uint_lt,total,scalar,total,scalar
+zstd,ZSTD_getDictID_fromDDict,total,transform,total,transform
+lua,luaS_hashlongstr,guarded,,guarded,
+zstd,ZSTD_CCtx_setFParams,total,transform,total,transform
+mbedtls,mbedtls_ecp_group_init,rejected,invalid target at 0x00020018,total,inputs
+mbedtls,mbedtls_mpi_init,total,transform,total,transform
+zstd,ZSTD_getFrameProgression,total,transform,total,transform
+mbedtls,mbedtls_sha1_free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020024
+zstd,ZSTD_decodingBufferSize_min,timeout,90s,total,transform
+cJSON,cJSON_IsBool,total,transform,total,transform
+mbedtls,mbedtls_asn1_write_tagged_string,rejected,invalid target at 0x000201b4,rejected,direct call span exceeds 384 bytes
+mbedtls,mbedtls_pk_debug,rejected,unsupported indirect transfer at 0x00020020,rejected,unsupported indirect transfer at 0x00020020
+mbedtls,mbedtls_asn1_get_bitstring,rejected,invalid target at 0x0002017c,rejected,direct call span exceeds 384 bytes
+lz4,LZ4F_compressFrameBound,rejected,invalid target at 0x0002001c,guarded,
+lua,lua_pushvalue,rejected,invalid target at 0x000200b0,guarded,
+mbedtls,mbedtls_asn1_find_named_data,rejected,invalid target at 0x00020038,state,
+zstd,COVER_computeEpochs,total,scalar,total,scalar
+mbedtls,mbedtls_pk_sign,rejected,invalid target at 0x00020130,rejected,unsupported indirect transfer at 0x000200e0
+lua,lua_xmove,guarded,,guarded,
+mbedtls,mbedtls_chachapoly_auth_decrypt,rejected,invalid target at 0x00020480,rejected,direct call span exceeds 384 bytes
+lua,lua_upvalueid,rejected,invalid target at 0x000200b8,guarded,
+lz4,LZ4_resetStreamHC_fast,rejected,invalid target at 0x00020038,guarded,
+mbedtls,mbedtls_ssl_sig_from_pk,rejected,invalid target at 0x0002001c,rejected,unsupported indirect transfer at 0x00020068
+cJSON,cJSON_DetachItemFromObject,rejected,invalid target at 0x00020194,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_CCtxParams_registerSequenceProducer,total,transform,total,transform
+lz4,LZ4F_getErrorName,total,transform,total,transform
+lua,lua_iscfunction,rejected,invalid target at 0x000200a0,guarded,
+cJSON,cJSON_IsInvalid,total,transform,total,transform
+zstd,HUF_compress4X_repeat,rejected,invalid target at 0x00021dbc,rejected,direct call span exceeds 384 bytes
+lua,luaE_freethread,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+lua,lua_touserdata,rejected,invalid target at 0x000200a0,guarded,
+nanopb,pb_close_string_substream,rejected,invalid target at 0x0002015c,rejected,direct call span exceeds 384 bytes
+lua,luaM_free_,rejected,unsupported indirect transfer at 0x00020024,rejected,unsupported indirect transfer at 0x00020024
+lua,lua_isstring,rejected,invalid target at 0x000200a0,guarded,
+lua,luaO_utf8esc,state,,state,
+zstd,ZSTD_initStaticDCtx,total,transform,total,transform
+lz4,LZ4_resetStreamStateHC,rejected,invalid target at 0x000200e4,guarded,
+littlefs,lfs_file_rewind,rejected,invalid target at 0x00020230,rejected,direct call span exceeds 384 bytes
+nanopb,pb_decode_tag,rejected,invalid target at 0x00020218,rejected,direct call span exceeds 384 bytes
+lua,lua_getstack,state,,state,
+zstd,ZSTD_invalidateRepCodes,total,transform,total,transform
+zstd,ZSTD_decompressBound,rejected,invalid target at 0x00020464,rejected,direct call span exceeds 384 bytes
+lua,luaV_shiftl,error,Lean or generator failure,total,transform
+nanopb,pb_get_encoded_size,rejected,invalid target at 0x00020668,rejected,direct call span exceeds 384 bytes
+lua,lua_setlocal,rejected,invalid target at 0x00020144,rejected,direct call span exceeds 384 bytes
+libyaml,yaml_get_version,total,transform,total,transform
+zstd,ZSTD_CCtxParams_reset,rejected,invalid target at 0x0002001c,total,inputs
+lua,lua_absindex,total,transform,total,transform
+nanopb,pb_decode_ex,rejected,invalid target at 0x0002063c,rejected,direct call span exceeds 384 bytes
+libyaml,yaml_emitter_set_output_string,total,transform,total,transform
+lua,lua_pushnil,total,transform,total,transform
+lua,luaH_getshortstr,state,,state,
+zstd,HUF_minTableLog,total,transform,total,transform
+zstd,ZSTD_reset_compressedBlockState,total,transform,total,transform
+zstd,ZSTD_decompressBlock_deprecated,rejected,invalid target at 0x00025b18,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_ldm_adjustParameters,total,transform,total,transform
+lua,lua_gettop,total,transform,total,transform
+zstd,ZSTD_DCtx_setMaxWindowSize,total,transform,total,transform
+lua,luaT_gettmbyobj,rejected,invalid target at 0x0002005c,state,
+nanopb,pb_write,rejected,unsupported indirect transfer at 0x0002005c,rejected,unsupported indirect transfer at 0x0002005c
+zstd,COVER_sum,guarded,,total,inputs
+littlefs,lfs_fs_stat,rejected,invalid target at 0x00020084,rejected,direct call span exceeds 384 bytes
+lua,luaE_shrinkCI,rejected,invalid target at 0x00020048,rejected,unsupported indirect transfer at 0x0002009c
+zstd,ZSTD_findFrameCompressedSize,rejected,invalid target at 0x00020438,rejected,direct call span exceeds 384 bytes
+littlefs,lfs_stat,rejected,invalid target at 0x00020028,rejected,direct call span exceeds 384 bytes
+nanopb,pb_encode_svarint,rejected,invalid target at 0x00020188,rejected,direct call span exceeds 384 bytes
+lz4,XXH32_hashFromCanonical,rejected,invalid target at 0x00020014,total,inputs
+zstd,ZSTD_XXH32_reset,rejected,invalid target at 0x00020020,total,inputs
+nanopb,pb_decode_varint,rejected,invalid target at 0x00020048,rejected,unsupported indirect transfer at 0x0002011c
+cJSON,cJSONUtils_SortObjectCaseSensitive,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_IsNumber,total,transform,total,transform
+lz4,XXH64_hashFromCanonical,rejected,invalid target at 0x00020014,total,inputs
+lz4,LZ4F_resetDecompressionContext,total,transform,total,transform
+lua,lua_getlocal,rejected,invalid target at 0x0002014c,rejected,direct call span exceeds 384 bytes
+zstd,FSE_NCountWriteBound,total,scalar,total,scalar
+lua,lua_isuserdata,rejected,invalid target at 0x000200a0,guarded,
+zstd,ZSTD_isSkippableFrame,total,transform,total,transform
+lua,luaG_getfuncline,state,,state,
+zstd,ZSTD_estimateCCtxSize,rejected,invalid target at 0x00020ae0,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_estimateDDictSize,total,scalar,total,scalar
+lua,luaC_fix,total,transform,total,transform
+zstd,ZSTD_resetCStream,total,transform,total,transform
+zstd,ZSTD_getDictID_fromFrame,rejected,invalid target at 0x00020444,rejected,direct call span exceeds 384 bytes
+zstd,ZSTD_registerSequenceProducer,total,transform,total,transform
+zstd,ZSTD_CCtx_setPledgedSrcSize,total,transform,total,transform
+cJSON,cJSON_Version,rejected,invalid target at 0x0002002c,rejected,direct call span exceeds 384 bytes
+cJSON,cJSON_IsString,total,transform,total,transform
+lua,luaY_nvarstack,guarded,,guarded,
+zstd,HUF_selectDecoder,total,transform,total,transform
+lua,lua_setwarnf,total,transform,total,transform
+lz4,LZ4_resetStream_fast,rejected,invalid target at 0x00020044,guarded,
+lua,lua_pushboolean,total,transform,total,transform

@@ -2,6 +2,8 @@
 
 [Development manifest](dev.jsonl) · [Held-out manifest](test.jsonl) · [Source revisions](projects.json) · [Experiment protocol](PROTOCOL.md)
 
+[Results](RESULTS.md) · [All 800 development outcomes](dev-results.csv) · [All 200 held-out outcomes](test-results.csv)
+
 Each row identifies one global function built from a pinned upstream translation unit. Rebuild the data to get the ELF at `build/<project>/images/<symbol>.elf`. The two JSONL files are independent of RV2Lean's success or failure. A row includes the source path, symbol, entry address, byte count and three SHA-256 digests. `obj` hashes the prelink body, `code` hashes the linked entry bytes and `sha256` hashes the complete ELF. Upstream sources and binary objects stay in the local build directory under their respective licenses.
 
 | Development project | Functions | Held-out project | Functions |
@@ -33,6 +35,15 @@ python3 benchmarks/corpus/build.py
 ```
 
 The initial run fetches the locked revisions. Set `PICO` if the cross-library root differs from `/usr/lib/picolibc/riscv64-unknown-elf`. Set `JOBS` to limit compilation parallelism. The builder stops on drift. The split algorithm takes projects in round-robin order after deterministic hashing, skips duplicates globally, and never consults lift results. The sample is not stratified by proof difficulty.
+
+To export the exact linked entry bytes locally, run the following commands after building.
+
+```sh
+python3 benchmarks/corpus/artifacts.py dev
+python3 benchmarks/corpus/artifacts.py test
+```
+
+The files `build/dev-bytes.jsonl` and `build/test-bytes.jsonl` under this directory include each manifest row and an `entry_hex` field. After reproducing both runs below, add `--audit` to each export command to compare the generated Lean images of every successful lift with the ELF. The audit checks the entire selected instruction range, including any additional callees.
 
 ## Reproduce the comparison
 

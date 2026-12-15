@@ -25,6 +25,17 @@ The [vector proofs](benchmarks/esp32/Vectors.lean) give a concrete example. GCC 
 
 For the [signed-byte dot product](benchmarks/esp32/Dot.lean), GCC and Clang use different loop bounds. Both compute the same integer sum of products modulo 2³². Lean also proves the order of the reads and the final write, even when the output overlaps an input.
 
+## How well does it work on new projects?
+
+We used [1,000 distinct C functions from 14 projects](benchmarks/corpus/) to measure automatic extraction without user hints or layouts. Each function has 4–64 instructions compiled by Clang 19 for RV32IM at `-Os`. We developed `--auto` on nine projects and froze it before evaluating the other five.
+
+| Split | Baseline total summaries | With `--auto` | Gain |
+|---|---:|---:|---:|
+| Development | 207/800 (25.9%) | 278/800 (34.8%) | +71 |
+| Held-out projects | 54/200 (27%) | **66/200 (33%)** | **+12** |
+
+All five held-out projects improved. Of the remaining 134 functions, 37 received guarded summaries, 21 received state-only proofs, 75 were rejected and one failed during checking. The most common obstacle was the 384-byte limit on the span of direct calls. Total summaries remain conditional on their generated entry conditions. See the [paired results and limits](benchmarks/corpus/RESULTS.md) and [reproduction instructions](benchmarks/corpus/README.md).
+
 ## Why this is useful
 
 Suppose you replace a C routine with Rust and want to keep the same correctness requirement. You can write the specification once and prove it against each compiled implementation, even when the compilers choose different instructions.

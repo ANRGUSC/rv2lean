@@ -1,0 +1,201 @@
+project,symbol,baseline,baseline_detail,candidate,candidate_detail
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,rejected,invalid target at 0x00020030,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_d_st7571_128x128,rejected,invalid target at 0x0002001c,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_d_st7565_lm6063,rejected,invalid target at 0x0002016c,rejected,direct call span exceeds 384 bytes
+u8g2,u8g2_SetDrawColor,total,transform,total,transform
+libpng,png_get_y_offset_microns,total,transform,total,transform
+u8g2,u8g2_DrawUTF8,rejected,invalid target at 0x00020820,rejected,direct call span exceeds 384 bytes
+freetype,FT_Glyph_Copy,rejected,invalid target at 0x00020050,rejected,direct call span exceeds 384 bytes
+libpng,png_chunk_unknown_handling,rejected,invalid target at 0x000200b8,state,
+freetype,FT_Stream_GetByte,total,transform,total,transform
+freetype,FT_List_Finalize,rejected,unsupported indirect transfer at 0x00020054,rejected,unsupported indirect transfer at 0x00020054
+zlib,deflateInit_,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+freetype,FT_Outline_Reverse,guarded,,guarded,
+libtommath,mp_set_i64,rejected,invalid target at 0x00020038,state,
+u8g2,u8g2_add_vector_x,total,scalar,total,scalar
+freetype,FT_Bitmap_Init,rejected,invalid target at 0x0002000c,total,inputs
+u8g2,u8g2_m_22_9_1,total,transform,total,transform
+freetype,FT_New_Library,rejected,invalid target at 0x0002002c,rejected,unsupported indirect transfer at 0x000200a0
+libpng,png_set_benign_errors,total,transform,total,transform
+u8g2,u8g2_m_32_4_2,total,transform,total,transform
+libtommath,mp_dr_is_modulus,guarded,,guarded,
+freetype,FT_Select_Charmap,rejected,invalid target at 0x00020058,guarded,
+u8g2,u8x8_d_sed1330_256x128,rejected,invalid target at 0x00020164,rejected,direct call span exceeds 384 bytes
+u8g2,mui_u8g2_btn_exit_wm_if,rejected,invalid target at 0x0002005c,rejected,direct call span exceeds 384 bytes
+u8g2,mui_fds_get_token_cnt,rejected,invalid target at 0x000201a0,rejected,direct call span exceeds 384 bytes
+u8g2,u8g2_DrawGlyph,rejected,unsupported indirect transfer at 0x00020654,rejected,direct call span exceeds 384 bytes
+u8g2,mui_u8g2_u8_opt_line_wa_mse_pi,rejected,invalid target at 0x0002010c,rejected,direct call span exceeds 384 bytes
+libpng,png_set_option,total,transform,total,transform
+libpng,png_get_gAMA,rejected,invalid target at 0x00020038,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_d_ssd1325_nhd_128x64,rejected,invalid target at 0x00020034,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_cad_SendData,rejected,unsupported indirect transfer at 0x00020018,rejected,unsupported indirect transfer at 0x00020018
+freetype,FT_Get_Var_Design_Coordinates,rejected,invalid target at 0x000200e0,rejected,unsupported indirect transfer at 0x0002005c
+libpng,png_set_read_user_transform_fn,total,transform,total,transform
+freetype,FT_Outline_Get_Bitmap,rejected,invalid target at 0x00020230,rejected,direct call span exceeds 384 bytes
+freetype,FT_Stream_ReadUShortLE,rejected,unsupported indirect transfer at 0x00020058,rejected,unsupported indirect transfer at 0x00020058
+u8g2,u8g2_DrawHB,rejected,invalid target at 0x00020758,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_GetUTF8Len,rejected,invalid target at 0x000200fc,state,
+u8g2,u8x8_d_st7920_192x32,rejected,invalid target at 0x00020188,rejected,direct call span exceeds 384 bytes
+libpng,png_get_valid,total,transform,total,transform
+u8g2,mui_u8g2_get_if_flags,total,transform,total,transform
+u8g2,u8x8_d_ssd1309_128x128_noname0,rejected,invalid target at 0x00020144,rejected,direct call span exceeds 384 bytes
+freetype,FT_Outline_GetInsideBorder,rejected,invalid target at 0x00020008,rejected,direct call span exceeds 384 bytes
+libpng,png_gamma_8bit_correct,rejected,invalid target at 0x00020024,rejected,direct call span exceeds 384 bytes
+libpng,png_get_hIST,total,transform,total,transform
+u8g2,mui_GetSelectableFieldOptionCnt,rejected,invalid target at 0x00020200,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_d_uc1604_jlx12864,rejected,invalid target at 0x00020194,rejected,direct call span exceeds 384 bytes
+u8g2,u8g2_m_38_50_f,total,transform,total,transform
+u8g2,u8g2_font_calc_vref_top,total,read-only,total,transform
+libpng,png_get_y_pixels_per_inch,rejected,invalid target at 0x0002004c,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_u16toa,state,,state,
+u8g2,u8g2_read_font_info,rejected,invalid target at 0x000200a8,total,inputs
+u8g2,mui_u8g2_draw_button_utf,rejected,invalid target at 0x00020070,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_d_ls013b7dh05_144x168,rejected,invalid target at 0x00020184,rejected,direct call span exceeds 384 bytes
+freetype,FT_Load_Sfnt_Table,rejected,unsupported indirect transfer at 0x00020064,rejected,unsupported indirect transfer at 0x00020064
+freetype,FT_Stream_GetUOffset,total,transform,total,transform
+libpng,png_get_x_pixels_per_inch,rejected,invalid target at 0x0002004c,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_d_s1d15300_100x32i,rejected,invalid target at 0x00020158,rejected,direct call span exceeds 384 bytes
+u8g2,u8g2_m_40_20_f,total,transform,total,transform
+libpng,png_get_bit_depth,total,transform,total,transform
+freetype,FT_Get_Charmap_Index,guarded,,guarded,
+freetype,FT_Get_Renderer,state,,state,
+u8g2,mui_u8g2_btn_exit_wm_fi,rejected,invalid target at 0x0002005c,rejected,direct call span exceeds 384 bytes
+u8g2,u8x8_d_gp1294ai_256x48,rejected,invalid target at 0x00020310,rejected,direct call span exceeds 384 bytes
+libtommath,mp_sbin_size,rejected,invalid target at 0x00020008,guarded,
+u8g2,u8x8_d_il3820_v2_296x128,rejected,unsupported indirect transfer at 0x000201f4,rejected,direct call span exceeds 384 bytes
+freetype,FT_Get_Color_Glyph_Paint,rejected,unsupported indirect transfer at 0x00020020,rejected,unsupported indirect transfer at 0x00020020
+u8g2,mui_u8g2_btn_back_wm_fi,rejected,invalid target at 0x00020060,rejected,direct call span exceeds 384 bytes
+u8g2,mui_Init,rejected,invalid target at 0x00020038,total,inputs
+freetype,FT_GlyphSlot_Slant,rejected,invalid target at 0x0002003c,guarded,
+freetype,FT_Get_Font_Format,rejected,unsupported indirect transfer at 0x0002001c,rejected,unsupported indirect transfer at 0x0002001c
+libtommath,mp_reduce_is_2k_l,guarded,,guarded,
+u8g2,u8g2_m_18_4_f,total,transform,total,transform
+u8g2,mui_u8g2_btn_exit_w2_if,rejected,invalid target at 0x00020060,rejected,direct call span exceeds 384 bytes
+u8g2,u8log_WriteHex8,rejected,invalid target at 0x000202a0,rejected,direct call span exceeds 384 bytes
+freetype,FT_MulFix,total,scalar,total,scalar
+u8g2,mui_u8g2_s8_min_max_wm_mud_pf,rejected,invalid target at 0x0002024c,rejected,direct call span exceeds 384 bytes
+freetype,FT_Select_Size,rejected,unsupported indirect transfer at 0x000201ac,rejected,direct call span exceeds 384 bytes
+freetype,FT_Stream_OpenMemory,total,transform,total,transform
+zlib,deflatePending,rejected,invalid target at 0x000200a8,guarded,
+u8g2,u8g2_m_8_16_f,total,transform,total,transform
+freetype,FT_Outline_Check,guarded,,guarded,
+freetype,FTC_Manager_Reset,rejected,invalid target at 0x000200a4,rejected,direct call span exceeds 384 bytes
+libtommath,mp_cmp_d,total,transform,total,transform
+libpng,png_set_interlace_handling,total,transform,total,transform
+u8g2,u8g2_m_16_9_f,total,transform,total,transform
+u8g2,u8g2_GetGlyphWidth,rejected,invalid target at 0x000201d8,rejected,direct call span exceeds 384 bytes
+freetype,FT_Stream_GetULongLE,total,transform,total,transform
+freetype,FT_Vector_Transform_Scaled,rejected,invalid target at 0x00020158,rejected,direct call span exceeds 384 bytes
+zlib,deflateResetKeep,rejected,invalid target at 0x0002009c,rejected,direct call span exceeds 384 bytes
+libpng,png_get_uint_32,timeout,90s,total,transform
+freetype,FT_Stream_ReadAt,rejected,unsupported indirect transfer at 0x00020044,rejected,unsupported indirect transfer at 0x00020044
+libtommath,mp_set_i32,rejected,invalid target at 0x00020028,state,
+libpng,png_gamma_correct,rejected,invalid target at 0x00020184,rejected,direct call span exceeds 384 bytes
+freetype,ft_glyphslot_alloc_bitmap,rejected,invalid target at 0x00020048,rejected,unsupported indirect transfer at 0x000200ac
+freetype,FT_Get_PS_Font_Value,rejected,unsupported indirect transfer at 0x0002004c,rejected,unsupported indirect transfer at 0x0002004c
+freetype,ft_service_list_lookup,rejected,invalid target at 0x00020034,state,
+freetype,FT_Get_Colorline_Stops,rejected,unsupported indirect transfer at 0x00020024,rejected,unsupported indirect transfer at 0x00020024
+libpng,png_get_iCCP,total,transform,total,transform
+freetype,FT_Stream_ReadUOffset,rejected,unsupported indirect transfer at 0x00020058,rejected,unsupported indirect transfer at 0x00020058
+freetype,FT_Vector_Transform,rejected,invalid target at 0x0002002c,total,inputs
+libtommath,mp_pack_count,rejected,invalid target at 0x00020018,guarded,
+libtommath,mp_get_mag_u64,guarded,,guarded,
+freetype,FT_ClassicKern_Free,rejected,invalid target at 0x00020008,rejected,unsupported indirect transfer at 0x00020018
+freetype,FT_Get_SubGlyph_Info,total,transform,total,transform
+zlib,zmemcmp,guarded,,guarded,
+freetype,FT_Get_Multi_Master,rejected,invalid target at 0x00020028,rejected,unsupported indirect transfer at 0x0002006c
+libpng,png_check_fp_string,rejected,invalid target at 0x0002017c,rejected,direct call span exceeds 384 bytes
+zlib,deflateEnd,rejected,invalid target at 0x00020014,rejected,unsupported indirect transfer at 0x00020040
+freetype,FT_Face_GetCharsOfVariant,rejected,invalid target at 0x00020114,rejected,unsupported indirect transfer at 0x0002003c
+freetype,FT_Get_Gasp,guarded,,guarded,
+freetype,FT_Outline_Copy,rejected,invalid target at 0x00020054,guarded,
+libpng,png_set_write_user_transform_fn,total,transform,total,transform
+libpng,png_get_color_type,total,transform,total,transform
+libpng,png_get_sCAL_s,total,transform,total,transform
+freetype,ft_glyphslot_set_bitmap,rejected,invalid target at 0x00020078,rejected,unsupported indirect transfer at 0x0002009c
+libtommath,mp_set_u32,state,,state,
+freetype,FT_Get_BDF_Property,rejected,unsupported indirect transfer at 0x0002004c,rejected,unsupported indirect transfer at 0x0002004c
+libpng,png_set_flush,total,transform,total,transform
+freetype,FT_Stream_ExtractFrame,rejected,invalid target at 0x00020018,rejected,direct call span exceeds 384 bytes
+freetype,af_shaper_get_elem,rejected,invalid target at 0x00020030,rejected,direct call span exceeds 384 bytes
+zlib,deflateTune,rejected,invalid target at 0x000200b8,guarded,
+libpng,png_set_swap,total,transform,total,transform
+freetype,FT_Library_SetLcdGeometry,rejected,invalid target at 0x00020018,total,inputs
+zlib,inflateSetDictionary,rejected,invalid target at 0x000201ac,rejected,direct call span exceeds 384 bytes
+libtommath,mp_get_mag_ul,guarded,,guarded,
+zlib,_tr_align,rejected,invalid target at 0x00020170,total,transform
+libpng,png_gamma_significant,timeout,90s,error,Lean or generator failure
+libpng,png_get_cHRM_fixed,total,transform,total,transform
+zlib,inflateEnd,rejected,invalid target at 0x00020058,rejected,unsupported indirect transfer at 0x00020080
+zlib,inflateMark,rejected,invalid target at 0x00020058,guarded,
+libpng,png_set_bKGD,rejected,invalid target at 0x0002002c,total,inputs
+libpng,png_get_x_offset_pixels,total,transform,total,transform
+libtommath,mp_set,state,,state,
+zlib,inflateBackEnd,rejected,unsupported indirect transfer at 0x0002002c,rejected,unsupported indirect transfer at 0x0002002c
+zlib,inflateResetKeep,rejected,invalid target at 0x00020010,guarded,
+libtommath,mp_prime_rabin_miller_trials,guarded,,guarded,
+libpng,png_push_fill_buffer,rejected,invalid target at 0x00020044,guarded,
+libtommath,mp_zero,state,,state,
+zlib,_tr_init,rejected,invalid target at 0x00020054,total,inputs
+libpng,png_set_error_fn,total,transform,total,transform
+libpng,png_warning_parameter_signed,rejected,invalid target at 0x00020200,rejected,direct call span exceeds 384 bytes
+libpng,png_get_compression_buffer_size,total,transform,total,transform
+libpng,png_save_uint_16,total,transform,total,transform
+zlib,deflateReset,rejected,invalid target at 0x00020014,rejected,direct call span exceeds 384 bytes
+libtommath,mp_ubin_size,rejected,invalid target at 0x00020008,guarded,
+libpng,png_get_x_offset_microns,total,transform,total,transform
+libtommath,mp_get_i32,rejected,invalid target at 0x00020010,guarded,
+libtommath,mp_dr_setup,total,transform,total,transform
+libpng,png_get_bKGD,total,transform,total,transform
+libtommath,mp_iseven,total,transform,total,transform
+libtommath,s_mp_reverse,guarded,,total,inputs
+libpng,png_set_mem_fn,total,transform,total,transform
+libpng,png_get_y_offset_pixels,total,transform,total,transform
+libpng,png_set_bgr,total,transform,total,transform
+libtommath,mp_get_bit,rejected,invalid target at 0x0002000c,guarded,
+libtommath,mp_rshd,rejected,invalid target at 0x0002006c,state,
+libtommath,mp_error_to_string,total,transform,total,transform
+libpng,png_build_grayscale_palette,guarded,,total,inputs
+libtommath,mp_cmp_mag,guarded,,guarded,
+zlib,inflateValidate,rejected,invalid target at 0x00020060,guarded,
+libtommath,mp_cmp,rejected,invalid target at 0x00020020,guarded,
+libpng,png_set_read_user_chunk_fn,total,transform,total,transform
+libpng,png_get_x_offset_inches,rejected,invalid target at 0x00020034,rejected,direct call span exceeds 384 bytes
+libpng,png_do_swap,guarded,,guarded,
+libpng,png_push_have_row,rejected,unsupported indirect transfer at 0x00020010,rejected,unsupported indirect transfer at 0x00020010
+libpng,png_get_pHYs,total,transform,total,transform
+libtommath,mp_get_ll,rejected,invalid target at 0x00020010,guarded,
+zlib,deflateSetHeader,rejected,invalid target at 0x000200a0,guarded,
+libtommath,mp_reduce_is_2k,rejected,invalid target at 0x00020034,guarded,
+zlib,inflateSyncPoint,rejected,invalid target at 0x00020058,guarded,
+libtommath,mp_set_u64,state,,state,
+libtommath,mp_montgomery_setup,total,transform,total,transform
+zlib,crc32_combine64,rejected,invalid target at 0x0002001c,state,
+zlib,inflateInit_,rejected,invalid target at 0x00020314,rejected,direct call span exceeds 384 bytes
+libtommath,s_mp_get_bit,total,transform,total,transform
+zlib,zmemzero,state,,state,
+zlib,deflateGetDictionary,rejected,invalid target at 0x000200a8,state,
+zlib,inflateCodesUsed,rejected,invalid target at 0x00020058,guarded,
+zlib,inflateUndermine,rejected,invalid target at 0x00020058,guarded,
+libtommath,mp_clamp,guarded,,guarded,
+zlib,zError,total,transform,total,transform
+zlib,inflateGetDictionary,rejected,invalid target at 0x00020068,state,
+zlib,uncompress,rejected,invalid target at 0x0002017c,rejected,direct call span exceeds 384 bytes
+libtommath,mp_set_long,rejected,invalid target at 0x0002000c,state,
+zlib,inflateReset,rejected,invalid target at 0x00020108,guarded,
+zlib,zmemcpy,state,,state,
+libtommath,mp_exch,guarded,,total,inputs
+zlib,_tr_tally,total,transform,total,transform
+zlib,deflatePrime,rejected,invalid target at 0x000200b8,rejected,direct call span exceeds 384 bytes
+zlib,crc32_combine_op,state,,state,
+zlib,inflateBackInit_,rejected,unsupported indirect transfer at 0x00020084,rejected,unsupported indirect transfer at 0x00020084
+zlib,inflateInit2_,rejected,unsupported indirect transfer at 0x00020284,rejected,direct call span exceeds 384 bytes
+libtommath,mp_isodd,total,transform,total,transform
+libtommath,mp_cnt_lsb,state,,state,
+zlib,inflateGetHeader,rejected,invalid target at 0x00020060,guarded,
+zlib,compressBound,total,scalar,total,scalar
+zlib,inflateReset2,rejected,invalid target at 0x00020168,rejected,direct call span exceeds 384 bytes
+zlib,inflatePrime,rejected,invalid target at 0x00020068,guarded,
+libtommath,s_mp_log_2expt,rejected,invalid target at 0x00020028,state,
+libtommath,mp_count_bits,total,transform,total,transform
+zlib,compress2,rejected,invalid target at 0x00020054,rejected,direct call span exceeds 384 bytes
