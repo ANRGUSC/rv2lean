@@ -1,4 +1,8 @@
-# 1,000 RV32IM functions across 14 C projects
+# RV32IM function benchmarks
+
+The [domain exploration study](DOMAINS.md) adds [200 fresh functions](fresh.jsonl) from five more projects. It reports ordinary and restricted proofs separately. See the [development results](dev-domains.csv), [fresh results](fresh-domains.csv) and [independent Mbed TLS proof](Zeroize.lean.in).
+
+## Original 1,000 functions across 14 C projects
 
 [Development manifest](dev.jsonl) · [Held-out manifest](test.jsonl) · [Source revisions](projects.json) · [Experiment protocol](PROTOCOL.md)
 

@@ -5,7 +5,8 @@ mkdir -p build
 python3 tests/paths.py
 python3 benchmarks/corpus/check.py
 python3 benchmarks/corpus/contracts.py
-python3 benchmarks/corpus/evaluate.py --check-data
+python3 benchmarks/corpus/domains.py dev
+python3 benchmarks/corpus/domains.py fresh
 (cd vendor && sha256sum -c SHA256SUMS)
 (cd artifacts && sha256sum -c SHA256SUMS)
 lake build

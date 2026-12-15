@@ -36,11 +36,22 @@ In the [frozen first experiment](benchmarks/corpus/PROTOCOL.md), we used [1,000 
 
 All five held-out projects improved. Of the remaining 134 functions, 37 received guarded summaries, 21 received state-only proofs, 75 were rejected and one failed during checking. The most common obstacle was the 384-byte limit on the span of direct calls. Total summaries remain conditional on their generated entry conditions. See the [paired results and limits](benchmarks/corpus/RESULTS.md) and [reproduction instructions](benchmarks/corpus/README.md).
 
-### Subsequent development results
+### Later development and a fresh evaluation
 
 The [deterministic contract pass](benchmarks/corpus/CONTRACTS.md) raised total summaries from **278 to 326 of 800** on the development split. Of the 48 gains, 17 use register and RAM-size conditions and 31 additionally expose selected memory words. All 278 previous totals were retained. The earlier held-out score applies only to the frozen first experiment.
 
-For a concrete application, the [LVGL list proof](benchmarks/corpus/ListLength.lean.in) shows that the compiled `_lv_ll_get_len` returns the exact length of every well-formed finite chain whose length fits in 32 bits, preserving RAM and ABI-preserved registers. This hand-written proof uses the generated loop and register invariants. It also demonstrates an input outside the automatic precondition.
+The [new exploratory pass](benchmarks/corpus/DOMAINS.md) follows read-only function pointers, observes nested descriptors and proves byte and halfword reads. On **200 fresh functions from five additional projects**, it raised coverage from 84 to 99 without explicitly refusing paths. Another 63 functions received a restricted proof.
+
+| RV32IM functions | Standard | No explicitly blocked paths | Additional restricted proofs | Combined |
+|---|---:|---:|---:|---:|
+| Development | 326/800 | 434/800 (54.25%) | 147 | 581/800 (72.6%) |
+| Fresh projects | 84/200 | 99/200 (49.5%) | 63 | 162/200 (81%) |
+
+Even the stricter column is conditional. A restricted summary additionally rules out specific instructions such as an unresolved callback. The generated condition must exclude those paths, and Lean verifies that at least one input satisfies it. These percentages count functions with proofs. They do not measure the fraction of valid application inputs covered. MPack accounts for 48 of the 63 restricted results on fresh projects.
+
+For a stronger guarantee, the [Mbed TLS zeroization proof](benchmarks/corpus/Zeroize.lean.in) applies to every in-bounds, nonwrapping buffer under the stated link and function-pointer assumptions. It proves that the compiled function clears exactly the requested bytes, including the zero-length case. This hand-written theorem is separate from the automatic score.
+
+The [LVGL list proof](benchmarks/corpus/ListLength.lean.in) shows that the compiled `_lv_ll_get_len` returns the exact length of every well-formed finite chain whose length fits in 32 bits, preserving RAM and ABI-preserved registers. This hand-written proof uses the generated loop and register invariants. It also demonstrates an input outside the automatic precondition.
 
 ## Why this is useful
 
