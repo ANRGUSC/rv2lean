@@ -1,4 +1,4 @@
-import RV2Lean.Domain
+import RV2Lean.Layout
 import Lean
 import RV2Lean.Wire
 import RV2Lean.ESP32C3
@@ -9,7 +9,8 @@ open Lean
 set_option maxHeartbeats 8000000 in
 run_meta do
   let mustExist := [``RV2Lean.Flow.invariant, ``RV2Lean.Flow.Sound.iter, ``RV2Lean.Flow.Sound.seq,
-    ``RV2Lean.Flow.Sound.returns, ``RV2Lean.Flow.Domain.total,
+    ``RV2Lean.Flow.Sound.returns, ``RV2Lean.Flow.Domain.total, ``RV2Lean.Flow.Layout.Cert.total,
+    ``RV2Lean.Flow.Layout.Cert.result_frame,
     ``RV2Lean.Stride.frame, ``RV2Lean.Stride.of_spans,
     ``RV2Lean.Reduction.frame, ``RV2Lean.Reduction.congr,
     ``RV2Lean.byCutpointsWF, ``RV2Lean.byCutpoints,

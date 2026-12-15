@@ -14,6 +14,18 @@ from cfg import CFG, BRANCH
 
 
 class ProducerTests(unittest.TestCase):
+    def test_layout_schema(self):
+        good = dict(size=32, sp=32, args=[8, 12], words=[[8, 0], [12, 1]])
+        stub = "def layoutCheck : Test\nend Test\n"
+        self.assertIn("theorem accepted", lift.layout_contract(good, stub, "Test"))
+        with self.assertRaises(ValueError):
+            lift.layout_contract(good, "", "Test")
+        for bad in (dict(args=[0]*9), dict(args=[False]), dict(size=-1), dict(sp=2**32),
+                    dict(words=[[29, 0]]), dict(words=[[0, 0], [3, 0]]), dict(words=[[0, -1]]),
+                    dict(words=[[0, 0, 0]]), dict(extras=[])):
+            with self.subTest(case=bad), self.assertRaises(ValueError):
+                lift.layout_contract(good | bad, stub, "Test")
+
     def setUp(self):
         self.raw = (ROOT / "artifacts/c_mix.elf").read_bytes()
 

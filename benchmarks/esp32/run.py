@@ -94,7 +94,9 @@ def lift(cc, elf, symbol, digest):
     log = module.with_suffix(".log")
     module.unlink(missing_ok=True)
     report.unlink(missing_ok=True)
-    p = sp.run([ROOT / "bin/rv2lean", elf, module, "--symbol", symbol,
+    layout = HERE / "layouts" / (symbol + ".json")
+    options = ["--layout", layout, "--require-summary"] if layout.exists() else []
+    p = sp.run([ROOT / "bin/rv2lean", elf, module, *options, "--symbol", symbol,
                 *[arg for name in extras for arg in ("--include", name)],
                 "--esp32-c3", "--report", report],
                stdout=sp.PIPE, stderr=sp.STDOUT, text=True, timeout=180)
@@ -120,6 +122,8 @@ def lift(cc, elf, symbol, digest):
         span = info["selection"]
         result = dict(status=status, certificate=kind, calls=len(info["calls"]),
                       loops=len(info["loops"]), span_bytes=int(span["end"], 16) - int(span["start"], 16))
+    if layout.exists():
+        result["layout"] = str(layout.relative_to(HERE))
     if extras:
         result["include"] = extras
     print(cc, symbol, result.get("reason", result["status"]), flush=True)

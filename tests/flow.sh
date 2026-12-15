@@ -14,8 +14,26 @@ def input (sp link : Nat) : Flow.Values :=
 example : (Calls.structured (input 16 0)).map (fun p => p.1.get 10) = some 6 := by decide +kernel
 example : (Calls.structured (input 0 0)).isNone := by decide +kernel
 example : (Calls.structured (input 16 8)).isNone := by decide +kernel
+example : Calls.accepts ⟨16,16,[100,2],[]⟩ = true := by decide +kernel
+example : Calls.accepts ⟨16,16,[0,4],[]⟩ = true := by decide +kernel
+example : Calls.accepts ⟨16,0,[100,2],[]⟩ = false := by decide +kernel
+-- An unknown branch operand cannot justify a fixed path.
+example : Calls.accepts ⟨16,16,[],[]⟩ = false := by decide +kernel
+-- A partial overwrite invalidates the spill even if it straddles the boundary.
+def spills : Flow.Layout.Store := (Flow.Layout.initial ⟨16,16,[],[]⟩).write 8 4 (.saved 9)
+example : (spills.write 7 2 (.known 0)).cell 8 = .unknown := by decide +kernel
+example : (spills.write 11 1 (.known 0)).cell 8 = .unknown := by decide +kernel
+example : (spills.write 12 4 (.known 0)).cell 8 = .saved 9 := by decide +kernel
 LEAN
   lake env lean -DwarningAsError=true build/Calls.lean
+  printf '%s\n' '{"size":16,"sp":0,"args":[100,2]}' >build/invalid.json
+  rm -f build/Unsafe.lean
+  if bin/rv2lean build/flow.elf build/Unsafe.lean --layout build/invalid.json \
+      >build/invalid.log 2>&1 || test -e build/Unsafe.lean; then
+    echo "accepted unsafe stack layout" >&2
+    exit 1
+  fi
+  grep -q 'accepts certifiedLayout' build/invalid.log
   # Check the proof binds the helper's arithmetic.
   sed 's/Flow.assign 10 (fun v => (v.get 10) \/ 2\^1)/Flow.assign 10 (fun v => (v.get 10) \/ 2^2)/' \
     build/Calls.lean | sed '/^def input /,$d' >build/Corrupt.lean

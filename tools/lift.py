@@ -182,7 +182,7 @@ def action(ins):
 
 def finish_module(name, body, expr):
     if "theorem structured_sound" in expr:
-        body = body.replace("import RV2Lean.Rules", "import RV2Lean.Domain")
+        body = body.replace("import RV2Lean.Rules", "import RV2Lean.Layout")
     return body + expr + f"end {name}\n"
 
 
@@ -264,6 +264,45 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
     return finish_module(name, body, expr)
 
 
+def layout_contract(layout, code, name):
+    """Specialize the generic checker to a caller-supplied public memory layout."""
+    require("def layoutCheck :" in code, "--layout requires a structured function with a layout checker")
+    require(isinstance(layout, dict) and {"size", "sp", "args"} <= layout.keys()
+            <= {"size", "sp", "args", "words"}, "expected layout size, sp, args and optional words")
+    size, sp, args = layout["size"], layout["sp"], layout["args"]
+    words = layout.get("words", [])
+    word = lambda n: type(n) is int and 0 <= n < 2**32
+    require(type(size) is int and 0 <= size <= 2**32 and word(sp), "invalid RAM size or stack pointer")
+    require(isinstance(args, list) and len(args) <= 8 and all(map(word, args)), "invalid argument registers")
+    require(isinstance(words, list) and all(isinstance(pair, list) and len(pair) == 2
+            and all(map(word, pair)) and pair[0]+4 <= size for pair in words), "invalid descriptor words")
+    addresses = sorted(p for p, _ in words)
+    require(all(p+4 <= q for p, q in zip(addresses, addresses[1:])), "overlapping descriptor words")
+    machine = "C.machine" if "def image : C.Image" in code else "machine"
+    end = f"end {name}\n"
+    return code.removesuffix(end) + f"""
+def certifiedLayout : Flow.Layout := ⟨{size}, {sp}, {args}, {list(map(tuple, words))}⟩
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 10000000 in
+theorem accepted : accepts certifiedLayout = true := by decide +kernel
+
+def transform (v : Flow.Values) (h : certifiedLayout.Entry v) :=
+  summary certifiedLayout accepted v h
+
+theorem transform_correct (v : Flow.Values) (h : certifiedLayout.Entry v) :
+    Total ({machine} image) (v.atPC image.entry)
+      ((transform v h).get 10) (transform v h).ram (transform v h).log :=
+  summary_correct certifiedLayout accepted v h
+
+theorem transform_frame (v : Flow.Values) (h : certifiedLayout.Entry v)
+    (i : Nat) (sep : Flow.Layout.Outside (layoutCheck.writes certifiedLayout) i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  layoutCheck.result_frame accepted v h i sep
+
+""" + end
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
@@ -279,6 +318,7 @@ def main():
     group.add_argument("--require-scalar", action="store_true", help="fail unless a total scalar expression is certified")
     group.add_argument("--require-summary", action="store_true",
                        help="require a total functional certificate, excluding guarded functions")
+    parser.add_argument("--layout", type=Path, help="prove a total structured summary for public layout JSON")
     parser.add_argument("--report", type=Path, help="write CFG, natural loops, calls and certificate kind as JSON")
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
     parser.add_argument("--esp32-c3", action="store_true",
@@ -296,7 +336,7 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Domain"], cwd=ROOT, check=True,
+    subprocess.run(["lake", "build", "RV2Lean.Layout"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
@@ -318,7 +358,13 @@ def main():
                     report=report, selection=selection, uart=args.uart_rom)
     if data:
         code=code.replace("def image :",data+"def image :",1)
-    layer = ("total scalar" if "theorem scalar_correct" in code else
+    if args.layout:
+        require(args.layout.resolve() != output and (not args.report or args.layout.resolve() != args.report.resolve()),
+                "cannot overwrite layout")
+        report["layout"] = json.loads(args.layout.read_text())
+        code = layout_contract(report["layout"], code, args.name or output.stem)
+    layer = ("total layout" if args.layout else
+             "total scalar" if "theorem scalar_correct" in code else
              "total read-only" if "theorem read_correct" in code else
              "total array" if "theorem array_correct" in code else
              "total transform" if "theorem transform_correct" in code else

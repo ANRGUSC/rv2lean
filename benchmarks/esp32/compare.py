@@ -25,18 +25,24 @@ def symbols(elf_path, report):
             end = start + symbol["st_size"]
             if not 0 <= start < end <= section.data_size:
                 raise ValueError(f"{name} falls outside its section")
-            yield name, section.data()[start:end], result["status"]
+            status = result["status"]
+            if result.get("certificate") == "total layout + whole state":
+                if status != "total" or not result.get("layout"):
+                    raise ValueError(f"Missing total layout evidence for {name}")
+                status = "layout"
+            yield name, section.data()[start:end], status
 
 
 def row(label, statuses):
     counts = Counter(statuses)
-    print(f"| {label} | {counts.total()} | {counts['total']} | {counts['guarded']} | {counts['state-only']} "
+    total = counts["total"] + counts["layout"]
+    print(f"| {label} | {counts.total()} | {total} | {counts['layout']} | {counts['guarded']} | {counts['state-only']} "
           f"| {counts['rejected']} | {counts['mixed']} |")
 
 
 def main():
-    print("| Scope | Count | Total | Guarded | State only | Rejected | Mixed |")
-    print("|---|---:|---:|---:|---:|---:|---:|")
+    print("| Scope | Count | Total | Of which use layouts | Guarded | State only | Rejected | Mixed |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|")
     unique = defaultdict(set)
     by_compiler = defaultdict(lambda: defaultdict(set))
     corpus = None

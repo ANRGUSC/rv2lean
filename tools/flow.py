@@ -5,6 +5,7 @@ ordinary exit and the enclosing loop header. Calls compose a third, separately
 certified function whose ordinary exit is the link address.
 """
 from dataclasses import dataclass
+import re
 
 from analysis import writes, LOADS, STORES, CLOBBER
 from cfg import BRANCH, CFG, RETURN
@@ -19,6 +20,19 @@ class Fragment:
     fn: str
     proof: str
     domain: str = ""
+    check: str = ""
+
+
+def operands(expr):
+    """Factor out the (at most two) register reads. Lean checks the factorization."""
+    regs = list(dict.fromkeys(re.findall(r"v\.get (\d+)", expr)))
+    if len(regs) > 2:
+        raise Unsupported("more than two operands")
+    names = dict(zip(regs, "xy"))
+    body = re.sub(r"v\.get (\d+)", lambda m: names[m[1]], expr)
+    args = list(names.values()) + ["_"] * (2-len(regs))
+    regs += ["0"] * (2-len(regs))
+    return f"{regs[0]} {regs[1]} (fun {args[0]} {args[1]} => {body})"
 
 
 @dataclass
@@ -138,7 +152,7 @@ class Compiler:
         self.isa = "C." if compressed else ""
         self.via = "Flow.atC" if compressed else "Flow.atI"
 
-    def define(self, label, pc, end, back, expr, proof, domain=""):
+    def define(self, label, pc, end, back, expr, proof, domain="", check=""):
         name = f"{label}_{pc:x}_{len(self.lines)}"
         self.lines.append(f"""def {name} : Flow.Fn :=
   {expr}
@@ -154,7 +168,12 @@ def {name}_domain : Flow.Domain {name} := by
   unfold {name}
   exact {domain}
 """
-        return Fragment(name, name + "_sound", name + "_domain")
+        else:
+            self.lines[-1] += f"""
+def layout_{name} : Flow.Layout.Cert {name} :=
+  {check}
+"""
+        return Fragment(name, name + "_sound", name + "_domain", "layout_" + name)
 
     def emit(self, report):
         main = self.function(self.g.entry, 0)
@@ -194,6 +213,21 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
   Flow.Domain.total {main.domain} structured_sound v h
 
 """
+        else:
+            result += f"""
+def layoutCheck : Flow.Layout.Cert structured := {main.check}
+def accepts (l : Flow.Layout) := layoutCheck.accepts l
+
+def summary (l : Flow.Layout) (ok : accepts l = true) (v : Flow.Values) (h : l.Entry v) :=
+  layoutCheck.result ok v h
+
+theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
+    (v : Flow.Values) (h : l.Entry v) :
+    Total ({self.isa}machine image) (v.atPC image.entry)
+      ((summary l ok v h).get 10) (summary l ok v h).ram (summary l ok v h).log :=
+  layoutCheck.total structured_sound ok v h
+
+"""
         return result
 
     def function(self, entry, link):
@@ -217,15 +251,16 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
             raise Unsupported("region budget exceeded")
         if outer:
             if index == outer.head and not entering:
-                return Fragment("Flow.again", "Flow.Sound.again")
+                return Fragment("Flow.again", "Flow.Sound.again", check="Flow.Layout.Cert.again")
             if index == outer.stop:
-                return Fragment("Flow.leave", "Flow.Sound.leave", "Flow.Domain.leave")
+                return Fragment("Flow.leave", "Flow.Sound.leave", "Flow.Domain.leave", "Flow.Layout.Cert.leave")
             if outer.stop is None and index in outer.exits:
                 # The returning path is a complete fragment ending at link.
                 # Sequence with leave to make the loop's back edge unreachable.
                 epilogue = self.region(g, link, index, None)
                 return Fragment(f"(Flow.seq {epilogue.fn} Flow.leave)",
-                    f"(Flow.Sound.seq (r := {link:#x}) {epilogue.proof} Flow.Sound.leave)")
+                    f"(Flow.Sound.seq (r := {link:#x}) {epilogue.proof} Flow.Sound.leave)",
+                    check=f"(Flow.Layout.Cert.seq {epilogue.check} Flow.Layout.Cert.leave)")
             if index not in outer.nodes and index not in outer.tails:
                 raise Unsupported("edge outside region")
         end = self.addr[outer.stop] if outer and outer.stop is not None else link
@@ -244,9 +279,10 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
                 dest = self.addr[stop] if stop is not None else link
                 piece = self.define("loop", pc, dest, dest,
                                     f"Flow.loop (fun v => {rank}) {body.fn}",
-                                    f"exact Flow.Sound.iter {body.proof}")
+                                    f"exact Flow.Sound.iter {body.proof}",
+                                    check=f"Flow.Layout.Cert.loop {operands(rank)} {body.check}")
                 pieces.append((piece, dest))
-                rest = tail(stop) if stop is not None else Fragment("Flow.leave", "Flow.Sound.leave")
+                rest = tail(stop) if stop is not None else Fragment("Flow.leave", "Flow.Sound.leave", check="Flow.Layout.Cert.leave")
                 break
             if op.op in BRANCH:
                 dest = g.index[pc + op.args[2]]
@@ -262,18 +298,20 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
                 rest = Fragment(f"(Flow.fork (fun v => {test}) {yes.fn} {no.fn})",
                                 f"(Flow.Sound.fork (r := {self.addr[dest]:#x}) (t := {self.addr[i+1]:#x}) "
                                 f"(by decide) {step} {yes.proof} {no.proof})",
-                                f"(Flow.Domain.fork {yes.domain} {no.domain})")
+                                f"(Flow.Domain.fork {yes.domain} {no.domain})",
+                                f"(Flow.Layout.Cert.fork {operands(test)} {yes.check} {no.check})")
                 break
             if op.op == "jalr":
                 if op.args != RETURN:
                     raise Unsupported("indirect call")
-                rest = Fragment("Flow.leave", "Flow.Sound.leave", "Flow.Domain.leave")
+                rest = Fragment("Flow.leave", "Flow.Sound.leave", "Flow.Domain.leave", "Flow.Layout.Cert.leave")
                 target = "addImm (v.get 1) 0 &&& 0xfffffffe"
                 jump = f"C.jumpTo (v.atPC {pc:#x}) {self.w[i]}" if self.c else f"jump (v.atPC {pc:#x})"
                 proof = (f"(Flow.Sound.target (by decide) (by intro v h; apply {self.via} (by decide); change {jump} 0 "
                          f"({target}) = _; change {target} = {link:#x} at h; rw [h]; rfl))")
                 pieces.append((Fragment(f"(Flow.guardTarget (fun v => {target}) {link:#x})", proof,
-                                        "Flow.Domain.target (fun _ => rfl)"), link))
+                                        "Flow.Domain.target (fun _ => rfl)",
+                                        f"(Flow.Layout.Cert.target {link:#x})"), link))
                 break
             if op.op == "jal":
                 dest = g.index[pc + op.args[1]]
@@ -283,7 +321,8 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
                     f"(Flow.Sound.assign (by decide) (fun v => {self.via} (by decide) (by "
                     f"change {jump} {op.args[0]} ({target}) = _; "
                     f"rw [show {target} = {self.addr[dest]:#x} by decide]; rfl)))",
-                    "Flow.Domain.assign (fun _ => rfl) (fun _ _ => rfl)")
+                    "Flow.Domain.assign (fun _ => rfl) (fun _ _ => rfl)",
+                    f"(Flow.Layout.Cert.assign {op.args[0]} 0 0 (fun _ _ => {pc+self.w[i]:#x}))")
                 pieces.append((piece, self.addr[dest]))
                 if op.args[0]:
                     if op.args[0] != 1:
@@ -302,16 +341,18 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
         for part, dest in reversed(pieces):
             rest = Fragment(f"(Flow.seq {part.fn}\n    {rest.fn})",
                             f"(Flow.Sound.seq (r := {dest:#x}) {part.proof}\n    {rest.proof})",
-                            f"({part.domain}\n    {rest.domain})" if self.acyclic else "")
+                            f"({part.domain}\n    {rest.domain})" if self.acyclic else "",
+                            f"(Flow.Layout.Cert.seq {part.check}\n    {rest.check})" if not self.acyclic else "")
         result = self.define("body" if entering else "block", self.addr[index], end, back,
-                             rest.fn, "exact " + rest.proof, rest.domain)
+                             rest.fn, "exact " + rest.proof, rest.domain, rest.check)
         self.memo[key] = result
         return result
 
     def assign(self, d, expr):
         rhs = f"fun v => {expr}" if "v.get" in expr else f"fun _ => {expr}"
         return Fragment(f"(Flow.assign {d} ({rhs}))", f"(Flow.Sound.assign (by decide) (fun _ => {self.via} (by decide) rfl))",
-                        "Flow.Domain.assign (fun _ => rfl) (fun _ _ => rfl)")
+                        "Flow.Domain.assign (fun _ => rfl) (fun _ _ => rfl)",
+                        f"(Flow.Layout.Cert.assign {d} {operands(expr)})")
 
     def data(self, i):
         op = self.op[i]
@@ -332,10 +373,13 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
         if op.op in LOADS:
             kind, n, base = "load", LOADS[op.op], b
             ext = {"lb":"(fun z => unsigned (sext 8 z))","lh":"(fun z => unsigned (sext 16 z))"}.get(op.op,"id")
+            check = (f"wordLoad {a} {b} {self.lit(off)}" if op.op == "lw" else
+                     f"load {a} {n} {b} {self.lit(off)} {ext}")
             fn = f"Flow.load {a} {n} ADDR {ext}"
             act = f"loadResult {s} PTR {n} (fun z => next (write {s} {a} ({ext} z)))"
         else:
             kind, n, base = "store", STORES[op.op], a
+            check = f"store {n} {a} {b} {self.lit(off)}"
             fn = f"Flow.store {n} ADDR (fun v => v.get {b})"
             act = f"storeResult {s} PTR {n} (v.get {b})"
         addr = f"addImm (v.get {base}) {self.lit(off)}"
@@ -346,4 +390,4 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
         proof = (f"(Flow.Sound.{kind} (by decide) (by intro v x h; apply {self.via} (by decide); change {act} = _; "
                  f"unfold {kind}Result; (try dsimp only at h); rw [h]; rfl))")
         domain = f"Flow.Domain.{kind} (fun _ => rfl)" + (" (fun _ _ => rfl)" if kind=="load" else "")
-        return Fragment(f"({fn})", proof, domain)
+        return Fragment(f"({fn})", proof, domain, f"(Flow.Layout.Cert.{check})")

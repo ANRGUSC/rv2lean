@@ -7,12 +7,14 @@ The tests execute that same ELF in QEMU and select individual functions for Lean
 
 | Compiler and flags | Functions | Total summary | Guarded | State-only | Rejected |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| GCC 14.2.0 `-Os` | 15 | 11 | 4 | 0 | 0 |
-| GCC 14.2.0 `-O2` | 15 | 11 | 4 | 0 | 0 |
-| Clang 19.1.7 `-Os` | 15 | 11 | 4 | 0 | 0 |
-| Clang 19.1.7 `-O2` | 15 | 11 | 4 | 0 | 0 |
-| **All compilations** | **60** | **44** | **16** | **0** | **0** |
-| **Distinct entry byte sequences** | **46** | **32** | **14** | **0** | **0** |
+| GCC 14.2.0 `-Os` | 15 | 15 | 0 | 0 | 0 |
+| GCC 14.2.0 `-O2` | 15 | 15 | 0 | 0 | 0 |
+| Clang 19.1.7 `-Os` | 15 | 15 | 0 | 0 | 0 |
+| Clang 19.1.7 `-O2` | 15 | 15 | 0 | 0 | 0 |
+| **All compilations** | **60** | **60** | **0** | **0** | **0** |
+| **Distinct entry byte sequences** | **46** | **46** | **0** | **0** | **0** |
+
+Each row of 15 includes 11 summaries proved without supplied layouts and four proved under [public layouts](layouts/). The same four layouts work on both compilers at both optimization levels. Omitting them reproduces the [earlier split](https://github.com/ANRGUSC/rv2lean/tree/7c133bd642517ad803812e8c875c80056507c83f/benchmarks/esp32) of 44 total and 16 guarded summaries.
 
 Repeated builds can produce identical function bodies. [The comparison](compare.py)
 groups the raw bytes in the sized entry symbol, excluding any additional
@@ -107,9 +109,23 @@ and requires Lean to reject the changed certificate.
 
 [Camera.both_binaries](Camera.lean) proves termination, ABI frame preservation and agreement with each compiler's generated transformer for **all 16,777,216 possible YUV triples**. The return address is zero, the three output bytes must fit in RAM without address wrap and the flat RAM model must extend through the table. The end address (exclusive) is `0x3c010a1c` for GCC and `0x3c010a1a` for Clang. Those addresses refer to the flat model. The hardware maps the table in DROM. Other registers, incoming log, RAM contents and possible output overlap are unconstrained. The `rv_domain_bounds sample` tactic follows the supplied ABI layout, removes overwritten register expressions and checks address arithmetic using the input ranges. Proving the intended color conversion also requires relating the DROM table to the ELF and specifying clipping and rounding.
 
-The other 16 builds have [guarded functions](../../RV2Lean/Flow.lean). They use register values, RAM and events with no PC dispatch or fuel. The producer factors the control-flow graph into branches, ranked loops and proved calls. A call proves a segment ending at the saved link address. The matrix-vector loop composes the signed byte dot-product segment each iteration. The 16-bit matrix product nests three loops. The GCC size-optimized version calls both libgcc helpers and reloads an outer bound after the loop header. Here the variant measures distance to the signed endpoint.
+The other 16 builds use [structured functions](../../RV2Lean/Flow.lean) with a proved domain. They use register values, RAM and events with no PC dispatch or fuel. The producer factors the control-flow graph into branches, ranked loops and proved calls. A call proves a segment ending at the saved link address. The matrix-vector loop composes the signed byte dot-product segment each iteration. The 16-bit matrix product nests three loops. The GCC size-optimized version calls both libgcc helpers and reloads an outer bound after the loop header. Here the variant measures distance to the signed endpoint.
 
-The guard returns `none` if a byte range is invalid, the link target differs or a back edge fails to decrease the proposed rank. This need not imply a machine fault. A successful result implies finite execution with the exact final state. ABI restoration is a separate obligation for these functions. [Runs.lean](Runs.lean) proves actual finite returns, the preserved ABI frame, zero status and expected output bytes on the matrix-vector, wide dot product, matrix product and 2D filter reference inputs. The two matrix results are `[6,18]` and `[14,20,30,44]`. CI checks these with the Lean kernel for both compilers and both optimization levels. These concrete proofs leave the general domain and arbitrary-input specifications open.
+## Certifying a layout
+
+For the matrix-vector product, the [input file](layouts/dspm_mult_mxn_1xm_int8_ansi.json) is short.
+
+```json
+{"size": 176, "sp": 176, "args": [1, 7, 12, 2, 3]}
+```
+
+`size` is the minimum length of flat RAM in bytes. `sp` is the initial stack pointer. `args` lists consecutive register values starting at a0, up to a7. Here the three buffers start at offsets 1, 7 and 12 and the matrix has two rows and three columns. The return link is zero. Other registers, the incoming event log and RAM contents are arbitrary. Only the [2D filter](layouts/dspi_dotprod_u8_ansi.json) also specifies `words`, a list of nonoverlapping `[address, value]` pairs for little-endian descriptor words. Pixel data remains arbitrary.
+
+The [Lean checker](../../RV2Lean/Layout.lean) tracks known values and the identities of saved registers. It invalidates overlapping words after a partial store. It follows branches, verifies a decreasing rank on each back edge, checks load and store bounds, checks return targets and verifies restoration of the ABI frame. An unknown branch operand or address causes rejection. This is a sufficient check and can reject safe functions. Its cost grows with the iterations for a given shape.
+
+The generated `accepted` theorem verifies the layout once. For every state satisfying `certifiedLayout.Entry`, `transform_correct` then proves finite return with the result, RAM and event trace of `transform`. Callers can reuse `summary_correct` for other layouts by proving `accepts l = true`. No successful concrete execution is required as a hypothesis.
+
+[Runs.lean](Runs.lean) witnesses every entry predicate with a smoke input and checks a second layout per build. Its separate numerical proofs check zero status and expected output bytes on the reference inputs, including matrix results `[6,18]` and `[14,20,30,44]`. The `*_memory` theorems use `transform_frame` to prove that every byte outside the output slice and the reserved stack region `[80,176)` stays unchanged for all matching inputs, including larger memories. The checker records each store as an address and byte width. `Flow.Layout.within` checks this list against the permitted regions. The remaining numerical task is to prove the independent formulas for arbitrary data.
 
 ## Reproduce
 
@@ -141,7 +157,8 @@ After the default run, inspect the caller with its real callee.
 d=benchmarks/esp32/build/gcc
 bin/rv2lean "$d/esp32.elf" "$d/Matrix.lean" --esp32-c3 \
   --symbol dspm_mult_mxn_1xm_int8_ansi --include dsps_dp_s8_ansi \
-  --report "$d/Matrix.json"
+  --layout benchmarks/esp32/layouts/dspm_mult_mxn_1xm_int8_ansi.json \
+  --require-summary --report "$d/Matrix.json"
 ```
 
 ## Provenance and scope

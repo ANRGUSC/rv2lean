@@ -125,9 +125,145 @@ theorem clang_image2d :
   checked_return (ptr := 68) (want := [8])
     Esp32_clang_dspi_dotprod_u8_ansi.structured_sound (by decide +kernel)
 
+-- The concrete smoke states witness the entry predicates. Check another
+-- shape and stack location through the same parametric certificate.
+def otherMatrix : Flow.Layout := ⟨256,256,[8,20,28,3,4],[]⟩
+def otherWide : Flow.Layout := ⟨256,256,[8,24,40,8,14],[]⟩
+def otherProduct : Flow.Layout := ⟨256,256,[8,20,44,2,3,4,14],[]⟩
+def otherImage : Flow.Layout :=
+  ⟨256,256,[4,32,84,3,2,1],
+   [(4,60),(8,1),(12,1),(16,3),(20,2),(24,3),(28,2),
+    (32,72),(36,1),(40,1),(44,3),(48,2),(52,3),(56,2)]⟩
+
+open Esp32_gcc_dspm_mult_mxn_1xm_int8_ansi in
+theorem gcc_matrix_entry : certifiedLayout.Entry matrix :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_gcc_dspm_mult_mxn_1xm_int8_ansi in
+theorem gcc_matrix_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(12,8),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_gcc_dspm_mult_mxn_1xm_int8_ansi.accepts otherMatrix = true := by decide +kernel
+
+open Esp32_clang_dspm_mult_mxn_1xm_int8_ansi in
+theorem clang_matrix_entry : certifiedLayout.Entry matrix :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_clang_dspm_mult_mxn_1xm_int8_ansi in
+theorem clang_matrix_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(12,8),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_clang_dspm_mult_mxn_1xm_int8_ansi.accepts otherMatrix = true := by decide +kernel
+
+open Esp32_gcc_dsps_dotprod_s16_ansi in
+theorem gcc_wide_entry : certifiedLayout.Entry wide :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_gcc_dsps_dotprod_s16_ansi in
+theorem gcc_wide_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(18,2),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_gcc_dsps_dotprod_s16_ansi.accepts otherWide = true := by decide +kernel
+
+open Esp32_clang_dsps_dotprod_s16_ansi in
+theorem clang_wide_entry : certifiedLayout.Entry wide :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_clang_dsps_dotprod_s16_ansi in
+theorem clang_wide_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(18,2),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_clang_dsps_dotprod_s16_ansi.accepts otherWide = true := by decide +kernel
+
+open Esp32_gcc_dspm_mult_s16_ansi in
+theorem gcc_product_entry : certifiedLayout.Entry product :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_gcc_dspm_mult_s16_ansi in
+theorem gcc_product_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(18,8),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_gcc_dspm_mult_s16_ansi.accepts otherProduct = true := by decide +kernel
+
+open Esp32_clang_dspm_mult_s16_ansi in
+theorem clang_product_entry : certifiedLayout.Entry product :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_clang_dspm_mult_s16_ansi in
+theorem clang_product_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(18,8),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_clang_dspm_mult_s16_ansi.accepts otherProduct = true := by decide +kernel
+
+open Esp32_gcc_dspi_dotprod_u8_ansi in
+theorem gcc_image2d_entry : certifiedLayout.Entry image2d :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_gcc_dspi_dotprod_u8_ansi in
+theorem gcc_image2d_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(68,1),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_gcc_dspi_dotprod_u8_ansi.accepts otherImage = true := by decide +kernel
+
+open Esp32_clang_dspi_dotprod_u8_ansi in
+theorem clang_image2d_entry : certifiedLayout.Entry image2d :=
+  Flow.Layout.entry_of_admits (by decide +kernel)
+
+open Esp32_clang_dspi_dotprod_u8_ansi in
+theorem clang_image2d_memory (v : Flow.Values) (h : certifiedLayout.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside [(68,1),(80,96)] i) :
+    (transform v h).ram[i]? = v.ram[i]? :=
+  transform_frame v h i (sep.mono (by decide +kernel))
+
+example : Esp32_clang_dspi_dotprod_u8_ansi.accepts otherImage = true := by decide +kernel
+
+-- A word store past RAM and an unresolved descriptor must both fail.
+example : Esp32_gcc_dspm_mult_mxn_1xm_int8_ansi.accepts
+    ⟨176,176,[1,7,175,2,3],[]⟩ = false := by decide +kernel
+example : Esp32_clang_dspi_dotprod_u8_ansi.accepts
+    ⟨176,176,[4,32,68,2,2,1],[]⟩ = false := by decide +kernel
+
 open Lean in
 run_meta do
-  for name in [``gcc_matrix, ``clang_matrix, ``gcc_wide, ``clang_wide, ``gcc_product, ``clang_product, ``gcc_image2d, ``clang_image2d] do
+  for name in [``gcc_matrix, ``clang_matrix, ``gcc_wide, ``clang_wide, ``gcc_product, ``clang_product, ``gcc_image2d, ``clang_image2d,
+      ``gcc_matrix_entry, ``gcc_matrix_memory,
+      ``Esp32_gcc_dspm_mult_mxn_1xm_int8_ansi.transform_correct,
+      ``Esp32_gcc_dspm_mult_mxn_1xm_int8_ansi.summary_correct,
+      ``clang_matrix_entry, ``clang_matrix_memory,
+      ``Esp32_clang_dspm_mult_mxn_1xm_int8_ansi.transform_correct,
+      ``Esp32_clang_dspm_mult_mxn_1xm_int8_ansi.summary_correct,
+      ``gcc_wide_entry, ``gcc_wide_memory,
+      ``Esp32_gcc_dsps_dotprod_s16_ansi.transform_correct,
+      ``Esp32_gcc_dsps_dotprod_s16_ansi.summary_correct,
+      ``clang_wide_entry, ``clang_wide_memory,
+      ``Esp32_clang_dsps_dotprod_s16_ansi.transform_correct,
+      ``Esp32_clang_dsps_dotprod_s16_ansi.summary_correct,
+      ``gcc_product_entry, ``gcc_product_memory,
+      ``Esp32_gcc_dspm_mult_s16_ansi.transform_correct,
+      ``Esp32_gcc_dspm_mult_s16_ansi.summary_correct,
+      ``clang_product_entry, ``clang_product_memory,
+      ``Esp32_clang_dspm_mult_s16_ansi.transform_correct,
+      ``Esp32_clang_dspm_mult_s16_ansi.summary_correct,
+      ``gcc_image2d_entry, ``gcc_image2d_memory,
+      ``Esp32_gcc_dspi_dotprod_u8_ansi.transform_correct,
+      ``Esp32_gcc_dspi_dotprod_u8_ansi.summary_correct,
+      ``clang_image2d_entry, ``clang_image2d_memory,
+      ``Esp32_clang_dspi_dotprod_u8_ansi.transform_correct,
+      ``Esp32_clang_dspi_dotprod_u8_ansi.summary_correct] do
     for ax in ← collectAxioms name do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "Unexpected dependency {ax} in {name}"

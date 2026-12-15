@@ -17,27 +17,30 @@
       },
       "dspi_dotprod_u8_ansi": {
         "calls": 0,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
+        "layout": "layouts/dspi_dotprod_u8_ansi.json",
         "loops": 2,
         "span_bytes": 188,
-        "status": "guarded"
+        "status": "total"
       },
       "dspm_mult_mxn_1xm_int8_ansi": {
         "calls": 1,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
         "include": [
           "dsps_dp_s8_ansi"
         ],
+        "layout": "layouts/dspm_mult_mxn_1xm_int8_ansi.json",
         "loops": 1,
         "span_bytes": 110,
-        "status": "guarded"
+        "status": "total"
       },
       "dspm_mult_s16_ansi": {
         "calls": 0,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
+        "layout": "layouts/dspm_mult_s16_ansi.json",
         "loops": 3,
         "span_bytes": 258,
-        "status": "guarded"
+        "status": "total"
       },
       "dsps_add_s16_ansi": {
         "calls": 0,
@@ -55,10 +58,11 @@
       },
       "dsps_dotprod_s16_ansi": {
         "calls": 0,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
+        "layout": "layouts/dsps_dotprod_s16_ansi.json",
         "loops": 1,
         "span_bytes": 124,
-        "status": "guarded"
+        "status": "total"
       },
       "dsps_dp_s8_ansi": {
         "calls": 0,
@@ -112,10 +116,10 @@
     },
     "sha256": "17e5005d7ebaf53ddb86af07c3fa6a3883c957c1227bcdc1241905cca7d94436",
     "summary": {
-      "guarded": 4,
+      "guarded": 0,
       "rejected": 0,
       "state-only": 0,
-      "total": 11
+      "total": 15
     }
   },
   "gcc": {
@@ -136,27 +140,30 @@
       },
       "dspi_dotprod_u8_ansi": {
         "calls": 0,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
+        "layout": "layouts/dspi_dotprod_u8_ansi.json",
         "loops": 2,
         "span_bytes": 198,
-        "status": "guarded"
+        "status": "total"
       },
       "dspm_mult_mxn_1xm_int8_ansi": {
         "calls": 1,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
         "include": [
           "dsps_dp_s8_ansi"
         ],
+        "layout": "layouts/dspm_mult_mxn_1xm_int8_ansi.json",
         "loops": 1,
         "span_bytes": 126,
-        "status": "guarded"
+        "status": "total"
       },
       "dspm_mult_s16_ansi": {
         "calls": 0,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
+        "layout": "layouts/dspm_mult_s16_ansi.json",
         "loops": 3,
         "span_bytes": 266,
-        "status": "guarded"
+        "status": "total"
       },
       "dsps_add_s16_ansi": {
         "calls": 0,
@@ -174,10 +181,11 @@
       },
       "dsps_dotprod_s16_ansi": {
         "calls": 0,
-        "certificate": "guarded structured + whole state",
+        "certificate": "total layout + whole state",
+        "layout": "layouts/dsps_dotprod_s16_ansi.json",
         "loops": 1,
         "span_bytes": 138,
-        "status": "guarded"
+        "status": "total"
       },
       "dsps_dp_s8_ansi": {
         "calls": 0,
@@ -231,10 +239,10 @@
     },
     "sha256": "a057b44a609a56b55d26ad7963e846e1bdac83a6f2150d31ea474af5c27d6073",
     "summary": {
-      "guarded": 4,
+      "guarded": 0,
       "rejected": 0,
       "state-only": 0,
-      "total": 11
+      "total": 15
     }
   }
 }
