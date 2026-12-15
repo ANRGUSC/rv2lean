@@ -232,25 +232,28 @@ def fork (a b : Reg) (cond : Nat → Nat → Prop) [∀ x y, Decidable (cond x y
       next hc => rw [ite_eq_right hc]; exact no.safe h e
     · contradiction
 
-def target (q : Nat) :
-    Cert (Flow.guardTarget (fun v => addImm (v.get 1) 0 &&& 0xfffffffe) q) where
+def indirect (src : Reg) (off : Int) (q : Nat) :
+    Cert (Flow.guardTarget (fun v => addImm (v.get src) off &&& 0xfffffffe) q) where
   effect := Effect.target
-  check s := match s.reg 1 with
-    | .known x => if addImm x 0 &&& 0xfffffffe = q then some (s,false) else none
+  check s := match s.reg src with
+    | .known x => if addImm x off &&& 0xfffffffe = q then some (s,false) else none
     | _ => none
   safe := by
     intro base s v t flag h e
     split at e
     next x ax =>
-      have ha := h.regs 1
+      have ha := h.regs src
       rw [ax] at ha
-      change v.get 1 = x at ha
+      change v.get src = x at ha
       split at e
       next ok =>
         cases e
         exact ⟨v,by simp [Flow.guardTarget,ha,ok,Flow.leave],h⟩
       · contradiction
     · contradiction
+
+/-- A return is the same checked transfer through ra with zero displacement. -/
+def target (q : Nat) := indirect 1 0 q
 
 def readAt (d : Reg) (n : Nat) (a : Reg) (off : Int) (ext : Nat → Nat)
     (cell : Store → Nat → Word)
@@ -421,6 +424,26 @@ theorem returns (c : Cert f) {l : Layout} (ok : c.accepts l = true)
 def result (c : Cert f) {l : Layout} (ok : c.accepts l = true)
     (v : Values) (entry : l.Entry v) : Values :=
   ((f v).get (by obtain ⟨_,hw,_⟩ := c.returns ok v entry; rw [hw]; rfl)).1
+
+/-- Read a proved constant from the abstract post-state. This lets a client
+    establish a return value without reducing a concrete RAM or execution. -/
+def postReg (c : Cert f) (l : Layout) (r : Reg) : Word :=
+  match c.check l.initial with
+  | some (s,false) => s.reg r
+  | _ => .unknown
+
+theorem result_known (c : Cert f) {l : Layout} (ok : c.accepts l = true)
+    (v : Values) (entry : l.Entry v) (r : Reg) {n : Nat}
+    (known : c.postReg l r = .known n) : (c.result ok v entry).get r = n := by
+  unfold postReg at known
+  split at known
+  next t run =>
+    obtain ⟨w,hw,post⟩ := c.safe entry run
+    rw [show c.result ok v entry = w by simp [result,hw]]
+    have fact := post.regs r
+    rw [known] at fact
+    exact fact
+  · contradiction
 
 /-- A conservative footprint. Only use it with a proof of acceptance. -/
 def writes (c : Cert f) (l : Layout) : List (Nat × Nat) :=

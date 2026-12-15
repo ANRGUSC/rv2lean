@@ -35,15 +35,46 @@ def alu(op,x,y):
     raise ValueError(f"unsupported probe instruction {op}")
 
 
-def search(g, args, fill, patches, steps, *, record=False):
+def repairs(origin, values, args, fill, patches):
+    """Solve through moves, spills and affine offsets. Always restart at entry."""
+    if not origin:
+        return
+    _, delta, arg, slot = origin
+    for value in values:
+        word = (value - delta) & MASK
+        if arg is not None:
+            if word:
+                yield args[:arg]+(word,)+args[arg+1:],fill,patches
+        elif not any(slot+j in patches for j in range(4)):
+            yield args,fill,{**patches, **{slot+j:b for j,b in enumerate(word.to_bytes(4,"little"))}}
+
+
+def table_guards(g, tables):
+    """Find range tests immediately before an indexed word dispatch."""
+    guards = set()
+    for site in tables:
+        i = g.index[int(site,0)]
+        for j in range(i-1,max(i-12,-1),-1):
+            op = g.ops[j]
+            if op.op in BRANCHES:
+                if op.op in ("bltu","bgeu") and g.pc[j]+op.args[2] > g.pc[i]:
+                    guards.add(j)
+                break
+            if op.op in ("jal","jalr"):
+                break
+    return guards
+
+
+def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=()):
     reg = [0]*32
     reg[2], reg[10:18] = SIZE, args
     # Track dependencies on initial memory separately from pointer origins.
     deps = [frozenset()]*32
     origin = [None]*32
     for i in range(10,18):
-        origin[i] = f"(mask (r {i}))", 0
+        origin[i] = f"(mask (r {i}))", 0, i-10, None
     mem, spills, fields, visited = {}, {}, set(), set()
+    used, transfers = set(), set()
     pc = g.pc[g.entry]
     for step in range(steps):
         if pc not in g.index or pc in g.refused:
@@ -60,6 +91,10 @@ def search(g, args, fill, patches, steps, *, record=False):
                 x,y = signed(x,32),signed(y,32)
             if {'beq':x==y,'bne':x!=y,'blt':x<y,'bge':x>=y,'bltu':x<y,'bgeu':x>=y}[op]:
                 nextpc = pc+a[2]
+                if i in guards and retries is not None:
+                    # Try small unsigned indices on the in-range arm.
+                    idx = src if op == 'bltu' else d
+                    retries.extend(repairs(origin[idx],(0,1,2),args,fill,patches))
             d = 0
         elif op == 'jal':
             v, nextpc = pc+4, pc+src
@@ -71,9 +106,16 @@ def search(g, args, fill, patches, steps, *, record=False):
                     if len(fields) > 24: return None
                     return dict(args=list(args),fill=fill,fields=sorted(fields),steps=step+1,
                                 instructions=len(visited),stores=len(mem),
+                                patches=[(j,patches[j]) for j in sorted(used)],
+                                transfers=sorted(transfers),
                                 **({"visited":sorted(visited)} if record else {}))
-            elif g.indirect.get(i) != g.index.get(nextpc) or i not in g.indirect:
+            elif g.index.get(nextpc) not in g.indirect.get(i, ()):
+                if retries is not None:
+                    values = (g.pc[j]-a[2] for j in g.indirect.get(i,())[:8])
+                    retries.extend(repairs(origin[src],values,args,fill,patches))
                 return None
+            else:
+                transfers.add((hex(pc),hex(nextpc)))
         elif op in ('lui','auipc'):
             v = (pc if op=='auipc' else 0)+src*4096
         elif op in LOADS or op in STORES:
@@ -84,19 +126,21 @@ def search(g, args, fill, patches, steps, *, record=False):
             if p+n > SIZE: return None
             fields.update(deps[base])
             if read:
+                # The witness needs only the initialized bytes actually read.
+                used.update(j for j in range(p,p+n) if j in patches and j not in mem)
                 v = sum(mem.get(j,patches.get(j,fill >> (8*(j%4)) & 255)) << (8*(j-p))
                         for j in range(p,p+n))
                 if op in ('lb','lh'): v = signed(v,8*n)
-                if p in spills:
+                if n == 4 and p in spills:
                     tag, trace = spills[p]
                 elif not any(j in mem for j in range(p,p+n)):
                     loc = hex(p)
                     if origin[base]:
-                        root, delta = origin[base]
+                        root, delta, _, _ = origin[base]
                         loc = f"(addImm {root} ({delta+a[2]}))"
                     if len(loc)>256: return None
                     trace = deps[base] | {loc}
-                    if n == 4: tag = f"(readWord {loc})", 0
+                    if n == 4: tag = f"(readWord {loc})", 0, None, p
             else:
                 for q in range(p-3,p+n):
                     spills.pop(q,None)
@@ -109,8 +153,11 @@ def search(g, args, fill, patches, steps, *, record=False):
             b = a[2]
             v = alu(op,reg[src],b if imm else reg[b])
             trace = deps[src] if imm else deps[src] | deps[b]
-            if op == 'addi' and origin[src]:
-                tag = origin[src][0], origin[src][1]+b
+            if op in ("addi","add"):
+                root = src if imm or origin[src] else b
+                if origin[root]:
+                    loc,delta,arg,slot = origin[root]
+                    tag = loc,delta+v-reg[root],arg,slot
         if d:
             reg[d], origin[d], deps[d] = v & MASK, tag, trace
         pc = nextpc
@@ -120,15 +167,24 @@ def search(g, args, fill, patches, steps, *, record=False):
 def proposals(g,report,steps=512,*,record=False):
     patches = {int(addr,0)+j:b for addr,x in report['pointer_slots'].items()
                for j,b in enumerate(int(x,0).to_bytes(4,'little'))}
-    plans = []
-    for fill in (16,0):
-        for args in ABIS:
-            plan = search(g,args,fill,patches,steps,record=record)
-            if plan:
-                plan['patches'] = sorted(patches.items())
-                plans.append(plan)
-    # Favor no assumptions on memory. Within a tier prefer a nonzero
-    # descriptor, then a larger fraction of the CFG and shorter traces.
-    plans.sort(key=lambda p:(bool(p['fields']),not p['fill'] and bool(p['fields']),
-                             -p['instructions'],len(p['fields']),p['steps']))
+    tables = report.get("tables",{})
+    guards = table_guards(g,tables)
+    plans, seen = [], set()
+    queue = [(args,fill,patches) for fill in (16,0) for args in ABIS]
+    for args,fill,memory in queue:
+        key = args,fill,tuple(sorted(memory.items()))
+        if key in seen:
+            continue
+        seen.add(key)
+        plan = search(g,args,fill,memory,steps,record=record,
+                      retries=queue if len(queue)<40 else None, guards=guards)
+        if plan:
+            plans.append(plan)
+        if len(seen) >= 40:
+            break
+    # In a table-bearing image prefer a witness reaching an inferred site.
+    # This is a probe diagnostic, never a premise about machine execution.
+    plans.sort(key=lambda p:(not any(pc in tables for pc,_ in p["transfers"]),
+                             bool(p["fields"]),not p["fill"] and bool(p["fields"]),
+                             -p["instructions"],len(p["fields"]),p["steps"]))
     return plans

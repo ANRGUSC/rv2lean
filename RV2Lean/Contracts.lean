@@ -19,6 +19,62 @@ theorem Contract.apply {tick : Action} {p : Nat} (c : Contract tick p) (link : N
   obtain ⟨n,steps⟩ := c.sound link aligned _ _ _ run
   exact ⟨n,w,steps,hw⟩
 
+/-- A callback may be implemented outside the selected image. Its proof
+    must use the very same transition function as the caller. -/
+structure Callback (tick : Action) where
+  entry : Nat
+  aligned : entry % 4 = 0
+  code : Contract tick entry
+
+/-- An ambient machine agrees with every selected instruction, even on
+    traps and failed accesses. -/
+structure Component (rom : Image) where
+  tick : Action
+  inside : ∀ (pc : Nat) (v : Values), index rom.base pc = some ((pc-rom.base)/4) →
+    (pc-rom.base)/4 < rom.text.length → tick (v.atPC pc) = machine rom (v.atPC pc)
+
+/-- The caller supplies a callback per site. No ABI assumption is granted. -/
+structure Linked (rom : Image) extends Component rom where
+  callback : Nat → Callback tick
+
+theorem Component.atI {rom : Image} (env : Component rom) {plan : Plan} (ok : Valid rom plan)
+    {pc : Nat} {v : Values} {z : Option State}
+    (covered : index rom.base pc = some ((pc-rom.base)/4) ∧ (pc-rom.base)/4 < rom.text.length)
+    (step : (plan[(pc-rom.base)/4]?).bind (fun a => a (v.atPC pc)) = z) :
+    env.tick (v.atPC pc) = z := by
+  rw [env.inside pc v covered.1 covered.2, specialize ok]
+  exact Flow.atI covered.1 step
+
+/-- Instruction fetch over two nonoverlapping images. Outside the caller
+    use the second machine, which itself refuses addresses outside its text. -/
+def pairStep (a b : Image) (s : State) : Option State :=
+  if a.base ≤ s.pc ∧ s.pc < a.base + 4*a.text.length then machine a s else machine b s
+
+private theorem in_span {rom : Image} {pc : Nat}
+    (h : index rom.base pc = some ((pc-rom.base)/4)) (lim : (pc-rom.base)/4 < rom.text.length) :
+    rom.base ≤ pc ∧ pc < rom.base + 4*rom.text.length := by
+  unfold index at h
+  split at h
+  · omega
+  · contradiction
+
+/-- Link a separately checked helper to all callback sites of a caller.
+    For heterogeneous sites construct a Linked value with a site-specific map. -/
+def link (a b : Image)
+    (separate : a.base + 4*a.text.length ≤ b.base ∨ b.base + 4*b.text.length ≤ a.base)
+    (aligned : b.entry % 4 = 0)
+    (helper : ∀ env : Component b, Contract env.tick b.entry) : Linked a where
+  tick := pairStep a b
+  inside := by
+    intro pc v h lim
+    have ok := in_span (rom := a) h lim
+    exact ite_eq_left ok
+  callback _ := ⟨b.entry,aligned,helper ⟨pairStep a b, by
+    intro pc v h lim
+    have ok := in_span (rom := b) h lim
+    have out : ¬(a.base ≤ pc ∧ pc < a.base + 4*a.text.length) := by omega
+    exact ite_eq_right out⟩⟩
+
 /-- An indirect transfer checks the effective destination before writing rd.
     In particular rs1 may alias rd. -/
 theorem Sound.indirect {tick : Action} {p q : Nat} {d : Reg} {link : Nat}
@@ -35,6 +91,19 @@ theorem Sound.indirect {tick : Action} {p q : Nat} {d : Reg} {link : Nat}
     rw [Nat.add_comm, drive, step v ht]
     simp [Values.atPC,hp]
   · simp [Flow.seq,guardTarget,ht] at h
+
+/-- Choose among simulations starting at the same PC. Selection consumes
+    no instruction. Each arm proves the actual jump and the continuation,
+    including the guard on the last possible destination. -/
+theorem Sound.select {tick : Action} {pc exit back : Nat} {f g : Fn}
+    {test : Values → Prop} [∀ v, Decidable (test v)]
+    (yes : Sound tick pc exit back f) (no : Sound tick pc exit back g) :
+    Sound tick pc exit back (Flow.fork test f g) := by
+  intro v w b h
+  unfold Flow.fork at h
+  split at h
+  · exact yes _ _ _ h
+  · exact no _ _ _ h
 
 namespace Layout
 
@@ -70,26 +139,6 @@ theorem Matches.merge {base x y v}
     exact Word.merge_rep (h.imp (fun l => l.memory p lim) (fun r => r.memory p lim))
 
 namespace Cert
-
-def indirect (src : Reg) (off : Int) (q : Nat) :
-    Cert (Flow.guardTarget (fun v => addImm (v.get src) off &&& 0xfffffffe) q) where
-  effect := Effect.target
-  check s := match s.reg src with
-    | .known x => if addImm x off &&& 0xfffffffe = q then some (s,false) else none
-    | _ => none
-  safe := by
-    intro base s v t flag h e
-    split at e
-    next x ax =>
-      have ha := h.regs src
-      rw [ax] at ha
-      change v.get src = x at ha
-      split at e
-      next ok =>
-        cases e
-        exact ⟨v,by simp [Flow.guardTarget,ha,ok,Flow.leave],h⟩
-      · contradiction
-    · contradiction
 
 /-- If a predicate is unknown, both continuations must succeed and agree
     on whether control returns to the loop header. -/

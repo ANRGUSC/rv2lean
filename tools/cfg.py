@@ -15,7 +15,8 @@ class Loop:
 
 
 class CFG:
-    def __init__(self, ops, pc, entry, targets=None, refused=()):
+    def __init__(self, ops, pc, entry, targets=None, refused=(), callbacks=()):
+        self.callbacks = callbacks
         self.refused = refused
         self.targets, self.indirect = targets or {}, {}
         self.ops, self.pc, self.entry = ops, pc, entry
@@ -24,7 +25,13 @@ class CFG:
         self.calls, self.succ, self.pred = {}, {}, defaultdict(set)
         for i,ins in enumerate(ops):
             a = ins.args
-            if pc[i] in refused:
+            if pc[i] in callbacks:
+                if a[0]:
+                    self.calls[i] = None
+                    edges = [i+1]
+                else:
+                    edges = []
+            elif pc[i] in refused:
                 edges = []
             elif ins.op in BRANCH:
                 edges = [i+1,self.index[pc[i]+a[-1]]]
@@ -37,13 +44,14 @@ class CFG:
                     edges = [target]
             elif ins.op == "jalr":
                 if pc[i] in self.targets:
-                    dest = self.index[self.targets[pc[i]]]
-                    self.indirect[i] = dest
+                    choices = tuple(self.index[t] for t in self.targets[pc[i]])
+                    self.indirect[i] = choices
                     if a[0]:
-                        self.calls[i] = dest
+                        # Only advertise a unique callee when there is one.
+                        self.calls[i] = choices[0] if len(choices) == 1 else None
                         edges = [i+1]
                     else:
-                        edges = [dest]
+                        edges = choices
                 elif a == RETURN:
                     edges = []
                 else:
@@ -63,6 +71,8 @@ class CFG:
         self.loops = self.discover()
         self.leaders = {entry,*self.calls.values()}
         self.leaders.discard(None)
+        for choices in self.indirect.values():
+            self.leaders.update(choices)
         for i,edges in self.succ.items():
             if edges != {i+1} or i in self.calls or ops[i].op in BRANCH:
                 self.leaders.update(edges)
@@ -229,7 +239,13 @@ class CFG:
                               exits=[addr(j) for j in sorted(loop.exits)],
                               blocks=[addr(j) for j in sorted(loop.nodes&self.leaders)],
                               candidate_strides=regs))
+        calls = []
+        for i, dest in self.calls.items():
+            for target in self.indirect.get(i,(dest,)):
+                callee = addr(target) if target is not None else None
+                if i in self.external:
+                    callee = hex(self.external[i])
+                calls.append(dict(site=addr(i),callee=callee,continuation=addr(i+1)))
         return dict(analysis_hints=hints(self),cycle_regions=list(self.cycle_report()),
                     entry=addr(self.entry),blocks=[addr(j) for j in sorted(self.leaders)],
-                    calls=[dict(site=addr(i),callee=addr(t) if t is not None else hex(self.external[i]),continuation=addr(i+1))
-                           for i,t in self.calls.items()],loops=facts)
+                    calls=calls,loops=facts)

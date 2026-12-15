@@ -48,6 +48,11 @@ def run_one(root, directory, item, options):
     cert = info["certificate"].removesuffix(" + whole state")
     if cert == "whole state only":
         return key,["state",""]
+    if cert == "conditional callbacks":
+        if not info["flow"]["callbacks"] or not all("theorem " + n + " " in code
+                for n in ("structured_sound","summary_correct","summary_frame")):
+            raise ValueError("Missing conditional proof for "+key)
+        return key,["guarded","callbacks"]
     if cert == "guarded structured":
         return key,["guarded",""]
     if cert.removeprefix("total ").removeprefix("restricted-") in ("inputs","fields","descriptors") and not all("theorem " + n + " " in code

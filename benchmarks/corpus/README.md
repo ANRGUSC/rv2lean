@@ -1,5 +1,7 @@
 # RV32IM function benchmarks
 
+See the [indirect-call and switch-table study](DISPATCH.md) for the conditional callback results, six-arm Zstandard proof and symbol-index measurements.
+
 The [domain exploration study](DOMAINS.md) adds [200 fresh functions](fresh.jsonl) from five more projects. It reports ordinary and restricted proofs separately. See the [development results](dev-domains.csv), [fresh results](fresh-domains.csv) and [independent Mbed TLS proof](Zeroize.lean.in).
 
 ## Original 1,000 functions across 14 C projects

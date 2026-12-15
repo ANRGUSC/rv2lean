@@ -66,7 +66,7 @@ class Insn:
         return self.op + " " + ", ".join(map(str, self.args))
 
 
-def decode(code, base, offsets=None, external=(), indirect=None, refused=()):
+def decode(code, base, offsets=None, external=(), indirect=None, refused=(), callbacks=()):
     indirect = indirect or {}
     driver = "tools/DecodeC.lean" if offsets is not None else "tools/Decode.lean"
     if offsets is None:
@@ -75,6 +75,7 @@ def decode(code, base, offsets=None, external=(), indirect=None, refused=()):
     lines = subprocess.check_output(["lake", "env", "lean", "--run", driver, *words],
                                     cwd=ROOT, text=True).splitlines()
     require(len(lines) == len(words), "unexpected decoder output")
+    boundaries = set(offsets)
     insns = []
     for i, line in enumerate(lines):
         at = f"at 0x{base+offsets[i]:08x}"
@@ -82,30 +83,36 @@ def decode(code, base, offsets=None, external=(), indirect=None, refused=()):
         op, *params = line.split(".")[-1].split()
         args = tuple(int(p.strip("()")) for p in params)
         require(op not in ("ecall", "ebreak", "fence"), f"unsupported {op} {at}")
-        if base+offsets[i] in refused:
+        pc = base+offsets[i]
+        if pc in callbacks or pc in indirect:
+            require(op == "jalr" and args != (0,1,0) and args[0] in (0,1)
+                    and (args[0] == 0 or i+1 < len(words)), f"invalid indirect site {at}")
+            if pc in indirect:
+                require(indirect[pc] and all(t-base in boundaries for t in indirect[pc]),
+                        f"invalid indirect target {at}")
+            insns.append(Insn(op,args))
+            continue
+        if pc in refused:
             require(op in ("jal","jalr"), f"invalid refusal site {at}")
             insns.append(Insn(op,args))
             continue
-        if base+offsets[i] in indirect:
-            require(op == "jalr" and args != (0,1,0) and args[0] in (0,1)
-                    and (args[0] == 0 or i+1 < len(words))
-                    and indirect[base+offsets[i]] - base in offsets, f"invalid indirect site or target {at}")
-        elif op == "jalr" and args != (0,1,0):
+        if op == "jalr" and args != (0,1,0):
             require(i > 0 and args[:2] == (1,1) and insns[-1].op=="auipc"
                     and insns[-1].args[0]==1, f"unsupported indirect transfer {at}")
             dest = (base+offsets[i-1]+insns[-1].args[1]*4096+args[2]) & 0xfffffffe
-            require((dest-base in offsets or dest in external) and i+1<len(words), f"invalid call target {at}")
+            require((dest-base in boundaries or dest in external) and i+1<len(words), f"invalid call target {at}")
         if op in BRANCH or op == "jal":
             dest = offsets[i] + args[-1]
-            require(dest in offsets, f"invalid target {at}")
+            require(dest in boundaries, f"invalid target {at}")
         if op not in ("jal", "jalr"):
             require(i+1 < len(words), f"fall-through past image {at}")
         insns.append(Insn(op, args))
     targets = {offsets[j]+i.args[-1] for j,i in enumerate(insns) if i.op in BRANCH or i.op=="jal"}
+    accounted = set(indirect) | set(refused) | set(callbacks)
     for j,i in enumerate(insns):
-        if i.op=="jalr" and i.args!=(0,1,0) and base+offsets[j] not in indirect and base+offsets[j] not in refused:
+        if i.op=="jalr" and i.args!=(0,1,0) and base+offsets[j] not in accounted:
             require(offsets[j] not in targets, "transfer splits AUIPC/JALR call")
-    require(any(i.op=="jalr" and i.args==(0,1,0) for i in insns), "no return instruction")
+    require(callbacks or any(i.op=="jalr" and i.args==(0,1,0) for i in insns), "no return instruction")
     return insns
 
 
@@ -190,22 +197,33 @@ def action(ins):
 
 
 def finish_module(name, body, expr):
-    if "theorem structured_sound" in expr:
+    if "theorem structured_sound" in expr or "def contract " in expr:
         body = body.replace("import RV2Lean.Rules", "import RV2Lean.Layout")
     return body + expr + f"end {name}\n"
 
 
 def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None, uart=False, auto=False):
-    indirect = {int(k,0):int(v,0) for k,v in (report or {}).get("indirect",{}).items()}
+    # Preserve the original JSON string for singleton targets.
+    indirect = {int(k,0): tuple(int(x,0) for x in ([v] if isinstance(v,str) else v))
+                for k,v in (report or {}).get("indirect",{}).items()}
     explore = report is not None and "refused" in report
     refused = {int(k,0):v for k,v in report["refused"].items()} if explore else ()
+    export = bool((report or {}).get("export_contract"))
+    linked = bool((report or {}).get("open_calls"))
+    callbacks = set()
+    if linked:
+        callbacks = {pc for pc,reason in refused.items() if reason == "unresolved JALR"}
+        require(callbacks, "no unresolved JALR for --open-calls")
+        for pc in callbacks:
+            del refused[pc]
+            del report["refused"][hex(pc)]
     def decoder(code,base,offsets=None):
-        return decode(code,base,offsets,external=(0x40000068,) if uart else (),indirect=indirect,refused=refused)
+        return decode(code,base,offsets,external=(0x40000068,) if uart else (),indirect=indirect,refused=refused,callbacks=callbacks)
     def analyze(program, start, base, offsets):
         from cfg import CFG
-        require(program[start].op!="jalr" or program[start].args==(0,1,0) or base+offsets[start] in indirect,
+        require(program[start].op!="jalr" or program[start].args==(0,1,0) or base+offsets[start] in indirect or base+offsets[start] in callbacks,
                 "entry splits AUIPC/JALR call")
-        graph=CFG(program,[base+o for o in offsets],start,indirect,refused)
+        graph=CFG(program,[base+o for o in offsets],start,indirect,refused,callbacks)
         if report is not None: report.update(graph.report())
         return graph
     require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
@@ -226,7 +244,7 @@ def generate(raw, name, state_only=False, require_scalar=False, *, report=None, 
     base, entry, offset, code = selection or extract(raw)
     program = decoder(code, base)
     graph = analyze(program,(entry-base)//4,base,range(0,len(code),4))
-    if explore:
+    if explore and not linked:
         from probe import proposals
         focus = report.get("focus",False)
         plans = proposals(graph, report, report.pop("search_steps",512), record=focus)
@@ -281,7 +299,7 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
 
 '''
     from scalar import scalar_layer
-    expr = "" if state_only or indirect or explore else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
+    expr = "" if state_only or indirect or explore or export else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
     if auto and not require_scalar and expr:
         # Sharing the structured fragments avoids reducing long
         # chains of masked symbolic arithmetic in a single kernel equality.
@@ -291,7 +309,7 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
             expr = ""
     if not expr and not state_only:
         from flow import extract as flow
-        expr = flow(graph, [4]*len(program), False, alu, cond, lit, report, auto)
+        expr = flow(graph, [4]*len(program), False, alu, cond, lit, report, auto, export)
     require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
     result = finish_module(name, body, expr)
     if explore:
@@ -359,11 +377,15 @@ def main():
                         help="limit the structured graph to instructions on the preferred --explore probe")
     parser.add_argument("--search-steps", type=int, metavar="N",
                         help="limit each untrusted --explore probe to N steps (default 512)")
+    parser.add_argument("--export-contract", action="store_true",
+                        help="export a reusable Lean contract for a closed RV32IM helper with --auto")
+    parser.add_argument("--open-calls", action="store_true",
+                        help="prove a conditional summary over caller-supplied callback contracts with --auto")
     parser.add_argument("--explore", action="store_true",
                         help="search for witnessed RV32IM domains and explicitly refuse unresolved paths")
     parser.add_argument("--auto", action="store_true", help="discover direct RV32IM callees and infer input conditions")
     parser.add_argument("--target", action="append", default=[], metavar="PC=SYMBOL",
-                        help="guard an RV32IM JALR site against this helper in --auto mode")
+                        help="allow this checked helper at a JALR site in --auto mode (repeat for alternatives)")
     parser.add_argument("--layout", type=Path, help="prove a total structured summary for public layout JSON")
     parser.add_argument("--report", type=Path, help="write CFG, natural loops, calls and certificate kind as JSON")
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
@@ -374,6 +396,14 @@ def main():
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
+    if args.export_contract:
+        require(args.auto and not (args.open_calls or args.explore or args.layout or args.require_summary
+                                   or args.state_only or args.require_scalar),
+                "--export-contract requires --auto and a closed helper")
+    if args.open_calls:
+        require(not (args.require_summary or args.focus or args.search_steps is not None),
+                "--open-calls is conditional and incompatible with --require-summary, --focus or --search-steps")
+        args.explore = True
     require(not args.explore or (args.auto and not (args.require_scalar or args.state_only or args.layout)),
             "--explore requires --auto without --layout, --require-scalar or --state-only")
     require(not args.target or args.auto, "--target requires --auto")
@@ -389,6 +419,10 @@ def main():
                    stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
+    if args.export_contract:
+        report["export_contract"] = True
+    if args.open_calls:
+        report["open_calls"] = True
     if args.focus:
         require(args.explore, "--focus requires --explore")
         report["focus"] = True
@@ -411,6 +445,10 @@ def main():
                 "--uart-rom needs --esp32-c3 --state-only and an RV32IMC selection")
     code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
                     report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
+    if args.export_contract:
+        require("def contract " in code, "could not construct a closed helper contract")
+    if args.open_calls:
+        require(report.get("flow",{}).get("callbacks"), "no reachable callback contract generated")
     if args.explore and "def layoutCheck :" not in code:
         report.pop("proposals",None)
     if data:
@@ -463,7 +501,7 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
         candidate = Path(tmp)/"Candidate.lean"
         cmd = ["lake", "env", "lean", "-DwarningAsError=true", str(candidate)]
         verified = False
-        if args.auto and not layer and "def layoutCheck :" in code:
+        if args.auto and not args.open_calls and not layer and "def layoutCheck :" in code:
             from inputs import with_inputs, with_fields, field_candidates
             name = args.name or output.stem
             fields = field_candidates(report)
@@ -475,7 +513,8 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 # set of reads when the first path could not be certified.
                 attempts, seen = [], set()
                 for plan in plans:
-                    key = (tuple(plan["fields"]),plan["fill"] if plan["fields"] else None)
+                    key = (tuple(plan["fields"]),plan["fill"] if plan["fields"] else None,
+                           tuple(plan["transfers"]))
                     if key in seen:
                         continue
                     seen.add(key)
@@ -520,8 +559,10 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
             subprocess.run(cmd, cwd=ROOT, check=True)
         if not args.check:
             output.write_text(code)
+    if args.export_contract:
+        layer = "callee contract"
     if not layer and "theorem structured_sound" in code:
-        layer = "guarded structured"
+        layer = "conditional callbacks" if args.open_calls else "guarded structured"
     layer = layer + " + whole state" if layer else "whole state only"
     if args.report:
         report["certificate"]=layer

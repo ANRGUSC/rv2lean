@@ -164,9 +164,9 @@ def address(pc):
     return hex(pc) if isinstance(pc, int) else pc
 
 
-def extract(graph, widths, compressed, alu, cond, lit, report, auto=False):
+def extract(graph, widths, compressed, alu, cond, lit, report, auto=False, export=False):
     try:
-        return Compiler(graph, widths, compressed, alu, cond, lit, auto).emit(report)
+        return Compiler(graph, widths, compressed, alu, cond, lit, auto, export).emit(report)
     except (Unsupported, RecursionError) as error:
         if report is not None:
             report["flow_skipped"] = str(error)
@@ -174,7 +174,7 @@ def extract(graph, widths, compressed, alu, cond, lit, report, auto=False):
 
 
 class Compiler:
-    def __init__(self, graph, widths, compressed, alu, cond, lit, auto=False):
+    def __init__(self, graph, widths, compressed, alu, cond, lit, auto=False, export=False):
         self.auto, self.parameter = auto, False
         self.explore = isinstance(graph.refused, dict)
         self.cuts = {}
@@ -184,20 +184,30 @@ class Compiler:
         self.alu, self.cond, self.lit = alu, cond, lit
         self.lines, self.memo, self.visiting, self.functions = [], {}, set(), {}
         self.ranks, self.regions = {}, {}
-        self.acyclic = not self.explore and not graph.feedback and not (graph.indirect.keys() & graph.reachable) and all(
+        self.acyclic = not export and not self.explore and not graph.feedback and not (graph.indirect.keys() & graph.reachable) and all(
             i not in graph.calls and writes(graph.ops[i]) <= CLOBBER - {1} for i in graph.order)
         self.isa = "C." if compressed else ""
-        self.via = "Flow.atC" if compressed else "Flow.atI"
+        self.export = export
+        self.linked = export or bool(graph.callbacks)
+        self.callbacks = set()
+        context = "Component" if export else "Linked"
+        self.env = f" (_env : Flow.{context} image)" if self.linked else ""
+        self.tick = "_env.tick" if self.linked else f"{self.isa}dispatch image.base blocks"
+        self.via = "(_env.atI checked)" if self.linked else "Flow.atC" if compressed else "Flow.atI"
+
+    def ref(self, name, args=""):
+        params = (" _env" if self.linked else "") + args
+        return f"({name}{params})" if params else name
 
     def define(self, label, pc, end, back, expr, proof, domain="", check=""):
         name = f"{label}_{pc:x}_{len(self.lines)}"
-        binder = " (_link : Nat)" if self.parameter else ""
+        binder = self.env + (" (_link : Nat)" if self.parameter else "")
         aligned = " (_aligned : _link % 4 = 0)" if self.parameter else ""
-        ref = lambda n: f"({n} _link)" if self.parameter else n
+        ref = lambda n: self.ref(n," _link" if self.parameter else "")
         self.lines.append(f"""def {name}{binder} : Flow.Fn :=
   {expr}
 
-theorem {name}_sound{binder}{aligned} : Flow.Sound ({self.isa}dispatch image.base blocks)
+theorem {name}_sound{binder}{aligned} : Flow.Sound ({self.tick})
     {pc:#x} {address(end)} {address(back)} {ref(name)} := by
   unfold {name}
   {proof}
@@ -223,11 +233,15 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
     (stable : {cert}.effect.stable r = true) : w.get r = v.get r :=
   {cert}.effect.keep h r stable
 """
-        proof_ref = f"({name}_sound _link _aligned)" if self.parameter else name + "_sound"
+        proof_ref = self.ref(name+"_sound"," _link _aligned" if self.parameter else "")
         return Fragment(ref(name), proof_ref, name + "_domain", ref("layout_" + name))
 
     def emit(self, report):
-        main = self.function(self.g.entry, 0)
+        if self.export:
+            self.parameter = True
+            main = self.function(self.g.entry, "_link")
+        else:
+            main = self.function(self.g.entry, 0)
         if report is not None:
             report["flow"] = dict(ranks=self.ranks, functions=len(self.functions),
                                   fragments=len(self.lines))
@@ -235,7 +249,44 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
                 report["flow"]["blocked"] = self.cuts
             if self.auto:
                 report["flow"]["contracts"] = {hex(self.addr[k]): v for k,v in self.contracts.items()}
-        result = "\n".join(self.lines) + f"""
+        fragments = "\n".join(self.lines)
+        if self.export:
+            return fragments + self.contract("contract", "image.entry", main)
+        if self.linked:
+            if report is not None:
+                report["flow"]["callbacks"] = [hex(pc) for pc in sorted(self.callbacks)]
+            return fragments + self.linked_summary(main)
+        return fragments + self.closed_summary(main)
+
+    def linked_summary(self, main):
+        return f"""
+/-- This theorem is conditional on the selected bytes and a verified
+    implementation of each callback for the same ambient transition. -/
+def structured{self.env} : Flow.Fn := {main.fn}
+theorem structured_sound{self.env} :
+    Flow.Sound _env.tick image.entry 0 0 (structured _env) := {main.proof}
+
+def layoutCheck{self.env} : Flow.Layout.Cert (structured _env) := {main.check}
+def accepts (env : Flow.Linked image) (l : Flow.Layout) := (layoutCheck env).accepts l
+def summary (env : Flow.Linked image) (l : Flow.Layout) (ok : accepts env l = true)
+    (v : Flow.Values) (h : l.Entry v) := (layoutCheck env).result ok v h
+
+theorem summary_correct (env : Flow.Linked image) (l : Flow.Layout) (ok : accepts env l = true)
+    (v : Flow.Values) (h : l.Entry v) :
+    Total env.tick (v.atPC image.entry) ((summary env l ok v h).get 10)
+      (summary env l ok v h).ram (summary env l ok v h).log :=
+  (layoutCheck env).total (structured_sound env) ok v h
+
+theorem summary_frame (env : Flow.Linked image) (l : Flow.Layout) (ok : accepts env l = true)
+    (v : Flow.Values) (h : l.Entry v) (i : Nat)
+    (sep : Flow.Layout.Outside ((layoutCheck env).writes l) i) :
+    (summary env l ok v h).ram[i]? = v.ram[i]? :=
+  (layoutCheck env).result_frame ok v h i sep
+
+"""
+
+    def closed_summary(self, main):
+        result = f"""
 /-- A partial function on register values, RAM and events. The domain
     checks access bounds, link targets and progress on back edges. -/
 def structured : Flow.Fn := {main.fn}
@@ -285,24 +336,32 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
 """
         return result
 
+    def contract(self, name, entry, body):
+        return f"""def {name}{self.env} : Flow.Contract ({self.tick}) {entry} where
+  run _link := {body.fn}
+  sound _link _aligned := {body.proof}
+  cert _link := {body.check}
+"""
+
     def call(self, entry, link):
         if not self.auto:
             return self.function(entry, link)
         if entry not in self.contracts:
             outer = self.parameter
             self.parameter = True
-            body = self.function(entry, "_link")
-            self.parameter = outer
+            try:
+                body = self.function(entry, "_link")
+            finally:
+                self.parameter = outer
             pc = self.addr[entry]
             name = f"helper_{pc:x}"
-            self.lines.append(f"""def {name} : Flow.Contract (dispatch image.base blocks) {pc:#x} where
-  run _link := {body.fn}
-  sound _link _aligned := {body.proof}
-  cert _link := {body.check}
-""")
+            self.lines.append(self.contract(name,hex(pc),body))
             self.contracts[entry] = name
-        name = self.contracts[entry]
-        return Fragment(f"({name}.run {address(link)})", f"({name}.sound {address(link)} (by decide))",
+        return self.instantiate(self.ref(self.contracts[entry]),link)
+
+    def instantiate(self, name, link):
+        aligned = "_aligned" if link == "_link" else "(by decide)"
+        return Fragment(f"({name}.run {address(link)})", f"({name}.sound {address(link)} {aligned})",
                         check=f"({name}.cert {address(link)})")
 
     def function(self, entry, link):
@@ -310,7 +369,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             raise Unsupported("external or recursive call")
         if (entry, link) in self.functions:
             return self.functions[entry, link]
-        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused)
+        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused, self.g.callbacks)
         self.regions[entry] = regions(graph, self.explore)
         self.visiting.add((entry, link))
         body = self.region(graph, link, entry, None)
@@ -350,6 +409,20 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
         i = index
         while True:
             pc, op = self.addr[i], self.op[i]
+            if pc in g.callbacks:
+                self.callbacks.add(pc)
+                cb = f"(_env.callback {pc:#x})"
+                dest = cb+".entry"
+                cont = self.addr[i+1] if op.args[0] else link
+                pieces.append((self.indirect(i,dest,cb+".aligned"),dest))
+                pieces.append((self.instantiate(cb+".code",cont),cont))
+                if op.args[0]:
+                    rest = tail(i+1)
+                elif end == link:
+                    rest = Fragment("Flow.leave", "Flow.Sound.leave", check="Flow.Layout.Cert.leave")
+                else:
+                    raise Unsupported("tail callback inside loop with different exit")
+                break
             if pc in g.refused:
                 rest = self.refuse(pc, g.refused[pc])
                 break
@@ -387,7 +460,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 if not self.c:
                     state = f"(v.atPC {pc:#x})"
                     branch = f"branchOrTrap {state} {self.lit(op.args[2])}"
-                    step = (f"(fun v => Flow.atI (by decide) (by change some (if {test} then "
+                    step = (f"(fun v => {self.via} (by decide) (by change some (if {test} then "
                             f"{branch} else next {state}) = _; unfold branchOrTrap; "
                             f"rw [show {state}.pc = {pc:#x} from rfl]; rfl))")
                 checker = "branch" if self.auto else "fork"
@@ -398,13 +471,16 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                                 f"(Flow.Layout.Cert.{checker} {operands(test)} {yes.check} {no.check})")
                 break
             if op.op == "jalr" and i in g.indirect:
-                target = g.indirect[i]
-                pieces.append((self.indirect(i, target), self.addr[target]))
-                if op.args[0] == 1:
-                    pieces.append((self.call(target, self.addr[i+1]), self.addr[i+1]))
+                # Factor the continuation out of the choice. Its proof and
+                # checker are shared across all returning callees.
+                choices = g.indirect[i]
+                if op.args[0]:
+                    continuation = self.addr[i+1]
+                    select = self.dispatch(i, choices, lambda j: self.call(j, continuation))
+                    pieces.append((select, continuation))
                     rest = tail(i+1)
                 else:
-                    rest = tail(target)
+                    rest = self.dispatch(i, choices, tail)
                 break
             if op.op == "jalr":
                 if op.args != RETURN:
@@ -445,25 +521,46 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 rest = tail(i)
                 break
         for part, dest in reversed(pieces):
-            rest = Fragment(f"(Flow.seq {part.fn}\n    {rest.fn})",
-                            f"(Flow.Sound.seq (r := {address(dest)}) {part.proof}\n    {rest.proof})",
-                            f"({part.domain}\n    {rest.domain})" if self.acyclic else "",
-                            f"(Flow.Layout.Cert.seq {part.check}\n    {rest.check})" if not self.acyclic else "")
+            rest = self.sequence(part, dest, rest)
         result = self.define("body" if entering else "block", self.addr[index], end, back,
                              rest.fn, "exact " + rest.proof, rest.domain, rest.check)
         self.memo[key] = result
         return result
 
-    def indirect(self, i, target):
-        pc, dest = self.addr[i], self.addr[target]
+    def sequence(self, part, dest, rest):
+        return Fragment(f"(Flow.seq {part.fn}\n    {rest.fn})",
+                        f"(Flow.Sound.seq (r := {address(dest)}) {part.proof}\n    {rest.proof})",
+                        f"({part.domain}\n    {rest.domain})" if self.acyclic else "",
+                        f"(Flow.Layout.Cert.seq {part.check}\n    {rest.check})" if not self.acyclic else "")
+
+    def dispatch(self, i, choices, continuation):
+        """A balanced decision tree, with an equality guard even at a singleton leaf."""
+        if len(choices) == 1:
+            j, = choices
+            return self.sequence(self.indirect(i,hex(self.addr[j])), self.addr[j], continuation(j))
+        mid = len(choices)//2
+        left = self.dispatch(i, choices[:mid], continuation)
+        right = self.dispatch(i, choices[mid:], continuation)
+        test = f"({self.effective(i)}) < {self.addr[choices[mid]]:#x}"
+        return Fragment(f"(Flow.fork (fun v => {test}) {left.fn} {right.fn})",
+                        f"(Flow.Sound.select {left.proof} {right.proof})",
+                        check=f"(Flow.Layout.Cert.fork {operands(test)} {left.check} {right.check})")
+
+    def effective(self, i):
+        _, src, off = self.op[i].args
+        return f"addImm (v.get {src}) {self.lit(off)} &&& 0xfffffffe"
+
+    def indirect(self, i, dest, aligned=None):
+        pc = self.addr[i]
+        finish = f"dsimp only [jump]; rw [ite_eq_left {aligned}]; rfl" if aligned else "rfl"
         d, src, off = self.op[i].args
-        eff = f"addImm (v.get {src}) {self.lit(off)} &&& 0xfffffffe"
+        eff = self.effective(i)
         return Fragment(
-            f"(Flow.seq (Flow.guardTarget (fun v => {eff}) {dest:#x}) "
+            f"(Flow.seq (Flow.guardTarget (fun v => {eff}) {dest}) "
             f"(Flow.assign {d} (fun _ => {pc+4:#x})))",
-            f"(Flow.Sound.indirect (by decide) (by intro v h; apply Flow.atI (by decide); "
-            f"change jump (v.atPC {pc:#x}) {d} ({eff}) = _; change {eff} = {dest:#x} at h; rw [h]; rfl))",
-            check=f"(Flow.Layout.Cert.seq (Flow.Layout.Cert.indirect {src} {self.lit(off)} {dest:#x}) "
+            f"(Flow.Sound.indirect (by decide) (by intro v h; apply {self.via} (by decide); "
+            f"change jump (v.atPC {pc:#x}) {d} ({eff}) = _; change {eff} = {dest} at h; rw [h]; {finish}))",
+            check=f"(Flow.Layout.Cert.seq (Flow.Layout.Cert.indirect {src} {self.lit(off)} {dest}) "
                   f"(Flow.Layout.Cert.assign {d} 0 0 (fun _ _ => {pc+4:#x})))")
 
     def assign(self, d, expr):

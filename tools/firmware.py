@@ -2,29 +2,67 @@
 from elftools.elf.elffile import ELFFile
 from elftools.elf.sections import SymbolTableSection
 from hashlib import sha256
+from collections import defaultdict
 import io
+from struct import Struct
 
 
 def require(test, msg):
     if not test: raise ValueError(msg)
 
 
-def numbers(f, symbol, address, size):
-    matches=set()
-    for section in f.iter_sections():
-        if not isinstance(section, SymbolTableSection): continue
-        for sym in section.iter_symbols():
-            if sym["st_info"]["type"]!="STT_FUNC" or sym["st_shndx"]=="SHN_UNDEF":
+class Symbols:
+    """One pass for selection, callback hints, extents and data boundaries."""
+    def __init__(self, elf):
+        self.names = defaultdict(set)
+        self.sizes = defaultdict(set)
+        self.data = set()
+        for section in elf.iter_sections():
+            if not isinstance(section, SymbolTableSection):
                 continue
-            if (sym.name==symbol if symbol else sym["st_value"]==address):
-                matches.add((sym["st_value"],sym["st_size"]))
-    if symbol or size is None:
-        require(len(matches)==1,"need a unique, sized function or --address with --size")
-        address,length=matches.pop()
-        require(size is None or not length or size==length, "size disagrees with symbol")
-        size=size if size is not None else length
-    require(address and size>0, "empty selection or missing function extent")
-    return address,size
+            # As in the corpus linker, scan fixed-width ELF32 records. Avoid
+            # constructing a full Python Symbol for each local assembler label.
+            record = Struct("<IIIBBH")
+            raw = section.data()
+            require(elf.elfclass == 32 and elf.little_endian and
+                    section["sh_entsize"] == record.size and len(raw)%record.size == 0,
+                    "invalid ELF32 symbol table")
+            strings = section.stringtable.data()
+            for offset,pc,size,info,_,index in record.iter_unpack(raw):
+                if index == 0:  # SHN_UNDEF
+                    continue
+                if info & 15 == 2:  # STT_FUNC
+                    end = strings.find(b"\0",offset)
+                    require(end >= 0, "missing function name")
+                    name = strings[offset:end].decode("utf-8",errors="replace")
+                    self.names[name].add((pc,size))
+                    self.sizes[pc].add(size)
+                else:
+                    self.data.add(pc)
+                    if size:
+                        self.data.add(pc+size)
+
+    def select(self, symbol, address=None, size=None):
+        matches = self.names.get(symbol,()) if symbol else {
+            (address,n) for n in self.sizes.get(address,())}
+        if symbol or size is None:
+            require(len(matches)==1,"need a unique, sized function or --address with --size")
+            (address,length), = matches
+            require(size is None or not length or size==length, "size disagrees with symbol")
+            size=size if size is not None else length
+        require(address and size>0, "empty selection or missing function extent")
+        return address,size
+
+
+def jump_destination(pc, word):
+    delta = ((word>>21 & 1023)<<1) + ((word>>20 & 1)<<11) + (word & 0xff000) - ((word>>31)<<20)
+    return pc + delta
+
+
+def destinations(report, targets, indirect):
+    require(targets.keys() <= indirect.keys(), "unused or invalid indirect site")
+    report["indirect"] = {hex(k):hex(v[0]) if len(v)==1 else list(map(hex,v))
+                          for k,v in indirect.items()}
 
 
 def select(raw, args, report):
@@ -40,8 +78,9 @@ def select(raw, args, report):
                 (not section["sh_flags"] & 2 and section["sh_info"] and
                  not f.get_section(section["sh_info"])["sh_flags"] & 2), "allocated relocations unsupported")
     step=2 if f["e_flags"] else 4
-    entry,length=numbers(f,args.symbol,args.address,args.size)
-    spans=[(entry,length)] + [numbers(f,n,None,None) for n in args.include]
+    symbols = Symbols(f)
+    entry,length=symbols.select(args.symbol,args.address,args.size)
+    spans=[(entry,length)] + [symbols.select(n) for n in args.include]
     low=min(a for a,_ in spans)
     high=max(a+n for a,n in spans)
     if getattr(args, "auto", False):
@@ -51,13 +90,16 @@ def select(raw, args, report):
             site, sep, symbol = spec.partition("=")
             require(sep and symbol, "expected --target PC=SYMBOL")
             pc = int(site, 0)
-            require(pc not in targets, "duplicate indirect site")
-            targets[pc] = numbers(f,symbol,None,None)[0]
+            dest = symbols.select(symbol)[0]
+            choices = targets.setdefault(pc,set())
+            require(dest not in choices, "duplicate indirect destination")
+            choices.add(dest)
+        targets = {pc:tuple(sorted(ds)) for pc,ds in targets.items()}
         if getattr(args, "explore", False):
             from discover import discover
-            low,high = discover(f,entry,length,report,targets)
+            low,high = discover(f,entry,length,report,targets,symbols)
         else:
-            low,high = direct_span(f,entry,length,report,targets=targets)
+            low,high = direct_span(f,entry,length,report,targets,symbols)
     require(all(a%step==0 and n%step==0 for a,n in spans),"misaligned function boundary")
     regions, seen, text = [], [], None
     report["segments"]=[]
@@ -122,7 +164,7 @@ def address_pair(data, offset, pc, w):
     return ((pc if prev & 127 == 0x17 else 0) + (prev & ~4095) + delta) & 0xfffffffe
 
 
-def direct_span(f, entry, length, report, limit=768, *, targets=None):
+def direct_span(f, entry, length, report, targets, symbols, limit=768):
     """Find a contiguous RV32IM span closed under JAL and proposed JALR edges.
 
     Symbols and this cheap J-immediate scan are only hints. The normal selector
@@ -137,43 +179,41 @@ def direct_span(f, entry, length, report, limit=768, *, targets=None):
     require(seg is not None, "entry must fit one executable segment")
     data, base = seg.data(), seg["p_vaddr"]
     low, high = entry, end
-    hints, sizes = [], None
-    targets, indirect = targets or {}, {}
-    # An explicitly sized entry may already be wider. Only cap expansion.
-    while True:
-        previous = (low, high)
-        for pc in range(low, high, 4):
+    hints, indirect = [], {}
+    # Only visit new bytes when the contiguous span grows in either direction.
+    pending = [(low, high)]
+    while pending:
+        start, stop = pending.pop()
+        for pc in range(start, stop, 4):
             w = int.from_bytes(data[pc-base:pc-base+4], "little")
             if w & 127 == 0x6f:
-                delta = ((w >> 21 & 1023) << 1) + ((w >> 20 & 1) << 11) + (w & 0xff000) - ((w >> 31) << 20)
-                target = pc + delta
+                choices = (jump_destination(pc,w),)
             elif w & 0x707f == 0x67 and w != 0x8067 and (w >> 7) & 31 in (0,1):
-                target = targets.get(pc)
-                if target is None:
+                choices = targets.get(pc)
+                if not choices:
                     target = address_pair(data,pc-base,pc,w)
-                require(target is not None, f"unsupported indirect transfer at {pc:#x}")
-                indirect[pc] = target
+                    require(target is not None, f"unsupported indirect transfer at {pc:#x}")
+                    choices = (target,)
+                indirect[pc] = choices
             else:
                 continue
-            if low <= target < high:
-                continue
-            if sizes is None:
-                sizes = {}
-                for section in f.iter_sections():
-                    if isinstance(section, SymbolTableSection):
-                        for sym in section.iter_symbols():
-                            if (sym["st_info"]["type"] == "STT_FUNC" and sym["st_size"]
-                                    and sym["st_shndx"] != "SHN_UNDEF"):
-                                sizes.setdefault(sym["st_value"],set()).add(sym["st_size"])
-            require(len(sizes.get(target,())) == 1, f"missing or ambiguous callee at {target:#x}")
-            size, = sizes[target]
-            require(target % 4 == size % 4 == 0 and base <= target
-                    and target+size <= base+len(data), "callee outside executable segment")
-            low, high = min(low,target), max(high,target+size)
-            require(high-low <= limit, f"direct call span exceeds {limit} bytes")
-            hints.append(dict(pc=hex(pc), target=hex(target), size=size))
-        if previous == (low,high):
-            require(targets.keys() <= indirect.keys(), "unused or invalid indirect site")
-            report["indirect"] = {hex(k):hex(v) for k,v in indirect.items()}
-            report["direct"] = [item for item in hints if int(item["pc"],0) not in indirect]
-            return low,high
+            for target in choices:
+                if low <= target < high:
+                    continue
+                sizes = symbols.sizes.get(target,set()) - {0}
+                require(len(sizes) == 1, f"missing or ambiguous callee at {target:#x}")
+                size, = sizes
+                require(target % 4 == size % 4 == 0 and base <= target
+                        and target+size <= base+len(data), "callee outside executable segment")
+                lo, hi = min(low,target), max(high,target+size)
+                require(hi-lo <= limit, f"direct call span exceeds {limit} bytes")
+                if lo < low:
+                    pending.append((lo,low))
+                if hi > high:
+                    pending.append((high,hi))
+                low, high = lo, hi
+                if pc not in indirect:
+                    hints.append(dict(pc=hex(pc), target=hex(target), size=size))
+    destinations(report,targets,indirect)
+    report["direct"] = hints
+    return low, high

@@ -32,17 +32,18 @@ post-state. This covers nested calls and functions with branches and loops.
 The check can carry saved registers and memory writes through a call. It
 does not assume that a helper respects the ABI.
 
-Contract sharing is local to one lifted image. Auto expansion currently
+The default pass shares contracts within one lifted image. Auto expansion
 allows a contiguous span of 768 bytes, including any intervening code. Every
 selected instruction must decode. The producer still needs sized symbols
-to expand to helpers outside the initial selection. Separate linking of
-proofs across disjoint images and recursive contracts remain open.
+to expand to helpers outside the initial selection. The separate proof mode below supports disjoint images. Recursive contracts remain open.
 
 ## Supplying a callback destination
 
 A register may hold an address supplied by the caller. In that case give
 the virtual address of the JALR instruction and a proposed symbol. Repeat
-`--target` for distinct sites. Each site currently has one destination.
+`--target` for distinct sites or for several possible destinations at the
+same site. Each distinct symbol must have a unique address and extent.
+Duplicate addresses at a site are rejected.
 
 ```sh
 site=0x$(riscv64-unknown-elf-nm build/contracts.elf | awk '$3=="callback_site"{print $1}')
@@ -57,8 +58,71 @@ adds the signed immediate and clears bit zero before checking equality.
 This works even when the link register is itself the address source. A
 different effective destination makes the structured evaluation fail.
 The whole-state theorem still follows the instruction's actual destination
-and reports exits from the selected image. Unresolved sites without a
-hint are rejected. The same checks apply to automatically proposed targets.
+and reports exits from the selected image. The strict pass rejects sites it cannot resolve.
+The same checks apply to automatically proposed targets.
+
+With several destinations, the extractor sorts them by address and
+constructs a balanced tree of comparisons. Each leaf checks equality,
+including the last leaf. `Flow.Sound.select` proves the choice between
+simulations that start at the same PC. The comparison consumes no machine
+step. A returning call shares its continuation across every arm, and the
+layout checker uses the selected helper's writes. A tail jump follows the
+selected block. A missing or incorrect pointer cannot select a default arm.
+
+In a JSON report, `indirect` maps a site to a hex string for a singleton
+or an array of hex strings for multiple targets. `calls` lists one row
+per returning edge. An open callback has a null callee. Run
+[`tests/dispatch.sh`](../tests/dispatch.sh) for the mutable table, negative
+immediate, aliased link register, corrupted return slot and forged comparison
+examples.
+
+## Linking separate proofs
+
+When the implementation of an indirect call lives outside the selected
+image, generate the caller and a closed helper separately. After the
+build commands at the top of this page, run
+
+```sh
+bin/rv2lean build/contracts.elf build/Open.lean --symbol callback \
+  --auto --open-calls --report build/open.json
+bin/rv2lean build/contracts.elf build/Helper.lean --symbol countbits \
+  --auto --export-contract
+```
+
+Import both generated modules into Lean and construct the link.
+
+```lean
+open RV2Lean
+def linked : Flow.Linked Open.image :=
+  Flow.link Open.image Helper.image (by decide) (by decide) Helper.contract
+
+example : Open.accepts linked ⟨32,32,[255,Helper.image.entry],[]⟩ = true := by
+  decide +kernel
+```
+
+[`linked_eight`](../tests/Linked.lean.in) proves that this invocation of the
+compiled caller and shift-counting helper returns 8. The helper can have
+a different ELF origin. The proof concerns the two specified instruction
+images at their virtual addresses. It requires disjoint text and an
+aligned entry. Data initialization remains a separate precondition.
+
+* `--export-contract` generates one `Flow.Contract` for every aligned link
+  under any transition function that agrees with the helper's bytes.
+* `--open-calls` uses exploratory discovery and leaves unresolved JALR
+  sites as explicit proof parameters. Inspect `flow.callbacks` and
+  `flow.blocked`. The ordinary `correspondence` still describes the selected
+  image alone. `summary_correct` and `summary_frame` take a `Flow.Linked`
+  environment, an accepted layout and matching initial values.
+* `Flow.link` supplies one verified helper to all such sites. For different
+  helpers per site, construct a `Flow.Linked` with a site-specific map.
+  Both caller and helpers must use the same transition function.
+  `Flow.pairStep` fetches from the first image inside its span and from the
+  second elsewhere.
+* Neither flag claims automatic nonemptiness or accepts `--require-summary`.
+  The former needs an accepted call context, and the latter needs an
+  implementation and an accepted entry. An unresolved computed jump might
+  be a switch. Supply a callback contract only if its return discipline
+  is appropriate.
 
 ## Reading the preconditions
 
@@ -107,7 +171,7 @@ bin/rv2lean build/explore.elf build/Table.lean --symbol through_slot \
   --auto --explore --report build/table.json --require-summary
 ```
 
-Here the caller loads a function pointer from read-only ELF data and
+Here the caller loads a function pointer from initialized ELF data and
 tail-calls it. The producer tracks LUI, AUIPC, ADDI and LW through nearby
 instructions and proposes a target from the file. The RAM model does not
 enforce ELF permissions. The checker follows the actual memory value, adds
@@ -115,13 +179,26 @@ the immediate and clears bit zero. A different effective target fails.
 The [regression test](../tests/explore.sh) also corrupts the proposed
 target in the Lean function and checks that its proof fails.
 
+The producer recognizes word indexing by a shift of two and an address
+addition. It scans up to 256 contiguous entries in initialized R or RW
+data, stopping at a symbol boundary or an unsuitable destination. A
+computed jump can target local blocks. A returning call requires function
+entries. The `tables` report lists proposed bases, entry counts and distinct
+targets. These hints need not be complete. The theorem uses the effective
+address read at runtime and only accepts the enumerated destinations.
+
 The search follows direct calls within a 2,048-byte contiguous expansion
-budget. It tries five nonzero argument vectors with two memory patterns,
-patching bytes at inferred table slots. Each simulation stops after 512
-instructions by default. Raise this with `--search-steps 8192` for longer
+budget. It starts with five nonzero argument vectors and two memory
+patterns. It can retry with a suggested argument or memory word derived
+from an indirect guard or a table range test. Each attempt restarts at
+entry. At most 40 distinct probes run, each limited to 512 instructions
+by default. The witness retains only patch bytes actually read.
+`witness.transfers` records the probe's proposed indirect edges.
+Raise the step limit with `--search-steps 8192` for longer
 loops. This limit only applies to searching for a witness. An accepted
 theorem has no instruction budget. Up to three candidate descriptions are
-tried, starting with those that need no memory observations.
+tried. For inferred tables the search prefers a probe that uses one,
+then fewer memory assumptions.
 
 * **Inputs** requires a zero link and a successful abstract check over
   argument registers, the stack pointer and RAM length.
