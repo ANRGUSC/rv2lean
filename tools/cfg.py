@@ -15,7 +15,8 @@ class Loop:
 
 
 class CFG:
-    def __init__(self, ops, pc, entry, targets=None):
+    def __init__(self, ops, pc, entry, targets=None, refused=()):
+        self.refused = refused
         self.targets, self.indirect = targets or {}, {}
         self.ops, self.pc, self.entry = ops, pc, entry
         self.index = {a:i for i,a in enumerate(pc)}
@@ -23,7 +24,9 @@ class CFG:
         self.calls, self.succ, self.pred = {}, {}, defaultdict(set)
         for i,ins in enumerate(ops):
             a = ins.args
-            if ins.op in BRANCH:
+            if pc[i] in refused:
+                edges = []
+            elif ins.op in BRANCH:
                 edges = [i+1,self.index[pc[i]+a[-1]]]
             elif ins.op == "jal":
                 target = self.index[pc[i]+a[-1]]

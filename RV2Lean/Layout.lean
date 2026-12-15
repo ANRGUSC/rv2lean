@@ -252,7 +252,7 @@ def target (q : Nat) :
       · contradiction
     · contradiction
 
-private def readAt (d : Reg) (n : Nat) (a : Reg) (off : Int) (ext : Nat → Nat)
+def readAt (d : Reg) (n : Nat) (a : Reg) (off : Int) (ext : Nat → Nat)
     (cell : Store → Nat → Word)
     (read : ∀ {base s v}, Matches base s v → ∀ p, p+n ≤ modulus →
       (cell s p).rep base (mask (ext (Stride.fetch v.ram p n)))) :

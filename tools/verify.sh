@@ -5,6 +5,7 @@ mkdir -p build
 python3 tests/paths.py
 python3 benchmarks/corpus/check.py
 python3 benchmarks/corpus/contracts.py
+python3 benchmarks/corpus/evaluate.py --check-data
 (cd vendor && sha256sum -c SHA256SUMS)
 (cd artifacts && sha256sum -c SHA256SUMS)
 lake build
@@ -16,6 +17,7 @@ tests/coverage.sh
 tests/flow.sh
 tests/auto.sh
 tests/contracts.sh
+tests/explore.sh
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh

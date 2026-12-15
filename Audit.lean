@@ -1,4 +1,4 @@
-import RV2Lean.Fields
+import RV2Lean.Explore
 import Lean
 import RV2Lean.Wire
 import RV2Lean.ESP32C3
@@ -13,6 +13,8 @@ run_meta do
     ``RV2Lean.Flow.Layout.Cert.result_frame,
     ``RV2Lean.Flow.Layout.entry_inputs, ``RV2Lean.Flow.Layout.inhabited,
     ``RV2Lean.Flow.Effect.keep,
+    ``RV2Lean.Flow.Sound.blocked, ``RV2Lean.Flow.Layout.Pattern.inhabited,
+    ``RV2Lean.Flow.Layout.Pattern.fetch, ``RV2Lean.Flow.Layout.entry_observed,
     ``RV2Lean.Flow.Contract.apply, ``RV2Lean.Flow.Sound.indirect, ``RV2Lean.Flow.Layout.Matches.merge,
     ``RV2Lean.Flow.Layout.entry_observe, ``RV2Lean.Flow.Layout.observed_inhabited,
     ``RV2Lean.Stride.frame, ``RV2Lean.Stride.of_spans,

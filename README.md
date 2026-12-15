@@ -178,6 +178,8 @@ Each module exposes the following interface.
 
 ## Supported profile and boundaries
 
+For difficult RV32IM functions, [explore additional domains](docs/contracts.md#exploring-additional-input-domains) with `--auto --explore --require-summary`. The JSON report distinguishes summaries with explicit path restrictions.
+
 Use a static little-endian ELF32 RISC-V executable with soft-float ILP32. The compact default accepts one RX load segment up to 4096 bytes. For multi-function or multi-segment executables select a function by `--symbol` or `--address` with `--size`. Include direct callees in a contiguous RX span with `--include`. For RV32IM, `--auto` discovers direct JAL calls, tail jumps and selected JALR address sequences. It can expand the span to 768 bytes and reuse a single helper proof at multiple return sites. See [call contracts, memory preconditions and guarded callbacks](docs/contracts.md) for a working example with `--target PC=SYMBOL`. A [worked example](benchmarks/corpus/#what-the-new-mode-proves) explains the additional nonemptiness proof and its limits. The [firmware guide](docs/firmware.md) explains the data images, memory map, ROM boundary and a checked run through five calls in a linked ESP32-C3 example.
 
 * All instructions in the selected span must decode. Unsupported instructions, arbitrary indirect jumps, misaligned static targets, FENCE, ECALL and EBREAK are rejected. Static calls may use JAL or a recognized adjacent AUIPC/JALR pair. Runtime exits, faults and exhaustion are distinct outcomes.

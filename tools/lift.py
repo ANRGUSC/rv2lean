@@ -66,7 +66,7 @@ class Insn:
         return self.op + " " + ", ".join(map(str, self.args))
 
 
-def decode(code, base, offsets=None, external=(), indirect=None):
+def decode(code, base, offsets=None, external=(), indirect=None, refused=()):
     indirect = indirect or {}
     driver = "tools/DecodeC.lean" if offsets is not None else "tools/Decode.lean"
     if offsets is None:
@@ -82,6 +82,10 @@ def decode(code, base, offsets=None, external=(), indirect=None):
         op, *params = line.split(".")[-1].split()
         args = tuple(int(p.strip("()")) for p in params)
         require(op not in ("ecall", "ebreak", "fence"), f"unsupported {op} {at}")
+        if base+offsets[i] in refused:
+            require(op in ("jal","jalr"), f"invalid refusal site {at}")
+            insns.append(Insn(op,args))
+            continue
         if base+offsets[i] in indirect:
             require(op == "jalr" and args != (0,1,0) and args[0] in (0,1)
                     and (args[0] == 0 or i+1 < len(words))
@@ -99,7 +103,7 @@ def decode(code, base, offsets=None, external=(), indirect=None):
         insns.append(Insn(op, args))
     targets = {offsets[j]+i.args[-1] for j,i in enumerate(insns) if i.op in BRANCH or i.op=="jal"}
     for j,i in enumerate(insns):
-        if i.op=="jalr" and i.args!=(0,1,0) and base+offsets[j] not in indirect:
+        if i.op=="jalr" and i.args!=(0,1,0) and base+offsets[j] not in indirect and base+offsets[j] not in refused:
             require(offsets[j] not in targets, "transfer splits AUIPC/JALR call")
     require(any(i.op=="jalr" and i.args==(0,1,0) for i in insns), "no return instruction")
     return insns
@@ -193,13 +197,15 @@ def finish_module(name, body, expr):
 
 def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None, uart=False, auto=False):
     indirect = {int(k,0):int(v,0) for k,v in (report or {}).get("indirect",{}).items()}
+    explore = report is not None and "refused" in report
+    refused = {int(k,0):v for k,v in report["refused"].items()} if explore else ()
     def decoder(code,base,offsets=None):
-        return decode(code,base,offsets,external=(0x40000068,) if uart else (),indirect=indirect)
+        return decode(code,base,offsets,external=(0x40000068,) if uart else (),indirect=indirect,refused=refused)
     def analyze(program, start, base, offsets):
         from cfg import CFG
         require(program[start].op!="jalr" or program[start].args==(0,1,0) or base+offsets[start] in indirect,
                 "entry splits AUIPC/JALR call")
-        graph=CFG(program,[base+o for o in offsets],start,indirect)
+        graph=CFG(program,[base+o for o in offsets],start,indirect,refused)
         if report is not None: report.update(graph.report())
         return graph
     require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
@@ -220,6 +226,19 @@ def generate(raw, name, state_only=False, require_scalar=False, *, report=None, 
     base, entry, offset, code = selection or extract(raw)
     program = decoder(code, base)
     graph = analyze(program,(entry-base)//4,base,range(0,len(code),4))
+    if explore:
+        from probe import proposals
+        focus = report.get("focus",False)
+        plans = proposals(graph, report, report.pop("search_steps",512), record=focus)
+        if focus and plans:
+            # The focused transformer refuses every unvisited instruction.
+            # The whole-state function and the exact decoded image are unchanged.
+            from cfg import CFG
+            keep = set(plans[0].pop("visited"))
+            plans = [plans[0]]
+            refused.update({a:"outside explored path" for a in graph.pc if a not in keep and a not in refused})
+            graph = CFG(program,graph.pc,graph.entry,indirect,refused)
+        report["proposals"] = plans
     cells = [", ".join(f"0x{b:02x}" for b in code[i:i+4]) for i in range(0, len(code), 4)]
     text = ",\n    ".join(f"({cell})" for cell in cells)
     lines = ",\n    ".join(f"/- {base+4*i:08x} {op.pretty()} -/ fun s => {action(op)}"
@@ -262,7 +281,7 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
 
 '''
     from scalar import scalar_layer
-    expr = "" if state_only or indirect else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
+    expr = "" if state_only or indirect or explore else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
     if auto and not require_scalar and expr:
         # Sharing the structured fragments avoids reducing long
         # chains of masked symbolic arithmetic in a single kernel equality.
@@ -275,7 +294,9 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
         expr = flow(graph, [4]*len(program), False, alu, cond, lit, report, auto)
     require("theorem scalar_correct" in expr or not require_scalar, "function does not fit the scalar extraction profile")
     result = finish_module(name, body, expr)
-    if auto:
+    if explore:
+        result = result.replace("import RV2Lean.Layout", "import RV2Lean.Explore")
+    elif auto:
         result = result.replace("import RV2Lean.Layout", "import RV2Lean.Inputs")
     return result
 
@@ -334,6 +355,12 @@ def main():
     group.add_argument("--require-scalar", action="store_true", help="fail unless a total scalar expression is certified")
     group.add_argument("--require-summary", action="store_true",
                        help="require a total functional certificate, excluding guarded functions")
+    parser.add_argument("--focus", action="store_true",
+                        help="limit the structured graph to instructions on the preferred --explore probe")
+    parser.add_argument("--search-steps", type=int, metavar="N",
+                        help="limit each untrusted --explore probe to N steps (default 512)")
+    parser.add_argument("--explore", action="store_true",
+                        help="search for witnessed RV32IM domains and explicitly refuse unresolved paths")
     parser.add_argument("--auto", action="store_true", help="discover direct RV32IM callees and infer input conditions")
     parser.add_argument("--target", action="append", default=[], metavar="PC=SYMBOL",
                         help="guard an RV32IM JALR site against this helper in --auto mode")
@@ -347,6 +374,8 @@ def main():
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
+    require(not args.explore or (args.auto and not (args.require_scalar or args.state_only or args.layout)),
+            "--explore requires --auto without --layout, --require-scalar or --state-only")
     require(not args.target or args.auto, "--target requires --auto")
     if args.idf_app:
         require(args.esp32_c3 and (args.symbol or args.address is not None),
@@ -356,10 +385,16 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Fields" if args.auto else "RV2Lean.Layout"], cwd=ROOT, check=True,
+    subprocess.run(["lake", "build", "RV2Lean.Explore" if args.explore else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
+    if args.focus:
+        require(args.explore, "--focus requires --explore")
+        report["focus"] = True
+    if args.search_steps is not None:
+        require(args.explore and 1 <= args.search_steps <= 65536, "--search-steps needs --explore and 1..65536")
+        report["search_steps"] = args.search_steps
     selection, data = None, ""
     if args.symbol or args.address is not None:
         from firmware import select
@@ -376,6 +411,8 @@ def main():
                 "--uart-rom needs --esp32-c3 --state-only and an RV32IMC selection")
     code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
                     report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
+    if args.explore and "def layoutCheck :" not in code:
+        report.pop("proposals",None)
     if data:
         code=code.replace("def image :",data+"def image :",1)
     if args.layout:
@@ -430,18 +467,48 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
             from inputs import with_inputs, with_fields, field_candidates
             name = args.name or output.stem
             fields = field_candidates(report)
-            attempts = [("inputs", with_inputs(code, name))]
-            if fields:
-                attempts.append(("fields", with_fields(code, name, fields)))
-            for kind, proposal in attempts:
+            if args.explore:
+                from inputs import explored
+                plans = report.pop("proposals")
+                report["probes_returning"] = len(plans)
+                # Avoid retries on duplicate proposals. Include an alternate
+                # set of reads when the first path could not be certified.
+                attempts, seen = [], set()
+                for plan in plans:
+                    key = (tuple(plan["fields"]),plan["fill"] if plan["fields"] else None)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    kind = "descriptors" if plan["fields"] else "inputs"
+                    attempts.append((kind, explored(code, name, plan), plan))
+                    if len(attempts) == 3:
+                        break
+            else:
+                attempts = [("inputs", with_inputs(code, name), None)]
+                if fields:
+                    attempts.append(("fields", with_fields(code, name, fields), None))
+            for kind, proposal, plan in attempts:
                 candidate.write_text(proposal)
                 # A failed witness never enters the certificate. Check the
                 # original guarded definition if neither proposal succeeds.
-                trial = subprocess.run(cmd[:-1]+["-M1024",cmd[-1]], cwd=ROOT, capture_output=True, text=True)
+                resources = ["-j1", "-M1600"] if args.explore else ["-M1024"]
+                trial = subprocess.run(cmd[:-1]+resources+[cmd[-1]], cwd=ROOT, capture_output=True, text=True)
                 if not trial.returncode:
                     code, layer, verified = proposal, "total " + kind, True
+                    if plan:
+                        report["witness"] = plan
+                        if report["flow"]["blocked"]:
+                            layer = "total restricted-" + kind
                     if kind == "fields":
                         report["public_words"] = [dict(register=r, offset=n) for r,n in fields]
+                    break
+                if args.explore and "is false" not in trial.stdout:
+                    report["probe_diagnostic"] = (trial.stdout + trial.stderr).replace(str(candidate), "Candidate.lean")[:600]
+                    # A broken base proof or resource failure is different
+                    # from an abstract precondition evaluating to false.
+                    if args.require_summary:
+                        sys.stderr.write(report["probe_diagnostic"] + "\n")
+                        trial.check_returncode()
                     break
                 report[kind+"_skipped"] = ("witness rejected" if "is false" in trial.stdout
                     else "witness not verified")

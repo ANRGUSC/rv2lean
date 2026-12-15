@@ -60,7 +60,10 @@ theorem witness_ok :
 theorem domain_inhabited : ∃ v, entryConditions v :=
   Flow.Layout.observed_inhabited layoutCheck fieldAddresses witnessRegs 1048576 rfl witness_ok
 
-def transform (v : Flow.Values) (h : entryConditions v) :=
+""" + FIELD_RESULT + f"end {name}\n"
+
+
+FIELD_RESULT = """def transform (v : Flow.Values) (h : entryConditions v) :=
   summary (publicLayout v) h.2 v (Flow.Layout.entry_observe _ v h.1)
 
 theorem transform_correct (v : Flow.Values) (h : entryConditions v) :
@@ -73,7 +76,7 @@ theorem transform_frame (v : Flow.Values) (h : entryConditions v)
     (transform v h).ram[i]? = v.ram[i]? :=
   layoutCheck.result_frame h.2 v (Flow.Layout.entry_observe _ v h.1) i sep
 
-""" + f"end {name}\n"
+"""
 
 
 WITNESS = """def witnessRegs (i : Reg) : Nat :=
@@ -84,3 +87,30 @@ WITNESS = """def witnessRegs (i : Reg) : Nat :=
   | _ => 0
 
 """
+
+def explored(code, name, plan):
+    """Propose a nonempty domain over the actual registers and descriptor reads."""
+    regs = ("def witnessRegs (i : Reg) : Nat :=\n  match i.val with\n  | 2 => 1048576\n" +
+            "".join(f"  | {10+i} => {v}\n" for i,v in enumerate(plan["args"])) + "  | _ => 0\n\n")
+    if not plan["fields"]:
+        return with_inputs(code,name).replace(WITNESS,regs)
+    fields = ", ".join(plan["fields"])
+    r = "r" if "(r " in fields else "_r"
+    word = "readWord" if "readWord " in fields else "_readWord"
+    end = f"end {name}\n"
+    return code.removesuffix(end) + regs + f"""
+def fieldAddresses : Flow.Layout.Descriptors := fun {r} {word} => [{fields}]
+def publicLayout (v : Flow.Values) := Flow.Layout.observed fieldAddresses v
+def entryConditions (v : Flow.Values) := v.get 1 = 0 ∧ accepts (publicLayout v) = true
+def witnessMemory : Flow.Layout.Pattern := ⟨{plan['fill']}, {plan['patches']}⟩
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 4000000 in
+theorem witness_ok :
+    accepts (witnessMemory.layout fieldAddresses witnessRegs 1048576) = true := by
+  decide +kernel
+
+theorem domain_inhabited : ∃ v, entryConditions v :=
+  witnessMemory.inhabited layoutCheck fieldAddresses witnessRegs 1048576 rfl witness_ok
+
+""" + FIELD_RESULT.replace("entry_observe _", "entry_observed fieldAddresses") + end

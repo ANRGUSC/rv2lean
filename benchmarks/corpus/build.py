@@ -22,8 +22,8 @@ CC = ["clang-19", "--target=riscv32-unknown-elf", "-march=rv32im", "-mabi=ilp32"
 POOL = int(os.environ.get("JOBS", 5))
 
 
-def fetch(key):
-    project = PROJECTS[key]
+def fetch(key, projects=PROJECTS):
+    project = projects[key]
     d = SRC / key
     if not d.exists():
         sp.run(["git", "init", "-q", d], check=True)
@@ -68,10 +68,10 @@ def sources(key, directory):
     return paths, flags
 
 
-def compile_lib(key):
+def compile_lib(key, source_spec=sources):
     directory = OUT / key
     directory.mkdir(parents=True, exist_ok=True)
-    paths, flags = sources(key, directory)
+    paths, flags = source_spec(key, directory)
     def compile_file(p):
         obj = directory / (str(p).replace("/", "_") + ".o")
         run = sp.run([*CC, *flags, "-c", p, "-o", obj], cwd=SRC/key, capture_output=True, text=True)

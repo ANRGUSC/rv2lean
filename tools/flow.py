@@ -45,7 +45,7 @@ class Region:
     tails: set
 
 
-def regions(g):
+def regions(g, explore=False):
     """Group natural back edges by header. Keep the CFG's per-latch report."""
     if len(g.feedback) != len(g.loops):
         raise Unsupported("irreducible cycle")
@@ -57,6 +57,8 @@ def regions(g):
     for area in by_head.values():
         area.exits = {j for i in area.nodes for j in g.succ[i] if j not in area.nodes}
         if not area.exits:
+            if explore:
+                continue
             raise Unsupported("loop without exit")
         if len(area.exits) == 1:
             area.stop = next(iter(area.exits))
@@ -174,13 +176,15 @@ def extract(graph, widths, compressed, alu, cond, lit, report, auto=False):
 class Compiler:
     def __init__(self, graph, widths, compressed, alu, cond, lit, auto=False):
         self.auto, self.parameter = auto, False
+        self.explore = isinstance(graph.refused, dict)
+        self.cuts = {}
         self.contracts = {}
         self.g, self.w, self.c = graph, widths, compressed
         self.op, self.addr = graph.ops, graph.pc
         self.alu, self.cond, self.lit = alu, cond, lit
         self.lines, self.memo, self.visiting, self.functions = [], {}, set(), {}
         self.ranks, self.regions = {}, {}
-        self.acyclic = not graph.feedback and not (graph.indirect.keys() & graph.reachable) and all(
+        self.acyclic = not self.explore and not graph.feedback and not (graph.indirect.keys() & graph.reachable) and all(
             i not in graph.calls and writes(graph.ops[i]) <= CLOBBER - {1} for i in graph.order)
         self.isa = "C." if compressed else ""
         self.via = "Flow.atC" if compressed else "Flow.atI"
@@ -227,6 +231,8 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         if report is not None:
             report["flow"] = dict(ranks=self.ranks, functions=len(self.functions),
                                   fragments=len(self.lines))
+            if self.explore:
+                report["flow"]["blocked"] = self.cuts
             if self.auto:
                 report["flow"]["contracts"] = {hex(self.addr[k]): v for k,v in self.contracts.items()}
         result = "\n".join(self.lines) + f"""
@@ -304,13 +310,18 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             raise Unsupported("external or recursive call")
         if (entry, link) in self.functions:
             return self.functions[entry, link]
-        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets)
-        self.regions[entry] = regions(graph)
+        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused)
+        self.regions[entry] = regions(graph, self.explore)
         self.visiting.add((entry, link))
         body = self.region(graph, link, entry, None)
         self.visiting.remove((entry, link))
         self.functions[entry, link] = body
         return body
+
+    def refuse(self, pc, reason):
+        self.cuts[hex(pc)] = reason
+        return Fragment(f"(Flow.blocked {pc:#x})", "Flow.Sound.blocked",
+                        check=f"(Flow.Layout.Cert.blocked {pc:#x})")
 
     def region(self, g, link, index, outer, entering=False):
         key = (g.entry, link, index, outer.head if outer else None, entering)
@@ -339,9 +350,24 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
         i = index
         while True:
             pc, op = self.addr[i], self.op[i]
+            if pc in g.refused:
+                rest = self.refuse(pc, g.refused[pc])
+                break
             sub = self.regions[g.entry].get(i)
             if sub and sub is not outer:
-                rank = variant(g, sub, self.auto)
+                try:
+                    rank = variant(g, sub, self.auto)
+                except Unsupported:
+                    if not self.explore:
+                        raise
+                    # A traversal of linked data may decrease a pointer or
+                    # reach a null link. The actual rank is checked at each latch.
+                    cursors = [self.op[j].args[0] for j in sorted(sub.nodes)
+                               if self.op[j].op == "lw" and self.op[j].args[0] == self.op[j].args[1]]
+                    if not cursors:
+                        rest = self.refuse(pc, "no ranking candidate")
+                        break
+                    rank = f"v.get {cursors[0]}"
                 self.ranks[hex(pc)] = rank
                 body = self.region(g, link, i, sub, True)
                 stop = sub.stop
@@ -467,6 +493,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             ext = {"lb":"(fun z => unsigned (sext 8 z))","lh":"(fun z => unsigned (sext 16 z))"}.get(op.op,"id")
             check = (f"wordLoad {a} {b} {self.lit(off)}" if op.op == "lw" else
                      f"load {a} {n} {b} {self.lit(off)} {ext}")
+            if self.explore and n < 4:
+                check = f"narrowLoad {a} {n} {b} {self.lit(off)} {ext} (by decide)"
             fn = f"Flow.load {a} {n} ADDR {ext}"
             act = f"loadResult {s} PTR {n} (fun z => next (write {s} {a} ({ext} z)))"
         else:

@@ -53,7 +53,11 @@ def select(raw, args, report):
             pc = int(site, 0)
             require(pc not in targets, "duplicate indirect site")
             targets[pc] = numbers(f,symbol,None,None)[0]
-        low,high = direct_span(f,entry,length,report,targets=targets)
+        if getattr(args, "explore", False):
+            from discover import discover
+            low,high = discover(f,entry,length,report,targets)
+        else:
+            low,high = direct_span(f,entry,length,report,targets=targets)
     require(all(a%step==0 and n%step==0 for a,n in spans),"misaligned function boundary")
     regions, seen, text = [], [], None
     report["segments"]=[]

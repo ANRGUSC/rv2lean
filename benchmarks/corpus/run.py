@@ -50,7 +50,7 @@ def run_one(root, directory, item, options):
         return key,["state",""]
     if cert == "guarded structured":
         return key,["guarded",""]
-    if cert in ("total inputs","total fields") and not all("theorem " + n + " " in code
+    if cert.removeprefix("total ").removeprefix("restricted-") in ("inputs","fields","descriptors") and not all("theorem " + n + " " in code
                                         for n in ("domain_inhabited", "transform_correct")):
         raise ValueError(f"Missing domain proof for {key}")
     if cert.startswith("total "):

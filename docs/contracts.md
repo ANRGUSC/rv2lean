@@ -89,3 +89,61 @@ corrupt a saved return address.
 
 For loops, see [invariants and progress checks](loops.md). These methods
 make no calls to a decompiler, language model or external proof oracle.
+
+## Exploring additional input domains
+
+Try ordinary `--auto` first. When that fails to produce a total summary,
+use `--auto --explore --require-summary`. This opt-in RV32IM pass may
+generate a more restrictive theorem. The following example needs Clang 19,
+LLD 19 and the normal Lean and Python dependencies.
+
+```sh
+mkdir -p build
+clang-19 --target=riscv32-unknown-elf -march=rv32im -mabi=ilp32 \
+  -c tests/explore.S -o build/explore.o
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e through_slot \
+  build/explore.o -o build/explore.elf
+bin/rv2lean build/explore.elf build/Table.lean --symbol through_slot \
+  --auto --explore --report build/table.json --require-summary
+```
+
+Here the caller loads a function pointer from read-only ELF data and
+tail-calls it. The producer tracks LUI, AUIPC, ADDI and LW through nearby
+instructions and proposes a target from the file. The RAM model does not
+enforce ELF permissions. The checker follows the actual memory value, adds
+the immediate and clears bit zero. A different effective target fails.
+The [regression test](../tests/explore.sh) also corrupts the proposed
+target in the Lean function and checks that its proof fails.
+
+The search follows direct calls within a 2,048-byte contiguous expansion
+budget. It tries five nonzero argument vectors with two memory patterns,
+patching bytes at inferred table slots. Each simulation stops after 512
+instructions by default. Raise this with `--search-steps 8192` for longer
+loops. This limit only applies to searching for a witness. An accepted
+theorem has no instruction budget. Up to three candidate descriptions are
+tried, starting with those that need no memory observations.
+
+* **Inputs** requires a zero link and a successful abstract check over
+  argument registers, the stack pointer and RAM length.
+* **Descriptors** additionally exposes a finite list of four-byte windows
+  in the initial RAM. Locations may be absolute, relative to registers, or
+  reached through another observed word. A byte or halfword load can use
+  the low bytes of a known window at the same address. Actual access
+  bounds, extension and overlapping writes are checked separately.
+* **Restricted** prefixes either method if any structured fragment
+  explicitly refuses an instruction. Look at `flow.blocked` in the JSON
+  for the PCs and reasons. In `nested_tag`, for example, a negative
+  halfword would reach an unresolved callback. The domain excludes it.
+  `--focus` further restricts construction to instructions visited by the
+  preferred probe, which can simplify a nested or recursive graph. Any
+  unvisited continuation still has to be proved unreachable on accepted
+  inputs. The separate whole-state theorem covers every decoded instruction
+  in the selected image. Leaving that image produces an outside outcome.
+
+The search is untrusted. Its predicted instruction and store counts are
+diagnostics. Only Lean's `witness_ok` and `domain_inhabited` establish a
+nonempty domain. Inspect `entryConditions`, `transform_correct` and
+`transform_frame` to see the theorem a caller can use. An accepted
+domain can describe an early error return or inputs that violate the
+source library's API. Proving the desired application property and
+coverage of its intended input set remains a separate task.
