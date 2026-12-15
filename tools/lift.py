@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -395,6 +396,16 @@ def main():
                         help="export a reusable Lean contract for a closed RV32IM helper with --auto")
     parser.add_argument("--open-calls", action="store_true",
                         help="prove a conditional summary over caller-supplied callback contracts with --auto")
+    parser.add_argument("--adaptive", action="store_true",
+                        help="try automatic RV32IM total summaries with increasing budgets (POSIX)")
+    parser.add_argument("--adaptive-seconds", type=int,
+                        help="cap cumulative subprocess wall time across --adaptive attempts")
+    parser.add_argument("--require-unblocked", action="store_true",
+                        help="decline sparse proofs with an explicit refusal")
+    parser.add_argument("--refine", action="store_true",
+                        help="try comparison and pointer repairs with --expanded --focus")
+    parser.add_argument("--expanded", action="store_true",
+                        help="raise RV32IM sparse graph, search and Lean budgets")
     parser.add_argument("--sparse", action="store_true",
                         help="use original PCs for disjoint RV32IM paths, requires --auto --require-summary")
     parser.add_argument("--explore", action="store_true",
@@ -412,6 +423,24 @@ def main():
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
+    require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
+            "--adaptive-seconds needs --adaptive and a positive number of seconds")
+    require(not args.require_unblocked or args.sparse, "--require-unblocked needs --sparse")
+    require(not args.refine or (args.expanded and args.focus), "--refine needs --expanded --focus")
+    if args.adaptive:
+        require((args.symbol or args.address is not None) and
+                not (args.state_only or args.require_scalar or args.include or args.focus or
+                     args.search_steps is not None or args.layout or args.open_calls or args.export_contract
+                     or args.sparse or args.explore or args.expanded or args.idf_app or args.esp32_c3 or args.uart_rom),
+                "--adaptive needs --symbol or --address and controls its own automatic summary flags")
+        require(re.fullmatch("[A-Z][A-Za-z0-9_]*",args.name or args.output.stem),
+                "use a capitalized Lean namespace")
+        from budget import adaptive
+        return adaptive(args)
+    if args.expanded:
+        require(args.sparse,"--expanded requires --sparse")
+        if args.search_steps is None:
+            args.search_steps = 65536
     if args.sparse:
         require(args.auto and args.require_summary and not (args.open_calls or args.export_contract or args.idf_app),
                 "--sparse needs --auto --require-summary without open calls, contract export or IDF images")
@@ -435,13 +464,17 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    target = ("RV2Lean.Sparse" if args.sparse else "RV2Lean.Explore" if args.explore
+    target = ("RV2Lean.Indexed" if args.expanded else "RV2Lean.Sparse" if args.sparse else "RV2Lean.Explore" if args.explore
               else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout")
     subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
     if args.sparse:
         report["sparse"] = True
+        if args.expanded:
+            report["expanded"] = True
+            if args.refine:
+                report["refine"] = True
     if args.export_contract:
         report["export_contract"] = True
     if args.open_calls:
@@ -468,6 +501,8 @@ def main():
                 "--uart-rom needs --esp32-c3 --state-only and an RV32IMC selection")
     code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
                     report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
+    if args.require_unblocked:
+        require(not report["flow"]["blocked"],"candidate still has explicit refusals")
     if args.export_contract:
         require("def contract " in code, "could not construct a closed helper contract")
     if args.open_calls:
@@ -520,7 +555,7 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
         name = args.name or output.stem
         code=code.removesuffix(f"end {name}\n")+rule+f"end {name}\n"
     output.parent.mkdir(exist_ok=True, parents=True)
-    with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
+    with tempfile.TemporaryDirectory(dir=os.environ.get("RV2LEAN_SCRATCH",ROOT)) as tmp:
         candidate = Path(tmp)/"Candidate.lean"
         cmd = ["lake", "env", "lean", "-DwarningAsError=true", str(candidate)]
         verified = False
@@ -537,6 +572,8 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 for plan in plans:
                     key = (tuple(plan["fields"]),plan["fill"] if plan["fields"] else None,
                            tuple(plan["transfers"]))
+                    if args.refine:
+                        key += (tuple(plan["args"]),tuple(plan["patches"]))
                     if key in seen:
                         continue
                     seen.add(key)
@@ -545,19 +582,27 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                     if args.sparse:
                         from sparse import loaded_theorem
                         proposal = loaded_theorem(proposal, name, kind)
+                        if args.expanded:
+                            proposal = proposal.replace("set_option maxHeartbeats 4000000","set_option maxHeartbeats 40000000")
+                            proposal = proposal.replace("set_option maxRecDepth 8192","set_option maxRecDepth 32768")
                     attempts.append((kind, proposal, plan))
-                    if len(attempts) == 3:
+                    if len(attempts) == (8 if args.refine else 3):
                         break
             else:
                 fields = field_candidates(report)
                 attempts = [("inputs", with_inputs(code, name), None)]
                 if fields:
                     attempts.append(("fields", with_fields(code, name, fields), None))
+            if args.expanded:
+                from budget import screen
+                attempts = screen(report,attempts,candidate,cmd)
             for kind, proposal, plan in attempts:
                 candidate.write_text(proposal)
                 # A failed witness never enters the certificate. Check the
                 # original guarded definition if neither proposal succeeds.
                 resources = ["-j1", "-M1600"] if args.explore else ["-M1024"]
+                if args.expanded:
+                    resources = ["-j1", "-M6144", "-s65536"]
                 trial = subprocess.run(cmd[:-1]+resources+[cmd[-1]], cwd=ROOT, capture_output=True, text=True)
                 if not trial.returncode:
                     code, layer, verified = proposal, "total " + kind, True
@@ -583,6 +628,10 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
             require(output.read_bytes() == code.encode(), "generated file is stale")
         if not verified:
             candidate.write_text(code)
+            # Standalone scalar and structured proofs do not go through the
+            # witness loop. Bound those as well for automatic total extraction.
+            if args.auto and args.require_summary:
+                cmd = cmd[:-1]+["-j1","-M1600",cmd[-1]]
             subprocess.run(cmd, cwd=ROOT, check=True)
         if not args.check:
             output.write_text(code)

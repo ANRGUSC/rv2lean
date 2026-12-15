@@ -3,6 +3,7 @@ Lean independently checks access bounds, targets, progress and the ABI frame.
 The published domain never uses a probe's step count or its return value."""
 from analysis import LOADS, STORES, BRANCHES
 from discover import signed
+from feedback import Branches, extend
 
 MASK = (1 << 32) - 1
 SIZE = 1 << 20
@@ -67,7 +68,7 @@ def table_guards(g, tables):
     return guards
 
 
-def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=()):
+def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None, branches=None):
     reg = [0]*32
     reg[2], reg[10:18] = SIZE, args
     # Track dependencies on initial memory separately from pointer origins.
@@ -78,6 +79,11 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
     mem, spills, fields, visited = {}, {}, set(), set()
     used, transfers = set(), set()
     pc = g.pc[g.entry]
+    tried = set()
+    sources = [None]*32
+    if branches:
+        for j in range(8):
+            sources[10+j] = (("reg",j,4),)
     for step in range(steps):
         if pc not in g.index or pc in g.refused:
             return None
@@ -86,12 +92,23 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
         op, a = g.ops[i].op, g.ops[i].args
         d, src = a[:2]
         nextpc, tag, trace = pc+4, None, frozenset()
+        lineage = None
         if op in BRANCHES:
             fields.update(deps[d] | deps[src])
             x,y = reg[d],reg[src]
             if op in ('blt','bge'):
                 x,y = signed(x,32),signed(y,32)
-            if {'beq':x==y,'bne':x!=y,'blt':x<y,'bge':x>=y,'bltu':x<y,'bgeu':x>=y}[op]:
+            if feedback is not None and pc not in tried:
+                tried.add(pc)
+                # Drive the next run to the opposite side of comparisons.
+                # An origin is only a guess. Always restart at entry.
+                for ireg,other in ((d,y),(src,x)):
+                    feedback(origin[ireg], (other,other-1,other+1), args,fill,patches)
+            taken = {'beq':x==y,'bne':x!=y,'blt':x<y,'bge':x>=y,'bltu':x<y,'bgeu':x>=y}[op]
+            if branches and pc not in tried:
+                tried.add(pc)
+                branches.branch(pc,taken,sources[d],sources[src],x,y,args,fill,patches)
+            if taken:
                 nextpc = pc+a[2]
                 if i in guards and retries is not None:
                     # Try small unsigned indices on the in-range arm.
@@ -125,7 +142,10 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             base = src if read else d
             n = (LOADS if read else STORES)[op]
             p = (reg[base]+a[2]) & MASK
-            if p+n > SIZE: return None
+            if p+n > SIZE:
+                if feedback is not None:
+                    feedback(origin[base],(4096-a[2],65536-a[2]),args,fill,patches)
+                return None
             fields.update(deps[base])
             if read:
                 # The witness needs only the initialized bytes actually read.
@@ -136,6 +156,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                 if n == 4 and p in spills:
                     tag, trace = spills[p]
                 elif not any(j in mem for j in range(p,p+n)):
+                    if branches:
+                        lineage = (("mem",p,n),)
                     loc = hex(p)
                     if origin[base]:
                         root, delta, _, _ = origin[base]
@@ -154,6 +176,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             imm = op.endswith('i') or op == 'sltiu'
             b = a[2]
             v = alu(op,reg[src],b if imm else reg[b])
+            if branches:
+                lineage = extend(sources[src],op,reg[src],b if imm else reg[b])
             trace = deps[src] if imm else deps[src] | deps[b]
             if op in ("addi","add"):
                 root = src if imm or origin[src] else b
@@ -161,6 +185,7 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                     loc,delta,arg,slot = origin[root]
                     tag = loc,delta+v-reg[root],arg,slot
         if d:
+            sources[d] = lineage
             reg[d], origin[d], deps[d] = v & MASK, tag, trace
         pc = nextpc
     return None
@@ -173,20 +198,62 @@ def proposals(g,report,steps=512,*,record=False):
     guards = table_guards(g,tables)
     plans, seen = [], set()
     queue = [(args,fill,patches) for fill in (16,0) for args in ABIS]
+    refine = report.get("refine",False)
+    if refine:
+        # Separate pointer-shaped inputs from small counts. Keep the same
+        # nonzero ABI convention as the original development experiment.
+        queue.extend((args,fill,patches) for args in (
+            (4096,8192,1,1,1,1,1,1), (4096,1,8192,1,1,1,1,1),
+            (4096,8192,12288,1,1,1,1,1), (1,4096,8192,1,1,1,1,1),
+            (4096,8192,12288,16384,20480,24576,28672,32768),
+        ) for fill in (4096,0))
+
+    def suggest(source,values,args,fill,memory):
+        if len(queue)>=256:
+            return
+        queue.extend(repairs(source,values,args,fill,memory))
+
     for args,fill,memory in queue:
         key = args,fill,tuple(sorted(memory.items()))
         if key in seen:
             continue
         seen.add(key)
-        plan = search(g,args,fill,memory,steps,record=record,
+        # Spend the full step budget on the initial seeds. Cap each
+        # additional candidate to prevent quadratic growth on long loops.
+        bound = min(steps,8192) if refine and len(seen)>10 else steps
+        plan = search(g,args,fill,memory,bound,record=record,
+                      feedback=suggest if refine else None,
                       retries=queue if len(queue)<40 else None, guards=guards)
         if plan:
             plans.append(plan)
-        if len(seen) >= 40:
+        if len(seen) >= (96 if refine else 40):
             break
+    if refine and (not plans or min(p["steps"] for p in plans)>128):
+        # Restart from the entry for each proposed branch flip. Bit-field
+        # traces can expose e.g. the length in a packed record header.
+        from itertools import chain
+        branches = Branches()
+        tested = set()
+        seeds = [(ABIS[0],fill,patches) for fill in (0,16)]
+        for args,fill,memory in chain(seeds,branches.candidates()):
+            key = args,fill,tuple(sorted(memory.items()))
+            if key in tested:
+                continue
+            tested.add(key)
+            plan = search(g,args,fill,memory,min(steps,2048),record=record,branches=branches)
+            if plan:
+                plans.append(plan)
+            if len(tested)>=64:
+                break
+        report["bit_probes"] = len(tested)
     # In a table-bearing image prefer a witness reaching an inferred site.
     # This is a probe diagnostic, never a premise about machine execution.
     plans.sort(key=lambda p:(not any(pc in tables for pc,_ in p["transfers"]),
                              bool(p["fields"]),not p["fill"] and bool(p["fields"]),
                              -p["instructions"],len(p["fields"]),p["steps"]))
+    if refine:
+        # After costly attempts failed, favor a small proof over the longest
+        # trace. This score supplies no trusted fact about the program.
+        plans.sort(key=lambda p:(p["steps"],len(p["fields"]),p["instructions"]))
+        report["searched_inputs"] = len(seen)
     return plans

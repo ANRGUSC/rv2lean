@@ -185,6 +185,7 @@ class Compiler:
         self.alu, self.cond, self.lit = alu, cond, lit
         self.lines, self.memo, self.visiting, self.functions = [], {}, set(), {}
         self.ranks, self.regions = {}, {}
+        self.preview = None
         self.acyclic = not export and not self.explore and not graph.feedback and not (graph.indirect.keys() & graph.reachable) and all(
             i not in graph.calls and writes(graph.ops[i]) <= CLOBBER - {1} for i in graph.order)
         self.isa = "C." if compressed else ""
@@ -200,6 +201,7 @@ class Compiler:
             self.isa = "Sparse."
             self.tick = "Sparse.dispatch image.locations blocks"
             self.via = "Sparse.atI"
+        self.via += " (by decide)"
 
     def ref(self, name, args=""):
         params = (" _env" if self.linked else "") + args
@@ -210,6 +212,9 @@ class Compiler:
         binder = self.env + (" (_link : Nat)" if self.parameter else "")
         aligned = " (_aligned : _link % 4 = 0)" if self.parameter else ""
         ref = lambda n: self.ref(n," _link" if self.parameter else "")
+        if self.preview is not None:
+            self.preview.append(f"def {name}{binder} : Flow.Fn := {expr}\n"
+                                f"def layout_{name}{binder} : Flow.Layout.Cert {ref(name)} := {check}\n")
         self.lines.append(f"""def {name}{binder} : Flow.Fn :=
   {expr}
 
@@ -243,11 +248,19 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         return Fragment(ref(name), proof_ref, name + "_domain", ref("layout_" + name))
 
     def emit(self, report):
+        if (report or {}).get("expanded"):
+            self.preview = []
+            self.via = "Sparse.Tree.atI mapped rfl"
         if self.export:
             self.parameter = True
             main = self.function(self.g.entry, "_link")
         else:
             main = self.function(self.g.entry, 0)
+        if self.preview is not None:
+            report["_preview"] = "\n".join(self.preview) + f"""
+def layoutCheck : Flow.Layout.Cert {main.fn} := {main.check}
+def accepts (l : Flow.Layout) := layoutCheck.accepts l
+"""
         if report is not None:
             report["flow"] = dict(ranks=self.ranks, functions=len(self.functions),
                                   fragments=len(self.lines))
@@ -361,6 +374,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 self.parameter = outer
             pc = self.addr[entry]
             name = f"helper_{pc:x}"
+            if self.preview is not None:
+                self.preview.append(f"def {name} : Preview where\n  run _link := {body.fn}\n  cert _link := {body.check}\n")
             self.lines.append(self.contract(name,hex(pc),body))
             self.contracts[entry] = name
         return self.instantiate(self.ref(self.contracts[entry]),link)
@@ -392,7 +407,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
         key = (g.entry, link, index, outer.head if outer else None, entering)
         if key in self.memo:
             return self.memo[key]
-        if len(self.lines) > 512:
+        if len(self.lines) > (4096 if self.preview is not None else 512):
             raise Unsupported("region budget exceeded")
         if outer:
             if index == outer.head and not entering:
@@ -462,11 +477,11 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 dest = g.index[pc + op.args[2]]
                 yes, no = tail(dest), tail(i+1)
                 test = self.cond(op, lambda r: f"(v.get {r})")
-                step = f"(fun _ => {self.via} (by decide) rfl)"
+                step = f"(fun _ => {self.via} rfl)"
                 if not self.c:
                     state = f"(v.atPC {pc:#x})"
                     branch = f"branchOrTrap {state} {self.lit(op.args[2])}"
-                    step = (f"(fun v => {self.via} (by decide) (by change some (if {test} then "
+                    step = (f"(fun v => {self.via} (by change some (if {test} then "
                             f"{branch} else next {state}) = _; unfold branchOrTrap; "
                             f"rw [show {state}.pc = {pc:#x} from rfl]; rfl))")
                 checker = "branch" if self.auto else "fork"
@@ -495,7 +510,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 target = "addImm (v.get 1) 0 &&& 0xfffffffe"
                 jump = f"C.jumpTo (v.atPC {pc:#x}) {self.w[i]}" if self.c else f"jump (v.atPC {pc:#x})"
                 finish = "dsimp only [jump]; rw [ite_eq_left _aligned]; rfl" if self.parameter else "rfl"
-                proof = (f"(Flow.Sound.target (by decide) (by intro v h; apply {self.via} (by decide); change {jump} 0 "
+                proof = (f"(Flow.Sound.target (by decide) (by intro v h; apply {self.via}; change {jump} 0 "
                          f"({target}) = _; change {target} = {address(link)} at h; rw [h]; {finish}))")
                 pieces.append((Fragment(f"(Flow.guardTarget (fun v => {target}) {address(link)})", proof,
                                         "Flow.Domain.target (fun _ => rfl)",
@@ -506,7 +521,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 jump = f"C.jumpTo (v.atPC {pc:#x}) {self.w[i]}" if self.c else f"jump (v.atPC {pc:#x})"
                 target = f"unsigned (Int.ofNat {pc:#x} + {self.lit(op.args[1])})"
                 piece = Fragment(f"(Flow.assign {op.args[0]} (fun _ => {pc+self.w[i]:#x}))",
-                    f"(Flow.Sound.assign (by decide) (fun v => {self.via} (by decide) (by "
+                    f"(Flow.Sound.assign (by decide) (fun v => {self.via} (by "
                     f"change {jump} {op.args[0]} ({target}) = _; "
                     f"rw [show {target} = {self.addr[dest]:#x} by decide]; rfl)))",
                     "Flow.Domain.assign (fun _ => rfl) (fun _ _ => rfl)",
@@ -564,14 +579,14 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
         return Fragment(
             f"(Flow.seq (Flow.guardTarget (fun v => {eff}) {dest}) "
             f"(Flow.assign {d} (fun _ => {pc+4:#x})))",
-            f"(Flow.Sound.indirect (by decide) (by intro v h; apply {self.via} (by decide); "
+            f"(Flow.Sound.indirect (by decide) (by intro v h; apply {self.via}; "
             f"change jump (v.atPC {pc:#x}) {d} ({eff}) = _; change {eff} = {dest} at h; rw [h]; {finish}))",
             check=f"(Flow.Layout.Cert.seq (Flow.Layout.Cert.indirect {src} {self.lit(off)} {dest}) "
                   f"(Flow.Layout.Cert.assign {d} 0 0 (fun _ _ => {pc+4:#x})))")
 
     def assign(self, d, expr):
         rhs = f"fun v => {expr}" if "v.get" in expr else f"fun _ => {expr}"
-        return Fragment(f"(Flow.assign {d} ({rhs}))", f"(Flow.Sound.assign (by decide) (fun _ => {self.via} (by decide) rfl))",
+        return Fragment(f"(Flow.assign {d} ({rhs}))", f"(Flow.Sound.assign (by decide) (fun _ => {self.via} rfl))",
                         "Flow.Domain.assign (fun _ => rfl) (fun _ _ => rfl)",
                         f"(Flow.Layout.Cert.assign {d} {operands(expr)})")
 
@@ -587,7 +602,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 split = f"(selectReg {s} {op.args[0]} (v.get {op.args[2]} = 0) _ _)"
                 if self.c:
                     split = f"(congrArg (C.data {self.w[i]} {s}) {split})"
-                part.proof = f"(Flow.Sound.assign (by decide) (fun v => {self.via} (by decide) {split}))"
+                part.proof = f"(Flow.Sound.assign (by decide) (fun v => {self.via} {split}))"
             return part
         a, b, off = op.args
         s = f"(v.atPC {pc:#x})"
@@ -610,7 +625,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
         act = act.replace("PTR", f"({addr})")
         if self.c:
             act = f"C.data {self.w[i]} {s} ({act})"
-        proof = (f"(Flow.Sound.{kind} (by decide) (by intro v x h; apply {self.via} (by decide); change {act} = _; "
+        proof = (f"(Flow.Sound.{kind} (by decide) (by intro v x h; apply {self.via}; change {act} = _; "
                  f"unfold {kind}Result; (try dsimp only at h); rw [h]; rfl))")
         domain = f"Flow.Domain.{kind} (fun _ => rfl)" + (" (fun _ _ => rfl)" if kind=="load" else "")
         return Fragment(f"({fn})", proof, domain, f"(Flow.Layout.Cert.{check})")

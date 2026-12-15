@@ -154,6 +154,36 @@ corrupt a saved return address.
 For loops, see [invariants and progress checks](loops.md). These methods
 make no calls to a decompiler, language model or external proof oracle.
 
+## Adaptive budgets
+
+```sh
+bin/rv2lean app.elf build/Selected.lean --symbol selected --adaptive --report result.json
+```
+
+Use a named RV32IM function, or pass `--address` and `--size`. Optional
+`--target PC=SYMBOL` hints are forwarded to every stage. The policy supplies
+`--auto --require-summary` and controls the exploration, focus and resource
+limits itself. A host with POSIX process groups and `wait4` is required.
+The larger attempts can use several GiB and take up to ten minutes **each**.
+
+Add `--adaptive-seconds 60` to cap total subprocess wall time across all
+attempts for one function. This clips the last deadline and keeps the
+best completed proof. Startup outside the child processes, output and
+cleanup can add some elapsed time. The report records `limit_seconds`,
+`exhausted`, cumulative `wall_ms` and `cpu_ms`, and the largest `rss_kib`.
+The default uses the individual stage limits only.
+
+Each attempt starts from the same ELF. A checked result with no explicit
+refusal ends the search. If several attempts yield restricted summaries,
+the first one wins. Their input domains can differ. Review the conditions
+in the generated module before applying its theorem. `--check` repeats the
+search and compares the winning source to the requested output. Resource
+differences can change which attempt completes, so the report also identifies
+the exact stage. For example, reproduce the expanded pass with
+`--auto --require-summary --sparse --expanded`. A failed search leaves the
+existing Lean file alone and reports a null winner. See the
+[budget schedule and measurement definitions](../benchmarks/corpus/ADAPTIVE.md).
+
 ## Exploring additional input domains
 
 Try ordinary `--auto` first. When that fails to produce a total summary,

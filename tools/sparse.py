@@ -3,6 +3,7 @@ from hashlib import sha256
 from types import SimpleNamespace
 
 from cfg import CFG, BRANCH, RETURN
+from budget import EXPANDED_GRAPH, EXPANDED_SELECTION
 from firmware import require
 from flow import extract
 from probe import proposals
@@ -30,13 +31,17 @@ def select_graph(g, report, targets):
     # returning proposal and make every outgoing edge an explicit refusal.
     plans = proposals(g,report,report.pop("search_steps",512),record=True)
     require(plans, "no returning sparse probe")
-    focused = report.get("focus") or len(g.pc)>384 or bool(g.refused)
+    whole, limit = (EXPANDED_GRAPH,EXPANDED_SELECTION) if report.get("expanded") else (384,512)
+    focused = report.get("focus") or len(g.pc)>whole or bool(g.refused)
     if focused:
-        plans = [plans[0]]
         keep = set(plans[0]["visited"])
+        if report.get("refine"):
+            plans = [plan for plan in plans if keep.issuperset(plan["visited"])]
+        else:
+            plans = [plans[0]]
     else:
         keep = set(g.pc)
-    require(len(keep)<=512,"sparse proof exceeds 512 instructions")
+    require(len(keep)<=limit,f"sparse proof exceeds {limit} instructions")
     for plan in plans:
         del plan["visited"]
     report["proposals"] = plans
@@ -65,6 +70,24 @@ def select_graph(g, report, targets):
     return CFG(ops,pcs,pcs.index(g.pc[g.entry]),targets,cuts), sorted(keep)
 
 
+def plan_source(pcs,actions,indexed):
+    if not indexed:
+        return "def blocks : Plan := [\n    "+",\n    ".join(actions)+" ]"
+
+    def build(lo,hi):
+        if hi==lo+1:
+            return f"(.leaf {pcs[lo]:#x} ({actions[lo]}))"
+        mid = (lo+hi)//2
+        return f"(.fork {pcs[mid]:#x}\n    {build(lo,mid)}\n    {build(mid,hi)})"
+
+    return f"""def tree : Sparse.Tree := {build(0,len(pcs))}
+
+def blocks : Plan := tree.entries.map Prod.snd
+
+theorem mapped : tree.Matches image.locations blocks := by
+  exact ⟨rfl,rfl,by decide +kernel⟩"""
+
+
 def generate_sparse(raw,name,selection,report,targets,refused,decode,action,alu,cond,lit):
     base, entry, _, data = selection
     probe = search_graph(selection,report,targets,refused,decode)
@@ -74,12 +97,13 @@ def generate_sparse(raw,name,selection,report,targets,refused,decode,action,alu,
     expr = extract(graph,[4]*len(graph.pc),False,alu,cond,lit,report,True)
     require("def layoutCheck :" in expr,report.get("flow_skipped","no sparse proof"))
     cells = ",\n    ".join("("+", ".join(hex(b) for b in data[pc-base:pc-base+4])+")" for pc in pcs)
-    actions = ",\n    ".join(f"/- {pc:08x} {op.pretty()} -/ fun s => {action(op)}"
-                            for pc,op in zip(pcs,program))
+    actions = [f"/- {pc:08x} {op.pretty()} -/ fun s => {action(op)}"
+               for pc,op in zip(pcs,program)]
+    indexed = report.get("expanded",False)
     ops = ", ".join(f".{i.op} " + " ".join(map(lit,i.args)) for i in program)
     return f"""-- RV2Lean sparse selection. Missing PCs leave this selection.
 -- ELF SHA-256 {sha256(raw).hexdigest()}
-import RV2Lean.Sparse
+import RV2Lean.{"Indexed" if indexed else "Sparse"}
 
 open Machine.RiscV RV2Lean
 namespace {name}
@@ -92,8 +116,7 @@ def image : Sparse.Code where
   text := [
     {cells} ]
 
-def blocks : Plan := [
-    {actions} ]
+{plan_source(pcs,actions,indexed)}
 
 theorem checked : Sparse.Checked image blocks := by
   constructor

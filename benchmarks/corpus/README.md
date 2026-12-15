@@ -1,5 +1,7 @@
 # RV32IM function benchmarks
 
+The [adaptive budget experiment](ADAPTIVE.md) reruns the 800 development functions. The [attempt ledger](adaptive.csv) records time, memory, proof class and failures for every stage.
+
 The [sparse recovery study](../../docs/binary-analysis.md) reports all [217 development retries](recovery.csv), including 50 additional checked summaries.
 
 See the [indirect-call and switch-table study](DISPATCH.md) for the conditional callback results, six-arm Zstandard proof and symbol-index measurements.

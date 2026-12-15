@@ -53,6 +53,8 @@ Even the stricter column is conditional. A restricted summary additionally rules
 
 **Distant callees.** The [sparse pass and binary-analysis study](docs/binary-analysis.md) recovered 50 of the 217 remaining development functions. Counting the best recorded automatic result per function, **461/800 (57.6%)** have no explicit path refusals and **633/800 (79.1%)** have a total summary including restricted domains. Of the 50 gains, 44 are restricted and 35 come from LVGL. The sparse theorem transfers successful returns to images containing the selected instruction bytes. The state correspondence covers just the selection. This follow-up used only development functions.
 
+**Adaptive budgets.** The [800-function development rerun](benchmarks/corpus/ADAPTIVE.md) retained all 633 earlier successes and reached **711/800 (88.9%)**. Of these, 483 have no explicit refusals and 228 are restricted. Median cumulative wall time was 4.02 seconds per function, with 39.51 seconds at p95. Peak process RSS reached 3.18 GiB. The [attempt ledger](benchmarks/corpus/adaptive.csv) includes failures, CPU time, wall time, memory and proof digests.
+
 For a stronger guarantee, the [Mbed TLS zeroization proof](benchmarks/corpus/Zeroize.lean.in) applies to every in-bounds, nonwrapping buffer under the stated link and function-pointer assumptions. It proves that the compiled function clears exactly the requested bytes, including the zero-length case. This hand-written theorem is separate from the automatic score.
 
 The [LVGL list proof](benchmarks/corpus/ListLength.lean.in) shows that the compiled `_lv_ll_get_len` returns the exact length of every well-formed finite chain whose length fits in 32 bits, preserving RAM and ABI-preserved registers. This hand-written proof uses the generated loop and register invariants. It also demonstrates an input outside the automatic precondition.
@@ -193,7 +195,13 @@ Each module exposes the following interface.
 
 ## Supported profile and boundaries
 
-For difficult RV32IM functions, [explore additional domains](docs/contracts.md#exploring-additional-input-domains) with `--auto --explore --require-summary`. The JSON report distinguishes summaries with explicit path restrictions.
+For difficult RV32IM functions on Linux or macOS, use [adaptive budgets](docs/contracts.md#adaptive-budgets). This example uses the ELF built above.
+
+```sh
+./bin/rv2lean build/mix.elf build/MixAuto.lean --symbol mix --adaptive --report build/mix-auto.json
+```
+
+The CLI tries inexpensive proofs first and retains the best checked result if a retry fails. Inspect `adaptive.winner`, `adaptive.attempts`, `certificate` and `flow.blocked` in the report. The [benchmark](benchmarks/corpus/ADAPTIVE.md) covers time, memory, refusal sites and the different guarantees from dense and sparse images. Use [explicit exploration](docs/contracts.md#exploring-additional-input-domains) to run a single search instead.
 
 Use a static little-endian ELF32 RISC-V executable with soft-float ILP32. The compact default accepts one RX load segment up to 4096 bytes. For multi-function or multi-segment executables select a function by `--symbol` or `--address` with `--size`. Include direct callees in a contiguous RX span with `--include`. For RV32IM, `--auto` discovers direct JAL calls, tail jumps and selected JALR address sequences. It can expand the span to 768 bytes and reuse a single helper proof at multiple return sites. See [call contracts, memory preconditions and guarded callbacks](docs/contracts.md) for examples with repeated `--target PC=SYMBOL`, inferred tables and [separate caller and callee proofs](docs/contracts.md#linking-separate-proofs). A [worked example](benchmarks/corpus/#what-the-new-mode-proves) explains the additional nonemptiness proof and its limits. The [firmware guide](docs/firmware.md) explains the data images, memory map, ROM boundary and a checked run through five calls in a linked ESP32-C3 example.
 
