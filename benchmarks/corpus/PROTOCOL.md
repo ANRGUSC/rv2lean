@@ -1,0 +1,7 @@
+# RV32IM cross-project experiment, version 1
+
+Freeze the data before examining any RV2Lean outcomes. Use 800 functions from nine projects to develop changes. Freeze the candidate implementation and evaluation script before evaluating either revision on the 200 functions from five disjoint projects. No re-sampling or case-specific configuration. Publish failures alongside successes. After disclosure this test set becomes a regression suite. Future tuning requires a fresh holdout.
+
+Use the same Clang 19 -Os static RV32IM ILP32 ELF per function on both revisions. Select by address and size. No user hints, layouts or manually included callees. The baseline is e90fedc26da5c39cd0aa570467037e9d5ebced3c. The primary measure is the fraction of all entries receiving a kernel-checked total summary under its generated preconditions. Count guarded, state-only, rejection, checking failures and timeouts separately. A precondition is not evidence that an input satisfying it exists. Report paired changes and project breakdowns. No inference to a population of all embedded programs.
+
+The sample covers global C functions, 16–256 bytes both in the object and after static linking, in the pinned source and compiler configurations in build.py. Exclude unresolved links and thread-local storage. Sort each project's candidates by SHA-256 of rv2lean-v1/project/symbol. Round-robin over sorted projects, taking development first. Exclude repeated names, exact unrelocated bodies, linked entry bytes or ELFs across both splits. These checks cannot exclude all semantic clones.

@@ -1,0 +1,72 @@
+{
+  "lvgl": {
+    "repo": "lvgl/lvgl",
+    "revision": "74d0a816a440eea53e030c4f1af842a94f7ce3d3",
+    "split": "dev"
+  },
+  "mbedtls": {
+    "repo": "Mbed-TLS/mbedtls",
+    "revision": "5e146adef63b326b04282252639bebc2730939c6",
+    "split": "dev"
+  },
+  "zstd": {
+    "repo": "facebook/zstd",
+    "revision": "794ea1b0afca0f020f4e57b6732332231fb23c70",
+    "split": "dev"
+  },
+  "lz4": {
+    "repo": "lz4/lz4",
+    "revision": "ebb370ca83af193212df4dcbadcc5d87bc0de2f0",
+    "split": "dev"
+  },
+  "zlib": {
+    "repo": "madler/zlib",
+    "revision": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
+    "split": "test"
+  },
+  "cJSON": {
+    "repo": "DaveGamble/cJSON",
+    "revision": "acc76239bee01d8e9c858ae2cab296704e52d916",
+    "split": "dev"
+  },
+  "lua": {
+    "repo": "lua/lua",
+    "revision": "1ab3208a1fceb12fca8f24ba57d6e13c5bff15e3",
+    "split": "dev"
+  },
+  "littlefs": {
+    "repo": "littlefs-project/littlefs",
+    "revision": "d01280e64934a09ba16cac60cf9d3a37e228bb66",
+    "split": "dev"
+  },
+  "nanopb": {
+    "repo": "nanopb/nanopb",
+    "revision": "cad3c18ef15a663e30e3e43e3a752b66378adec1",
+    "split": "dev"
+  },
+  "libtommath": {
+    "repo": "libtom/libtommath",
+    "revision": "95d80fd8229d05dd6cb4ec88bc8d4f5377ff00ef",
+    "split": "test"
+  },
+  "freetype": {
+    "repo": "freetype/freetype",
+    "revision": "42608f77f20749dd6ddc9e0536788eaad70ea4b5",
+    "split": "test"
+  },
+  "libpng": {
+    "repo": "pnggroup/libpng",
+    "revision": "f5e92d76973a7a53f517579bc95d61483bf108c0",
+    "split": "test"
+  },
+  "u8g2": {
+    "repo": "olikraus/u8g2",
+    "revision": "761f68c0858aa370b4361d81ab8c4c452e76582e",
+    "split": "test"
+  },
+  "libyaml": {
+    "repo": "yaml/libyaml",
+    "revision": "2c891fc7a770e8ba2fec34fc6b545c672beb37e6",
+    "split": "dev"
+  }
+}
