@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
 python3 tests/paths.py
+python3 benchmarks/corpus/check.py --data-only
 (cd vendor && sha256sum -c SHA256SUMS)
 (cd artifacts && sha256sum -c SHA256SUMS)
 lake build
@@ -12,6 +13,7 @@ python3 tests/test_cfg.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
 tests/flow.sh
+tests/auto.sh
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 tools/compile.sh

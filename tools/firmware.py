@@ -44,6 +44,9 @@ def select(raw, args, report):
     spans=[(entry,length)] + [numbers(f,n,None,None) for n in args.include]
     low=min(a for a,_ in spans)
     high=max(a+n for a,n in spans)
+    if getattr(args, "auto", False):
+        require(not args.include, "use either --auto or --include")
+        low,high = direct_span(f,entry,length,report)
     require(all(a%step==0 and n%step==0 for a,n in spans),"misaligned function boundary")
     regions, seen, text = [], [], None
     report["segments"]=[]
@@ -87,3 +90,49 @@ def select(raw, args, report):
     return text,(f"/-- {label} -/\n"
                  "def dataImage : List DataSegment := [\n"+",\n".join(desc)+" ]\n\n"
                  "def initialized (s : State) := Mapped dataImage s\n\n")
+
+
+def direct_span(f, entry, length, report, limit=384):
+    """Find a bounded contiguous RV32IM span closed under JAL (including tail calls).
+
+    Symbols and this cheap J-immediate scan are only hints. The normal selector
+    checks the final file/segment range and Lean verifies every selected word.
+    """
+    require(f["e_flags"] == 0, "automatic call discovery requires RV32IM")
+    require(entry % 4 == length % 4 == 0 and length > 0, "invalid initial function range")
+    end = entry + length
+    seg = next((p for p in f.iter_segments() if p["p_type"] == "PT_LOAD"
+                and p["p_flags"] == 5 and p["p_vaddr"] <= entry
+                and end <= p["p_vaddr"] + p["p_filesz"]), None)
+    require(seg is not None, "entry must fit one executable segment")
+    data, base = seg.data(), seg["p_vaddr"]
+    low, high = entry, end
+    hints, sizes = [], None
+    while True:
+        previous = (low, high)
+        for pc in range(low, high, 4):
+            w = int.from_bytes(data[pc-base:pc-base+4], "little")
+            if w & 127 != 0x6f:
+                continue
+            delta = ((w >> 21 & 1023) << 1) + ((w >> 20 & 1) << 11) + (w & 0xff000) - ((w >> 31) << 20)
+            target = pc + delta
+            if low <= target < high:
+                continue
+            if sizes is None:
+                sizes = {}
+                for section in f.iter_sections():
+                    if isinstance(section, SymbolTableSection):
+                        for sym in section.iter_symbols():
+                            if (sym["st_info"]["type"] == "STT_FUNC" and sym["st_size"]
+                                    and sym["st_shndx"] != "SHN_UNDEF"):
+                                sizes.setdefault(sym["st_value"],set()).add(sym["st_size"])
+            require(len(sizes.get(target,())) == 1, f"missing or ambiguous callee at {target:#x}")
+            size, = sizes[target]
+            require(target % 4 == size % 4 == 0 and base <= target
+                    and target+size <= base+len(data), "callee outside executable segment")
+            low, high = min(low,target), max(high,target+size)
+            require(high-low <= limit, f"direct call span exceeds {limit} bytes")
+            hints.append(dict(pc=hex(pc), target=hex(target), size=size))
+        if previous == (low,high):
+            report["direct"] = hints
+            return low,high

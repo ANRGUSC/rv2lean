@@ -186,7 +186,7 @@ def finish_module(name, body, expr):
     return body + expr + f"end {name}\n"
 
 
-def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None, uart=False):
+def generate(raw, name, state_only=False, require_scalar=False, *, report=None, selection=None, uart=False, auto=False):
     def decoder(code,base,offsets=None):
         return decode(code,base,offsets,external=(0x40000068,) if uart else ())
     def analyze(program, start, base, offsets):
@@ -257,6 +257,13 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
 '''
     from scalar import scalar_layer
     expr = "" if state_only else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
+    if auto and not require_scalar and expr:
+        # Sharing the structured fragments avoids reducing long
+        # chains of masked symbolic arithmetic in a single kernel equality.
+        if (("theorem read_correct" in expr and
+             (len(program) > 6 or any(i.op in ("slli","srli","srai","mul") for i in program)))
+                or ("theorem scalar_correct" in expr and not graph.feedback and len(program) > 16)):
+            expr = ""
     if not expr and not state_only:
         from flow import extract as flow
         expr = flow(graph, [4]*len(program), False, alu, cond, lit, report)
@@ -318,6 +325,7 @@ def main():
     group.add_argument("--require-scalar", action="store_true", help="fail unless a total scalar expression is certified")
     group.add_argument("--require-summary", action="store_true",
                        help="require a total functional certificate, excluding guarded functions")
+    parser.add_argument("--auto", action="store_true", help="discover direct RV32IM callees and infer input conditions")
     parser.add_argument("--layout", type=Path, help="prove a total structured summary for public layout JSON")
     parser.add_argument("--report", type=Path, help="write CFG, natural loops, calls and certificate kind as JSON")
     parser.add_argument("--check", action="store_true", help="verify an existing generated file without changing it")
@@ -336,7 +344,7 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    subprocess.run(["lake", "build", "RV2Lean.Layout"], cwd=ROOT, check=True,
+    subprocess.run(["lake", "build", "RV2Lean.Inputs" if args.auto else "RV2Lean.Layout"], cwd=ROOT, check=True,
                    stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
@@ -345,7 +353,7 @@ def main():
         from firmware import select
         selection,data=select(raw,args,report)
     else:
-        require(not args.include and args.size is None, "use --symbol or --address for selection")
+        require(not args.auto and not args.include and args.size is None, "use --symbol or --address for selection")
     if args.esp32_c3:
         base, _, _, text = selection or extract(raw, compressed=raw[36:40] == bytes([1, 0, 0, 0]))
         require(any(lo <= base and base+len(text) <= hi for lo, hi in
@@ -355,7 +363,7 @@ def main():
         require(args.esp32_c3 and selection and args.state_only and raw[36:40]==bytes([1,0,0,0]),
                 "--uart-rom needs --esp32-c3 --state-only and an RV32IMC selection")
     code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
-                    report=report, selection=selection, uart=args.uart_rom)
+                    report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
     if data:
         code=code.replace("def image :",data+"def image :",1)
     if args.layout:
@@ -369,7 +377,6 @@ def main():
              "total array" if "theorem array_correct" in code else
              "total transform" if "theorem transform_correct" in code else
              "total call" if "theorem call_correct" in code else "")
-    require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
     if not layer:
         machine = "C.machine" if "def image : C.Image" in code else "machine"
         rule = f"""
@@ -402,14 +409,29 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
 """
         name = args.name or output.stem
         code=code.removesuffix(f"end {name}\n")+rule+f"end {name}\n"
-    if args.check:
-        require(output.read_bytes() == code.encode(), "generated file is stale")
     output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
         candidate = Path(tmp)/"Candidate.lean"
-        candidate.write_text(code)
-        subprocess.run(["lake", "env", "lean", "-DwarningAsError=true", str(candidate)],
-                       cwd=ROOT, check=True)
+        cmd = ["lake", "env", "lean", "-DwarningAsError=true", str(candidate)]
+        verified = False
+        if args.auto and not layer and "def layoutCheck :" in code:
+            from inputs import with_inputs
+            proposal = with_inputs(code, args.name or output.stem)
+            candidate.write_text(proposal)
+            # A failed optimization cannot certify anything. Recheck the
+            # original guarded definition from scratch, and record the miss.
+            trial = subprocess.run(cmd[:-1]+["-M1024",cmd[-1]], cwd=ROOT, capture_output=True, text=True)
+            if not trial.returncode:
+                code, layer, verified = proposal, "total inputs", True
+            else:
+                report["inputs_skipped"] = ("witness rejected" if "is false" in trial.stdout
+                    else "witness not verified")
+        require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
+        if args.check:
+            require(output.read_bytes() == code.encode(), "generated file is stale")
+        if not verified:
+            candidate.write_text(code)
+            subprocess.run(cmd, cwd=ROOT, check=True)
         if not args.check:
             output.write_text(code)
     if not layer and "theorem structured_sound" in code:
