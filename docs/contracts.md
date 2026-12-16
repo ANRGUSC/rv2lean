@@ -254,3 +254,37 @@ nonempty domain. Inspect `entryConditions`, `transform_correct` and
 domain can describe an early error return or inputs that violate the
 source library's API. Proving the desired application property and
 coverage of its intended input set remains a separate task.
+
+## Late witness search
+
+The adaptive policy only considers these stages after refinement fails with
+no returning probe or no accepted layout and no previous proof. Existing
+successes, checker errors and timeouts skip these stages. Install the optional
+dependency with `python3 -m pip install '.[smt]'` or install `z3-solver` directly.
+Without it, or with `--adaptive --no-z3`, memory retries still run.
+
+1. A rejected layout triggers `repair` (30 seconds). Try separated buffers,
+   aliases, alternative fill words and small counts.
+2. Either failure can reach `regions` (60 seconds). Track access ranges,
+   relocate arguments and patch loaded pointers into fresh or shared regions.
+   Replay from entry to discover nested pointers. Limit search to 96 distinct
+   layouts, 12 relocated roots and 8,192 concrete steps per trial.
+3. For an original probe miss, `smt` (60 seconds) searches for nonzero
+   argument values with zero-filled initial RAM and known fixed bytes.
+4. `joint` (90 seconds) can additionally synthesize initial bytes. Little-endian
+   byte arrays model overlapping loads and stores. The solver materializes only
+   the initial bytes read by the selected execution. Layout misses skip the
+   argument-only solver.
+
+The solver uses incremental path constraints, at most 80 checks of 250 ms
+each, a 512 MB solver setting, a six-second search deadline checked between
+operations, 4,096 instruction visits overall, 512 per path, four visits per PC,
+32 branch levels, 64 reads per path and 12 candidate models. The surrounding
+CLI deadlines include concrete replay and Lean. The stage limits are upper
+bounds on search effort. A failure cannot establish infeasibility.
+
+To isolate one stage, use `--auto --require-summary --sparse --expanded --focus --refine --rescue joint`
+or substitute another stage name. Z3 runs only inside the late child process.
+Candidates pass through the existing concrete simulator, layout screen and full
+Lean proof. The trusted Lean definitions are unchanged. See the
+[development results](../benchmarks/corpus/LATE.md).

@@ -68,7 +68,7 @@ def table_guards(g, tables):
     return guards
 
 
-def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None, branches=None):
+def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None, branches=None, layout=None):
     reg = [0]*32
     reg[2], reg[10:18] = SIZE, args
     # Track dependencies on initial memory separately from pointer origins.
@@ -142,6 +142,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             base = src if read else d
             n = (LOADS if read else STORES)[op]
             p = (reg[base]+a[2]) & MASK
+            if layout is not None:
+                layout(origin[base],p,n,a[2])
             if p+n > SIZE:
                 if feedback is not None:
                     feedback(origin[base],(4096-a[2],65536-a[2]),args,fill,patches)
@@ -194,6 +196,9 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
 def proposals(g,report,steps=512,*,record=False):
     patches = {int(addr,0)+j:b for addr,x in report['pointer_slots'].items()
                for j,b in enumerate(int(x,0).to_bytes(4,'little'))}
+    if report.get("rescue"):
+        from rescue import candidates
+        return candidates(g,report,patches,steps,record)
     tables = report.get("tables",{})
     guards = table_guards(g,tables)
     plans, seen = [], set()

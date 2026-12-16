@@ -113,7 +113,32 @@ def schedule(rows):
     return None
 
 
+# Keep the original six-stage experiment replayable without optional packages.
+RESCUE = {"repair":30, "regions":60, "smt":60, "joint":90}
+NO_PATH = "no returning sparse probe"
+NO_LAYOUT = "no accepting layout in budget screen"
+
+
+def next_attempt(rows, allow_solver=True):
+    tier = schedule(rows)
+    if tier or not rows or any(map(score,rows)):
+        return tier
+    last = rows[-1]
+    if last["status"]!="rejected" or last.get("reason") not in (NO_PATH,NO_LAYOUT):
+        return None
+    stage = last["tier"]
+    if stage=="refine":
+        return "repair" if last["reason"]==NO_LAYOUT else "regions"
+    if stage=="repair":
+        return "regions"
+    if stage in ("regions","smt") and allow_solver:
+        return "joint" if stage=="smt" or any(r["tier"]=="repair" for r in rows) else "smt"
+    return None
+
+
 def options(tier,rows):
+    if tier in RESCUE:
+        return TIERS["refine"][0]+["--rescue",tier],RESCUE[tier]
     flags, seconds = TIERS[tier]
     if tier=="expanded" and any(score(r) for r in rows):
         flags = flags + ["--require-unblocked"]
@@ -136,7 +161,11 @@ def adaptive(args):
     rows, paths = [], []
     remaining = args.adaptive_seconds*1000 if args.adaptive_seconds is not None else None
     with TemporaryDirectory() as folder:
-        while (tier:=schedule(rows)):
+        while (tier:=next_attempt(rows,not getattr(args,"no_z3",False))):
+            if tier in ("smt","joint"):
+                from importlib.util import find_spec
+                if find_spec("z3") is None:
+                    break
             path = Path(folder)/(tier+".lean")
             flags, seconds = options(tier,rows)
             if remaining is not None:

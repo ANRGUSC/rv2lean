@@ -402,6 +402,8 @@ def main():
                         help="cap cumulative subprocess wall time across --adaptive attempts")
     parser.add_argument("--require-unblocked", action="store_true",
                         help="decline sparse proofs with an explicit refusal")
+    parser.add_argument("--rescue",choices=["repair","regions","smt","joint"],help="late witness search with --refine")
+    parser.add_argument("--no-z3",action="store_true",help="disable optional solver retries with --adaptive")
     parser.add_argument("--refine", action="store_true",
                         help="try comparison and pointer repairs with --expanded --focus")
     parser.add_argument("--expanded", action="store_true",
@@ -426,6 +428,8 @@ def main():
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
     require(not args.require_unblocked or args.sparse, "--require-unblocked needs --sparse")
+    require(not args.rescue or args.refine,"--rescue requires --refine")
+    require(not args.no_z3 or args.adaptive,"--no-z3 requires --adaptive")
     require(not args.refine or (args.expanded and args.focus), "--refine needs --expanded --focus")
     if args.adaptive:
         require((args.symbol or args.address is not None) and
@@ -475,6 +479,8 @@ def main():
             report["expanded"] = True
             if args.refine:
                 report["refine"] = True
+                if args.rescue:
+                    report["rescue"] = args.rescue
     if args.export_contract:
         report["export_contract"] = True
     if args.open_calls:
