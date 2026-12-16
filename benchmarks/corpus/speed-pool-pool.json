@@ -1,0 +1,9 @@
+{
+  "pool_peak_kib": 1853388,
+  "pool_kib_s": 76184284.88400213,
+  "elapsed": 58.39104576299724,
+  "jobs": 4,
+  "memory_mib": 2048,
+  "seconds": 15,
+  "history": "speed-after.csv"
+}

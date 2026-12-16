@@ -1,0 +1,5 @@
+version,project,symbol,exit,timeout,wall_ms,cpu_ms,rss_kib,status,method,reason,proof_bytes,digest
+previous,lz4,LZ4_compressBound,1,False,23084,21642,1647200,error,,Lean memory limit,,
+previous,zstd,ZSTD_sequenceBound,1,False,11782,10637,1640396,error,,Lean memory limit,,
+current,lz4,LZ4_compressBound,0,False,1852,1659,775500,total,scalar,,7022,baddefbc0249dbeaece411a0aceb0df4ea0bdaa0255e32670b4493114a8ebd66
+current,zstd,ZSTD_sequenceBound,0,False,1860,1744,768968,total,scalar,,5664,39bfc6c7093c9647b272598dc1685fecdd918ea64ce51a1b8e1fec97181e12e3

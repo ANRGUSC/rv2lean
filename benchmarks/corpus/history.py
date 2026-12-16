@@ -45,6 +45,14 @@ def main():
               "wall sum s",sum(int(r["wall_ms"]) for r in rows)/1000,
               "peak KiB",max((int(r["rss_kib"]) for r in rows),default=0))
 
+    for name in ("speed-after","speed-recovery","speed-large","speed-precision"):
+        for r in read(name):
+            require(key(r) in keys,"unknown development function")
+            if r.get("winner","1")=="1" and r["status"]=="total":
+                require(bool(r.get("digest") or r.get("proof_sha256")),"missing proof digest")
+                values[key(r)] = max(values[key(r)],score(r))
+        report(name,values)
+
 
 if __name__=="__main__":
     main()

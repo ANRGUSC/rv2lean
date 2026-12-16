@@ -1,5 +1,7 @@
 # RV32IM function benchmarks
 
+The [paired performance and recovery study](SPEED.md) reports the fresh 800-function comparison, development-only follow-ups, ablations and historical coverage. [Rebuild only the 800 locked development images](build_dev.py).
+
 [Failure analysis and memory retries](DIAGNOSIS.md) account for all 84 prior misses and 12 new restricted summaries.
 
 The [adaptive budget experiment](ADAPTIVE.md) reruns the 800 development functions. The [attempt ledger](adaptive.csv) records time, memory, proof class and failures for every stage.

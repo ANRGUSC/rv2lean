@@ -1,0 +1,197 @@
+project,symbol,tier,status,method,winner,wall_ms,cpu_ms,rss_kib,tree_kib,sampled_cpu_ms,proof_bytes,case_ms,reason,cuts,fields,digest
+mbedtls,mbedtls_des_setkey_enc,standard,rejected,,0,461,289,112048,133684,240,0,15079,direct call span exceeds 768 bytes,,,
+mbedtls,mbedtls_des_setkey_enc,explore,timeout,,0,14541,1806,737168,947060,10070,0,15079,deadline,,,
+mbedtls,mbedtls_ssl_get_peer_cert,standard,total,transform,1,7111,2554,771760,897064,2520,6586,7182,,0,0,746c8f03b5aa6b87bac162a5f119efa35c0a4b2b351c433cde6f4f93a42b2671
+zstd,HIST_count_simple,standard,rejected,,0,6048,1773,738276,840052,1680,0,15085,no total summary for this control flow or memory pattern,,,
+zstd,HIST_count_simple,explore,error,,0,5031,4292,831404,961272,4260,0,15085,checker or generator,,,
+zstd,HIST_count_simple,sparse,timeout,,0,3925,1035,754272,925048,3400,0,15085,deadline,,,
+zstd,ZSTDMT_toFlushNow,standard,total,transform,1,8253,3521,777884,907812,3450,13259,8325,,0,0,0403ba089818b09e78195413551c4cd9378b921353e405e3254b1b22d056512e
+zstd,ZSTD_ldm_adjustParameters,standard,total,transform,1,8550,3702,796476,926308,3680,19356,8628,,0,0,185d81db3c0b3715993478135160913314cdaf3147b5fd8a9960e947f3f801c9
+lua,luaK_settablesize,standard,rejected,,0,11846,9173,826176,956756,9160,0,15065,no total summary for this control flow or memory pattern,,,
+lua,luaK_settablesize,explore,timeout,,0,3157,809,754428,914392,2790,0,15065,deadline,,,
+mbedtls,mbedtls_des3_set3key_dec,standard,rejected,,0,350,210,116412,137936,170,0,15110,unsupported indirect transfer at 0x20640,,,
+mbedtls,mbedtls_des3_set3key_dec,explore,rejected,,0,1325,972,754524,880100,950,0,15110,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_des3_set3key_dec,sparse,rejected,,0,1307,1079,756608,858032,1030,0,15110,no returning sparse probe,,,
+mbedtls,mbedtls_des3_set3key_dec,expanded,rejected,,0,1360,991,754184,873208,950,0,15110,no returning sparse probe,,,
+mbedtls,mbedtls_des3_set3key_dec,refine,rejected,,0,1381,1173,754380,872848,1110,0,15110,no returning sparse probe,,,
+mbedtls,mbedtls_des3_set3key_dec,fields,timeout,,0,9279,1137,754396,988624,8570,0,15110,deadline,,,
+mbedtls,mbedtls_ssl_ticket_free,standard,rejected,,0,370,216,114480,135856,160,0,7639,unsupported indirect transfer at 0x20094,,,
+mbedtls,mbedtls_ssl_ticket_free,explore,total,restricted-descriptors,1,5274,4756,874244,1004168,4740,39631,7639,,1,3,34ca60402f26fc23f7634dc47f0447d73359366c94e05d3c0f7ee02bdfa4b5ed
+mbedtls,mbedtls_ssl_ticket_free,sparse,rejected,,0,1022,778,754328,865360,670,0,7639,candidate still has explicit refusals,,,
+mbedtls,mbedtls_ssl_ticket_free,expanded,rejected,,0,910,777,754108,868044,650,0,7639,candidate still has explicit refusals,,,
+lua,luaH_getstr,standard,rejected,,0,333,204,112280,133816,170,0,15073,direct call span exceeds 768 bytes,,,
+lua,luaH_getstr,explore,timeout,,0,14669,1236,754452,1020500,13400,0,15073,deadline,,,
+zstd,FSE_compressBound,standard,total,scalar,1,1977,1735,762820,892212,1690,3685,2038,,0,0,8beadcb8bdcd853fe817675c17df752b0b0871ffb325b4bafea4e1d62a0aeb0f
+lvgl,lv_spinner_create,standard,rejected,,0,270,175,114344,135888,130,0,15074,direct call span exceeds 768 bytes,,,
+lvgl,lv_spinner_create,explore,rejected,,0,1249,1046,756440,884208,1010,0,15074,no total summary for this control flow or memory pattern,,,
+lvgl,lv_spinner_create,sparse,rejected,,0,1063,813,753120,883480,730,0,15074,no returning sparse probe,,,
+lvgl,lv_spinner_create,expanded,rejected,,0,1221,1012,756556,873640,920,0,15074,no returning sparse probe,,,
+lvgl,lv_spinner_create,refine,rejected,,0,1206,1024,756600,873780,940,0,15074,no returning sparse probe,,,
+lvgl,lv_spinner_create,fields,rejected,,0,9175,8131,897908,1035264,8050,0,15074,no accepting layout in budget screen,,,
+lvgl,lv_spinner_create,regions,timeout,,0,817,196,114356,856352,610,0,15074,deadline,,,
+lz4,XXH32_hashFromCanonical,standard,total,inputs,1,2456,2825,802984,932100,2710,21634,2516,,0,0,eb3ecd608a7a2264725a5a02771a6de84b8497966775df6e4e03056b44752353
+mbedtls,mbedtls_ctr_drbg_free,standard,rejected,,0,377,256,114364,135972,200,0,6395,unsupported indirect transfer at 0x20070,,,
+mbedtls,mbedtls_ctr_drbg_free,explore,total,descriptors,1,5846,5228,952356,1082192,5140,37487,6395,,0,1,85b2c37efb89fd4d5bf3ef5c7b5aa5241e43a4b451139adff2eab84cebb96543
+mbedtls,mbedtls_ccm_free,standard,rejected,,0,331,199,112208,133752,170,0,7015,unsupported indirect transfer at 0x20090,,,
+mbedtls,mbedtls_ccm_free,explore,total,restricted-descriptors,1,4368,3934,837600,967512,3870,39421,7015,,1,2,94d13dec745e458decb9ed1a011fe5fc7f3de965873920c8a76c2d956ca4c921
+mbedtls,mbedtls_ccm_free,sparse,rejected,,0,1316,1038,754284,880504,950,0,7015,candidate still has explicit refusals,,,
+mbedtls,mbedtls_ccm_free,expanded,rejected,,0,899,763,754180,858304,660,0,7015,candidate still has explicit refusals,,,
+mbedtls,mbedtls_asn1_write_named_bitstring,standard,rejected,,0,13497,20401,916176,1047624,20290,0,15062,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_asn1_write_named_bitstring,explore,timeout,,0,1504,801,754468,878136,1220,0,15062,deadline,,,
+zstd,ZSTD_invalidateRepCodes,standard,total,transform,1,2134,1881,773672,903372,1800,6869,2230,,0,0,a2b182a9ca2ae8753e319125a94be29e909011cf8c8a313e659c51b1e1f3591c
+mbedtls,mbedtls_sha1_update_ret,standard,rejected,,0,524,367,114292,135820,270,0,15116,direct call span exceeds 768 bytes,,,
+mbedtls,mbedtls_sha1_update_ret,explore,total,restricted-descriptors,1,3721,3564,833872,961724,3490,39940,15116,,2,1,56f23628382684b90a753f9b31cc7d06f988da3f52a440da22d00bccd7b1fe1b
+mbedtls,mbedtls_sha1_update_ret,sparse,rejected,,0,1661,930,754244,873132,900,0,15116,candidate still has explicit refusals,,,
+mbedtls,mbedtls_sha1_update_ret,expanded,timeout,,0,9098,950,754428,1032908,8670,0,15116,deadline,,,
+lua,luaH_free,standard,rejected,,0,312,200,114096,135840,180,0,8723,unsupported indirect transfer at 0x20130,,,
+lua,luaH_free,explore,rejected,,0,946,811,754532,884408,770,0,8723,no total summary for this control flow or memory pattern,,,
+lua,luaH_free,sparse,rejected,,0,824,664,754400,882204,640,0,8723,no returning sparse probe,,,
+lua,luaH_free,expanded,rejected,,0,885,766,754456,884468,670,0,8723,no returning sparse probe,,,
+lua,luaH_free,refine,rejected,,0,1505,1035,755604,872120,990,0,8723,no returning sparse probe,,,
+lua,luaH_free,callee,rejected,,0,1073,735,754448,870420,660,0,8723,no returning sparse probe,,,
+lua,luaH_free,regions,rejected,,0,1021,773,754160,870708,670,0,8723,no returning sparse probe,,,
+lua,luaH_free,smt,rejected,,0,978,791,754428,873172,710,0,8723,no returning sparse probe,,,
+lua,luaH_free,joint,rejected,,0,1113,950,754244,880432,840,0,8723,no returning sparse probe,,,
+zstd,ZSTD_compressBound,standard,total,transform,1,2324,2135,781932,911772,2010,10926,2366,,0,0,fee57d12aee975e65c905dc15a6386f245a646f70a9036606bc65e1f171c2b2e
+lua,luaK_setoneret,standard,total,transform,1,3183,2634,786404,916372,2610,14911,3228,,0,0,f965c581751848bbcbdb9fd228b96d271334563420e12756c383f470dddb3df8
+mbedtls,mbedtls_ssl_check_sig_hash,standard,rejected,,0,3390,3345,786772,916744,3320,0,5498,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_ssl_check_sig_hash,explore,total,descriptors,1,2043,1889,783480,913540,1790,15309,5498,,0,2,5d3ab2bbef9de29e56e0b4570ee4cd4dcb3e4602e56bfcfe673a17b10320f9f9
+zstd,HUF_cardinality,standard,rejected,,0,4788,4590,1060752,1190980,4470,0,6947,no total summary for this control flow or memory pattern,,,
+zstd,HUF_cardinality,explore,total,inputs,1,2050,1790,779720,909436,1740,13602,6947,,0,0,ad8651c84da3ddbd8496539fc85c3e0d6086429b126e1334a8147c72f3f5f050
+lvgl,lv_style_set_shadow_color,standard,rejected,,0,296,181,116396,137984,150,0,15059,direct call span exceeds 768 bytes,,,
+lvgl,lv_style_set_shadow_color,explore,timeout,,0,14706,740,754376,1008748,14040,0,15059,deadline,,,
+mbedtls,psa_hash_abort,standard,rejected,,0,259,157,114168,135812,120,0,7573,unsupported indirect transfer at 0x20048,,,
+mbedtls,psa_hash_abort,explore,total,descriptors,1,7250,6970,880916,1011964,6870,105505,7573,,0,1,c8e0648034b8464b773d418699ed600e58957b80a568f9f56ebe82a150392c6c
+mbedtls,mbedtls_mpi_write_binary,standard,total,fields,1,4765,6766,845628,975536,6660,42140,4806,,0,0,8d6dcfc4764c53c4237866f8803169da96f90b6157ce5f1b7a1af763ac1cc54d
+lua,luaS_clearcache,standard,rejected,,0,791,640,754400,874308,540,0,15073,no total summary for this control flow or memory pattern,,,
+lua,luaS_clearcache,explore,rejected,,0,936,735,752804,880520,610,0,15073,no total summary for this control flow or memory pattern,,,
+lua,luaS_clearcache,sparse,rejected,,0,849,702,754264,856124,660,0,15073,no returning sparse probe,,,
+lua,luaS_clearcache,expanded,rejected,,0,1001,793,754404,880412,720,0,15073,no returning sparse probe,,,
+lua,luaS_clearcache,refine,rejected,,0,1136,853,754528,868084,840,0,15073,no returning sparse probe,,,
+lua,luaS_clearcache,fields,rejected,,0,1300,1162,754316,865580,1080,0,15073,no returning sparse probe,,,
+lua,luaS_clearcache,regions,rejected,,0,1296,1041,754412,865524,970,0,15073,no returning sparse probe,,,
+lua,luaS_clearcache,smt,rejected,,0,1357,928,754444,865140,900,0,15073,no returning sparse probe,,,
+lua,luaS_clearcache,joint,rejected,,0,1051,920,754536,881944,880,0,15073,no returning sparse probe,,,
+lua,luaS_clearcache,deep,timeout,,0,5287,1000,754408,974548,4840,0,15073,deadline,,,
+mbedtls,mbedtls_mpi_get_bit,standard,total,transform,1,2425,2086,777880,907748,1990,9202,2497,,0,0,a429e6bf980318ecc09ba2b115364c1cd290ffbe973be8e5c77f0a49e2ba7c82
+mbedtls,psa_mac_abort,standard,rejected,,0,310,192,114260,135904,170,0,12517,unsupported indirect transfer at 0x2008c,,,
+mbedtls,psa_mac_abort,explore,total,descriptors,1,12152,11445,922424,1053796,11390,147793,12517,,0,1,67b471ddd23c941940933261d11613bba3983cb6413ace81e0a7459567dfe29e
+lvgl,lv_obj_set_style_outline_pad,standard,rejected,,0,331,230,116456,137956,180,0,15062,direct call span exceeds 768 bytes,,,
+lvgl,lv_obj_set_style_outline_pad,explore,rejected,,0,1132,971,754464,884112,940,0,15062,no total summary for this control flow or memory pattern,,,
+lvgl,lv_obj_set_style_outline_pad,sparse,rejected,,0,1361,988,754420,884704,930,0,15062,no returning sparse probe,,,
+lvgl,lv_obj_set_style_outline_pad,expanded,rejected,,0,1084,855,756460,873796,750,0,15062,no returning sparse probe,,,
+lvgl,lv_obj_set_style_outline_pad,refine,timeout,,0,11094,3322,801220,1063568,10380,0,15062,deadline,,,
+lua,lua_topointer,standard,rejected,,0,3875,4887,829944,960480,4800,0,8845,no total summary for this control flow or memory pattern,,,
+lua,lua_topointer,explore,total,descriptors,1,4911,4615,833576,963844,4580,45414,8845,,0,5,8037b6953e798462d3cf4e8e2e0fe9696a7199d4d6151c33e24bf77f5155a485
+mbedtls,mbedtls_ssl_set_calc_verify_md,standard,total,transform,1,3182,2744,788256,918432,2640,20354,3248,,0,0,788eb331269949d644dddfcceeded3d66a55b24d861285c03fdc9244a06ed896
+nanopb,pb_decode_fixed32,standard,rejected,,0,338,229,112296,131512,180,0,4857,unsupported indirect transfer at 0x20050,,,
+nanopb,pb_decode_fixed32,explore,rejected,,0,989,862,754368,867316,750,0,4857,no total summary for this control flow or memory pattern,,,
+nanopb,pb_decode_fixed32,sparse,total,restricted-descriptors,1,3469,3214,811212,940920,3110,26095,4857,,3,2,4b6c8784f08a5369b8a27e9b084d92fe3b81866b035c77520b553e790618094f
+zstd,ZSTD_getCParamsFromCDict,standard,total,inputs,1,2310,2465,805036,935100,2430,16460,2377,,0,0,99ba93571d162aa3e715ad64ccd06b98d19df0b020cb5c2f09fc27fe52c6a17e
+mbedtls,mbedtls_arc4_setup,standard,rejected,,0,4117,4332,839620,969852,4260,0,15076,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_arc4_setup,explore,error,,0,4292,3534,829740,959940,3420,0,15076,checker or generator,,,
+mbedtls,mbedtls_arc4_setup,sparse,error,,0,4222,3983,831776,961396,3920,0,15076,checker or generator,,,
+mbedtls,mbedtls_arc4_setup,focus,rejected,,0,970,814,754336,867636,770,0,15076,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_arc4_setup,expanded,timeout,,0,1403,827,754588,877032,1150,0,15076,deadline,,,
+mbedtls,mbedtls_x509_get_serial,standard,total,fields,1,8480,12123,877460,1007852,12110,64058,8547,,0,0,73e7e36ebc8735a123cd53601c9157f7214505a7c61316f7fb14d0f4624f1ff1
+lvgl,lv_win_create,standard,rejected,,0,313,204,112204,133744,180,0,15104,direct call span exceeds 768 bytes,,,
+lvgl,lv_win_create,explore,rejected,,0,1358,1088,754352,872804,1000,0,15104,no total summary for this control flow or memory pattern,,,
+lvgl,lv_win_create,sparse,rejected,,0,912,765,758688,887160,650,0,15104,no returning sparse probe,,,
+lvgl,lv_win_create,expanded,rejected,,0,1373,825,756412,887104,790,0,15104,no returning sparse probe,,,
+lvgl,lv_win_create,refine,rejected,,0,1031,837,754396,873636,800,0,15104,no returning sparse probe,,,
+lvgl,lv_win_create,fields,rejected,,0,8176,7966,893628,1031344,7890,0,15104,no accepting layout in budget screen,,,
+lvgl,lv_win_create,regions,rejected,,0,1074,933,756612,887176,870,0,15104,no returning sparse probe,,,
+lvgl,lv_win_create,smt,timeout,,0,767,226,114340,828516,560,0,15104,deadline,,,
+mbedtls,mbedtls_chachapoly_starts,standard,rejected,,0,307,198,114400,135768,180,0,15082,direct call span exceeds 768 bytes,,,
+mbedtls,mbedtls_chachapoly_starts,explore,rejected,,0,1527,1182,754572,872784,1140,0,15082,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_chachapoly_starts,sparse,rejected,,0,1003,754,754364,884076,700,0,15082,sparse proof exceeds 512 instructions,,,
+mbedtls,mbedtls_chachapoly_starts,focus,rejected,,0,1178,848,754536,872724,810,0,15082,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_chachapoly_starts,expanded,timeout,,0,10990,7036,858504,993584,10540,0,15082,deadline,,,
+lvgl,lv_obj_set_style_shadow_ofs_y,standard,rejected,,0,308,198,116424,137912,170,0,15102,direct call span exceeds 768 bytes,,,
+lvgl,lv_obj_set_style_shadow_ofs_y,explore,rejected,,0,1057,752,754380,884220,710,0,15102,no total summary for this control flow or memory pattern,,,
+lvgl,lv_obj_set_style_shadow_ofs_y,sparse,rejected,,0,1064,793,754552,884736,690,0,15102,no returning sparse probe,,,
+lvgl,lv_obj_set_style_shadow_ofs_y,expanded,rejected,,0,908,750,754436,870976,630,0,15102,no returning sparse probe,,,
+lvgl,lv_obj_set_style_shadow_ofs_y,refine,timeout,,0,11669,3304,801292,1069020,10920,0,15102,deadline,,,
+mbedtls,mbedtls_ccm_star_auth_decrypt,standard,rejected,,0,300,184,114332,135892,140,0,10684,direct call span exceeds 768 bytes,,,
+mbedtls,mbedtls_ccm_star_auth_decrypt,explore,rejected,,0,1010,855,754304,864884,770,0,10684,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_ccm_star_auth_decrypt,sparse,rejected,,0,1181,839,754392,873260,760,0,10684,no returning sparse probe,,,
+mbedtls,mbedtls_ccm_star_auth_decrypt,expanded,rejected,,0,1133,885,754208,877344,860,0,10684,no returning sparse probe,,,
+mbedtls,mbedtls_ccm_star_auth_decrypt,refine,rejected,,0,1175,1021,756304,873140,960,0,10684,no returning sparse probe,,,
+mbedtls,mbedtls_ccm_star_auth_decrypt,stack,total,restricted-inputs,1,5819,5507,837076,968452,5410,39772,10684,,2,0,d282bc64dec95897af894a9b4e4d743f1ec4ce4e1dd4c9acf93bb041dc8812cf
+lvgl,_lv_txt_set_text_vfmt,standard,rejected,,0,342,214,114204,135888,180,0,15080,direct call span exceeds 768 bytes,,,
+lvgl,_lv_txt_set_text_vfmt,explore,rejected,,0,1354,1239,754360,872580,1210,0,15080,no total summary for this control flow or memory pattern,,,
+lvgl,_lv_txt_set_text_vfmt,sparse,rejected,,0,1254,1116,756440,873024,1050,0,15080,no returning sparse probe,,,
+lvgl,_lv_txt_set_text_vfmt,expanded,rejected,,0,963,790,730984,850244,710,0,15080,no returning sparse probe,,,
+lvgl,_lv_txt_set_text_vfmt,refine,rejected,,0,986,843,756480,870616,730,0,15080,no returning sparse probe,,,
+lvgl,_lv_txt_set_text_vfmt,callee,timeout,,0,10103,3851,813412,1004636,9770,0,15080,deadline,,,
+lvgl,lv_obj_scrollbar_invalidate,standard,rejected,,0,356,232,114296,135896,190,0,15079,direct call span exceeds 768 bytes,,,
+lvgl,lv_obj_scrollbar_invalidate,explore,rejected,,0,993,831,754184,867296,740,0,15079,no total summary for this control flow or memory pattern,,,
+lvgl,lv_obj_scrollbar_invalidate,sparse,rejected,,0,6997,6743,854516,985072,6650,0,15079,no total summary for this control flow or memory pattern,,,
+lvgl,lv_obj_scrollbar_invalidate,focus,rejected,,0,1061,891,753912,872616,830,0,15079,no total summary for this control flow or memory pattern,,,
+lvgl,lv_obj_scrollbar_invalidate,expanded,rejected,,0,2213,1995,784680,915368,1930,0,15079,no accepting layout in budget screen,,,
+lvgl,lv_obj_scrollbar_invalidate,refine,rejected,,0,2815,2627,786508,919132,2540,0,15079,no accepting layout in budget screen,,,
+lvgl,lv_obj_scrollbar_invalidate,deep,timeout,,0,571,226,114244,313596,370,0,15079,deadline,,,
+lvgl,lv_imgbtn_get_src_left,standard,total,transform,1,1859,1654,769088,896604,1610,4981,1923,,0,0,d4d2110f18fe6e4017a8e6c839ad3c77d1d49e50c8ffc9135135252736354bfd
+cJSON,cJSONUtils_SortObjectCaseSensitive,standard,rejected,,0,1029,895,754276,877560,870,0,8736,no total summary for this control flow or memory pattern,,,
+cJSON,cJSONUtils_SortObjectCaseSensitive,explore,rejected,,0,1052,931,754180,883840,910,0,8736,no total summary for this control flow or memory pattern,,,
+cJSON,cJSONUtils_SortObjectCaseSensitive,sparse,rejected,,0,919,759,746052,873908,720,0,8736,external or recursive call,,,
+cJSON,cJSONUtils_SortObjectCaseSensitive,focus,total,restricted-descriptors,1,4651,4346,862296,992448,4270,38650,8736,,1,1,9ba99214f60c3931d4b5c55608741da87fb664663530e6d1e60f5c5b085cbe6d
+cJSON,cJSONUtils_SortObjectCaseSensitive,expanded,rejected,,0,1013,846,754508,867752,730,0,8736,external or recursive call,,,
+lua,luaK_getlabel,standard,total,transform,1,1842,1677,769344,899404,1540,5128,1905,,0,0,1e50377b5d6ea2bf2958b0862dc6853c8f124f61088e0034d2460a7b383314de
+lvgl,lv_chart_get_cursor_point,standard,rejected,,0,952,823,754432,872648,740,0,5213,no total summary for this control flow or memory pattern,,,
+lvgl,lv_chart_get_cursor_point,explore,total,restricted-inputs,1,2133,1938,775380,905060,1850,7864,5213,,1,0,bf0da48a52851a5318b121175861c1dd9b499e1f42ce41f75a096e7d880b612b
+lvgl,lv_chart_get_cursor_point,sparse,rejected,,0,1070,933,754436,881472,860,0,5213,candidate still has explicit refusals,,,
+lvgl,lv_chart_get_cursor_point,expanded,rejected,,0,991,847,754360,882176,740,0,5213,candidate still has explicit refusals,,,
+zstd,HUF_decompress1X2_DCtx_wksp,standard,rejected,,0,331,193,116552,137960,160,0,15070,direct call span exceeds 768 bytes,,,
+zstd,HUF_decompress1X2_DCtx_wksp,explore,total,restricted-inputs,1,14554,14185,1038152,1166420,14110,89292,15070,,2,0,9b2f7ddc89459945c62aa31441ebedf0c0941785d4b15b2551b56179c306dfe1
+zstd,HUF_decompress1X2_DCtx_wksp,sparse,timeout,,0,117,111,22016,20712,90,0,15070,deadline,,,
+lvgl,lv_roller_get_options,standard,rejected,,0,2266,2551,799028,929164,2530,0,5020,no total summary for this control flow or memory pattern,,,
+lvgl,lv_roller_get_options,explore,total,descriptors,1,2694,2468,794412,924260,2390,20064,5020,,0,4,c99f4ee0d6f5b1f656cc7e3f39dc9a2ded211900206a23c97f58948db838a3b7
+lvgl,lv_obj_set_style_pad_left,standard,rejected,,0,293,178,114260,135900,130,0,15067,direct call span exceeds 768 bytes,,,
+lvgl,lv_obj_set_style_pad_left,explore,rejected,,0,920,758,754416,872764,640,0,15067,no total summary for this control flow or memory pattern,,,
+lvgl,lv_obj_set_style_pad_left,sparse,rejected,,0,964,801,754424,873412,740,0,15067,no returning sparse probe,,,
+lvgl,lv_obj_set_style_pad_left,expanded,rejected,,0,1099,959,756460,873360,900,0,15067,no returning sparse probe,,,
+lvgl,lv_obj_set_style_pad_left,refine,timeout,,0,11727,3266,800924,1061308,11290,0,15067,deadline,,,
+mbedtls,mbedtls_md_hmac_finish,standard,rejected,,0,318,200,114180,135864,170,0,11690,unsupported indirect transfer at 0x20030,,,
+mbedtls,mbedtls_md_hmac_finish,explore,total,restricted-descriptors,1,8569,8223,895340,1026012,8170,96476,11690,,16,3,973c8ceffd0a2aeec3de47a3a12682d5b587f51e44f3fe779ffdd15ef5720c7f
+mbedtls,mbedtls_md_hmac_finish,sparse,rejected,,0,1193,1057,756624,874768,960,0,11690,sparse proof exceeds 512 instructions,,,
+mbedtls,mbedtls_md_hmac_finish,expanded,rejected,,0,1496,1312,756496,888144,1260,0,11690,candidate still has explicit refusals,,,
+lvgl,lv_textarea_set_password_mode,standard,rejected,,0,302,185,114396,135864,140,0,11648,direct call span exceeds 768 bytes,,,
+lvgl,lv_textarea_set_password_mode,explore,total,restricted-descriptors,1,9117,8743,970436,1102068,8720,103100,11648,,4,1,a393142d10b4c8f767f13688cd37157930ba44853db8b46aa8b70c16caf9f998
+lvgl,lv_textarea_set_password_mode,sparse,rejected,,0,1223,1012,756524,884556,950,0,11648,candidate still has explicit refusals,,,
+lvgl,lv_textarea_set_password_mode,expanded,rejected,,0,950,789,754388,874116,720,0,11648,candidate still has explicit refusals,,,
+mbedtls,mbedtls_asn1_find_named_data,standard,rejected,,0,1037,900,754212,877900,880,0,4342,no total summary for this control flow or memory pattern,,,
+mbedtls,mbedtls_asn1_find_named_data,explore,total,descriptors,1,3244,3054,811344,940904,2920,30014,4342,,0,2,36ccecb0df5689b760baa0f15e17bdf27cff79653503cd01b73b12ffc7f37007
+lvgl,lv_img_decoder_get_info,standard,rejected,,0,381,240,114424,135888,190,0,15079,unsupported indirect transfer at 0x2007c,,,
+lvgl,lv_img_decoder_get_info,explore,error,,0,6792,6564,864508,994588,6440,0,15079,checker or generator,,,
+lvgl,lv_img_decoder_get_info,sparse,error,,0,5743,4726,827768,957592,4710,0,15079,checker or generator,,,
+lvgl,lv_img_decoder_get_info,focus,timeout,,0,2087,782,754364,895828,1660,0,15079,deadline,,,
+lvgl,lv_chart_set_x_start_point,standard,rejected,,0,1118,960,754384,869904,870,0,5742,no total summary for this control flow or memory pattern,,,
+lvgl,lv_chart_set_x_start_point,explore,total,restricted-descriptors,1,2431,2197,777644,907184,2070,9581,5742,,1,1,80847da9cc5536671ea4dd1c873489cff0ee70668d08b8427f2f7d743f06408b
+lvgl,lv_chart_set_x_start_point,sparse,rejected,,0,946,794,754052,872848,750,0,5742,candidate still has explicit refusals,,,
+lvgl,lv_chart_set_x_start_point,expanded,rejected,,0,1140,938,754424,878428,910,0,5742,candidate still has explicit refusals,,,
+lvgl,lv_draw_mask_angle_init,standard,rejected,,0,295,191,114416,135804,150,0,15076,direct call span exceeds 768 bytes,,,
+lvgl,lv_draw_mask_angle_init,explore,rejected,,0,832,699,754472,867316,670,0,15076,no total summary for this control flow or memory pattern,,,
+lvgl,lv_draw_mask_angle_init,sparse,timeout,,0,13882,938,754420,1018920,13040,0,15076,deadline,,,
+lvgl,lv_spangroup_del_span,standard,rejected,,0,318,199,114236,135820,160,0,15062,direct call span exceeds 768 bytes,,,
+lvgl,lv_spangroup_del_span,explore,rejected,,0,959,826,754364,872996,790,0,15062,no total summary for this control flow or memory pattern,,,
+lvgl,lv_spangroup_del_span,sparse,timeout,,0,13726,931,739296,991556,12400,0,15062,deadline,,,
+mbedtls,mbedtls_md_starts,standard,rejected,,0,288,167,114332,135904,120,0,12274,unsupported indirect transfer at 0x20030,,,
+mbedtls,mbedtls_md_starts,explore,total,descriptors,1,11923,11054,917972,1049104,11010,111372,12274,,0,4,ecfb9310f21c40d38b7fdcc0371498e66bf93966e245a75b8a1475042790c0dd
+lua,lua_getlocal,standard,rejected,,0,11036,15900,883712,1014416,15860,0,15101,no total summary for this control flow or memory pattern,,,
+lua,lua_getlocal,explore,timeout,,0,3984,957,754412,932792,3520,0,15101,deadline,,,
+lvgl,lv_fs_is_ready,standard,rejected,,0,318,210,112224,133716,180,0,6891,unsupported indirect transfer at 0x20020,,,
+lvgl,lv_fs_is_ready,explore,total,restricted-descriptors,1,3963,2979,806912,936716,2890,26303,6891,,2,1,8c04ccfdefa14687c9cdddd5a96348091e9b2443f63d64c5680dab901cbb11f7
+lvgl,lv_fs_is_ready,sparse,rejected,,0,1248,1023,754376,872696,990,0,6891,candidate still has explicit refusals,,,
+lvgl,lv_fs_is_ready,expanded,rejected,,0,1283,736,756428,865660,700,0,6891,candidate still has explicit refusals,,,
+mbedtls,mbedtls_md_finish,standard,rejected,,0,344,196,112148,131420,150,0,6002,unsupported indirect transfer at 0x20030,,,
+mbedtls,mbedtls_md_finish,explore,total,restricted-descriptors,1,3032,2638,794092,923748,2520,23317,6002,,5,2,6597c2890663966eaa95c29e7c7fc2809ef256f10aa1a3f07263ffbfd0dac918
+mbedtls,mbedtls_md_finish,sparse,rejected,,0,1316,1147,754464,884768,1050,0,6002,sparse proof exceeds 512 instructions,,,
+mbedtls,mbedtls_md_finish,expanded,rejected,,0,1248,1052,754316,886116,1010,0,6002,candidate still has explicit refusals,,,
+zstd,ZSTD_writeLastEmptyBlock,standard,total,transform,1,2162,1946,773928,903608,1920,7903,2217,,0,0,fc65d91066b75615f807b4c2254d6b2b83aeaf5cebfae39a2797e76bef7aaf1c
+mbedtls,mbedtls_asn1_write_oid,standard,total,fields,1,8636,15090,891608,1021720,14950,79538,8695,,0,0,d54725d953ef48fdc55fdd7def1fa5a69ef1ed917735a45e57ed4c881f8c8e68
+lua,lua_atpanic,standard,total,transform,1,1983,1793,769488,899384,1680,5168,2055,,0,0,e96d6a9cd80e829ab8dddd4f56f6b192daf087324329503295df1b737897c86f
+zstd,ZSTD_compressBlock_doubleFast_extDict,standard,rejected,,0,305,195,114372,135884,150,0,15173,direct call span exceeds 768 bytes,,,
+zstd,ZSTD_compressBlock_doubleFast_extDict,explore,rejected,,0,1008,841,754320,883332,730,0,15173,no return instruction,,,
+zstd,ZSTD_compressBlock_doubleFast_extDict,sparse,timeout,,0,13691,1237,756528,1056324,13270,0,15173,deadline,,,
+lvgl,lv_indev_set_button_points,standard,total,transform,1,2309,2020,771604,901556,1950,6419,2357,,0,0,47b69da353166fa9c572374917f13267db0d97101f9245a7d9ead71f64a80841

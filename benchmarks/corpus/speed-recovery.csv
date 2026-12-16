@@ -1,0 +1,23 @@
+project,symbol,tier,status,method,exit,wall_ms,cpu_ms,rss_kib,reason,instructions,blocked,steps,fields,callbacks,proof_sha256,proof_bytes
+lvgl,_lv_txt_set_text_vfmt,callee,total,restricted-descriptors,0,23381,17004,698864,,262,17,341,46,,0173a4598e03f7607e2d6aff13c7701d262020c0612c8dd4e277e41d68c1e5ed,163598
+lua,luaZ_fill,callee,rejected,,1,180,176,24152,no returning sparse probe,,,,,,,
+mbedtls,mbedtls_sha1_ret,extended,error,,1,362949,349736,1337816,checker or generator,,,,,,,
+lvgl,lv_spinbox_set_range,callee,rejected,,1,617,550,33240,no returning sparse probe,,,,,,,
+lua,luaH_free,callee,rejected,,1,408,294,24408,no returning sparse probe,,,,,,,
+lvgl,lv_textarea_del_char_forward,callee,rejected,,1,3307,1336,27520,no returning sparse probe,,,,,,,
+lvgl,lv_list_add_text,wide,rejected,,1,777,451,27172,no returning sparse probe,,,,,,,
+lvgl,lv_font_get_glyph_width,callee,rejected,,1,188,165,24408,no returning sparse probe,,,,,,,
+zstd,POOL_tryAdd,callee,rejected,,1,177,157,24408,no returning sparse probe,,,,,,,
+lvgl,lv_spinbox_set_cursor_pos,callee,rejected,,1,971,757,34520,no returning sparse probe,,,,,,,
+lvgl,lv_spinbox_set_value,callee,rejected,,1,612,516,35288,no returning sparse probe,,,,,,,
+mbedtls,mbedtls_ssl_set_timer_cb,callee,rejected,,1,315,291,24664,no returning sparse probe,,,,,,,
+mbedtls,mbedtls_ctr_drbg_update,latch,rejected,,1,17604,13840,747800,no accepting layout in budget screen,,,,,,,
+mbedtls,mbedtls_cipher_setup,callee,rejected,,1,439,346,24952,no returning sparse probe,,,,,,,
+lvgl,lv_spinbox_decrement,callee,rejected,,1,598,545,35800,no returning sparse probe,,,,,,,
+lvgl,lv_textarea_set_password_bullet,wide,total,restricted-descriptors,0,38791,36018,831576,,565,34,1249,94,,532d7c755b750aaddaa18044b0d823feae8978b7c3dc6c88c76d22dbebb52d84,405041
+littlefs,lfs_fs_size,callee,total,restricted-descriptors,0,10094,9789,875864,,146,7,347,37,,5c4dab913fc39c7c9481dac616216b85b110940c1c77f393282f1d4881be277c,90554
+lua,luaD_rawrunprotected,callee,rejected,,1,147,133,24952,no returning sparse probe,,,,,,,
+lua,luaF_freeproto,callee,rejected,,1,217,167,24952,no returning sparse probe,,,,,,,
+lua,luaE_freethread,callee,rejected,,1,2287,1962,24952,no returning sparse probe,,,,,,,
+lua,luaM_free_,callee,rejected,,1,258,193,24952,no returning sparse probe,,,,,,,
+zstd,ZSTD_estimateCCtxSize,extended,rejected,,1,8409,7783,869032,no accepting layout in budget screen,,,,,,,
