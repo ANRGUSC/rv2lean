@@ -1,0 +1,27 @@
+project,symbol,tier,status,method,winner,wall_ms,cpu_ms,rss_kib,tree_kib,sampled_cpu_ms,proof_bytes,case_ms,reason,cuts,fields,digest
+mbedtls,mbedtls_md5_update_ret,expanded,timeout,,0,15004,8842,905924,933884,14940,0,15008,deadline,,,
+mbedtls,mbedtls_sha256_update_ret,expanded,timeout,,0,15002,10236,914456,939964,14950,0,15004,deadline,,,
+mbedtls,mbedtls_aes_crypt_ofb,expanded,timeout,,0,15002,6090,840040,862720,14880,0,15005,deadline,,,
+lua,lua_setupvalue,explore,total,restricted-descriptors,1,11388,10696,945476,966708,10600,102773,11771,,1,5,d55f491000a91a4b2956fac10935c4550ec8ae7442d2c501922efa729602ec65
+lua,lua_setupvalue,standard,rejected,,0,143,136,25284,19112,90,0,11771,direct call span exceeds 768 bytes,,,
+lua,lua_setupvalue,sparse,rejected,,0,112,110,25284,20448,90,0,11771,candidate still has explicit refusals,,,
+lua,lua_setupvalue,expanded,rejected,,0,122,120,25284,20248,80,0,11771,candidate still has explicit refusals,,,
+lua,lua_upvalueid,explore,total,descriptors,1,5786,5649,839888,860668,5620,49031,5789,,0,5,4544d4437df02bb0cf0ea93ac745d02b4da4dbd3d0ad2160d1705e77dc1442e9
+lua,lua_iscfunction,explore,total,descriptors,1,3163,3175,814884,835456,3110,32541,3165,,0,4,820a71311b7c6c2a616347d2662524d3404c9615cd30014cd5e647bab1224f1f
+lua,lua_isstring,explore,total,descriptors,1,3722,3735,813168,833664,3680,31704,3724,,0,4,532efd0e2f4e57819a2df80f96a62d62447405f35ef13a97cebe2f2e6e957568
+littlefs,lfs_file_rewind,explore,total,restricted-descriptors,1,9736,9749,891520,911960,9700,79348,10120,,1,2,e56e49eeb08a56e0efa49233fdbb867ce0c5cadd04c94e97a2237e388812524c
+littlefs,lfs_file_rewind,standard,rejected,,0,112,101,25284,0,90,0,10120,direct call span exceeds 768 bytes,,,
+littlefs,lfs_file_rewind,sparse,rejected,,0,122,117,25284,20780,90,0,10120,candidate still has explicit refusals,,,
+littlefs,lfs_file_rewind,expanded,rejected,,0,143,136,25284,19496,90,0,10120,candidate still has explicit refusals,,,
+nanopb,pb_decode_tag,explore,total,restricted-descriptors,1,5174,5171,874736,895392,5120,58949,5806,,2,2,3f306e724a2f81a54b4e6a4a1c78afda8cb766ff90b746138061504cf4d79156
+nanopb,pb_decode_tag,standard,rejected,,0,196,196,25284,18808,90,0,5806,unsupported indirect transfer at 0x20190,,,
+nanopb,pb_decode_tag,sparse,rejected,,0,294,284,25284,14316,200,0,5806,candidate still has explicit refusals,,,
+nanopb,pb_decode_tag,expanded,rejected,,0,132,130,25284,19368,90,0,5806,candidate still has explicit refusals,,,
+littlefs,lfs_fs_stat,explore,total,restricted-descriptors,1,8711,8675,971312,989940,8660,63648,9095,,1,2,9f02b4551eca55e466b20f90eb6f51a508dd091a3db98c7d394f7d8671b086b6
+littlefs,lfs_fs_stat,standard,rejected,,0,132,131,25284,19312,90,0,9095,direct call span exceeds 768 bytes,,,
+littlefs,lfs_fs_stat,sparse,rejected,,0,133,130,25284,19616,90,0,9095,candidate still has explicit refusals,,,
+littlefs,lfs_fs_stat,expanded,rejected,,0,113,111,25284,20160,90,0,9095,candidate still has explicit refusals,,,
+lua,luaE_shrinkCI,explore,total,restricted-descriptors,1,2105,2093,800076,820672,1990,17969,2467,,1,2,5fbdc77f656c29f9d7be77ff86b420d30d08991b12561ceaa0c29a44169adbf5
+lua,luaE_shrinkCI,standard,rejected,,0,102,96,25284,0,90,0,2467,unsupported indirect transfer at 0x2009c,,,
+lua,luaE_shrinkCI,sparse,rejected,,0,123,119,25284,20000,90,0,2467,candidate still has explicit refusals,,,
+lua,luaE_shrinkCI,expanded,rejected,,0,133,125,25284,19500,90,0,2467,candidate still has explicit refusals,,,

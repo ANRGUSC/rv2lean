@@ -6,7 +6,7 @@
 
 ## Fresh paired measurement
 
-The experiment used the 800 entries of [dev.jsonl](dev.jsonl), the complete ELF SHA-256 for each entry, identical entry addresses and sizes, six concurrent Python workers, and up to 15 seconds of cumulative subprocess wall time per function. Both checkouts were built first. The baseline is [abe1b6c](https://github.com/ANRGUSC/rv2lean/commit/abe1b6c884caadec2df79707f45b920f7b5bd522). The optimized arm is [e6508f8](https://github.com/ANRGUSC/rv2lean/commit/e6508f827b02b1fc34cfa3503d2abf06bdb5ca68). Later changes in [1a9a928](https://github.com/ANRGUSC/rv2lean/commit/1a9a9285858f888f3fe18f94004eddf6a35b179b) have separate focused experiments below. The cap is an experimental design choice. It does not replace the normal tier budgets.
+The experiment used the 800 entries of [dev.jsonl](dev.jsonl), the complete ELF SHA-256 for each entry, identical entry addresses and sizes, six concurrent Python workers, and up to 15 seconds of cumulative subprocess wall time per function. Both checkouts were built first. The baseline is [abe1b6c](https://github.com/ANRGUSC/rv2lean/commit/abe1b6c884caadec2df79707f45b920f7b5bd522). The first optimized arm is [e6508f8](https://github.com/ANRGUSC/rv2lean/commit/e6508f827b02b1fc34cfa3503d2abf06bdb5ca68). Later changes in [1a9a928](https://github.com/ANRGUSC/rv2lean/commit/1a9a9285858f888f3fe18f94004eddf6a35b179b) have separate focused experiments below. The cap is an experimental design choice. It does not replace the normal tier budgets.
 
 | Measure | Baseline | Optimized |
 |---|---:|---:|
@@ -57,6 +57,50 @@ All nine projects gained coverage and reduced summed case time. This [project ta
 * Source bytes refer to emitted Lean text, not the size of kernel expressions or object files. Per-case and per-stage ledgers include statuses, reasons, winner, method, refusal and field counts, resource measurements and proof digests where available. Failure metadata is necessarily partial after termination. Each counted winner passed Lean and a separate audit of its digest, selected ELF bytes and expected theorem interface. Screening, conditional proofs and state-only proofs earn no total credit.
 * The seeded percentile intervals resample functions in pairs 2,000 times. Exact two-sided McNemar counts use discordant cases. These are exploratory statistics. Functions from the same project are correlated. Survivor selection affects the common and expensive subsets. Pre-register several interleaved repetitions on a dedicated host with project-clustered analysis before drawing a population-level conclusion.
 
+## Final monitored rerun with historical hints
+
+[Raw stages](speed-final.csv) · [Case pairs](speed-final-pairs.csv) · [Per-project table](speed-final-projects.csv) · [Per-stage table](speed-final-stages.csv) · [Statistics](speed-final-summary.json) · [Concurrent memory](speed-final-pool.json)
+
+A third clean run used [c28eec6](https://github.com/ANRGUSC/rv2lean/commit/c28eec6afa428436c90f65482e7c233599a55c39) and the updated measurement harness. It includes the scalar, sparse-tree, memory forwarding and verified module reuse changes. Six workers received the same 15-second cumulative wall budget. They chose the first tier using the historical adaptive, late, memory and frontier ledgers, frozen before this campaign. Every proof was regenerated and checked. Of the 777 available hints, 451 changed the first tier. The other 23 functions had no usable hint. Of 644 successes, 643 succeeded on the first tier. The driver continued seeking less restrictive results after restricted successes. There were 1,684 attempts compared with 2,251 in the first optimized run.
+
+| Measure | Original baseline | First optimized | Final with hints |
+|---|---:|---:|---:|
+| Checked totals | 477 | **657** | 644 |
+| No explicit refusals | 357 | 434 | **437** |
+| Restricted | 120 | 223 | 207 |
+| Pool elapsed, s | 1,378.49 | **924.43** | 991.90 |
+| Throughput relative to baseline | 1.00× | **1.49×** | 1.39× |
+| Sum of case times, s | 8,111.053 | **5,339.283** | 5,741.951 |
+| Recorded CPU, s | 4,335.340 | 4,068.683 | **3,902.619** |
+| Peak child RSS, KiB | 1,026,280 | 1,641,508 | 1,642,276 |
+| Highest sampled attempt tree, KiB | 1,151,148 | 1,772,372 | 1,663,184 |
+| Winning source bytes | 12,611,844 | 24,401,534 | 21,978,244 |
+
+The final run gained 178 and lost 11 relative to baseline. All 11 losses were deadlines. Of 156 total misses, 141 ran out of time, 10 found no returning sparse probe, four had no reachable return in the selected graph and one exhausted the layout screen. Relative to the first optimized run the final arm gained 28 and lost 41. We retain the first optimized run as the best measured fixed-budget configuration. History hints remain optional. Multiple code changes, host load and pool sampling differed between campaigns. The full-run difference cannot be attributed to hints alone.
+
+On all 800 cases the final ratio of summed times was 1.413× (whole-project bootstrap 1.344–1.509). On the 466 common successes the ratio was 1.576×, with the same method and refusal class throughout. The ratio was 1.856× on the slowest baseline decile of these 466, with five of 47 at least 5× faster. For the 466, CPU fell from 2,541.023 to 1,711.276 seconds, source from 12,011,667 to 11,164,587 bytes and the highest sampled attempt tree from 1,151,148 to 1,078,024 KiB.
+
+Across the full concurrent pool, sampled RSS reached 5.239 GiB with a time integral of 3,180.94 GiB·s and mean 3.207 GiB. The sample includes the Python controller and all worker trees. It can count mapped Lean libraries multiple times and is distinct from unique physical memory. Batch setup added 0.239 seconds. CPU and RSS of killed descendants remain subject to the limitations above. A separate local diagnostic during heavy contention took over two minutes just to import the proof library. Such I/O interference makes wall deadlines a poor proxy for provability.
+
+### Deadline losses
+
+[One-worker replay](speed-final-retry.csv) of the 11 losses with the same hints and cap recovered eight. On the remaining three, the historical expanded search used all 15 seconds. An [ordinary schedule retry](speed-ordinary-retry.csv) on the same binaries first found restricted descriptor certificates for `mbedtls_md5_update_ret`, `mbedtls_sha256_update_ret` and `mbedtls_aes_crypt_ofb` in explore stages of 4.372, 3.496 and 2.604 seconds. Each then spent the remaining budget attempting a stronger result. All 11 have thus been rechecked in separate trials. None of those rechecks changes the paired score. A productive policy experiment would estimate the cost of the historical winner against the available budget, securing a cheaper certificate first when the stronger one is unlikely to finish.
+
+An [earlier one-worker pilot](speed-final-retry-pilot.csv) also recovered eight, but stacked the sampling wrapper across successive in-process calls. We restored the original measurement callback after each case and measured again. All full passes and crossover arms used a separate worker process per case, so the pilot instrumentation issue did not affect them.
+
+### Effect of the strategy hint in isolation
+
+[Raw crossover](speed-crossover.csv) · [Analysis](speed-crossover-summary.json)
+
+Of the 451 cases with a potential change in first strategy, we took the first 32 by ELF hash. Four workers each ran both treatments per assigned function with the same final code and 15-second budget. The order alternated by hash rank. This controls for code changes and partly balances host load and warm caches. Each treatment regenerated and verified its own proof.
+
+| Treatment | Total | No refusals | Restricted | Sum of case s | Recorded CPU s | Peak child KiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Ordinary schedule | 23 | 9 | 14 | 338.729 | 263.633 | 1,036,720 |
+| History hint | 25 | 9 | 16 | 309.092 | 218.550 | 1,105,428 |
+
+The ratio of summed case times was 1.096× (paired function bootstrap 1.042–1.173). Both gains were restricted. With two gains and no losses the exact two-sided McNemar p-value is 0.50. This small selected sample offers evidence of a scheduling cost reduction, with no clear evidence of a coverage increase. It cannot settle how much the policy helps on the whole corpus or on unseen code.
+
 ## Ablations and follow-up experiments
 
 | Experiment | Observations | Interpretation |
@@ -81,6 +125,8 @@ For widening each alternative keeps the original transformer and admits the old 
 | ZSTD_estimateCCtxSize | Earlier extended check exited 137 | 520.303 / 3,943,300 | [Restricted, 37 refusals](speed-precision.csv) | 93.004 / 1,238,176 |
 
 These are times to different outcomes. They do not enter the matched-success acceleration ratios. Exit 137 alone cannot establish a host OOM. The [first recovery](speed-recovery.csv) still failed on SHA-1. Factoring the large sparse tree and checking declaration groups enabled the 1,849-instruction proof, 3,164 witness steps and 900,667 source bytes. Zstandard still failed the layout screen in 8.403 seconds in that round. Forwarding known bytes through fills and copies enabled a 600-instruction proof, 15,517 witness steps, 88 fields and 370,265 bytes. Its first successful trial used the same Lean sources as the final implementation in an isolated checkout, with a 240 s cap. It retains explicit refusals and bounds.
+
+[Repeated checks on the final producer](speed-forward.csv) reproduced both proof-source digests. SHA-1 took 111.913 seconds with 1,615,916 KiB peak child RSS and Zstandard took 47.871 seconds with 1,886,068 KiB. In particular the memory and timing variation on the same Zstandard source warrants replication under controlled load.
 
 ## Historical development union
 
@@ -111,7 +157,7 @@ The five new restricted proofs cover `_lv_txt_set_text_vfmt`, `lfs_fs_size`, `lv
 
 ## Reproduction
 
-Run in a clean disposable checkout. The scripts write their label's CSV in the corpus directory and keep the generated modules locally under `build/`. Use a distinct label or worktree to preserve published ledgers. Follow the [toolchain instructions](README.md) and install psutil and z3-solver for the measurements. For the exact historical comparison, run the paired driver and optimized arm from e6508f8. A run from a newer revision is a new experiment.
+Run in a clean disposable checkout. The scripts write their label's CSV in the corpus directory and keep the generated modules locally under `build/`. Use a distinct label or worktree to preserve published ledgers. Follow the [toolchain instructions](README.md) and install psutil and z3-solver for the measurements. The runs used Python 3.12.16, pyelftools 0.33, psutil 7.2.2, z3-solver 5.5.0.0, Clang 19.1.7 and the GCC 14.2.0 RISC-V runtime. For the exact historical comparison, run the paired driver and optimized arm from e6508f8. A run from a newer revision is a new experiment.
 
 ```sh
 d=benchmarks/corpus
@@ -136,6 +182,11 @@ python3 "$d/probe_failures.py"
 python3 "$d/guided.py"
 python3 "$d/paired.py" speed-pool --sample 16 --jobs 4 --monitor-pool \
     --history "$d/speed-after.csv" --memory-mib 2048
+python3 "$d/paired.py" speed-final --dev-hints --monitor-pool --jobs 6 --seconds 15
+python3 "$d/final_speed.py" > "$d/speed-final-summary.json"
+python3 "$d/guided.py" --crossover --jobs 4
+python3 "$d/retry_losses.py" --final
+python3 "$d/retry_losses.py" --final --ordinary-misses
 python3 "$d/history.py"
 ```
 

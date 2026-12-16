@@ -1,0 +1,13 @@
+project,symbol,tier,status,method,winner,wall_ms,cpu_ms,rss_kib,tree_kib,sampled_cpu_ms,proof_bytes,case_ms,reason,cuts,fields,digest
+mbedtls,mbedtls_md5_update_ret,standard,rejected,,0,154,147,25452,18756,80,0,15017,direct call span exceeds 768 bytes,,,
+mbedtls,mbedtls_md5_update_ret,explore,total,restricted-descriptors,1,4372,4363,835572,852104,4350,39929,15017,,2,1,08c86a1c290138ab4be770bca63aebbbbc0918311eb78808240e9993fd0e6fd1
+mbedtls,mbedtls_md5_update_ret,sparse,rejected,,0,154,148,25452,18772,80,0,15017,candidate still has explicit refusals,,,
+mbedtls,mbedtls_md5_update_ret,expanded,timeout,,0,10323,7698,906236,934372,10230,0,15017,deadline,,,
+mbedtls,mbedtls_sha256_update_ret,standard,rejected,,0,122,112,25452,19916,80,0,15011,direct call span exceeds 768 bytes,,,
+mbedtls,mbedtls_sha256_update_ret,explore,total,restricted-descriptors,1,3496,3500,831876,852172,3410,40442,15011,,2,1,c2c694cf3000370aea5f8e12cde44b6136b2220cba2e3243ea920076aa2fbe53
+mbedtls,mbedtls_sha256_update_ret,sparse,rejected,,0,112,102,25452,20292,90,0,15011,candidate still has explicit refusals,,,
+mbedtls,mbedtls_sha256_update_ret,expanded,timeout,,0,11272,8723,914620,942580,11190,0,15011,deadline,,,
+mbedtls,mbedtls_aes_crypt_ofb,standard,rejected,,0,112,110,25452,19728,90,0,15009,direct call span exceeds 768 bytes,,,
+mbedtls,mbedtls_aes_crypt_ofb,explore,total,restricted-descriptors,1,2604,2603,810440,830856,2510,28558,15009,,1,1,5bb62d5cd0a1c39eafdf35bb5d0ac06c83d0b714071aa1030c3ecd410f1ab0f7
+mbedtls,mbedtls_aes_crypt_ofb,sparse,rejected,,0,163,159,25452,19300,90,0,15009,candidate still has explicit refusals,,,
+mbedtls,mbedtls_aes_crypt_ofb,expanded,timeout,,0,12123,4310,840308,873308,12000,0,15009,deadline,,,

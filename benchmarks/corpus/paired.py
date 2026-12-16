@@ -32,6 +32,22 @@ def inputs():
     return rows
 
 
+def dev_hints(ledgers=("adaptive","late","memory","frontier")):
+    """Choose a strategy from frozen development outcomes, never a verdict."""
+    scores = {}
+    for name in ledgers:
+        with (HERE/(name+".csv")).open() as stream:
+            for row in csv.DictReader(stream):
+                # Extended requires knowledge of the previous failed strategy.
+                if row["status"]!="total" or row["tier"]=="extended":
+                    continue
+                key = (row["project"],row["symbol"])
+                value = 1 if row["method"].startswith("restricted-") else 2
+                if value>scores.get(key,(0,None))[0]:
+                    scores[key] = value,row["tier"]
+    return {k:tier for k,(_,tier) in scores.items()}
+
+
 def worker(root,folder,limit,x):
     sys.path.insert(0,str(root/"tools"))
     import budget
@@ -79,6 +95,8 @@ def worker(root,folder,limit,x):
     except ValueError as ex:
         if str(ex)!="all adaptive attempts failed":
             raise
+    finally:
+        budget.measure = original
     elapsed = round((time.monotonic()-start)*1000)
     report = json.loads(args.report.read_text())
     data = report["adaptive"]
@@ -188,6 +206,7 @@ def main():
     p.add_argument("--resume",action="store_true")
     p.add_argument("--cold",action="store_true",help="disable batch preparation and producer caches")
     p.add_argument("--sample",type=int,help="first N by SHA-256, without looking at outcomes")
+    p.add_argument("--dev-hints",action="store_true",help="try a pre-campaign strategy, rechecking every proof")
     p.add_argument("--history",type=Path,help="stage CSV for peak RSS estimates and longest-first order")
     p.add_argument("--memory-mib",type=int,default=0,help="target in-flight RSS, zero disables admission control")
     p.add_argument("--monitor-pool",action="store_true",help="also record aggregate RSS for all concurrent jobs")
@@ -202,6 +221,10 @@ def main():
     folder = HERE/"build"/"paired"/args.label
     folder.mkdir(parents=True,exist_ok=True)
     cases = inputs()
+    if args.dev_hints:
+        hints = dev_hints()
+        for x in cases:
+            x["preferred"] = hints.get((x["project"],x["symbol"]))
     if args.sample:
         cases = sorted(cases,key=lambda x:x["sha256"])[:args.sample]
     os.environ.pop("RV2LEAN_BENCH_PREPARED",None)
@@ -221,7 +244,11 @@ def main():
             with capacity.reserve(weights[x["sha256"]][0]),path.with_suffix(".log").open("w") as out:
                 subprocess.run([sys.executable,Path(__file__).resolve(),"_worker",root,folder,
                                 str(args.seconds),json.dumps(x)],cwd=root,stdout=out,stderr=out,check=True)
-        return json.loads(path.with_suffix(".rows").read_text())
+        group = json.loads(path.with_suffix(".rows").read_text())
+        if args.dev_hints:
+            for r in group:
+                r["preferred"] = x["preferred"]
+        return group
     start = time.monotonic()
     rows = []
     stats = dict(pool_peak_kib=0,pool_kib_s=0.)
@@ -239,7 +266,7 @@ def main():
         stop.set()
         recorder.join()
         stats.update(elapsed=elapsed,jobs=args.jobs,memory_mib=args.memory_mib,
-                     seconds=args.seconds,history=args.history.name if args.history else None)
+                     seconds=args.seconds,dev_hints=args.dev_hints,history=args.history.name if args.history else None)
         (HERE/(args.label+"-pool.json")).write_text(json.dumps(stats,indent=2)+"\n")
     groups = {}
     for row in rows:
