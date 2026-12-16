@@ -32,6 +32,24 @@ The pool completed the same manifest **1.49× faster**. Optimized batch preparat
 
 For common winners CPU fell from 2,640.625 to 1,558.421 seconds. Winning source fell from 12,502,451 to 11,601,981 bytes (7.2%). Maximum sampled tree RSS fell from 1,151,148 to 1,104,728 KiB while peak child RSS rose from 1,026,280 to 1,084,476 KiB. Over the whole cohort the optimized driver reached harder obligations within the cap, and both peak measures **rose**. The overall 2×, expensive-case 5× and general peak reduction goals remain open.
 
+### Sensitivity to project mix
+
+All nine projects gained coverage and reduced summed case time. This [project table](speed-projects.csv) groups paired functions before aggregating. Relative speed uses summed case times within each project.
+
+| Project | Cases | Baseline | Optimized | Ratio |
+|---|---:|---:|---:|---:|
+| cJSON | 25 | 21 | 25 | 1.85× |
+| LibYAML | 14 | 13 | 14 | 3.18× |
+| littlefs | 12 | 7 | 11 | 1.62× |
+| Lua | 82 | 49 | 67 | 1.62× |
+| LVGL | 240 | 110 | 186 | 1.38× |
+| LZ4 | 39 | 22 | 31 | 1.38× |
+| Mbed TLS | 240 | 157 | 205 | 1.71× |
+| nanopb | 26 | 15 | 23 | 1.42× |
+| Zstandard | 122 | 83 | 95 | 1.45× |
+
+[Resampling whole projects](speed-clusters.json) in 10,000 paired draws gives a descriptive 95% interval of 1.407–1.674 for all cases and 1.801–2.058 for the 476 shared successes. For the 22.5 percentage point coverage gain the corresponding interval is 15.18–28.87 points. Omitting each project in turn gives 1.452–1.603 overall and a gain of 18.57–24.78 points. These draws retain project sizes and all matched observations. Nine clusters cannot characterize variation across hosts, compiler versions or arbitrary new codebases.
+
 ### Measurement limits
 
 * One sequential pair on a shared Linux host, Lean 4.35.0, nine visible processors and 10,206,448 KiB visible RAM. Other activity overlapped the runs. File cache, CPU contention, test order and deadline censoring affect the results. Pool time includes launching workers and excludes independent post-run audits. Case time wraps adaptive search in each worker. It is repeated across its stage rows. Sum it once per case.
@@ -107,6 +125,7 @@ python3 "$d/paired.py" speed-before --root ../rv-base
 python3 "$d/paired.py" speed-after --root ../rv-first
 python3 "$d/paired.py" speed-cold --root ../rv-first --sample 64 --cold
 python3 "$d/compare_speed.py" > "$d/speed-summary.json"
+python3 "$d/cluster_speed.py" > "$d/speed-clusters.json"
 python3 "$d/recheck.py"
 python3 "$d/broaden.py" speed-before
 python3 "$d/remaining.py"

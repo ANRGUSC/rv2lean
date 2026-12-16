@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 tools/compose.py build/frontier.elf build/Resolved.lean --symbol invoke
 lake env python3 tools/parts.py build/Checkedsignedcopy.lean --limit 3000
+lake env python3 tests/check_parts.py
 sed 's/witnessRegs 1048576) = true/witnessRegs 1) = true/' build/Checkedscatter.lean >build/Invalid.lean
 lake env lean --run tools/Retry.lean build/Invalid.lean build/Checkedscatter.lean >build/retry.log 2>build/retry.err
 grep -Fxq 'verified 1' build/retry.log

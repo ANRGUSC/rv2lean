@@ -649,6 +649,7 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 if shared is not None:
                     attempts = attempts[shared:shared+1]
                     report["incremental"] = shared
+            checker = None
             for kind, proposal, plan in attempts:
                 candidate.write_text(proposal)
                 # A failed witness never enters the certificate. Check the
@@ -659,9 +660,12 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                                  ["-j1","-M6144","-s65536"])
                 if shared is None:
                     if large and len(proposal)>256000:
-                        from parts import check
-                        trial = check(cmd[:-1]+resources,proposal,ROOT)
+                        if checker is None:
+                            from parts import PrefixChecker
+                            checker = PrefixChecker(cmd[:-1]+resources,ROOT,candidate.parent)
+                        trial = checker.check(proposal)
                         report["split_check"] = True
+                        report["reused_parts"] = checker.hits
                     else:
                         trial = subprocess.run(cmd[:-1]+resources+[cmd[-1]], cwd=ROOT, capture_output=True, text=True)
                 if shared is not None or not trial.returncode:

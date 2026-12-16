@@ -4,6 +4,7 @@ Each olean is created by the current Lean in a fresh private directory.
 Nothing is loaded from a previous invocation. The delivered file remains
 ordinary Lean and contains the complete concatenated proof.
 """
+from hashlib import file_digest
 import os
 from pathlib import Path
 import re
@@ -29,19 +30,52 @@ def chunks(src,limit):
         yield prefix+src[lo:hi]+suffix
 
 
-def check(cmd,src,cwd,limit=128000):
-    with TemporaryDirectory(dir=os.environ.get("RV2LEAN_SCRATCH")) as tmp:
-        folder = Path(tmp).resolve()
-        env = dict(os.environ)
-        env["LEAN_PATH"] = str(folder)+os.pathsep+env.get("LEAN_PATH","")
-        for i,code in enumerate(chunks(src,limit)):
-            path = folder/f"RVPart{i}.lean"
+def digest(path):
+    with path.open("rb") as stream:
+        return file_digest(stream,"sha256").digest()
+
+
+class PrefixChecker:
+    """One private search, one compiler and environment, no persistent cache.
+
+    Only a contiguous, previously successful prefix is reusable. A change to
+    any earlier declaration invalidates the entire suffix, even if its source
+    happens to be identical. Always recheck the final witness module.
+    """
+    def __init__(self,cmd,cwd,parent,limit=128000):
+        self.folder = Path(parent).resolve()/"parts"
+        self.folder.mkdir()
+        self.env = dict(os.environ)
+        self.env["LEAN_PATH"] = str(self.folder)+os.pathsep+self.env.get("LEAN_PATH","")
+        self.cmd,self.cwd,self.limit = tuple(cmd),cwd,limit
+        self.prefix = []
+        self.hits = 0
+
+    def check(self,src):
+        parts = list(chunks(src,self.limit))
+        for i,code in enumerate(parts):
+            path = self.folder/f"RVPart{i}.lean"
+            obj = path.with_suffix(".olean")
+            reusable = i+1<len(parts)
+            if (reusable and i<len(self.prefix) and self.prefix[i][0]==code
+                    and obj.is_file() and self.prefix[i][1]==digest(obj)):
+                self.hits += 1
+                continue
+            del self.prefix[i:]
+            obj.unlink(missing_ok=True)
             path.write_text(code)
-            trial = subprocess.run([*cmd,"-R",folder,"-o",path.with_suffix(".olean"),path],
-                                   cwd=cwd,env=env,capture_output=True,text=True)
+            trial = subprocess.run([*self.cmd,"-R",self.folder,"-o",obj,path],
+                                   cwd=self.cwd,env=self.env,capture_output=True,text=True)
             if trial.returncode:
                 return trial
+            if reusable:
+                self.prefix.append((code,digest(obj)))
         return trial
+
+
+def check(cmd,src,cwd,limit=128000):
+    with TemporaryDirectory(dir=os.environ.get("RV2LEAN_SCRATCH")) as tmp:
+        return PrefixChecker(cmd,cwd,tmp,limit).check(src)
 
 
 if __name__=="__main__":

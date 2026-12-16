@@ -61,6 +61,40 @@ class Speed(unittest.TestCase):
         self.assertIsNone(priority_stage(rows,False))
         self.assertIn("--require-unblocked",options("sparse",[dict(status="total",method="restricted-inputs")])[0])
 
+    def test_compiled_prefix_invalidation(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from parts import PrefixChecker
+        source = """-- Test header
+import RV2Lean.Counted
+
+open Machine.RiscV RV2Lean
+namespace PartTest
+set_option maxRecDepth 8192
+set_option maxHeartbeats 4000000
+def body_a := 0
+def block_b := body_a
+def structured := block_b
+end PartTest
+"""
+        def build(cmd,**kwargs):
+            path = cmd[-1]
+            path.with_suffix(".olean").write_bytes(path.read_bytes())
+            return SimpleNamespace(returncode=int("false_witness" in path.read_text()))
+        with TemporaryDirectory() as parent,patch("parts.subprocess.run",side_effect=build) as run:
+            checker = PrefixChecker(["lean"],Path.cwd(),parent,1)
+            self.assertNotEqual(checker.check(source.replace(":= block_b",":= false_witness")).returncode,0)
+            n = len(checker.prefix)
+            self.assertGreaterEqual(n,3)
+            self.assertEqual(checker.check(source).returncode,0)
+            self.assertEqual(run.call_count,n+2)
+            self.assertEqual(checker.hits,n)
+            (checker.folder/"RVPart1.olean").write_bytes(b"stale")
+            checker.check(source)
+            self.assertEqual(checker.hits,n+1)
+            checker.check(source.replace("body_a := 0","body_a := 1"))
+            self.assertEqual(checker.hits,n+2)
+
     def test_counted_retry_preserves_other_routes(self):
         rows = [dict(tier=tier,status="rejected",reason=NO_LAYOUT)
                 for tier in ["refine","deep","latch","repair","regions"]]
