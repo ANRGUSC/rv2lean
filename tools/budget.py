@@ -50,9 +50,12 @@ def attempt(elf, module, selection, flags, seconds):
         path.unlink(missing_ok=True)
     command = [sys.executable,ROOT/"tools/lift.py",elf,module,"--report",report,
                *selection,"--auto","--require-summary",*flags]
+    from fast import directory,session,command as wrap
     # The outer process owns the scratch directory so it can also clean up
     # after killing the entire checker process group at the deadline.
     with TemporaryDirectory(dir=ROOT) as scratch:
+        if session.get():
+            command = wrap(ROOT,command,directory.get() or scratch)
         stats = measure(command,log,seconds,env={**os.environ,"RV2LEAN_SCRATCH":scratch})
     if stats["timeout"]:
         return dict(stats,status="timeout",method="",reason="deadline")
@@ -173,6 +176,33 @@ def adaptive_stage(rows,allow_solver=True):
     return None
 
 
+def priority_stage(rows,allow_solver=True):
+    """Promote the high-yield frontier for a matching diagnosis only.
+    Preserve earlier routes after a miss or a merely restricted success.
+    The historical schedule stays available for exact replay."""
+    if any(score(r)==2 for r in rows):
+        return None
+    base = [r for r in rows if r["tier"] not in FRONTIER]
+    if not base or any(map(score,base)) or base[-1]["tier"]=="extended":
+        return adaptive_stage(rows,allow_solver)
+    prior = {r["tier"]:r for r in rows if r["tier"] in FRONTIER}
+    last = base[-1]
+    if last["tier"]=="refine" and last["status"]=="rejected":
+        if last.get("reason")==NO_LAYOUT:
+            if "deep" not in prior:
+                return "deep"
+            if prior["deep"].get("reason")==NO_LAYOUT and "latch" not in prior:
+                return "latch"
+        if last.get("reason")==NO_PATH and not last.get("retry"):
+            hint = last.get("hint")
+            if hint in ("callee","wide") and hint not in prior:
+                return hint
+    if prior.get("deep",{}).get("status")=="timeout" and not any(map(score,rows)):
+        return "extended"
+    tier = adaptive_stage(base,allow_solver)
+    return None if tier in prior else tier
+
+
 def options(tier,rows):
     if tier=="extended":
         mode = next((r["tier"] for r in reversed(rows) if r["tier"] in ("deep","fields")),None)
@@ -185,7 +215,7 @@ def options(tier,rows):
     if tier in RESCUE:
         return TIERS["refine"][0]+["--rescue",tier],RESCUE[tier]
     flags, seconds = TIERS[tier]
-    if tier=="expanded" and any(score(r) for r in rows):
+    if tier in ("sparse","expanded") and any(score(r) for r in rows):
         flags = flags + ["--require-unblocked"]
     return flags, seconds
 
@@ -205,10 +235,13 @@ def adaptive(args):
     selection += ["--name",args.name or output.stem]
     rows, paths = [], []
     remaining = args.adaptive_seconds*1000 if args.adaptive_seconds is not None else None
-    with TemporaryDirectory() as folder:
-        while (tier:=adaptive_stage(rows,not getattr(args,"no_z3",False))):
+    from fast import workspace
+    with workspace() as folder:
+        while (tier:=priority_stage(rows,not getattr(args,"no_z3",False))):
             path = Path(folder)/(tier+".lean")
             flags, seconds = options(tier,rows)
+            if "--sparse" in flags and "--require-unblocked" not in flags and any(map(score,rows)):
+                flags = flags+["--require-unblocked"]
             if remaining is not None:
                 if remaining <= 0:
                     break
@@ -253,7 +286,7 @@ def adaptive(args):
         print(f"checked {output} ({data['certificate']})")
 
 
-def screen(report, attempts, candidate, cmd):
+def screen(report, attempts, candidate, cmd, cache=None):
     """Untrusted fast rejection. Never pass this temporary module to the caller.
 
     Evaluate only the generated layout functions before asking Lean to elaborate
@@ -275,16 +308,27 @@ structure Preview where
         stop = code.index("set_option maxRecDepth",start)
         check = code.split("theorem witness_ok",1)[1].split(":",1)[1].split(" = true :=",1)[0].strip()
         source += f"\nnamespace Probe{i}\n{code[start:stop]}#eval {check}\nend Probe{i}\n"
-    if report.get("bytes_mode"):
-        source = source.replace("import RV2Lean.Sparse","import RV2Lean.Fill" if report.get("rescue")=="wide" else "import RV2Lean.Bytes")
+    if report.get("expanded"):
+        source = source.replace("import RV2Lean.Sparse","import RV2Lean.Counted")
     candidate.write_text(source)
     limits = ["-M4096","-s131072"] if report.get("extended_check") else ["-M1600","-s65536"]
-    probe = subprocess.run(cmd[:-1]+["-j1",*limits,cmd[-1]], cwd=ROOT,
-                           capture_output=True,text=True)
-    results = probe.stdout.splitlines()
-    if probe.returncode or len(results)!=len(attempts) or set(results)-{"true","false"}:
+    # Screens are only search hints. A hit still requires the witness
+    # theorem, binary validation and full generated module to pass Lean.
+    from hashlib import sha256
+    key = sha256(source.encode()).hexdigest()
+    path = Path(cache)/("screen-"+key) if cache else None
+    if path and path.exists():
+        results = path.read_text().splitlines()
+        report["screen_reused"] = True
+    else:
+        probe = subprocess.run(cmd[:-1]+["-j1",*limits,cmd[-1]], cwd=ROOT,
+                               capture_output=True,text=True)
+        results = [] if probe.returncode else probe.stdout.splitlines()
+    if len(results)!=len(attempts) or set(results)-{"true","false"}:
         report["screen"] = "inconclusive"
         return attempts
+    if path and not path.exists():
+        path.write_text("\n".join(results))
     report["screen"] = results
     viable = [a for a,r in zip(attempts,results) if r=="true"]
     if not viable:

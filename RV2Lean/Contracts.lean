@@ -171,7 +171,7 @@ def branch {f g : Fn} (a b : Reg) (cond : Nat → Nat → Prop) [∀ x y, Decida
     (yes : Cert f) (no : Cert g) :
     Cert (Flow.fork (fun v => cond (v.get a) (v.get b)) f g) where
   effect := Effect.fork yes.effect no.effect
-  check s := match s.reg a, s.reg b with
+  check s := match s.operand a, s.operand b with
     | .known _, .known _ => (fork a b cond yes no).check s
     | _, _ => (both (fun v => cond (v.get a) (v.get b)) yes no).check s
   safe := by

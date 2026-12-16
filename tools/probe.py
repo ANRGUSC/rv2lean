@@ -121,6 +121,10 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                     retries.extend(repairs(origin[idx],(0,1,2),args,fill,patches))
             d = 0
         elif op == 'jal':
+            if not d and not src:
+                if stops is not None:
+                    stops['step cap',pc] += 1
+                return None
             v, nextpc = pc+4, pc+src
         elif op == 'jalr':
             fields.update(deps[src])
@@ -138,7 +142,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                                 **({"visited":sorted(visited)} if record else {}))
             elif g.index.get(nextpc) not in g.indirect.get(i, ()):
                 if retries is not None:
-                    values = (g.pc[j]-a[2] for j in g.indirect.get(i,())[:8])
+                    values = (g.pc[j]-a[2] for j in g.indirect.get(i,())[:8]
+                              if g.pc[j] not in getattr(g,"code_refs",()))
                     retries.extend(repairs(origin[src],values,args,fill,patches))
                 if stops is not None:
                     stops['indirect mismatch',pc] += 1
@@ -272,6 +277,14 @@ def proposals(g,report,steps=512,*,record=False,stops=None):
             if len(tested)>=64:
                 break
         report["bit_probes"] = len(tested)
+    if not plans and mode in ("wide","callee","latch"):
+        from deep import layouts
+        for args,fill,memory in layouts(g,patches):
+            plan = search(g,args,fill,memory,min(8192,steps),record=record,sp=sp,field_limit=limit)
+            if plan:
+                report["cyclic_patch"] = True
+                plans.append(plan)
+                break
     # In a table-bearing image prefer a witness reaching an inferred site.
     # This is a probe diagnostic, never a premise about machine execution.
     plans.sort(key=lambda p:(not any(pc in tables for pc,_ in p["transfers"]),

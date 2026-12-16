@@ -160,6 +160,18 @@ theorem Matches.write {base v : Values} {s : Store} (h : Matches base s v)
     exact h.memory q hq
   · exact True.intro
 
+/-- Never traverse the accumulated register writes looking for x0.
+    Instruction templates also use x0 for unused operands. -/
+def Store.operand (s : Store) (r : Reg) : Word :=
+  if r = 0 then .known 0 else s.reg r
+
+theorem Matches.operand {base s v} (h : Matches base s v) (r : Reg) :
+    (s.operand r).rep base (v.get r) := by
+  unfold Store.operand
+  split
+  next z => subst r; rfl
+  · exact h.regs r
+
 structure Cert (f : Fn) where
   check : Store → Option (Store × Bool)
   safe : ∀ {base s v t b}, Matches base s v → check s = some (t,b) →
@@ -195,15 +207,15 @@ def seq (a : Cert f) (b : Cert g) : Cert (Flow.seq f g) where
 def assign (d a b : Reg) (op : Nat → Nat → Nat) :
     Cert (Flow.assign d (fun v => op (v.get a) (v.get b))) where
   effect := Effect.assign
-  check s := some (s.set d (match s.reg a, s.reg b with
+  check s := some (s.set d (match s.operand a, s.operand b with
     | .known x, .known y => .known (mask (op x y))
     | _, _ => .unknown),false)
   safe := by
     intro base s v t flag h e
     cases e
     refine ⟨_,rfl,h.set _ ?_⟩
-    have ha := h.regs a
-    have hb := h.regs b
+    have ha := h.operand a
+    have hb := h.operand b
     split
     next x y ax by' =>
       rw [ax] at ha
@@ -216,15 +228,15 @@ def fork (a b : Reg) (cond : Nat → Nat → Prop) [∀ x y, Decidable (cond x y
     (yes : Cert f) (no : Cert g) :
     Cert (Flow.fork (fun v => cond (v.get a) (v.get b)) f g) where
   effect := Effect.fork yes.effect no.effect
-  check s := match s.reg a, s.reg b with
+  check s := match s.operand a, s.operand b with
     | .known x, .known y => if cond x y then yes.check s else no.check s
     | _, _ => none
   safe := by
     intro base s v t flag h e
     split at e
     next x y ax by' =>
-      have ha := h.regs a
-      have hb := h.regs b
+      have ha := h.operand a
+      have hb := h.operand b
       rw [ax] at ha
       rw [by'] at hb
       simp [Word.rep] at ha hb
@@ -330,7 +342,7 @@ def store (n : Nat) (a src : Reg) (off : Int) :
     · contradiction
 
 def measureAt (a b : Reg) (rank : Nat → Nat → Nat) (s : Store) :=
-  match s.reg a, s.reg b with
+  match s.operand a, s.operand b with
   | .known x, .known y => some (rank x y)
   | _, _ => none
 
@@ -341,8 +353,8 @@ theorem measure_ok {base s v} (h : Matches base s v) (a b : Reg)
   split at eq
   next x y ax by' =>
     cases eq
-    have ha := h.regs a
-    have hb := h.regs b
+    have ha := h.operand a
+    have hb := h.operand b
     rw [ax] at ha
     rw [by'] at hb
     simp [Word.rep] at ha hb

@@ -85,8 +85,10 @@ def discover(f, entry, length, report, targets, symbols, limit=2048, *, sparse=F
     alternate = report.get("rescue")=="callee"
     auto_targets = ()
     if alternate:
-        from deep import callback_candidates
-        auto_targets = callback_candidates(f,symbols,entry)
+        from deep import callback_candidates,materialized
+        refs = materialized(data,base,symbols,entry)
+        auto_targets = tuple(dict.fromkeys([*callback_candidates(f,symbols,entry),*refs]))
+        report["code_references"] = list(map(hex,refs))
         report["callback_candidates"] = list(map(hex,auto_targets))
     low, high = entry, entry+length
     todo, seen = [(entry, length)], set()

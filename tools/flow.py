@@ -1,6 +1,6 @@
 """Factor a reducible CFG into a DAG of checked functions and ranked loops.
 
-No instruction or symbol templates. Each block has two continuations, the
+Structural analysis with optional counted-loop certificates. Each block has two continuations, the
 ordinary exit and the enclosing loop header. Calls compose a third, separately
 certified function whose ordinary exit is the link address.
 """
@@ -178,6 +178,59 @@ def extract(graph, widths, compressed, alu, cond, lit, report, auto=False, expor
         return ""
 
 
+def counted_block(ops,alu):
+    """Recognize straight countdown latches. Lean checks definitional equality
+    with the entire emitted body, including operand order and address modes."""
+    if len(ops) not in (4,5,6) or not all(ops):
+        return None
+    last = len(ops)==6 and ops[2].op=="addi" and ops[2].args[2]==-1
+    dec,inc,branch = (ops[2],ops[3],ops[-1]) if last else ops[-3:]
+    if (dec.op,inc.op,branch.op)!=("addi","addi","bne"):
+        return None
+    n,_,_ = dec.args
+    p,_,stride = inc.args
+    if (not n or not p or p==n or dec.args!=(n,n,-1) or inc.args[1]!=p
+            or branch.args!=(n,0,-4*(len(ops)-1))):
+        return None
+    first = ops[0]
+    if len(ops)==4 and first.op in STORES:
+        width = STORES[first.op]
+        base,src,offset = first.args
+        if base!=p or offset or stride<width:
+            return None
+        prefix = ("fill" if width==stride==1 else
+                  f"stridedFill {width} {stride} (by decide) (by decide)")
+        cert = f"{prefix} {p} {n} {src} (by decide) (by decide) (by decide)"
+    elif len(ops)>=5 and first.op in LOADS:
+        width = LOADS[first.op]
+        t,base,offset = first.args
+        if offset or stride<width:
+            return None
+        if len(ops)==5:
+            op = ops[1]
+            if first.op in ("lb","lh") or base!=p or op.op not in ("add","xor","and","or","mul","sub"):
+                return None
+            a = op.args[0]
+            if op.args!=(a,a,t):
+                return None
+            expr = alu(op,lambda r:"x" if r==a else "y")
+            cert = f"fold {p} {n} {t} {a} {width} {stride} (fun x y => {expr})"
+        else:
+            a = base
+            store,advance = ops[1],ops[4 if last else 2]
+            if (STORES.get(store.op)!=width or store.args!=(p,t,0)
+                    or advance.op!="addi" or advance.args!=(a,a,stride)):
+                return None
+            ext = {"lb":"(fun z => unsigned (sext 8 z))","lh":"(fun z => unsigned (sext 16 z))"}.get(first.op,"id")
+            cert = f"copy {p} {n} {t} {a} {width} {stride} {ext} {str(last).lower()}"
+        if len({0,p,n,t,a})!=5:
+            return None
+        cert += " (by unfold Flow.Layout.Distinct; decide) (by decide)"
+    else:
+        return None
+    return f"v.get {n}", "Flow.Layout.Cert."+cert
+
+
 class Compiler:
     def __init__(self, graph, widths, compressed, alu, cond, lit, auto=False, export=False, sparse=False):
         self.auto, self.parameter = auto, False
@@ -258,12 +311,21 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
 
     def emit(self, report):
         self.alternate = set((report or {}).get("alternate_returns",()))
-        self.bulk = (report or {}).get("rescue")=="wide"
+        # A bulk write forgets destination contents. Keep precise forwarding
+        # on ordinary refinement and callback attempts that may need them.
+        self.bulk = (not self.linked and (report or {}).get("expanded") and
+                     (not report.get("refine") or report.get("rescue")=="wide"
+                      or report.get("extended_check")))
         self.incoming = (report or {}).pop("_incoming",None)
         self.samples = (report or {}).pop("_samples",None)
-        if (report or {}).get("expanded") and not self.linked:
-            self.preview = []
-            self.via = "Sparse.Tree.atI mapped rfl"
+        # Screen larger witness obligations before building instruction proofs.
+        # Keep tiny or acyclic first-pass programs on the direct path.
+        if not self.linked and report:
+            if (report.get("expanded") or (report.get("_prepared") and self.auto
+                    and not self.acyclic and not self.c and len(self.op)>=40)):
+                self.preview = []
+            if report.get("expanded") or report.get("indexed"):
+                self.via = "Sparse.Tree.atI mapped rfl"
         if self.export:
             self.parameter = True
             main = self.function(self.g.entry, "_link")
@@ -492,15 +554,10 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                         rest = self.refuse(pc, "no ranking candidate")
                         break
                 fill = None
-                if self.bulk and sub.nodes==set(range(i,i+4)):
-                    store,dec,inc,br = self.op[i:i+4]
-                    if [op.op for op in (store,dec,inc,br)]==["sb","addi","addi","bne"]:
-                        ptr,src,offset = store.args
-                        count = dec.args[0]
-                        if (ptr and count and ptr!=count and not offset and dec.args==(count,count,-1)
-                                and inc.args==(ptr,ptr,1) and br.args==(count,0,-12)):
-                            rank = f"v.get {count}"
-                            fill = f"Flow.Layout.Cert.fill {ptr} {count} {src} (by decide) (by decide) (by decide)"
+                if self.bulk and sub.nodes==set(range(i,i+len(sub.nodes))):
+                    match = counted_block(self.op[i:i+len(sub.nodes)],self.alu)
+                    if match:
+                        rank,fill = match
                 self.ranks[hex(pc)] = rank
                 body = self.region(g, link, i, sub, True)
                 stop = sub.stop
@@ -529,6 +586,11 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                                 f"(by decide) {step} {yes.proof} {no.proof})",
                                 f"(Flow.Domain.fork {yes.domain} {no.domain})",
                                 f"(Flow.Layout.Cert.{checker} {operands(test)} {yes.check} {no.check})")
+                if self.auto and not self.c:
+                    rest.proof = (f"(Flow.Sound.branchNext (off := {self.lit(op.args[2])}) "
+                                  f"(r := {self.addr[dest]:#x}) (t := {self.addr[i+1]:#x}) "
+                                  f"(by decide) rfl rfl (by decide) (fun _ => {self.via} rfl) "
+                                  f"{yes.proof} {no.proof})")
                 break
             if op.op == "jalr" and i in g.indirect:
                 # Factor the continuation out of the choice. Its proof and
@@ -586,12 +648,25 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             if i in g.leaders or (outer and i == outer.stop) or i in self.regions[g.entry] or len(pieces) >= 12:
                 rest = tail(i)
                 break
-        for part, dest in reversed(pieces):
-            rest = self.sequence(part, dest, rest)
+        if self.auto and not self.acyclic and len(pieces)>3 and not entering:
+            # All prefix instructions leave normally. Only the last child
+            # carries the surrounding loop's back edge.
+            rest = self.balanced(pieces,rest)
+        else:
+            for part, dest in reversed(pieces):
+                rest = self.sequence(part, dest, rest)
         result = self.define("body" if entering else "block", self.addr[index], end, back,
                              rest.fn, "exact " + rest.proof, rest.domain, rest.check)
         self.memo[key] = result
         return result
+
+    def balanced(self, pieces, rest):
+        if not pieces:
+            return rest
+        mid = len(pieces)//2
+        part,dest = pieces[mid]
+        return self.sequence(self.balanced(pieces[:mid],part),dest,
+                             self.balanced(pieces[mid+1:],rest))
 
     def sequence(self, part, dest, rest):
         return Fragment(f"(Flow.seq {part.fn}\n    {rest.fn})",
@@ -677,5 +752,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             act = f"C.data {self.w[i]} {s} ({act})"
         proof = (f"(Flow.Sound.{kind} (by decide) (by intro v x h; apply {self.via}; change {act} = _; "
                  f"unfold {kind}Result; (try dsimp only at h); rw [h]; rfl))")
+        if self.auto and not self.c:
+            proof = f"(Flow.Sound.{kind}Next (by decide) rfl (fun _ => {self.via} rfl))"
         domain = f"Flow.Domain.{kind} (fun _ => rfl)" + (" (fun _ _ => rfl)" if kind=="load" else "")
         return Fragment(f"({fn})", proof, domain, f"(Flow.Layout.Cert.{check})")

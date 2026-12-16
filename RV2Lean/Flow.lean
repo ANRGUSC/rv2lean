@@ -214,6 +214,40 @@ theorem store {n : Nat} {a x : Values → Nat} (hp : p ≠ 0)
     exact ⟨1,one _ _ hp (step v _ (Stride.put_ok _ _ _ _ _ rfl ok))⟩
   · contradiction
 
+/-- Factor the load/store event and PC proof out of every instruction.
+    Generated leaves only prove that the checked dispatch has this action. -/
+theorem loadNext {d : Reg} {n : Nat} {a : Values → Nat} {ext : Nat → Nat}
+    (hp : p ≠ 0) (nextPC : mask (p+4) = q)
+    (step : ∀ v : Values, tick (v.atPC p) = loadResult (v.atPC p) (a v) n
+      (fun z => next (write (v.atPC p) d (ext z)))) :
+    Sound tick p q q (Flow.load d n a ext) := by
+  apply load hp
+  intro v x h
+  rw [step,loadResult,h]
+  cases keep : decide (d = 0) <;> simp at keep <;>
+    simp [write,Values.set,Values.atPC,next,keep,nextPC]
+
+theorem storeNext {n : Nat} {a x : Values → Nat}
+    (hp : p ≠ 0) (nextPC : mask (p+4) = q)
+    (step : ∀ v : Values, tick (v.atPC p) = storeResult (v.atPC p) (a v) n (x v)) :
+    Sound tick p q q (Flow.store n a x) := by
+  apply store hp
+  intro v m h
+  rw [step,storeResult,h]
+  simp [Values.atPC,next,nextPC]
+
+theorem branchNext {test : Values → Prop} [∀ v, Decidable (test v)] {off : Int}
+    (hp : p ≠ 0) (fall : mask (p+4) = t) (dest : unsigned ((p : Int) + off) = r)
+    (aligned : r % 4 = 0)
+    (step : ∀ v : Values, tick (v.atPC p) =
+      some (if test v then branchOrTrap (v.atPC p) off else next (v.atPC p)))
+    (yes : Sound tick r q back f) (no : Sound tick t q back g) :
+    Sound tick p q back (Flow.fork test f g) := by
+  apply fork hp _ yes no
+  intro v
+  rw [step]
+  simp [branchOrTrap,Values.atPC,next,fall,dest,aligned]
+
 theorem returns (cert : Sound tick p 0 0 f) {v w : Values} (h : f v = some (w,false)) :
     ∃ n, drive tick 0 n (v.atPC p) = .returned (w.atPC 0) := by
   obtain ⟨n,seg⟩ := cert _ _ _ h

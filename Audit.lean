@@ -1,4 +1,6 @@
-import RV2Lean.Fill
+import RV2Lean.Widen
+import RV2Lean.Link
+import RV2Lean.Counted
 import RV2Lean.Indexed
 import Lean
 import RV2Lean.Wire
@@ -10,7 +12,7 @@ open Lean
 set_option maxHeartbeats 8000000 in
 run_meta do
   let mustExist := [``RV2Lean.Flow.invariant, ``RV2Lean.Flow.Sound.iter, ``RV2Lean.Flow.Sound.seq,
-    ``RV2Lean.Flow.Layout.fill_safe,
+    ``RV2Lean.Flow.Layout.strict, ``RV2Lean.Flow.Layout.preserve, ``RV2Lean.machine_at, ``RV2Lean.Flow.Layout.fill_safe, ``RV2Lean.Flow.Layout.counted, ``RV2Lean.Flow.Layout.fold_safe, ``RV2Lean.Flow.Layout.copy_safe,
     ``RV2Lean.Flow.Layout.Matches.forward, ``RV2Lean.Flow.Layout.Matches.assemble,
     ``RV2Lean.Sparse.Linked.atI, ``RV2Lean.Sparse.Tree.atI, ``RV2Lean.Sparse.Tree.member, ``RV2Lean.Sparse.Tree.ordered,
     ``RV2Lean.Sparse.specialize, ``RV2Lean.Sparse.atI, ``RV2Lean.Sparse.Loaded.of_check, ``RV2Lean.Sparse.Loaded.step,

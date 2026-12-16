@@ -58,7 +58,7 @@ def enrich(g,plans,report):
         if ok and len(addresses)<=512:
             plan["fields"] = sorted(set(plan["fields"]) | {hex(j) for j in addresses})
     report["_samples"] = first
-    if report["rescue"]=="latch":
+    if report["rescue"]=="latch" or report.get("cyclic_patch"):
         report["_incoming"] = incoming
 
 
@@ -76,3 +76,35 @@ def callback_candidates(elf, symbols, entry):
                 if 0<n<=1024 and n%4==0:
                     refs.add(addr)
     return tuple(sorted(refs,key=lambda a:(min(symbols.sizes[a]),a))[:8])
+
+
+def materialized(text,base,symbols,entry):
+    """Adjacent LUI/AUIPC + ADDI pairs materializing a code pointer, e.g.
+    a private callback passed through several helpers in a register."""
+    from struct import iter_unpack
+    from discover import signed
+    prev = 0
+    refs = set()
+    for i,(w,) in enumerate(iter_unpack("<I",text[:len(text)//4*4])):
+        rd = prev>>7&31
+        if prev&127 in (0x37,0x17) and rd and w&0x707f==0x13 and w>>15&31==rd and w>>7&31:
+            pc = base+(i-1)*4 if prev&127==0x17 else 0
+            dst = (pc+(prev&0xfffff000)+signed(w>>20,12))&MASK
+            ns = symbols.sizes.get(dst,())
+            if dst!=entry and not dst%4 and len(ns)==1 and 0<min(ns)<=4096 and not min(ns)%4:
+                refs.add(dst)
+        prev = w
+    return sorted(refs,key=lambda addr:(min(symbols.sizes[addr]),addr))[:16]
+
+
+
+def layouts(g,patches):
+    """Break cyclic pointer fills at offsets actually loaded by the program."""
+    offsets = {op.args[2] for op in g.ops if op and op.op=="lw" and -16<=op.args[2]<=64}
+    args = (4096,8192,1,1,1,1,1,1)
+    for fill in (16,64,256):
+        for offset in sorted(offsets,key=lambda x:abs(x-4)):
+            for value in (0,fill|1):
+                patch = {fill+offset+i:b for i,b in enumerate(value.to_bytes(4,"little"))}
+                if not patches.keys() & patch.keys():
+                    yield args,fill,{**patches,**patch}

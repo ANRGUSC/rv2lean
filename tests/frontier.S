@@ -43,3 +43,72 @@ fill:
     bne a2, zero, .Lloop
     ret
 .size fill, .-fill
+
+.globl scatter
+.type scatter,@function
+scatter:
+    li a2, 400
+.Lstride:
+    sw a1, 0(a0)
+    addi a2, a2, -1
+    addi a0, a0, 8
+    bne a2, zero, .Lstride
+    ret
+.size scatter, .-scatter
+
+.globl reduce
+.type reduce,@function
+reduce:
+    li a2, 64
+.Lsum:
+    lw t0, 0(a0)
+    add a1, a1, t0
+    addi a2, a2, -1
+    addi a0, a0, 4
+    bne a2, zero, .Lsum
+    ret
+.size reduce, .-reduce
+
+.globl transfer
+.type transfer,@function
+transfer:
+    li a2, 64
+.Lcopy:
+    lbu t0, 0(a1)
+    sb t0, 0(a0)
+    addi a1, a1, 1
+    addi a2, a2, -1
+    addi a0, a0, 1
+    bne a2, zero, .Lcopy
+    ret
+.size transfer, .-transfer
+
+.globl rows
+.type rows,@function
+rows:
+    li a3, 3
+.Louter:
+    li a2, 32
+.Linner:
+    sh a1, 0(a0)
+    addi a2, a2, -1
+    addi a0, a0, 2
+    bne a2, zero, .Linner
+    addi a3, a3, -1
+    bne a3, zero, .Louter
+    ret
+.size rows, .-rows
+
+.globl signedcopy
+.type signedcopy,@function
+signedcopy:
+    li a2, 17
+.Lsigned:
+    lb t0, 0(a1)
+    sb t0, 0(a0)
+    addi a2, a2, -1
+    addi a0, a0, 1
+    addi a1, a1, 1
+    bne a2, zero, .Lsigned
+    ret
+.size signedcopy, .-signedcopy

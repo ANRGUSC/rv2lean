@@ -21,6 +21,7 @@ python3 tests/test_lift.py -v
 python3 tests/test_cfg.py -v
 python3 tests/test_budget.py -v
 python3 tests/test_frontier.py -v
+python3 tests/test_speed.py -v
 python3 tests/test_rescue.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
@@ -32,6 +33,7 @@ tests/dispatch.sh
 tests/sparse.sh
 tests/adaptive.sh
 tests/frontier.sh
+tests/reuse.sh
 if python3 -c "import z3" 2>/dev/null; then tests/rescue.sh; fi
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean

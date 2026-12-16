@@ -15,6 +15,7 @@ import tempfile
 from elftools.elf.elffile import ELFFile
 from elftools.common.exceptions import ELFError
 
+prepared = globals().get("prepared")
 ROOT = Path(__file__).resolve().parents[1]
 BRANCH = {"beq": "=", "bne": "≠", "blt": "<", "bge": "≥", "bltu": "<", "bgeu": "≥"}
 BINARY = {"add": "+", "mul": "*", "xor": "^^^", "or": "|||", "and": "&&&"}
@@ -69,6 +70,12 @@ class Insn:
 
 def decode_words(words, driver):
     """Share the Lean decoder and bound command-line size on large images."""
+    if prepared and driver=="tools/Decode.lean":
+        from fast import decode as hint
+        for w in words:
+            result = hint(int(w))
+            yield Insn(*result) if result else None
+        return
     for i in range(0,len(words),8192):
         batch = words[i:i+8192]
         lines = subprocess.check_output(["lake", "env", "lean", "--run", driver, *batch],
@@ -444,7 +451,12 @@ def main():
         require(re.fullmatch("[A-Z][A-Za-z0-9_]*",args.name or args.output.stem),
                 "use a capitalized Lean namespace")
         from budget import adaptive
-        return adaptive(args)
+        from fast import prepare,session
+        token = session.set(prepare(ROOT))
+        try:
+            return adaptive(args)
+        finally:
+            session.reset(token)
     if args.expanded:
         require(args.sparse,"--expanded requires --sparse")
         if args.search_steps is None and not args.open_calls:
@@ -473,10 +485,11 @@ def main():
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
     byte_mode = args.rescue in ("deep","wide","callee","latch")
-    target = ("RV2Lean.Fill" if args.rescue=="wide" else "RV2Lean.Bytes" if byte_mode
-              else "RV2Lean.Indexed" if args.expanded else "RV2Lean.Sparse" if args.sparse
+    target = ("RV2Lean.Counted" if args.expanded else "RV2Lean.Bytes" if byte_mode
+              else "RV2Lean.Sparse" if args.sparse
               else "RV2Lean.Explore" if args.explore else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout")
-    subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
+    if not prepared:
+        subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
     if args.sparse:
@@ -504,7 +517,11 @@ def main():
     selection, data = None, ""
     if args.symbol or args.address is not None:
         from firmware import select
-        selection,data=select(raw,args,report)
+        if prepared:
+            from fast import selection as reuse
+            selection,data=reuse(raw,args,report,prepared[1],select)
+        else:
+            selection,data=select(raw,args,report)
     else:
         require(not args.auto and not args.include and args.size is None, "use --symbol or --address for selection")
     if args.esp32_c3:
@@ -515,8 +532,11 @@ def main():
     if args.uart_rom:
         require(args.esp32_c3 and selection and args.state_only and raw[36:40]==bytes([1,0,0,0]),
                 "--uart-rom needs --esp32-c3 --state-only and an RV32IMC selection")
+    if prepared:
+        report["_prepared"] = True
     code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
                     report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
+    report.pop("_prepared",None)
     if args.require_unblocked:
         require(not report["flow"]["blocked"],"candidate still has explicit refusals")
     if args.export_contract:
@@ -573,7 +593,8 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
     output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=os.environ.get("RV2LEAN_SCRATCH",ROOT)) as tmp:
         candidate = Path(tmp)/"Candidate.lean"
-        cmd = ["lake", "env", "lean", "-DwarningAsError=true", str(candidate)]
+        cmd = ([prepared[0]] if prepared else ["lake","env","lean"]) + [
+            "-DwarningAsError=true",str(candidate)]
         verified = False
         if args.auto and not args.open_calls and not layer and "def layoutCheck :" in code:
             from inputs import with_inputs, with_fields, field_candidates
@@ -609,9 +630,17 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 attempts = [("inputs", with_inputs(code, name), None)]
                 if fields:
                     attempts.append(("fields", with_fields(code, name, fields), None))
-            if args.expanded:
+            if "_preview" in report:
                 from budget import screen
-                attempts = screen(report,attempts,candidate,cmd)
+                attempts = screen(report,attempts,candidate,cmd,prepared[1] if prepared else None)
+            shared = None
+            if prepared and len(attempts)>1 and report.get("screen")=="inconclusive":
+                # Fall back to isolated checks on unexpected diagnostics.
+                from fast import retry
+                shared = retry(prepared[0],ROOT,attempts,candidate.parent)
+                if shared is not None:
+                    attempts = attempts[shared:shared+1]
+                    report["incremental"] = shared
             for kind, proposal, plan in attempts:
                 candidate.write_text(proposal)
                 # A failed witness never enters the certificate. Check the
@@ -620,8 +649,14 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 if args.expanded:
                     resources = (["-j1","-M7680","-s131072"] if report.get("extended_check") else
                                  ["-j1","-M6144","-s65536"])
-                trial = subprocess.run(cmd[:-1]+resources+[cmd[-1]], cwd=ROOT, capture_output=True, text=True)
-                if not trial.returncode:
+                if shared is None:
+                    if prepared and report.get("extended_check") and len(proposal)>256000:
+                        from parts import check
+                        trial = check(cmd[:-1]+resources,proposal,ROOT)
+                        report["split_check"] = True
+                    else:
+                        trial = subprocess.run(cmd[:-1]+resources+[cmd[-1]], cwd=ROOT, capture_output=True, text=True)
+                if shared is not None or not trial.returncode:
                     code, layer, verified = proposal, "total " + kind, True
                     if plan:
                         report["witness"] = plan
@@ -640,6 +675,7 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                     break
                 report[kind+"_skipped"] = ("witness rejected" if "is false" in trial.stdout
                     else "witness not verified")
+        report.pop("_preview",None)
         require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
         if args.check:
             require(output.read_bytes() == code.encode(), "generated file is stale")

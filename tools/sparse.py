@@ -22,7 +22,8 @@ def search_graph(selection, report, targets, refused, decode):
         if op is None or op.op in ("fence","ebreak","ecall"):
             refused[pc] = "unsupported instruction"
     indirect = {index[k]:tuple(index[t] for t in ts) for k,ts in targets.items()}
-    return SimpleNamespace(pc=pcs, index=index, entry=index[entry], ops=ops,
+    return SimpleNamespace(code_refs={int(t,0) for t in report.get("code_references",())},
+                           pc=pcs, index=index, entry=index[entry], ops=ops,
                            refused=refused, indirect=indirect, alternate_returns=set(report.get("alternate_returns",())))
 
 
@@ -146,16 +147,18 @@ def generate_sparse(raw,name,selection,report,targets,refused,decode,action,alu,
     graph, pcs = select_graph(probe,report,targets)
     report["refused"] = {hex(k):v for k,v in sorted(refused.items())}
     program = [graph.ops[graph.index[pc]] for pc in pcs]
+    if report.get("_prepared") and len(pcs)>=48:
+        report["indexed"] = True
     expr = extract(graph,[4]*len(graph.pc),False,alu,cond,lit,report,True)
     require("def layoutCheck " in expr,report.get("flow_skipped","no sparse proof"))
     cells = ",\n    ".join("("+", ".join(hex(b) for b in data[pc-base:pc-base+4])+")" for pc in pcs)
     actions = [f"/- {pc:08x} {op.pretty()} -/ fun s => {action(op)}"
                for pc,op in zip(pcs,program)]
-    indexed = report.get("expanded",False)
+    indexed = report.get("expanded",False) or report.get("indexed",False)
     ops = ", ".join(f".{i.op} " + " ".join(map(lit,i.args)) for i in program)
     return f"""-- RV2Lean sparse selection. Missing PCs leave this selection.
 -- ELF SHA-256 {sha256(raw).hexdigest()}
-import RV2Lean.{"Fill" if report.get("rescue")=="wide" else "Bytes" if report.get("bytes_mode") else "Indexed" if indexed else "Sparse"}
+import RV2Lean.{"Counted" if report.get("expanded") else "Indexed" if indexed else "Sparse"}
 
 open Machine.RiscV RV2Lean
 namespace {name}
