@@ -17,10 +17,12 @@ from inputs import explored
 from lift import ROOT, generate
 
 
-def component(raw,entry,name,caller):
+def component(raw,entry,name,caller,*,forward=False):
     options = SimpleNamespace(symbol=None,address=entry,size=None,auto=True,include=[],target=[],
                               explore=caller,sparse=caller,esp32_c3=False,idf_app=None)
     report = dict(open_calls=True,sparse=True,expanded=True) if caller else dict(export_contract=True)
+    if forward:
+        report["_samples"] = {}  # precise sub-word forwarding across component boundaries
     span,_ = select(raw,options,report)
     src = generate(raw,name,False,False,report=report,selection=span,auto=True)
     require("def summary " in src if caller else "def contract " in src,"cannot generate "+name)

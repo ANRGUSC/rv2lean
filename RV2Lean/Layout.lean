@@ -22,6 +22,60 @@ inductive Word where
   | unknown
   deriving DecidableEq
 
+/-- A persistent radix tree, indexed by low bits of a page number. Conflicts
+    share a bucket, whose function still checks the full byte address. -/
+inductive Banks where
+  | flat (page : Nat → Word × Option Nat)
+  | split (left right : Banks)
+
+namespace Banks
+abbrev Page := Nat → Word × Option Nat
+
+def left : Banks → Banks
+  | .flat f => .flat f
+  | .split x _ => x
+
+def right : Banks → Banks
+  | .flat f => .flat f
+  | .split _ y => y
+
+def get (t : Banks) (d k : Nat) : Page :=
+  match d with
+  | 0 => match t with
+    | .flat f => f
+    | .split .. => fun _ => (.unknown, none)
+  | n+1 => if k%2 = 0 then t.left.get n (k/2) else t.right.get n (k/2)
+
+def set (t : Banks) (d k : Nat) (v : Page) : Banks :=
+  match d with
+  | 0 => .flat v
+  | n+1 => if k%2 = 0 then .split (t.left.set n (k/2) v) t.right
+    else .split t.left (t.right.set n (k/2) v)
+
+theorem get_set (t : Banks) (d k j : Nat) (v : Page) (hk : k < 2^d) (hj : j < 2^d) :
+    (t.set d k v).get d j = if j = k then v else t.get d j := by
+  induction d generalizing t k j with
+  | zero => simp [set,get,show j = k by simp at hk hj; omega]
+  | succ d ih =>
+    rw [Nat.pow_succ] at hk hj
+    simp only [set,get]
+    split <;> split <;> simp only [left,right]
+    all_goals try rw [ih _ _ _ (by omega) (by omega)]
+    all_goals
+      by_cases eq : j = k
+      · subst j; first | omega | simp
+      · rw [ite_eq_right eq]
+        try first | rfl | rw [ite_eq_right (show j/2 ≠ k/2 by omega)]
+
+theorem get_flat (f : Page) (d k : Nat) : (flat f).get d k = f := by
+  induction d generalizing k with
+  | zero => rfl
+  | succ d ih => simp [get,left,right,ih]
+
+def key (i : Nat) := i/8/8192%2 + 2*(i/8%128)
+def atByte (t : Banks) (i : Nat) := t.get 8 (key i) i
+end Banks
+
 structure Store where
   size : Nat
   reg : Reg → Word
@@ -29,6 +83,7 @@ structure Store where
   octet : Nat → Option Nat := fun _ => none
   /-- Store addresses and byte widths, most recent first. -/
   writes : List (Nat × Nat) := []
+  banks : Option {t : Banks // ∀ i, t.atByte i = (cell i,octet i)} := none
 
 def Outside (writes : List (Nat × Nat)) (i : Nat) : Prop :=
   ∀ pair ∈ writes, i < pair.1 ∨ pair.1 + pair.2 ≤ i
@@ -97,7 +152,7 @@ theorem entry_of_admits {l : Layout} {v : Values} (h : l.admits v = true) : l.En
 
 
 def Store.set (s : Store) (d : Reg) (x : Word) : Store :=
-  if d = 0 then s else {s with reg := fun i => if i = d then x else s.reg i}
+  if d = 0 then s else {s with reg := fun i => bif Nat.beq i.val d.val then x else s.reg i}
 
 theorem Matches.set {base v : Values} {s : Store} (h : Matches base s v)
     (d : Reg) {x : Nat} {a : Word} (ha : a.rep base (mask x)) :
@@ -110,10 +165,13 @@ theorem Matches.set {base v : Values} {s : Store} (h : Matches base s v)
   by_cases hr : r = d
   · subst r
     simp [Values.get,hd,mask_mask,ha]
-  · simpa [Values.get,hr] using h.regs r
+  · have hne : Nat.beq r.val d.val = false := by
+      apply Bool.eq_false_iff.mpr
+      exact fun e => hr (Fin.ext (Nat.eq_of_beq_eq_true e))
+    simpa [Values.get,hr,hne] using h.regs r
 
 def Store.write (s : Store) (p n : Nat) (x : Word) : Store :=
-  {s with octet := fun _ => none, writes := (p,n) :: s.writes, cell := fun q =>
+  {s with banks := none, octet := fun _ => none, writes := (p,n) :: s.writes, cell := fun q =>
     if p = q ∧ n = 4 then x else
     if q+4 ≤ p ∨ p+n ≤ q then s.cell q else .unknown}
 

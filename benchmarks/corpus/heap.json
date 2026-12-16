@@ -1,0 +1,17 @@
+{
+  "steps": 1185,
+  "pcs": 138,
+  "fields": 0,
+  "cuts": 6,
+  "sites": 0,
+  "calls": 0,
+  "transfers": [],
+  "sha256": "a6dffd9d44662596936dc7a6d4fc7978045fc16d9e932ab7d66870bf88801e20",
+  "provider_sha256": "",
+  "metadata_words": 338,
+  "source_bytes": 88242,
+  "proof_sha256": "1245a967e19b4f9237d220f55bf27654f5eef0039ed9fb8c4010a288230f3df2",
+  "elapsed_ms": 12354,
+  "cpu_ms": 12395,
+  "rss_kib": 1072676
+}

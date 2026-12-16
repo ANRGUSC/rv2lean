@@ -15,7 +15,8 @@ class Loop:
 
 
 class CFG:
-    def __init__(self, ops, pc, entry, targets=None, refused=(), callbacks=(), alternate=()):
+    def __init__(self, ops, pc, entry, targets=None, refused=(), callbacks=(), alternate=(), cut_edges=()):
+        self.cut_edges = cut_edges
         self.callbacks = callbacks
         self.refused = refused
         self.targets, self.indirect = targets or {}, {}
@@ -35,6 +36,8 @@ class CFG:
                 edges = []
             elif ins.op in BRANCH:
                 edges = [i+1,self.index[pc[i]+a[-1]]]
+                if cut_edges:
+                    edges = [j for j in edges if (pc[i],pc[j]) not in cut_edges]
             elif ins.op == "jal":
                 target = self.index[pc[i]+a[-1]]
                 if a[0]:

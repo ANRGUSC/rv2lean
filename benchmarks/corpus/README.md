@@ -1,5 +1,7 @@
 # RV32IM function benchmarks
 
+The [callback and layout study](COMPOSITION.md) revisits the last 17 development cases. It separates proofs on the original binaries from conditional callers with checked external implementations. See the [per-function measurements](composition.csv) and [stage measurements](composition-stages.csv).
+
 The [paired performance and recovery study](SPEED.md) reports the fresh 800-function comparison, development-only follow-ups, ablations and historical coverage. [Rebuild only the 800 locked development images](build_dev.py).
 
 [Failure analysis and memory retries](DIAGNOSIS.md) account for all 84 prior misses and 12 new restricted summaries.

@@ -1,0 +1,5 @@
+stage,exit,timeout,wall_ms,cpu_ms,rss_kib
+compile,0,False,185,182,69068
+link,0,False,153,151,51740
+generate,0,False,278,276,21992
+lean,0,False,11735,11786,1072676

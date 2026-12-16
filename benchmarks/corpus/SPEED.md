@@ -1,5 +1,7 @@
 # Development performance and proof domains
 
+> This is the historical performance study. The [subsequent focused experiment](COMPOSITION.md) revisits its 17 remaining cases. Its measurements and provider assumptions are reported separately.
+
 **783 of 800 development functions have at least one checked, inhabited total summary across the recorded campaigns.** Of these, 489 have no explicit path refusals and 294 have explicit restrictions. A summary with no refusals can still require entry conditions. No unconditional-input count is inferred. Eleven additional functions have conditional caller proofs only. The table below separates the historical union from the new fixed-budget comparison. The held-out functions played no part in the search, hints or measurements.
 
 [Implementation and literature](../../docs/proof-performance.md) · [Raw baseline](speed-before.csv) · [Raw optimized](speed-after.csv) · [Paired cases](speed-pairs.csv) · [Stage totals](speed-stages.csv) · [Computed statistics](speed-summary.json)

@@ -1,5 +1,7 @@
 import RV2Lean.Widen
 import RV2Lean.Link
+import RV2Lean.Windows
+import RV2Lean.Observation
 import RV2Lean.Counted
 import RV2Lean.Indexed
 import Lean
@@ -14,6 +16,10 @@ run_meta do
   let mustExist := [``RV2Lean.Flow.invariant, ``RV2Lean.Flow.Sound.iter, ``RV2Lean.Flow.Sound.seq,
     ``RV2Lean.Flow.Layout.strict, ``RV2Lean.Flow.Layout.preserve, ``RV2Lean.machine_at, ``RV2Lean.Flow.Layout.fill_safe, ``RV2Lean.Flow.Layout.counted, ``RV2Lean.Flow.Layout.fold_safe, ``RV2Lean.Flow.Layout.copy_safe,
     ``RV2Lean.Flow.Layout.Matches.forward, ``RV2Lean.Flow.Layout.Matches.assemble,
+    ``RV2Lean.Sparse.Loaded.overlay_total, ``RV2Lean.Sparse.total_of_steps,
+    ``RV2Lean.Flow.Layout.Cert.result_bytes, ``RV2Lean.Flow.Layout.Cert.result_word, ``RV2Lean.Flow.Layout.Pattern.entry,
+    ``RV2Lean.Flow.Layout.Matches.paged, ``RV2Lean.Flow.Layout.Banks.read_record,
+    ``RV2Lean.Flow.Layout.Windows.inhabited, ``RV2Lean.Flow.Layout.Windows.exact_store,
     ``RV2Lean.Sparse.Linked.atI, ``RV2Lean.Sparse.Tree.atI, ``RV2Lean.Sparse.Tree.member, ``RV2Lean.Sparse.Tree.ordered,
     ``RV2Lean.Sparse.specialize, ``RV2Lean.Sparse.atI, ``RV2Lean.Sparse.Loaded.of_check, ``RV2Lean.Sparse.Loaded.step,
     ``RV2Lean.Sparse.Loaded.returned, ``RV2Lean.Sparse.Loaded.total,

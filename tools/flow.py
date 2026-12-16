@@ -310,6 +310,8 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         return Fragment(ref(name), proof_ref, name + "_domain", ref("layout_" + name))
 
     def emit(self, report):
+        self.paged = (report or {}).get("paged",False)
+        self.reentries = (report or {}).get("reentries",0)
         self.alternate = set((report or {}).get("alternate_returns",()))
         # A bulk write forgets destination contents. Keep precise forwarding
         # on ordinary refinement and callback attempts that may need them.
@@ -347,7 +349,9 @@ def accepts (l : Flow.Layout) := layoutCheck.accepts l
             if self.explore:
                 report["flow"]["blocked"] = self.cuts
             if self.auto:
-                report["flow"]["contracts"] = {hex(self.addr[k]): v for k,v in self.contracts.items()}
+                report["flow"]["contracts"] = {
+                    hex(self.addr[k]) + (f"@{level}" if level else ""): v
+                    for (k,level),v in self.contracts.items()}
         fragments = "\n".join(self.lines)
         if self.export:
             return fragments + self.contract("contract", "image.entry", main)
@@ -445,7 +449,13 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
     def call(self, entry, link):
         if not self.auto:
             return self.function(entry, link)
-        if entry not in self.contracts:
+        # Depth-indexed contracts form a finite DAG. Running out of
+        # specializations is an explicit refusal, never an assumed return.
+        depth = sum(i == entry for i,_,_ in self.visiting)
+        if self.reentries and depth > self.reentries:
+            return self.refuse(self.addr[entry], "recursive specialization exhausted")
+        key = entry,depth
+        if key not in self.contracts:
             outer = self.parameter
             self.parameter = True
             try:
@@ -453,12 +463,12 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             finally:
                 self.parameter = outer
             pc = self.addr[entry]
-            name = f"helper_{pc:x}"
+            name = f"helper_{pc:x}" + (f"_depth{depth}" if depth else "")
             if self.preview is not None:
                 self.preview.append(f"def {name} : Preview where\n  run _link := {body.fn}\n  cert _link := {body.check}\n")
             self.lines.append(self.contract(name,hex(pc),body))
-            self.contracts[entry] = name
-        return self.instantiate(self.ref(self.contracts[entry]),link)
+            self.contracts[key] = name
+        return self.instantiate(self.ref(self.contracts[key]),link)
 
     def instantiate(self, name, link):
         aligned = "_aligned" if link == "_link" else "(by decide)"
@@ -466,16 +476,17 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                         check=f"({name}.cert {address(link)})")
 
     def function(self, entry, link):
-        if entry is None or any(e == entry for e, _ in self.visiting):
+        depth = sum(i == entry for i,_,_ in self.visiting)
+        if entry is None or depth > self.reentries:
             raise Unsupported("external or recursive call")
-        if (entry, link) in self.functions:
-            return self.functions[entry, link]
-        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused, self.g.callbacks, self.alternate)
+        if (entry, link, depth) in self.functions:
+            return self.functions[entry, link, depth]
+        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused, self.g.callbacks, self.alternate, self.g.cut_edges)
         self.regions[entry] = regions(graph, self.explore, self.samples is not None or bool(graph.callbacks))
-        self.visiting.add((entry, link))
+        self.visiting.add((entry, link, depth))
         body = self.region(graph, link, entry, None)
-        self.visiting.remove((entry, link))
-        self.functions[entry, link] = body
+        self.visiting.remove((entry, link, depth))
+        self.functions[entry, link, depth] = body
         return body
 
     def refuse(self, pc, reason):
@@ -484,7 +495,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                         check=f"(Flow.Layout.Cert.blocked {pc:#x})")
 
     def region(self, g, link, index, outer, entering=False):
-        key = (g.entry, link, index, outer.head if outer else None, entering)
+        depth = sum(i == g.entry for i,_,_ in self.visiting) if self.reentries else 0
+        key = (g.entry, link, index, outer.head if outer else None, entering, depth)
         if key in self.memo:
             return self.memo[key]
         if len(self.lines) > (4096 if self.preview is not None else 512):
@@ -581,7 +593,11 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 break
             if op.op in BRANCH:
                 dest = g.index[pc + op.args[2]]
-                yes, no = tail(dest), tail(i+1)
+                def arm(j):
+                    if (pc,g.pc[j]) in g.cut_edges:
+                        return self.refuse(g.pc[j],f"omitted edge from {pc:#x}")
+                    return tail(j)
+                yes, no = arm(dest), arm(i+1)
                 test = self.cond(op, lambda r: f"(v.get {r})")
                 step = f"(fun _ => {self.via} rfl)"
                 if not self.c:
@@ -752,7 +768,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             kind, n, base = "store", STORES[op.op], a
             check = f"store {n} {a} {b} {self.lit(off)}"
             if self.samples is not None:
-                check = f"byteStore {n} {a} {b} {self.lit(off)}"
+                check = (f"pagedStore {n} {a} {b} {self.lit(off)} (by decide)" if self.paged else
+                         f"byteStore {n} {a} {b} {self.lit(off)}")
             fn = f"Flow.store {n} ADDR (fun v => v.get {b})"
             act = f"storeResult {s} PTR {n} (v.get {b})"
         addr = f"addImm (v.get {base}) {self.lit(off)}"

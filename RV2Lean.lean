@@ -1,5 +1,7 @@
 import RV2Lean.Widen
 import RV2Lean.Link
+import RV2Lean.Windows
+import RV2Lean.Observation
 import RV2Lean.Counted
 import RV2Lean.Indexed
 import RV2Lean.Rules

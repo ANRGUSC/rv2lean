@@ -76,6 +76,26 @@ per returning edge. An open callback has a null callee. Run
 immediate, aliased link register, corrupted return slot and forged comparison
 examples.
 
+## Linking a sparse caller to an external ELF
+
+Use [realize.py](../tools/realize.py) for a caller with a runtime callback and a separately linked RV32IM executable implementing it. Keep the executable segments disjoint. The regression test builds both images for the following example.
+
+```sh
+bash tests/realize.sh
+python3 tools/realize.py build/realize/submit.elf build/Submit.lean \
+  --provider build/realize/provider.elf --args 4096 768 8 4 2 1 3 5 \
+  --word 4096=0x80000 --word 4100=8192 --word 8192=17
+```
+
+Here `a0` points to a pair containing a function pointer and an argument. The provider entry is `0x80000`. It receives `8192` and increments the word stored there. The other seven initial arguments are unused. The discovery probe requires eight nonzero ABI register values and accepts optional little-endian word patches. It starts with one MiB of RAM and an aligned stack at its upper edge. These are example inputs. The generated transformer reads the actual inputs and checks its entry predicate.
+
+* `Caller.summary_correct` accepts a resolver whose contracts are proved on the same machine as the caller. The selected program can reject uncovered branches, missing implementations and mismatched targets.
+* `Provider.contract` quantifies over aligned return addresses. `linked` installs that proved code at its own address. The overlay preserves selected caller fetches.
+* `domain_inhabited` exhibits an accepted example. `provider_required` shows that replacing the contract with a refusal at the same target rejects the example. It makes no claim about every possible alternative implementation.
+* `transform_loaded` proves a total return on a complete machine containing the selected bytes and the provider. `transform_frame` covers addresses outside the recorded writes. A successful instance proves a result on that combined machine. The original caller's proof still requires its callback.
+
+Without `--provider` the same command attempts an original-image proof. The optional `--steps` limit controls untrusted discovery. Termination of the recovered function must follow from the checked control flow and loop ranks. The [development study](../benchmarks/corpus/COMPOSITION.md) gives worked examples with data-dependent callback dispatch, recursive construction and a dense lookup table.
+
 ## Linking separate proofs
 
 When the implementation of an indirect call lives outside the selected

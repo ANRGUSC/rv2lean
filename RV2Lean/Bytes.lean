@@ -57,7 +57,7 @@ theorem Matches.byteAt {base s v} (h : Matches base s v) (i b : Nat)
   contradiction
 
 def Store.forward (s : Store) (p n : Nat) (w : Word) : Store :=
-  {s.write p n w with octet := (fun i =>
+  {s.write p n w with banks := none, octet := (fun i =>
     if p ≤ i ∧ i < p+n then
       match w with
       | .known x => some (x / 256^(i-p) % 256)

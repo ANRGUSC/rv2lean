@@ -103,13 +103,15 @@ def compile_lib(key, source_spec=sources):
     (directory/"candidates.json").write_text(json.dumps(candidates))
     print(key,len(candidates),'global candidates',len(set(x[2] for x in candidates)),'unique',flush=True)
 
-def link(key):
+def link(key,only=None):
     d = OUT/key
     gcc = sp.check_output(["riscv64-unknown-elf-gcc", "-march=rv32im", "-mabi=ilp32",
                            "-print-libgcc-file-name"], text=True).strip()
     lib = PICO/"lib/rv32im/ilp32"
     (d/"images").mkdir(exist_ok=True)
     candidates = json.loads((d/"candidates.json").read_text())
+    if only is not None:
+        candidates = [row for row in candidates if row[1] in only]
     def build_one(row):
         path,name,objhash = row
         dest = d/"images"/(name+".elf")
@@ -143,7 +145,8 @@ def link(key):
         raise RuntimeError(f"Duplicate symbols in {key}")
     with ThreadPoolExecutor(POOL) as pool:
         rows = [r for r in pool.map(build_one,candidates) if r]
-    (d/"images/linked.json").write_text(json.dumps(rows))
+    if only is None:
+        (d/"images/linked.json").write_text(json.dumps(rows))
     print(key,len(rows),"linked",len(set(r["obj"] for r in rows)),"distinct objects",flush=True)
 
 

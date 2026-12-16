@@ -1,0 +1,21 @@
+{
+  "symbol": "lv_textarea_del_char_forward",
+  "sha256": "3ce683ddb8331791aa7d85598c515c7b7dd2f001915f544e119429efbe691f5f",
+  "source_sha256": "9b32183639e1c461f400e268ae1747a9855270f4e0648d80611bafb8e51f9401",
+  "separate_module_sha256": "3979552960d3cec699cf177037336f7ea2442b102b0d4ce9c6871d9903b09276",
+  "joint_module_sha256": "1a6ffdb041e708654ae32873341c571afdec4dc729c6cee9ebb3c565617e1409",
+  "separate": {
+    "exit": 0,
+    "timeout": false,
+    "wall_ms": 96413,
+    "cpu_ms": 96396,
+    "rss_kib": 3417996
+  },
+  "joint": {
+    "exit": 0,
+    "timeout": false,
+    "wall_ms": 50621,
+    "cpu_ms": 50585,
+    "rss_kib": 3418384
+  }
+}

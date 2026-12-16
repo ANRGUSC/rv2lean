@@ -69,7 +69,8 @@ def table_guards(g, tables):
 
 
 def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None,
-           branches=None, layout=None, sp=SIZE, field_limit=24, stops=None, visit=None):
+           branches=None, layout=None, sp=SIZE, field_limit=24, stops=None, visit=None,
+           literal_fields=False):
     reg = [0]*32
     reg[2], reg[10:18] = sp, args
     # Track dependencies on initial memory separately from pointer origins.
@@ -178,7 +179,7 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                     if branches:
                         lineage = (("mem",p,n),)
                     loc = hex(p)
-                    if origin[base]:
+                    if origin[base] and not literal_fields:
                         root, delta, _, _ = origin[base]
                         loc = f"(addImm {root} ({delta+a[2]}))"
                     if len(loc)>256:

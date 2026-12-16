@@ -13,7 +13,7 @@ EXPANDED_GRAPH = 2048
 EXPANDED_SELECTION = 4096
 
 
-def measure(command, log, seconds, *, env=None):
+def measure(command, log, seconds, *, env=None, sample=None):
     """Wall clock, child CPU and largest single-process RSS, including waited children."""
     if not hasattr(os, "wait4"):
         raise ValueError("adaptive budgets need POSIX wait4")
@@ -27,6 +27,8 @@ def measure(command, log, seconds, *, env=None):
                 pid, status, usage = os.wait4(proc.pid, os.WNOHANG)
                 if pid:
                     break
+                if sample is not None:
+                    sample(proc.pid)
                 remaining = seconds - (time.monotonic()-start)
                 if remaining <= 0:
                     expired = True

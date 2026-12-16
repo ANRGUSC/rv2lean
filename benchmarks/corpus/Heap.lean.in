@@ -1,0 +1,36 @@
+
+namespace Heap
+set_option maxRecDepth 32768
+set_option maxHeartbeats 40000000
+
+def initial := Flow.Layout.inputs witnessRegs 1048576
+def metadata : List (Nat × Nat) := @META@
+
+theorem initial_inhabited : ∃ v, initial.Entry v := by
+  let v : Flow.Values := ⟨witnessRegs, List.replicate 1048576 0, []⟩
+  exact ⟨v,by simpa only [v,initial,List.length_replicate] using Flow.Layout.entry_inputs v rfl⟩
+
+theorem metadata_checked :
+    metadata.all (fun w => decide (w.1+4 ≤ modulus ∧
+      layoutCheck.postWord initial w.1 = .known w.2)) = true := by decide +kernel
+
+/-- The initializer returns the requested pool and sets every listed word
+    independent of the contents of the supplied memory. -/
+theorem initialized (rom : Image) (loaded : Sparse.Loaded image rom)
+    (v : Flow.Values) (h : initial.Entry v) :
+    let out := summary initial witness_ok v h
+    Total (machine rom) (v.atPC image.entry) @POOL@ out.ram out.log ∧
+    (∀ w ∈ metadata, mask (Stride.fetch out.ram w.1 4) = w.2) ∧
+    ∀ i, Flow.Layout.Outside (layoutCheck.writes initial) i → out.ram[i]? = v.ram[i]? := by
+  have ret : (summary initial witness_ok v h).get 10 = @POOL@ :=
+    layoutCheck.result_known witness_ok v h 10 (by decide +kernel)
+  have run := loaded.total (summary_correct initial witness_ok v h)
+  rw [ret] at run
+  refine ⟨run, ?_, layoutCheck.result_frame witness_ok v h⟩
+  intro w hw
+  have facts := of_decide_eq_true (List.all_eq_true.mp metadata_checked w hw)
+  exact layoutCheck.result_word witness_ok v h _ facts.1 facts.2
+
+#print axioms initialized
+#print axioms initial_inhabited
+end Heap

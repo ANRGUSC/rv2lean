@@ -102,9 +102,9 @@ theorem Loaded.step {code : Code} {rom : Image} (h : Loaded code rom) {s t : Sta
       simp only [hi, Option.bind_some] at eq
       simpa [RV2Lean.machine,hi,eq,hb] using hs
 
-theorem Loaded.returned {code : Code} {rom : Image} (h : Loaded code rom)
-    {s t : State} {n stop : Nat} (run : drive (machine code) stop n s = .returned t) :
-    drive (RV2Lean.machine rom) stop n s = .returned t := by
+theorem returned_of_steps {a b : Action} (h : ∀ {s t}, a s = some t → b s = some t)
+    {s t : State} {n stop : Nat} (run : drive a stop n s = .returned t) :
+    drive b stop n s = .returned t := by
   induction n generalizing s with
   | zero => exact run
   | succ n ih =>
@@ -117,18 +117,28 @@ theorem Loaded.returned {code : Code} {rom : Image} (h : Loaded code rom)
       next done => rw [ite_eq_left done]; exact run
       next more =>
         rw [ite_eq_right more]
-        cases hs : machine code s with
+        cases hs : a s with
         | none => simp [hs] at run
         | some u =>
-          rw [h.step hs]
+          rw [h hs]
           exact ih (by simpa [hs] using run)
+
+theorem total_of_steps {a b : Action} (h : ∀ {s t}, a s = some t → b s = some t)
+    {s v m log} (run : Total a s v m log) :
+    Total b s v m log := by
+  obtain ⟨n,ok⟩ := run
+  cases hs : drive a 0 n s with
+  | returned t => exact ⟨n,by rw [returned_of_steps h hs]; rwa [hs] at ok⟩
+  | _ => simp [hs,observe] at ok
+
+theorem Loaded.returned {code : Code} {rom : Image} (h : Loaded code rom)
+    {s t : State} {n stop : Nat} (run : drive (machine code) stop n s = .returned t) :
+    drive (RV2Lean.machine rom) stop n s = .returned t :=
+  returned_of_steps h.step run
 
 theorem Loaded.total {code : Code} {rom : Image} (h : Loaded code rom)
     {s v m log} (run : Total (machine code) s v m log) :
-    Total (RV2Lean.machine rom) s v m log := by
-  obtain ⟨n,ok⟩ := run
-  cases hs : drive (machine code) 0 n s with
-  | returned t => exact ⟨n,by rw [h.returned hs]; rwa [hs] at ok⟩
-  | _ => simp [hs,observe] at ok
+    Total (RV2Lean.machine rom) s v m log :=
+  total_of_steps h.step run
 
 end RV2Lean.Sparse

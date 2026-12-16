@@ -247,6 +247,7 @@ theorem copied_step {s : Store} {ram : List Byte} {src start x y width stride sp
 def Store.copied (s : Store) (p n t a : Reg) (src width stride : Nat) (ext : Nat → Nat)
     (start span x y k : Nat) : Store :=
   {s.filled p n start span x k with
+    banks := none
     octet := s.marked start span x (s.copiedByte src width stride ext start span)
     reg := fun r => if r = a then .known y else if r = t then .unknown else
       (s.filled p n start span x k).reg r}

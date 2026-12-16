@@ -59,3 +59,52 @@ def Sparse.Linked.loaded (code : Sparse.Code) (whole : Image)
     rfl
 
 end RV2Lean
+
+namespace RV2Lean.Sparse
+
+/-- Install a separately compiled component without patching any caller bytes.
+    The second argument may be a sparse selection or an entire ROM. -/
+def overlay (part : Image) (rest : Action) (s : State) : Option State :=
+  if part.base ≤ s.pc ∧ s.pc < part.base + 4*part.text.length then
+    RV2Lean.machine part s
+  else rest s
+
+def disjoint (code : Code) (part : Image) : Bool :=
+  code.locations.all fun pc => decide (pc < part.base ∨ part.base + 4*part.text.length ≤ pc)
+
+def provider (part : Image) (rest : Action) : Flow.Component part where
+  tick := overlay part rest
+  inside := by
+    intro pc v h lim
+    have span : part.base ≤ pc ∧ pc < part.base + 4*part.text.length := by
+      unfold index at h
+      split at h <;> first | omega | contradiction
+    exact ite_eq_left span
+
+/-- Multiple sites can share this callback. A distinct callback per site
+    can also be supplied via Linked.callback. Every transfer is still guarded
+    by its effective target and every contract runs on the same machine. -/
+def Linked.attach (code : Code) (part : Image)
+    (sep : disjoint code part = true) (aligned : part.entry % 4 = 0)
+    (contract : ∀ env : Flow.Component part, Flow.Contract env.tick part.entry) :
+    Linked code where
+  tick := overlay part (machine code)
+  inside := by
+    intro pc v mem
+    have out := of_decide_eq_true (List.all_eq_true.mp sep pc mem)
+    exact ite_eq_right (show ¬(part.base ≤ pc ∧ pc < part.base + 4*part.text.length) by omega)
+  callback _ := ⟨part.entry,aligned,contract (provider part (machine code))⟩
+
+/-- The caller can be replaced by any full image containing its selected
+    bytes. This permits extra code, including code on rejected paths. -/
+theorem Loaded.overlay_total {code : Code} {rom part : Image} (h : Loaded code rom)
+    {s v m log} (run : Total (overlay part (machine code)) s v m log) :
+    Total (overlay part (RV2Lean.machine rom)) s v m log := by
+  refine total_of_steps ?_ run
+  intro st t step
+  unfold overlay at *
+  split at step <;> rename_i guard
+  · exact (ite_eq_left guard).trans step
+  · exact (ite_eq_right guard).trans (h.step step)
+
+end RV2Lean.Sparse

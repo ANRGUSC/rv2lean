@@ -115,3 +115,47 @@ theorem domain_inhabited : ∃ v, entryConditions v :=
   witnessMemory.inhabited layoutCheck fieldAddresses witnessRegs 1048576 rfl witness_ok
 
 """ + FIELD_RESULT.replace("entry_observe _", "entry_observed fieldAddresses") + end
+
+
+def windowed(code, name, plan):
+    """Use address intervals and little-endian literal runs for dense data.
+
+    Only a witness is packed. On real inputs the theorem observes precisely
+    the listed public windows, including the gaps between adjacent samples.
+    """
+    addresses = sorted({int(x,0) for x in plan['fields']})
+    spans = []
+    for p in addresses:
+        if spans and p <= sum(spans[-1])+32:
+            start = spans[-1][0]
+            spans[-1] = start,p-start+1
+        else:
+            spans.append((p,1))
+    # Coalesce initialized bytes into bounded-size Nat literals. Every
+    # omitted byte is zero, including the unobserved parts of this witness.
+    literals = {}
+    for p,b in plan['patches']:
+        if b:
+            start = p-p%256
+            literals[start] = literals.get(start,0) | (b << (8*(p-start)))
+    chunks = ''.join(f'  if {p} ≤ i ∧ i < {p+256} then ({x:#x} >>> ((i-{p})*8)) else\n'
+                     for p,x in sorted(literals.items()))
+    end = f'end {name}\n'
+    regs = explored(end,name,plan).split('def fieldAddresses')[0]
+    return 'import RV2Lean.Windows\n'+code.removesuffix(end)+regs+f"""
+def windows : Flow.Layout.Windows := {spans}
+def fieldAddresses : Flow.Layout.Descriptors := fun _ _ => windows.starts
+def publicLayout (v : Flow.Values) := Flow.Layout.observed fieldAddresses v
+def entryConditions (v : Flow.Values) := v.get 1 = 0 ∧ accepts (publicLayout v) = true
+def seedByte ({'i' if chunks else '_i'} : Nat) : Nat :=
+{chunks}  0
+def witnessByte (i : Nat) : Byte := ⟨seedByte i % 256,Nat.mod_lt _ (by decide)⟩
+
+theorem witness_ok : layoutCheck.windowCheck
+    (windows.store witnessRegs 1048576 (Flow.Layout.sample witnessByte 1048576)) = true := by
+  decide +kernel
+
+theorem domain_inhabited : ∃ v, entryConditions v :=
+  windows.inhabited layoutCheck witnessByte witnessRegs 1048576 rfl witness_ok
+
+""" + FIELD_RESULT.replace("entry_observe _", "entry_observed fieldAddresses") + end

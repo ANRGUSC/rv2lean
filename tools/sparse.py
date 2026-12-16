@@ -31,6 +31,12 @@ def select_graph(g, report, targets):
     # Use whole discovered functions when small enough. Otherwise use one
     # returning proposal and make every outgoing edge an explicit refusal.
     callbacks = set(report.get("external_sites",()))
+    if "_executed" in report:
+        # A trace is only a selection hint. Omitted exits still go through
+        # assemble's explicit refusals and every indirect edge has a guard.
+        keep = set(report.pop("_executed"))
+        require(callbacks <= keep and keep <= g.index.keys(), "bad execution hint")
+        return assemble(g,report,targets,keep,True,callbacks)
     if callbacks:
         # Traverse both branch arms and the continuation of each open call.
         # Omitted edges retain the same blocked-path proof obligations.
@@ -120,7 +126,8 @@ def assemble(g,report,targets,keep,focused,callbacks=()):
     cuts = {pc:g.refused.get(pc,"outside sparse selection") for pc in nodes-keep}
     # CFG treats refused nodes as terminals before consulting the operation.
     ops = [g.ops[g.index[pc]] if pc in keep else None for pc in pcs]
-    return CFG(ops,pcs,pcs.index(g.pc[g.entry]),targets,cuts,callbacks,g.alternate_returns), sorted(keep)
+    return CFG(ops,pcs,pcs.index(g.pc[g.entry]),targets,cuts,callbacks,g.alternate_returns,
+               report.pop("_cut_edges",())), sorted(keep)
 
 
 def plan_source(pcs,actions,indexed):
