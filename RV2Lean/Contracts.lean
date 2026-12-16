@@ -138,6 +138,8 @@ theorem Matches.merge {base x y v}
   · intro p lim
     exact Word.merge_rep (h.imp (fun l => l.memory p lim) (fun r => r.memory p lim))
 
+  · simp [Store.merge]
+
 namespace Cert
 
 /-- If a predicate is unknown, both continuations must succeed and agree

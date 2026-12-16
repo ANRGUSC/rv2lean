@@ -226,6 +226,8 @@ def generate(raw, name, state_only=False, require_scalar=False, *, report=None, 
     if linked:
         callbacks = {pc for pc,reason in refused.items() if reason == "unresolved JALR"}
         require(callbacks, "no unresolved JALR for --open-calls")
+        if report.get("sparse"):
+            report["external_sites"] = sorted(callbacks)
         for pc in callbacks:
             del refused[pc]
             del report["refused"][hex(pc)]
@@ -402,7 +404,8 @@ def main():
                         help="cap cumulative subprocess wall time across --adaptive attempts")
     parser.add_argument("--require-unblocked", action="store_true",
                         help="decline sparse proofs with an explicit refusal")
-    parser.add_argument("--rescue",choices=["repair","regions","smt","joint","stack","fields"],help="late witness search with --refine")
+    parser.add_argument("--rescue",choices=["repair","regions","smt","joint","stack","fields","deep","wide","callee","latch"],help="late witness search with --refine")
+    parser.add_argument("--extended-check", action="store_true",help="retry with larger Lean limits (fields retains normal limits)")
     parser.add_argument("--no-z3",action="store_true",help="disable optional solver retries with --adaptive")
     parser.add_argument("--refine", action="store_true",
                         help="try comparison and pointer repairs with --expanded --focus")
@@ -428,6 +431,7 @@ def main():
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
     require(not args.require_unblocked or args.sparse, "--require-unblocked needs --sparse")
+    require(not args.extended_check or args.refine,"--extended-check needs --refine")
     require(not args.rescue or args.refine,"--rescue requires --refine")
     require(not args.no_z3 or args.adaptive,"--no-z3 requires --adaptive")
     require(not args.refine or (args.expanded and args.focus), "--refine needs --expanded --focus")
@@ -443,11 +447,11 @@ def main():
         return adaptive(args)
     if args.expanded:
         require(args.sparse,"--expanded requires --sparse")
-        if args.search_steps is None:
-            args.search_steps = 65536
+        if args.search_steps is None and not args.open_calls:
+            args.search_steps = 262144 if args.rescue == "wide" else 65536
     if args.sparse:
-        require(args.auto and args.require_summary and not (args.open_calls or args.export_contract or args.idf_app),
-                "--sparse needs --auto --require-summary without open calls, contract export or IDF images")
+        require(args.auto and (args.require_summary or (args.open_calls and args.expanded)) and not (args.export_contract or args.idf_app),
+                "--sparse needs --auto and either --require-summary or --expanded --open-calls without export or IDF images")
         args.explore = True
     if args.export_contract:
         require(args.auto and not (args.open_calls or args.explore or args.layout or args.require_summary
@@ -468,8 +472,10 @@ def main():
                 "cannot overwrite IDF application")
     output = args.output.resolve()
     require(output.suffix == ".lean", "output must have extension .lean")
-    target = ("RV2Lean.Indexed" if args.expanded else "RV2Lean.Sparse" if args.sparse else "RV2Lean.Explore" if args.explore
-              else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout")
+    byte_mode = args.rescue in ("deep","wide","callee","latch")
+    target = ("RV2Lean.Fill" if args.rescue=="wide" else "RV2Lean.Bytes" if byte_mode
+              else "RV2Lean.Indexed" if args.expanded else "RV2Lean.Sparse" if args.sparse
+              else "RV2Lean.Explore" if args.explore else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout")
     subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
@@ -479,8 +485,12 @@ def main():
             report["expanded"] = True
             if args.refine:
                 report["refine"] = True
+                if args.extended_check and args.rescue!="fields":
+                    report["extended_check"] = True
                 if args.rescue:
                     report["rescue"] = args.rescue
+                    if byte_mode:
+                        report["bytes_mode"] = True
     if args.export_contract:
         report["export_contract"] = True
     if args.open_calls:
@@ -489,7 +499,7 @@ def main():
         require(args.explore, "--focus requires --explore")
         report["focus"] = True
     if args.search_steps is not None:
-        require(args.explore and 1 <= args.search_steps <= 65536, "--search-steps needs --explore and 1..65536")
+        require(args.explore and 1 <= args.search_steps <= (262144 if args.rescue == "wide" else 65536), "--search-steps needs --explore and 1..65536")
         report["search_steps"] = args.search_steps
     selection, data = None, ""
     if args.symbol or args.address is not None:
@@ -608,7 +618,8 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 # original guarded definition if neither proposal succeeds.
                 resources = ["-j1", "-M1600"] if args.explore else ["-M1024"]
                 if args.expanded:
-                    resources = ["-j1", "-M6144", "-s65536"]
+                    resources = (["-j1","-M7680","-s131072"] if report.get("extended_check") else
+                                 ["-j1","-M6144","-s65536"])
                 trial = subprocess.run(cmd[:-1]+resources+[cmd[-1]], cwd=ROOT, capture_output=True, text=True)
                 if not trial.returncode:
                     code, layer, verified = proposal, "total " + kind, True

@@ -23,18 +23,45 @@ def search_graph(selection, report, targets, refused, decode):
             refused[pc] = "unsupported instruction"
     indirect = {index[k]:tuple(index[t] for t in ts) for k,ts in targets.items()}
     return SimpleNamespace(pc=pcs, index=index, entry=index[entry], ops=ops,
-                           refused=refused, indirect=indirect)
+                           refused=refused, indirect=indirect, alternate_returns=set(report.get("alternate_returns",())))
 
 
 def select_graph(g, report, targets):
     # Use whole discovered functions when small enough. Otherwise use one
     # returning proposal and make every outgoing edge an explicit refusal.
+    callbacks = set(report.get("external_sites",()))
+    if callbacks:
+        # Traverse both branch arms and the continuation of each open call.
+        # Omitted edges retain the same blocked-path proof obligations.
+        from collections import deque
+        todo, keep = deque([g.pc[g.entry]]), set()
+        while todo and len(keep)<256:
+            pc = todo.popleft()
+            if pc in keep or pc not in g.index or pc in g.refused:
+                continue
+            keep.add(pc)
+            ins = g.ops[g.index[pc]]
+            if ins.op == "jal" or ins.op in BRANCH:
+                todo.append(pc+ins.args[-1])
+            elif ins.op == "jalr":
+                todo.extend(targets.get(pc,()))
+            if ins.op not in ("jal","jalr") or ins.args[0]:
+                todo.append(pc+4)
+        require(keep & callbacks,"no callback in sparse selection")
+        return assemble(g,report,targets,keep,True,callbacks & keep)
     from collections import Counter
     stops = Counter() if report.get("refine") and not report.get("rescue") else None
     plans = proposals(g,report,report.pop("search_steps",512),record=True,stops=stops)
     if not plans and stops:
         import sys
         reasons = {reason for reason,_ in stops}
+        counts = Counter()
+        for (reason,_),count in stops.items():
+            counts[reason] += count
+        if counts["unresolved JALR"]+counts["non-ABI link"] > counts["step cap"]:
+            print("rv2lean-hint: callee",file=sys.stderr)
+        elif "step cap" in reasons:
+            print("rv2lean-hint: wide",file=sys.stderr)
         if "field cap" in reasons:
             print("rv2lean-retry: fields",file=sys.stderr)
         elif reasons=={"stack bounds"}:
@@ -51,9 +78,25 @@ def select_graph(g, report, targets):
     else:
         keep = set(g.pc)
     require(len(keep)<=limit,f"sparse proof exceeds {limit} instructions")
+    if report.get("bytes_mode"):
+        from deep import enrich
+        enrich(g,plans,report)
+    if report.get("callback_sites"):
+        # Only commit the target addresses actually executed by the selected witness.
+        chosen = {}
+        for site,dest in plans[0]["transfers"]:
+            if site in report["callback_sites"]:
+                chosen.setdefault(int(site,0),set()).add(int(dest,0))
+        for pc,dests in chosen.items():
+            targets[pc] = tuple(sorted(dests))
+        report["callback_bindings"] = {hex(pc):list(map(hex,sorted(ds))) for pc,ds in chosen.items()}
     for plan in plans:
         del plan["visited"]
     report["proposals"] = plans
+    return assemble(g,report,targets,keep,focused)
+
+
+def assemble(g,report,targets,keep,focused,callbacks=()):
     report["sparse_selection"] = dict(discovered=len(g.pc),focused=bool(focused),
                                        addresses=list(map(hex,sorted(keep))))
     # Add a placeholder node for every omitted successor. Never decode or
@@ -65,7 +108,7 @@ def select_graph(g, report, targets):
         if ins.op == "jal":
             nodes.add(pc+ins.args[1])
         elif ins.op == "jalr":
-            if ins.args != RETURN:
+            if ins.args != RETURN and pc not in g.alternate_returns and pc not in callbacks:
                 nodes.update(targets[pc])
         elif ins.op in BRANCH:
             nodes.add(pc+ins.args[-1])
@@ -76,7 +119,7 @@ def select_graph(g, report, targets):
     cuts = {pc:g.refused.get(pc,"outside sparse selection") for pc in nodes-keep}
     # CFG treats refused nodes as terminals before consulting the operation.
     ops = [g.ops[g.index[pc]] if pc in keep else None for pc in pcs]
-    return CFG(ops,pcs,pcs.index(g.pc[g.entry]),targets,cuts), sorted(keep)
+    return CFG(ops,pcs,pcs.index(g.pc[g.entry]),targets,cuts,callbacks,g.alternate_returns), sorted(keep)
 
 
 def plan_source(pcs,actions,indexed):
@@ -104,7 +147,7 @@ def generate_sparse(raw,name,selection,report,targets,refused,decode,action,alu,
     report["refused"] = {hex(k):v for k,v in sorted(refused.items())}
     program = [graph.ops[graph.index[pc]] for pc in pcs]
     expr = extract(graph,[4]*len(graph.pc),False,alu,cond,lit,report,True)
-    require("def layoutCheck :" in expr,report.get("flow_skipped","no sparse proof"))
+    require("def layoutCheck " in expr,report.get("flow_skipped","no sparse proof"))
     cells = ",\n    ".join("("+", ".join(hex(b) for b in data[pc-base:pc-base+4])+")" for pc in pcs)
     actions = [f"/- {pc:08x} {op.pretty()} -/ fun s => {action(op)}"
                for pc,op in zip(pcs,program)]
@@ -112,7 +155,7 @@ def generate_sparse(raw,name,selection,report,targets,refused,decode,action,alu,
     ops = ", ".join(f".{i.op} " + " ".join(map(lit,i.args)) for i in program)
     return f"""-- RV2Lean sparse selection. Missing PCs leave this selection.
 -- ELF SHA-256 {sha256(raw).hexdigest()}
-import RV2Lean.{"Indexed" if indexed else "Sparse"}
+import RV2Lean.{"Fill" if report.get("rescue")=="wide" else "Bytes" if report.get("bytes_mode") else "Indexed" if indexed else "Sparse"}
 
 open Machine.RiscV RV2Lean
 namespace {name}

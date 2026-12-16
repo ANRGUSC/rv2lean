@@ -69,7 +69,7 @@ def table_guards(g, tables):
 
 
 def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None,
-           branches=None, layout=None, sp=SIZE, field_limit=24, stops=None):
+           branches=None, layout=None, sp=SIZE, field_limit=24, stops=None, visit=None):
     reg = [0]*32
     reg[2], reg[10:18] = sp, args
     # Track dependencies on initial memory separately from pointer origins.
@@ -92,6 +92,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             return None
         visited.add(pc)
         i = g.index[pc]
+        if visit is not None:
+            visit(pc,g.ops[i],reg,mem)
         op, a = g.ops[i].op, g.ops[i].args
         d, src = a[:2]
         nextpc, tag, trace = pc+4, None, frozenset()
@@ -123,8 +125,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
         elif op == 'jalr':
             fields.update(deps[src])
             v, nextpc = pc+4, (reg[src]+a[2]) & 0xfffffffe
-            if a == (0,1,0):
-                if nextpc == 0:
+            if a == (0,1,0) or pc in getattr(g,"alternate_returns",()):
+                if nextpc == 0 and a == (0,1,0):
                     if len(fields) > field_limit:
                         if stops is not None:
                             stops["field cap",pc] += 1
@@ -213,8 +215,8 @@ def proposals(g,report,steps=512,*,record=False,stops=None):
                for j,b in enumerate(int(x,0).to_bytes(4,'little'))}
     mode = report.get("rescue")
     sp = SIZE-256 if mode=="stack" else SIZE
-    limit = 128 if mode=="fields" else 24
-    if mode and mode not in ("stack","fields"):
+    limit = 512 if mode in ("deep","wide","callee","latch") else 128 if mode=="fields" else 24
+    if mode and mode not in ("stack","fields","deep","wide","callee","latch"):
         from rescue import candidates
         return candidates(g,report,patches,steps,record)
     tables = report.get("tables",{})

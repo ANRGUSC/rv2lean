@@ -15,7 +15,7 @@ class Loop:
 
 
 class CFG:
-    def __init__(self, ops, pc, entry, targets=None, refused=(), callbacks=()):
+    def __init__(self, ops, pc, entry, targets=None, refused=(), callbacks=(), alternate=()):
         self.callbacks = callbacks
         self.refused = refused
         self.targets, self.indirect = targets or {}, {}
@@ -52,7 +52,7 @@ class CFG:
                         edges = [i+1]
                     else:
                         edges = choices
-                elif a == RETURN:
+                elif a == RETURN or pc[i] in alternate:
                     edges = []
                 else:
                     dest = (pc[i-1]+ops[i-1].args[1]*4096+a[2]) & 0xfffffffe

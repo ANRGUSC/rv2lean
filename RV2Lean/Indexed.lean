@@ -94,3 +94,29 @@ theorem atI {pc : Nat} {pcs : List Nat} {v : Flow.Values} {z : Option State}
 
 end Tree
 end RV2Lean.Sparse
+
+namespace RV2Lean.Sparse
+
+/-- The surrounding machine agrees with the sparse bytes. Each external
+    implementation must be proved against that same transition. -/
+structure Linked (rom : Code) where
+  tick : Action
+  inside : ∀ (pc : Nat) (v : Flow.Values), pc ∈ rom.locations →
+    tick (v.atPC pc) = machine rom (v.atPC pc)
+  callback : Nat → Flow.Callback tick
+
+theorem Linked.atI {rom : Code} (env : Linked rom) {plan : Plan} {t : Tree}
+    (ok : Checked rom plan) (mt : t.Matches rom.locations plan)
+    {pc : Nat} {v : Flow.Values} {z : Option State}
+    (guard : t.enabled pc = true)
+    (step : (t.lookup pc).bind (fun a => a (v.atPC pc)) = z) :
+    env.tick (v.atPC pc) = z := by
+  have mem : pc ∈ rom.locations := by
+    rw [← mt.locations]
+    cases h : t.lookup pc with
+    | none => simp [Tree.enabled,h] at guard
+    | some act => exact List.mem_map.mpr ⟨(pc,act), Tree.member h, rfl⟩
+  rw [env.inside pc v mem,specialize ok]
+  exact Tree.atI mt guard step
+
+end RV2Lean.Sparse

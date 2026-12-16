@@ -142,7 +142,44 @@ def next_attempt(rows, allow_solver=True):
     return None
 
 
+FRONTIER = {"deep":120,"latch":120,"wide":150,"callee":90}
+
+
+def adaptive_stage(rows,allow_solver=True):
+    """Extend the frozen experiment only when no prior proof succeeded."""
+    tier = next_attempt(rows,allow_solver)
+    if tier in ("smt","joint"):
+        from importlib.util import find_spec
+        if find_spec("z3") is None:
+            tier = None
+    if tier or any(map(score,rows)):
+        return tier
+    seen = {r["tier"]:r for r in rows}
+    if rows[-1]["tier"]=="deep":
+        if rows[-1]["status"]=="timeout":
+            return "extended"
+        if rows[-1].get("reason")==NO_LAYOUT and "latch" not in seen:
+            return "latch"
+    if "refine" not in seen or seen.keys() & (FRONTIER.keys() | {"extended"}):
+        return None
+    for stage in ("fields","refine"):
+        if seen.get(stage,{}).get("status")=="timeout":
+            return "extended"
+    refine = seen["refine"]
+    if refine.get("reason")==NO_LAYOUT or "fields" in seen:
+        return "deep"
+    if refine.get("reason")==NO_PATH:
+        return refine.get("hint")
+    return None
+
+
 def options(tier,rows):
+    if tier=="extended":
+        mode = next((r["tier"] for r in reversed(rows) if r["tier"] in ("deep","fields")),None)
+        retry = ["--rescue",mode] if mode else []
+        return TIERS["refine"][0]+retry+["--extended-check"],900
+    if tier in FRONTIER:
+        return TIERS["refine"][0]+["--rescue",tier],FRONTIER[tier]
     if tier in MEMORY:
         return TIERS["refine"][0]+["--rescue",tier],MEMORY[tier]
     if tier in RESCUE:
@@ -169,11 +206,7 @@ def adaptive(args):
     rows, paths = [], []
     remaining = args.adaptive_seconds*1000 if args.adaptive_seconds is not None else None
     with TemporaryDirectory() as folder:
-        while (tier:=next_attempt(rows,not getattr(args,"no_z3",False))):
-            if tier in ("smt","joint"):
-                from importlib.util import find_spec
-                if find_spec("z3") is None:
-                    break
+        while (tier:=adaptive_stage(rows,not getattr(args,"no_z3",False))):
             path = Path(folder)/(tier+".lean")
             flags, seconds = options(tier,rows)
             if remaining is not None:
@@ -183,6 +216,9 @@ def adaptive(args):
             result = attempt(elf,path,selection,flags,seconds)
             if tier=="refine" and result.get("reason")==NO_PATH:
                 lines = path.with_suffix(".log").read_text(errors="replace").splitlines()
+                for mode in ("callee","wide"):
+                    if "rv2lean-hint: "+mode in lines:
+                        result["hint"] = mode
                 for mode in MEMORY:
                     if "rv2lean-retry: "+mode in lines:
                         result["retry"] = mode
@@ -239,8 +275,11 @@ structure Preview where
         stop = code.index("set_option maxRecDepth",start)
         check = code.split("theorem witness_ok",1)[1].split(":",1)[1].split(" = true :=",1)[0].strip()
         source += f"\nnamespace Probe{i}\n{code[start:stop]}#eval {check}\nend Probe{i}\n"
+    if report.get("bytes_mode"):
+        source = source.replace("import RV2Lean.Sparse","import RV2Lean.Fill" if report.get("rescue")=="wide" else "import RV2Lean.Bytes")
     candidate.write_text(source)
-    probe = subprocess.run(cmd[:-1]+["-j1","-M1600","-s65536",cmd[-1]], cwd=ROOT,
+    limits = ["-M4096","-s131072"] if report.get("extended_check") else ["-M1600","-s65536"]
+    probe = subprocess.run(cmd[:-1]+["-j1",*limits,cmd[-1]], cwd=ROOT,
                            capture_output=True,text=True)
     results = probe.stdout.splitlines()
     if probe.returncode or len(results)!=len(attempts) or set(results)-{"true","false"}:

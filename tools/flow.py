@@ -45,7 +45,7 @@ class Region:
     tails: set
 
 
-def regions(g, explore=False):
+def regions(g, explore=False, prune=False):
     """Group natural back edges by header. Keep the CFG's per-latch report."""
     if len(g.feedback) != len(g.loops):
         raise Unsupported("irreducible cycle")
@@ -56,6 +56,10 @@ def regions(g, explore=False):
         area.latches.append(loop.latch)
     for area in by_head.values():
         area.exits = {j for i in area.nodes for j in g.succ[i] if j not in area.nodes}
+        if prune:
+            live = {j for j in area.exits if g.pc[j] not in g.refused}
+            if live:
+                area.exits = live
         if not area.exits:
             if explore:
                 continue
@@ -189,6 +193,7 @@ class Compiler:
         self.acyclic = not export and not self.explore and not graph.feedback and not (graph.indirect.keys() & graph.reachable) and all(
             i not in graph.calls and writes(graph.ops[i]) <= CLOBBER - {1} for i in graph.order)
         self.isa = "C." if compressed else ""
+        self.link_type = "Sparse.Linked" if sparse else "Flow.Linked"
         self.export = export
         self.linked = export or bool(graph.callbacks)
         self.callbacks = set()
@@ -199,8 +204,12 @@ class Compiler:
 
         if sparse:
             self.isa = "Sparse."
-            self.tick = "Sparse.dispatch image.locations blocks"
-            self.via = "Sparse.atI"
+            if self.linked:
+                self.env = " (_env : Sparse.Linked image)"
+                self.via = "(_env.atI checked mapped)"
+            else:
+                self.tick = "Sparse.dispatch image.locations blocks"
+                self.via = "Sparse.atI"
         self.via += " (by decide)"
 
     def ref(self, name, args=""):
@@ -248,7 +257,11 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         return Fragment(ref(name), proof_ref, name + "_domain", ref("layout_" + name))
 
     def emit(self, report):
-        if (report or {}).get("expanded"):
+        self.alternate = set((report or {}).get("alternate_returns",()))
+        self.bulk = (report or {}).get("rescue")=="wide"
+        self.incoming = (report or {}).pop("_incoming",None)
+        self.samples = (report or {}).pop("_samples",None)
+        if (report or {}).get("expanded") and not self.linked:
             self.preview = []
             self.via = "Sparse.Tree.atI mapped rfl"
         if self.export:
@@ -286,17 +299,17 @@ theorem structured_sound{self.env} :
     Flow.Sound _env.tick image.entry 0 0 (structured _env) := {main.proof}
 
 def layoutCheck{self.env} : Flow.Layout.Cert (structured _env) := {main.check}
-def accepts (env : Flow.Linked image) (l : Flow.Layout) := (layoutCheck env).accepts l
-def summary (env : Flow.Linked image) (l : Flow.Layout) (ok : accepts env l = true)
+def accepts (env : {self.link_type} image) (l : Flow.Layout) := (layoutCheck env).accepts l
+def summary (env : {self.link_type} image) (l : Flow.Layout) (ok : accepts env l = true)
     (v : Flow.Values) (h : l.Entry v) := (layoutCheck env).result ok v h
 
-theorem summary_correct (env : Flow.Linked image) (l : Flow.Layout) (ok : accepts env l = true)
+theorem summary_correct (env : {self.link_type} image) (l : Flow.Layout) (ok : accepts env l = true)
     (v : Flow.Values) (h : l.Entry v) :
     Total env.tick (v.atPC image.entry) ((summary env l ok v h).get 10)
       (summary env l ok v h).ram (summary env l ok v h).log :=
   (layoutCheck env).total (structured_sound env) ok v h
 
-theorem summary_frame (env : Flow.Linked image) (l : Flow.Layout) (ok : accepts env l = true)
+theorem summary_frame (env : {self.link_type} image) (l : Flow.Layout) (ok : accepts env l = true)
     (v : Flow.Values) (h : l.Entry v) (i : Nat)
     (sep : Flow.Layout.Outside ((layoutCheck env).writes l) i) :
     (summary env l ok v h).ram[i]? = v.ram[i]? :=
@@ -390,8 +403,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             raise Unsupported("external or recursive call")
         if (entry, link) in self.functions:
             return self.functions[entry, link]
-        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused, self.g.callbacks)
-        self.regions[entry] = regions(graph, self.explore)
+        graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused, self.g.callbacks, self.alternate)
+        self.regions[entry] = regions(graph, self.explore, self.samples is not None or bool(graph.callbacks))
         self.visiting.add((entry, link))
         body = self.region(graph, link, entry, None)
         self.visiting.remove((entry, link))
@@ -421,6 +434,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 return Fragment(f"(Flow.seq {epilogue.fn} Flow.leave)",
                     f"(Flow.Sound.seq (r := {address(link)}) {epilogue.proof} Flow.Sound.leave)",
                     check=f"(Flow.Layout.Cert.seq {epilogue.check} Flow.Layout.Cert.leave)")
+            if self.addr[index] in g.refused:
+                return self.refuse(self.addr[index],g.refused[self.addr[index]])
             if index not in outer.nodes and index not in outer.tails:
                 raise Unsupported("edge outside region")
         end = self.addr[outer.stop] if outer and outer.stop is not None else link
@@ -458,10 +473,34 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     # reach a null link. The actual rank is checked at each latch.
                     cursors = [self.op[j].args[0] for j in sorted(sub.nodes)
                                if self.op[j].op == "lw" and self.op[j].args[0] == self.op[j].args[1]]
-                    if not cursors:
+                    if self.samples is not None:
+                        from deep import infer
+                        rank = infer(self.samples.get(pc,[]))
+                    else:
+                        rank = None
+                    if not rank and not cursors and self.incoming is None:
                         rest = self.refuse(pc, "no ranking candidate")
                         break
-                    rank = f"v.get {cursors[0]}"
+                    if not rank and cursors:
+                        rank = f"v.get {cursors[0]}"
+                if self.incoming is not None:
+                    from deep import infer
+                    latches = {self.addr[j] for j in sub.latches}
+                    edges = [j for j,q in enumerate(self.incoming[pc]) if j and q in latches]
+                    rank = infer(self.samples[pc],edges) or rank
+                    if not rank:
+                        rest = self.refuse(pc, "no ranking candidate")
+                        break
+                fill = None
+                if self.bulk and sub.nodes==set(range(i,i+4)):
+                    store,dec,inc,br = self.op[i:i+4]
+                    if [op.op for op in (store,dec,inc,br)]==["sb","addi","addi","bne"]:
+                        ptr,src,offset = store.args
+                        count = dec.args[0]
+                        if (ptr and count and ptr!=count and not offset and dec.args==(count,count,-1)
+                                and inc.args==(ptr,ptr,1) and br.args==(count,0,-12)):
+                            rank = f"v.get {count}"
+                            fill = f"Flow.Layout.Cert.fill {ptr} {count} {src} (by decide) (by decide) (by decide)"
                 self.ranks[hex(pc)] = rank
                 body = self.region(g, link, i, sub, True)
                 stop = sub.stop
@@ -469,7 +508,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 piece = self.define("loop", pc, dest, dest,
                                     f"Flow.loop (fun v => {rank}) {body.fn}",
                                     f"exact Flow.Sound.iter {body.proof}",
-                                    check=f"Flow.Layout.Cert.loop {operands(rank)} {body.check}")
+                                    check=fill or f"Flow.Layout.Cert.loop {operands(rank)} {body.check}")
                 pieces.append((piece, dest))
                 rest = tail(stop) if stop is not None else Fragment("Flow.leave", "Flow.Sound.leave", check="Flow.Layout.Cert.leave")
                 break
@@ -504,6 +543,12 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     rest = self.dispatch(i, choices, tail)
                 break
             if op.op == "jalr":
+                if pc in self.alternate:
+                    aligned = "_aligned" if link=="_link" else "(by decide)"
+                    parts = self.indirect(i,address(link),aligned)
+                    pieces.append((parts,link))
+                    rest = Fragment("Flow.leave","Flow.Sound.leave",check="Flow.Layout.Cert.leave")
+                    break
                 if op.args != RETURN:
                     raise Unsupported("indirect call")
                 rest = Fragment("Flow.leave", "Flow.Sound.leave", "Flow.Domain.leave", "Flow.Layout.Cert.leave")
@@ -528,7 +573,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     f"(Flow.Layout.Cert.assign {op.args[0]} 0 0 (fun _ _ => {pc+self.w[i]:#x}))")
                 pieces.append((piece, self.addr[dest]))
                 if op.args[0]:
-                    if op.args[0] != 1:
+                    if op.args[0] != 1 and not (self.alternate and op.args[0]==5):
                         raise Unsupported("non-ABI call")
                     callee = self.call(dest, self.addr[i+1])
                     pieces.append((callee, self.addr[i+1]))
@@ -613,11 +658,16 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                      f"load {a} {n} {b} {self.lit(off)} {ext}")
             if self.explore and n < 4:
                 check = f"narrowLoad {a} {n} {b} {self.lit(off)} {ext} (by decide)"
+            if self.samples is not None:
+                check = (f"forwardWord {a} {b} {self.lit(off)}" if n==4 else
+                         f"byteLoad {a} {n} {b} {self.lit(off)} {ext}")
             fn = f"Flow.load {a} {n} ADDR {ext}"
             act = f"loadResult {s} PTR {n} (fun z => next (write {s} {a} ({ext} z)))"
         else:
             kind, n, base = "store", STORES[op.op], a
             check = f"store {n} {a} {b} {self.lit(off)}"
+            if self.samples is not None:
+                check = f"byteStore {n} {a} {b} {self.lit(off)}"
             fn = f"Flow.store {n} ADDR (fun v => v.get {b})"
             act = f"storeResult {s} PTR {n} (v.get {b})"
         addr = f"addImm (v.get {base}) {self.lit(off)}"

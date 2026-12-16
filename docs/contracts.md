@@ -164,7 +164,7 @@ Use a named RV32IM function, or pass `--address` and `--size`. Optional
 `--target PC=SYMBOL` hints are forwarded to every stage. The policy supplies
 `--auto --require-summary` and controls the exploration, focus and resource
 limits itself. A host with POSIX process groups and `wait4` is required.
-The larger attempts can use several GiB and take up to ten minutes **each**.
+The larger attempts can use several GiB and take up to fifteen minutes **each**.
 
 Add `--adaptive-seconds 60` to cap total subprocess wall time across all
 attempts for one function. This clips the last deadline and keeps the
@@ -300,3 +300,67 @@ run before region and SMT search and work with `--no-z3`. An unsuccessful
 retry leaves the original fallback stages available. As with other rescue
 stages, isolated replay requires `--auto --require-summary --sparse --expanded --focus --refine`.
 See [failure analysis](../benchmarks/corpus/DIAGNOSIS.md).
+
+### Late byte, loop and callback checks
+
+All of these stages require an unsolved function. A previously verified
+restricted summary also suppresses these retries. The 800-function ledger
+replay checks this property. No optional solver is required.
+
+| Trigger | Attempt | Wall limit |
+|---|---|---:|
+| No accepting layout, or a failed field retry | `deep` | 120 s |
+| Rejected byte layout | `latch` | 120 s |
+| Indirect target or alternate link dominates failed probes | `callee` | 90 s |
+| Step exhaustion dominates indirect failures | `wide` | 150 s |
+| Timeout during refinement, fields or deep checking | `extended` | 900 s |
+
+The late attempts use the expanded, focused sparse generator. To reproduce
+a particular attempt, use the following command and substitute a rescue
+name from the table. For `extended`, use `--extended-check` with the
+timed-out configuration instead. The adaptive parent enforces deadlines.
+
+```sh
+bin/rv2lean app.elf build/Selected.lean --symbol selected --auto --require-summary \
+  --sparse --expanded --focus --refine --rescue deep --report result.json
+```
+
+* `deep` replays at most eight proposals. It exposes an initial byte via
+  the low byte of a word at that address. It retains byte facts across
+  overlapping stores and reassembles little-endian loads. An unknown
+  stored value invalidates the affected bytes. Spills can still retain
+  register identity. A bound of 512 applies separately to probe fields
+  and additional input byte addresses.
+* Loop hints use up to 128 visits per instruction in the first trace.
+  The search tries monotone registers, complements, modular differences
+  and small finite orders. A zero measure allows only an immediate exit.
+  The `latch` pass compares successive header visits only when the latter
+  arrived via a loop back edge. This allows a counter to restart on each
+  invocation. Lean checks the proposed measure at each actual back edge.
+* `wide` raises the initial seed limit from 65,536 to 262,144 steps.
+  A matching four-instruction byte fill has a proved invariant for the
+  pointer, remaining count, bounds, untouched memory and final registers.
+  The proof checker can skip the unrolling. The lifted machine still
+  records the exact individual stores.
+* `callee` considers up to eight small symbol starts referenced by
+  aligned words in allocated, non-executable data. Such a reference is
+  only a hint. Every selected target needs a guard and a proved body.
+  See `callback_candidates` and `callback_bindings` in the report.
+  Alternate x5 returns are guarded too.
+* The extended fields retry keeps the original memory limits. Other
+  extended retries allow 4,096 MiB for screening, 7,680 MiB for checking
+  and a larger Lean stack. Prefer one large job at a time on small hosts.
+  Use `--adaptive-seconds` for an overall deadline.
+
+When no callback implementation can be established, a separate command
+can export conditional obligations over a common ambient machine.
+
+```sh
+bin/rv2lean app.elf build/Caller.lean --symbol caller --auto \
+  --sparse --expanded --open-calls --report caller.json
+```
+
+A `Sparse.Linked` environment must agree with every selected instruction
+and supply proved callback contracts for the same transition. A layout
+must still be accepted. This command does not prove that such an environment
+and layout exist. It cannot satisfy `--require-summary`.

@@ -26,6 +26,7 @@ structure Store where
   size : Nat
   reg : Reg → Word
   cell : Nat → Word
+  octet : Nat → Option Nat := fun _ => none
   /-- Store addresses and byte widths, most recent first. -/
   writes : List (Nat × Nat) := []
 
@@ -68,6 +69,8 @@ structure Matches (base : Values) (s : Store) (v : Values) : Prop where
   outside : ∀ i, Outside s.writes i → v.ram[i]? = base.ram[i]?
   memory : ∀ p, p + 4 ≤ modulus → (s.cell p).rep base (mask (Stride.fetch v.ram p 4))
 
+  bytes : ∀ i b, s.octet i = some b → (v.ram[i]?.getD 0).val = b
+
 def Entry (l : Layout) (v : Values) := Matches v l.initial v
 /-- A finite witness check for the quantified entry predicate. -/
 def admits (l : Layout) (v : Values) : Bool :=
@@ -80,7 +83,7 @@ def admits (l : Layout) (v : Values) : Bool :=
 
 theorem entry_of_admits {l : Layout} {v : Values} (h : l.admits v = true) : l.Entry v := by
   simp only [admits,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true] at h
-  refine ⟨h.1.1,?_,fun _ _ => rfl,?_⟩
+  refine ⟨h.1.1,?_,fun _ _ => rfl,?_,by simp [initial]⟩
   · intro i
     have a := h.1.2 i (List.mem_finRange i)
     cases e : l.initial.reg i <;> simp [e,Word.rep] at a ⊢ <;> assumption
@@ -102,7 +105,7 @@ theorem Matches.set {base v : Values} {s : Store} (h : Matches base s v)
   by_cases hd : d = 0
   · simpa [Store.set,Values.set,hd] using h
   simp only [Store.set,Values.set,ite_eq_right hd]
-  refine ⟨h.size,?_,h.outside,h.memory⟩
+  refine ⟨h.size,?_,h.outside,h.memory,h.bytes⟩
   intro r
   by_cases hr : r = d
   · subst r
@@ -110,7 +113,7 @@ theorem Matches.set {base v : Values} {s : Store} (h : Matches base s v)
   · simpa [Values.get,hr] using h.regs r
 
 def Store.write (s : Store) (p n : Nat) (x : Word) : Store :=
-  {s with writes := (p,n) :: s.writes, cell := fun q =>
+  {s with octet := fun _ => none, writes := (p,n) :: s.writes, cell := fun q =>
     if p = q ∧ n = 4 then x else
     if q+4 ≤ p ∨ p+n ≤ q then s.cell q else .unknown}
 
@@ -133,7 +136,7 @@ theorem Matches.write {base v : Values} {s : Store} (h : Matches base s v)
     (p n : Nat) (src : Reg) (ok : Stride.Fits s.size n p) (log : List Event) :
     Matches base (s.write p n (s.reg src))
       {v with ram := Stride.put v.ram p n (v.get src), log} := by
-  refine ⟨by simpa [Store.write,Stride.length_put] using h.size,h.regs,?_,?_⟩
+  refine ⟨by simpa [Store.write,Stride.length_put] using h.size,h.regs,?_,?_,by simp [Store.write]⟩
   · intro i hi
     have sep : i < p ∨ p+n ≤ i := hi (p,n) (List.mem_cons_self ..)
     refine Eq.trans (Stride.get_put _ _ _ _ _ ?_) (h.outside i ?_)
@@ -284,7 +287,7 @@ def readAt (d : Reg) (n : Nat) (a : Reg) (off : Int) (ext : Nat → Nat)
         have fits := And.intro (Nat.le_trans ok.1 h.size) ok.2
         rw [ite_eq_left fits]
         have kept := h.set d (read h (addImm (v.get a) off) ok.2)
-        exact ⟨_,rfl,⟨kept.size,kept.regs,kept.outside,kept.memory⟩⟩
+        exact ⟨_,rfl,⟨kept.size,kept.regs,kept.outside,kept.memory,kept.bytes⟩⟩
       · contradiction
     · contradiction
 

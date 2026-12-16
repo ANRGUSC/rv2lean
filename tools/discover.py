@@ -82,6 +82,12 @@ def discover(f, entry, length, report, targets, symbols, limit=2048, *, sparse=F
     require(text is not None, "missing executable segment")
     base, data = text["p_vaddr"], text.data()
     regions = [(p["p_vaddr"],p.data()) for p in segments if p["p_flags"] in (4,6)]
+    alternate = report.get("rescue")=="callee"
+    auto_targets = ()
+    if alternate:
+        from deep import callback_candidates
+        auto_targets = callback_candidates(f,symbols,entry)
+        report["callback_candidates"] = list(map(hex,auto_targets))
     low, high = entry, entry+length
     todo, seen = [(entry, length)], set()
     direct, indirect, slots, blocked, tables = [], {}, {}, {}, {}
@@ -104,12 +110,20 @@ def discover(f, entry, length, report, targets, symbols, limit=2048, *, sparse=F
                         choices, cells = table(pointer(data,base,pc,w),regions,symbols,start,start+n,link)
                     else:
                         choices = (dest,)
+                if not choices and alternate and w==0x28067 and any(
+                        (int.from_bytes(data[q-base:q-base+4],"little") & 0xfff)==0x2ef
+                        for q in seen):
+                    report.setdefault("alternate_returns",[]).append(pc)
+                    continue
+                if not choices and auto_targets and link in (0,1):
+                    choices = auto_targets
+                    report.setdefault("callback_sites",[]).append(hex(pc))
                 if not choices:
                     blocked[pc] = 'unresolved JALR'
                     continue
             else:
                 continue
-            if link not in (0,1):
+            if link not in (0,1) and not (alternate and jal and link==5):
                 blocked[pc] = 'non-ABI link'
                 continue
             # Expand all arms atomically. A bad explicit hint must never

@@ -1,0 +1,97 @@
+project,symbol,tier,status,method,exit,wall_ms,cpu_ms,rss_kib,reason,instructions,blocked,steps,fields,callbacks,proof_sha256
+lvgl,_lv_txt_set_text_vfmt,callee,rejected,,1,847,716,757096,no returning sparse probe,,,,,,
+lvgl,_lv_txt_set_text_vfmt,open,conditional,,0,8776,14915,1005460,,256,,,,2,6986a8f3d5dd77fcd3e7abfbc79935a21600b5ac4d8a653a1f0dd1eff9833bf6
+lz4,LZ4_compress_fast,wide,total,restricted-inputs,0,20975,17117,766736,,120,8,65732,0,,0165c6d29d58283a6b13d43b532e925cb7a6e6bd54f468bd20e384024cf768cd
+lvgl,lv_obj_scroll_to,deep,total,restricted-descriptors,0,46397,46359,1303716,,559,42,1621,55,,8142d29bb393d3956a122ee533c67c9cf2bc47f17f12fc00350db00dfcb8b632
+lua,luaZ_fill,callee,rejected,,1,830,714,754988,no returning sparse probe,,,,,,
+lua,luaZ_fill,open,conditional,,0,2030,2340,804400,,23,,,,1,fc129990bb4f8ecfb65fb3b4df0ea31ec74405518b7eb0b0a496cfca8b05dd76
+lvgl,lv_obj_scrollbar_invalidate,deep,total,restricted-descriptors,0,6276,6177,864328,,85,2,100,5,,c9822acfd2904ce78656f9c3cc2ac766e381921e33d9a49a3beab87113479be3
+lua,lua_rawgeti,deep,total,restricted-descriptors,0,13236,13172,948852,,182,10,182,48,,7e5a82cbe68cf6e8e8f36e3c1e42e99a10343b8fc18545eecd5b740afe985921
+lua,luaS_clearcache,deep,total,restricted-descriptors,0,15387,15270,1157628,,20,1,1382,637,,3c5f8ccb01f79c42aaccc1015fc46d71ea0aef362b3953c141295a6e5eaf302b
+lvgl,lv_obj_set_grid_align,deep,total,restricted-descriptors,0,11422,11354,930088,,149,6,255,35,,30a916eca429788905100212f142fb1ad3ee4e0ade370ff66527a88430512d71
+mbedtls,mbedtls_sha1_ret,extended,error,,1,667186,662896,3165936,checker exited 137,,,,,,
+lvgl,lv_spinbox_set_range,callee,rejected,,1,986,849,755276,no returning sparse probe,,,,,,
+lvgl,lv_spinbox_set_range,open,failed,,1,1122,1011,757400,,,,,,,
+lua,luaH_free,callee,rejected,,1,805,659,754872,no returning sparse probe,,,,,,
+lua,luaH_free,open,conditional,,0,3909,5967,854284,,85,,,,1,18ade37003e6e00ba445c5b3d0028ccb91ae03546e746b08b131b6d57b29275c
+lz4,LZ4_compress_default,wide,total,restricted-inputs,0,16914,16148,895248,,120,8,65732,0,,862d0479139f27821c1c5763f4f61241696a06147a03deb36698aed6f4ee56c2
+lvgl,lv_textarea_cursor_up,callee,total,restricted-descriptors,0,29474,29249,1178368,,452,25,1620,61,,75ec0061400ccab4a4047322b4390b6c654066fd96d6dfa7eef0f912e7e02ed1
+lvgl,lv_textarea_del_char_forward,callee,rejected,,1,1456,1320,755176,no returning sparse probe,,,,,,
+lvgl,lv_textarea_del_char_forward,open,conditional,,0,7679,12776,1022128,,256,,,,1,d949e72b196050e1581b7f824b097fba18cf02bfef5334fd282ef337821ef60d
+lvgl,lv_calendar_create,deep,rejected,,1,8199,8165,891840,no accepting layout in budget screen,,,,,,
+lvgl,lv_calendar_create,latch,total,restricted-descriptors,0,64729,61354,1105876,,736,61,1747,108,,a9e6eef15477d93cea18daf7d7a5b77a1f99b5f3c341ff3bba85bc113fabbc6d
+lvgl,lv_tick_get,deep,total,descriptors,0,2847,2748,783532,,8,0,8,4,,3f802e26365a9f3142de99af649f7b7adbaf708a2968b407ec9a83bce90f9dc9
+nanopb,pb_field_iter_begin,deep,total,restricted-inputs,0,4242,4125,825060,,33,1,189,0,,72f248a043640a6617d53d204a9f5711adde50064d7a24177ae59242b1a137a9
+lvgl,lv_list_add_text,wide,rejected,,1,2193,2084,751812,no returning sparse probe,,,,,,
+lua,lua_rawgetp,deep,total,restricted-descriptors,0,13401,13272,925908,,158,10,158,35,,a0419c671f3096de0d9de9935ad41b8e1b68a5f9527be8bd866b3378460eb0bd
+lvgl,lv_font_get_glyph_width,callee,rejected,,1,896,787,755124,no returning sparse probe,,,,,,
+lvgl,lv_font_get_glyph_width,open,conditional,,0,3365,5365,879196,,96,,,,2,3c174122d50540be0ae7921b76a5deb0df127dac944d3a1bc45e1dad9fbef6b9
+lvgl,_lv_img_cache_open,deep,total,restricted-descriptors,0,8316,8243,899344,,117,6,168,11,,638600fb52eb318f2a03b0c81ed8d69932568b7f1b9a7392a6329ff43dee7c85
+lvgl,lv_obj_update_snap,deep,total,restricted-descriptors,0,8586,8487,905564,,145,6,145,14,,c61bb049de18bcd1bc2e83abf30f9fe2de25589f8903b7b892e1c4b99dc0f0ae
+lvgl,lv_obj_set_flex_grow,deep,rejected,,1,9038,8999,1092160,no accepting layout in budget screen,,,,,,
+lvgl,lv_obj_set_flex_grow,latch,total,restricted-descriptors,0,112765,109586,1456292,,1026,67,3489,88,,38255b5621e7d93badc8d0ff7d631b02c4a3763b7012be5b666955675aba4302
+zstd,POOL_tryAdd,callee,rejected,,1,831,722,754764,no returning sparse probe,,,,,,
+zstd,POOL_tryAdd,open,conditional,,0,1860,1941,784952,,8,,,,1,3e2bc0250112ccc255577c5f9e8a91f57455f0ea6f87d7eb07d832b3aa8f7ced
+lvgl,lv_spinner_create,deep,rejected,,1,6989,6922,895944,no accepting layout in budget screen,,,,,,
+lvgl,lv_spinner_create,latch,total,restricted-descriptors,0,57939,57762,1467208,,764,59,1819,113,,d023590123be826da796a5675a08cdf68c42e2dd77fd2c46577820d0b067f263
+lvgl,lv_spinbox_set_cursor_pos,callee,rejected,,1,1402,1281,756976,no returning sparse probe,,,,,,
+lvgl,lv_spinbox_set_cursor_pos,open,failed,,1,1248,1094,755300,,,,,,,
+lvgl,lv_timer_create,deep,total,restricted-descriptors,0,5499,5371,844884,,69,3,69,17,,27067c36ac6378a7e756ca1469b0a33b10b143d8aa57fa00fa15b4a33b6b1ef8
+lvgl,lv_label_set_text_static,deep,total,restricted-descriptors,0,27309,27234,1190512,,456,28,1425,60,,bef3c95a4d442b621dad07724a70099da13f30ccf5b729c05a65a453f091b43f
+nanopb,pb_encode_ex,deep,total,restricted-descriptors,0,5446,5305,839456,,65,4,221,3,,7f9c551c442726645c8199f81df5be69fb364429a9a63756de68f0cdbabe5e5c
+lvgl,lv_tabview_create,deep,rejected,,1,7298,7250,891904,no accepting layout in budget screen,,,,,,
+lvgl,lv_tabview_create,latch,total,restricted-descriptors,0,66007,61981,1346624,,741,61,1752,108,,cd0c58edacb5b167f9970156a617ef71def550ee967cf18b0639794d7ddc61ce
+lua,luaS_remove,deep,total,descriptors,0,3624,3488,796064,,18,0,18,33,,905de471de67c5d7e809db05e74ef7225cf0d261ae2845982ea1923f3fab4dd1
+lvgl,lv_timer_create_basic,deep,total,restricted-descriptors,0,5450,5310,851884,,73,3,73,17,,41b001ab432292e294cce87f71156fd5b5e66e21ae7d3e1422ab940bba4a42d2
+lvgl,lv_spinbox_set_value,callee,rejected,,1,1035,894,755156,no returning sparse probe,,,,,,
+lvgl,lv_spinbox_set_value,open,failed,,1,998,888,757480,,,,,,,
+lvgl,lv_indev_reset_long_press,deep,total,descriptors,0,3012,2897,798312,,23,0,31,5,,afadac2f2139b7f16318006f1827523d7376895a4d3f7c8005ba4b8d60d88794
+mbedtls,mbedtls_ssl_set_timer_cb,callee,rejected,,1,811,693,754944,no returning sparse probe,,,,,,
+mbedtls,mbedtls_ssl_set_timer_cb,open,conditional,,0,3541,5389,873108,,92,,,,2,33b6f564562ba38268345e7bc97a2743c1b5db9a4795b0c00db4ead28df50ace
+lvgl,_lv_anim_core_init,deep,total,restricted-descriptors,0,6541,6458,887032,,116,4,116,17,,41e80f7bd9c0a25f87d514b8d63feefc2bc5fac408704bbb12811d51f55a966d
+lvgl,lv_obj_set_flex_flow,deep,total,restricted-descriptors,0,9484,9378,934088,,152,6,258,33,,ee644cac7864c978e7211dcf99e848c75e37eac4f8ffa74e37918d1d7c569271
+lvgl,lv_win_create,deep,rejected,,1,6820,6752,891980,no accepting layout in budget screen,,,,,,
+lvgl,lv_win_create,latch,total,restricted-descriptors,0,67919,63407,1130844,,739,61,1750,100,,ca1a3cbea20baa12ad211643393c5954c4bfd688940a47ab58692eeffa2611dd
+mbedtls,mbedtls_ctr_drbg_update,deep,rejected,,1,34072,33911,920308,no accepting layout in budget screen,,,,,,
+mbedtls,mbedtls_ctr_drbg_update,latch,rejected,,1,43674,42545,921956,no accepting layout in budget screen,,,,,,
+mbedtls,mbedtls_cipher_setup,callee,rejected,,1,801,698,754976,no returning sparse probe,,,,,,
+mbedtls,mbedtls_cipher_setup,open,conditional,,0,2507,3314,833628,,47,,,,1,7aaef11b04bbda95a0feab3016b5ff47eeb1ceaf0188b67305c92a7925b5effd
+lvgl,lv_spinbox_decrement,callee,rejected,,1,1058,951,755116,no returning sparse probe,,,,,,
+lvgl,lv_spinbox_decrement,open,failed,,1,875,765,755112,,,,,,,
+lvgl,lv_textarea_set_password_bullet,wide,rejected,,1,1387,1281,754152,no returning sparse probe,,,,,,
+lua,luaZ_read,deep,total,restricted-descriptors,0,4085,3957,829204,,49,3,49,11,,b103d90febc0aa8e46051c133a775484733fb6f8a1ddf9421a1e7ccbdf8323b5
+lvgl,lv_disp_trig_activity,deep,total,restricted-descriptors,0,2788,2648,796208,,19,1,19,4,,8f371dca620335ff4b4dcd4fe82ffc75d7c755f135f06a9df463f95d23ad5eb2
+nanopb,pb_field_iter_begin_extension,deep,total,restricted-descriptors,0,3807,3621,827064,,47,2,203,23,,f346e60a5f003d92d37d0f59a5e00f63e5327ae518bdf4b845f3078c6af961c3
+littlefs,lfs_fs_size,callee,rejected,,1,872,754,755000,no returning sparse probe,,,,,,
+littlefs,lfs_fs_size,open,failed,,1,1006,867,755232,,,,,,,
+lvgl,lv_refr_now,deep,total,restricted-descriptors,0,5198,4992,843528,,66,3,66,18,,41392c742f1657d9cfccfd06e4387acfb5414b4a0516fe66888d9c74574cfbb9
+zstd,ZSTD_estimateCStreamSize,deep,total,restricted-descriptors,0,67447,67242,1619484,,574,37,3047,52,,478f76ca72902b362691cf2f88f761f0caa53a1f31d6780185104ad934dfe702
+lua,luaD_rawrunprotected,callee,rejected,,1,989,861,754980,no returning sparse probe,,,,,,
+lua,luaD_rawrunprotected,open,conditional,,0,2505,3366,824420,,48,,,,1,bb094e2188f65406c5d8a43e27db6e875b2c87c822eb843741ac7cfa92259927
+lz4,LZ4_compress,wide,total,restricted-descriptors,0,13932,13752,916464,,136,9,65748,1,,585c285223cd56fe4e4e78e6f1517e1725295364088079aaf92780980f5fe5da
+lua,luaT_gettm,deep,total,restricted-descriptors,0,6756,6567,821064,,46,1,46,21,,5c27f291d7a299b50d81b5e3bda57e34f1f25eeccc96eadcca603d5b4cec7dc4
+zstd,ZSTD_CCtx_setParams,deep,total,restricted-descriptors,0,4306,4132,827264,,34,2,196,28,,85fd11ebd550074f9bac6096114921ea04fc50e7a42f9ebe6dd58eeb19a1f99f
+lz4,LZ4_resetStream,wide,total,inputs,0,4673,4496,788072,,11,0,65623,0,,e2610d7584944e2ce29470e813f5207b9ceeef062105e52d70708882a4926256
+mbedtls,mbedtls_x509_key_size_helper,callee,total,restricted-descriptors,0,8066,7963,893300,,122,3,262,1,,c29a5d28c5748fc2a3857165eea5faa998eceda10667db64bfea1dc3772086d7
+lz4,LZ4_resetStreamState,wide,total,inputs,0,4911,4779,796620,,17,0,65629,0,,f7b07d1be659714b498de854d373ca3d48496232559fc25fbf0a826ff9a8e569
+zstd,HIST_count_simple,deep,total,restricted-descriptors,0,5533,5339,843732,,61,2,73,5,,4076cea9e935650d222c97cb68767a658ca94766a13a6bf456b5c92e5294b0ea
+zstd,ZSTD_estimateCStreamSize_usingCParams,deep,total,restricted-descriptors,0,56340,56237,1413620,,534,37,2477,57,,b0e3744050c3b70e661b5d0b4587ae1030e2d0ec8e73f7ca86b66ce24303e204
+mbedtls,mbedtls_arc4_setup,deep,total,inputs,0,87323,87040,2373236,,30,0,5130,0,,02deebb19a2c933014737b8bf081cdac3ed4638f3b869c351556f7de67f81d31
+mbedtls,mbedtls_ctr_drbg_seed,deep,total,restricted-descriptors,0,35486,35385,1351220,,226,8,1979,41,,36248c113c2457ca70bc374b78526a74f2d6af56578e7b46dcc8eda9499e71b6
+lua,luaV_modf,callee,total,restricted-inputs,0,11279,11119,944444,,185,19,195,0,,7a25aad453cf99995d181292355457f99f808acc8ab8586c67aa169f2ad5cf10
+zstd,HIST_countFast,deep,total,restricted-descriptors,0,9631,9541,854904,,76,3,88,7,,bd9aa34c91f1a075bb8ca5bc28580382ec2cd6e0c5246b49ac5bcd5b0b6c08f7
+mbedtls,mbedtls_des3_set3key_dec,extended,total,restricted-descriptors,0,469902,461919,1287196,,408,1,9843,25,,c13a4d8f4ee08138c2dd2fd6b35347a37effb08e3ad109b43c263379f9b06cf0
+lua,luaH_getstr,deep,total,restricted-descriptors,0,13200,13188,883056,,111,7,111,16,,112173854f26c642198f42605481a1ff2be6e27ee8f4ef72f4d2ece6bc0f1acb
+lua,luaF_freeproto,callee,rejected,,1,1006,883,754924,no returning sparse probe,,,,,,
+lua,luaF_freeproto,open,conditional,,0,2864,4668,831204,,67,,,,1,4bd0503ebe8ee3ce7cd11f557af3b7835d6c56da85cafec5010e17067adb70f0
+lz4,LZ4F_compressFrameBound,deep,total,restricted-descriptors,0,7021,6939,843684,,64,4,394,56,,a3863eb1a74b6aab0f8bdde9e332176223afd376d8ad2220c5eb31ad72cb7a91
+lua,luaE_freethread,callee,rejected,,1,1979,1835,753020,no returning sparse probe,,,,,,
+lua,luaE_freethread,open,conditional,,0,5698,8064,945668,,244,,,,1,0c19b6cf213cd4e6410bdea33c47493a18b47501785f25c27ec1be6556bc8fd9
+lua,luaM_free_,callee,rejected,,1,846,726,755052,no returning sparse probe,,,,,,
+lua,luaM_free_,open,conditional,,0,1711,2041,795508,,18,,,,1,50386f7b651aa75a4d41ce74c78ef519a21ee0dc5ca0f36558c0b6a14e134334
+zstd,ZSTD_decompressBound,deep,total,restricted-descriptors,0,8499,8436,897316,,121,8,130,1,,10cc010e43dfd7955df3315a349d4e8025fed27fc2ef9577e9ce387ef43c0374
+nanopb,pb_get_encoded_size,deep,total,restricted-descriptors,0,6893,6765,851864,,77,2,316,3,,b53489d93db70cfab84feeb7ffd6245e917b2776da5f37ae32485758203de406
+lua,luaH_getshortstr,deep,total,restricted-descriptors,0,6582,6412,802124,,24,1,24,19,,34b946fdeca94b0772c496cc81b8b36e26e2b073f54cfb3fb316c5b0233deea6
+zstd,ZSTD_estimateCCtxSize,deep,timeout,,-9,120003,2887,755156,deadline,,,,,,
+zstd,ZSTD_estimateCCtxSize,extended,error,,1,520303,512179,3943300,checker exited 137,,,,,,
+cJSON,cJSON_Version,callee,total,restricted-descriptors,0,7990,7823,880972,,113,2,253,1,,cfe3518d1d3433a1ffbd3a79652ec11a38795e1cfa68f7075e7df74aac2271a3

@@ -26,7 +26,7 @@ private theorem sum_bytes (b : Nat → Byte) (n : Nat) (hn : n = 1 ∨ n = 2) :
       show List.range 1 = [0] from rfl, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
       mask, modulus] <;> omega
 
-private theorem narrow (ram : List Byte) (p n : Nat) (hn : n = 1 ∨ n = 2) :
+theorem narrow (ram : List Byte) (p n : Nat) (hn : n = 1 ∨ n = 2) :
     mask (Stride.fetch ram p 4) % 256^n = Stride.fetch ram p n := by
   have rev (k : Nat) : Stride.fetch ram p k =
       ((List.range k).map fun j => 256^j * ((ram[mask (p+j)]?).getD 0).val).sum := by

@@ -12,7 +12,7 @@ def observe (fields : List Nat) (v : Values) : Layout :=
 theorem entry_observe (fields : List Nat) (v : Values) (link : v.get 1 = 0) :
     (observe fields v).Entry v := by
   have h := entry_inputs v link
-  refine ⟨h.size,h.regs,h.outside,?_⟩
+  refine ⟨h.size,h.regs,h.outside,?_,by simp [initial]⟩
   intro p _
   simp only [initial,observe]
   split

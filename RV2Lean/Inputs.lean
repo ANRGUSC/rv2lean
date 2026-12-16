@@ -13,7 +13,7 @@ def inputs (r : Reg → Nat) (size : Nat) : Layout :=
 
 theorem entry_inputs (v : Values) (link : v.get 1 = 0) :
     (inputs v.regs v.ram.length).Entry v := by
-  refine ⟨Nat.le_refl _,?_,fun _ _ => rfl,fun _ _ => True.intro⟩
+  refine ⟨Nat.le_refl _,?_,fun _ _ => rfl,fun _ _ => True.intro,by simp [initial]⟩
   intro i
   simp only [initial]
   split
