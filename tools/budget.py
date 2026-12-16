@@ -114,6 +114,7 @@ def schedule(rows):
 
 
 # Keep the original six-stage experiment replayable without optional packages.
+MEMORY = {"stack":120, "fields":120}
 RESCUE = {"repair":30, "regions":60, "smt":60, "joint":90}
 NO_PATH = "no returning sparse probe"
 NO_LAYOUT = "no accepting layout in budget screen"
@@ -124,10 +125,15 @@ def next_attempt(rows, allow_solver=True):
     if tier or not rows or any(map(score,rows)):
         return tier
     last = rows[-1]
+    if last["tier"] in MEMORY:
+        # Keep the original fallback chain available if the extra attempt fails.
+        return "regions"
     if last["status"]!="rejected" or last.get("reason") not in (NO_PATH,NO_LAYOUT):
         return None
     stage = last["tier"]
     if stage=="refine":
+        if last["reason"]==NO_PATH and last.get("retry") in MEMORY:
+            return last["retry"]
         return "repair" if last["reason"]==NO_LAYOUT else "regions"
     if stage=="repair":
         return "regions"
@@ -137,6 +143,8 @@ def next_attempt(rows, allow_solver=True):
 
 
 def options(tier,rows):
+    if tier in MEMORY:
+        return TIERS["refine"][0]+["--rescue",tier],MEMORY[tier]
     if tier in RESCUE:
         return TIERS["refine"][0]+["--rescue",tier],RESCUE[tier]
     flags, seconds = TIERS[tier]
@@ -173,6 +181,12 @@ def adaptive(args):
                     break
                 seconds = min(seconds,remaining/1000)
             result = attempt(elf,path,selection,flags,seconds)
+            if tier=="refine" and result.get("reason")==NO_PATH:
+                lines = path.with_suffix(".log").read_text(errors="replace").splitlines()
+                for mode in MEMORY:
+                    if "rv2lean-retry: "+mode in lines:
+                        result["retry"] = mode
+                        break
             if remaining is not None:
                 remaining -= result["wall_ms"]
             rows.append(dict(tier=tier,**result))

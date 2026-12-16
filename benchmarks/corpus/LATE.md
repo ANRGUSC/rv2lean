@@ -17,9 +17,10 @@ summary can have entry conditions even in the no-refusal column.
 | Sparse recovery | [90c03a8](recovery.csv) | 461 | 172 | 633 | 79.125 |
 | Adaptive replay | [c30bfc5](adaptive.csv) | 483 | 228 | 711 | 88.875 |
 | Late memory and solver retries | [Attempt ledger](late.csv) | 483 | 233 | 716 | 89.500 |
+| Stack and field retries | [Failure analysis](DIAGNOSIS.md) | 483 | 245 | 728 | 91.000 |
 
 Dispatch and sparse recovery use the best recorded class per function so far.
-Adaptive starts from its own 800-function replay. The last row extends that
+Adaptive starts from its own 800-function replay. The later rows extend that
 replay with new attempts on unresolved cases. These historical milestones
 mix changes in proof rules, search and resource budgets. They do not isolate
 the causal effect of individual features. The early ledgers lack comparable

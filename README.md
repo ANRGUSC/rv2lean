@@ -53,6 +53,8 @@ Even the stricter column is conditional. A restricted summary additionally rules
 
 **Distant callees.** The [sparse pass and binary-analysis study](docs/binary-analysis.md) recovered 50 of the 217 remaining development functions. Counting the best recorded automatic result per function, **461/800 (57.6%)** have no explicit path refusals and **633/800 (79.1%)** have a total summary including restricted domains. Of the 50 gains, 44 are restricted and 35 come from LVGL. The sparse theorem transfers successful returns to images containing the selected instruction bytes. The state correspondence covers just the selection. This follow-up used only development functions.
 
+**Stack arguments and larger memory descriptors.** [Diagnosing the 84 remaining functions](benchmarks/corpus/DIAGNOSIS.md) recovered 12 restricted summaries. Cumulative development coverage is **728/800 (91%)**, including 483 summaries without explicit path refusals.
+
 **Late witness search.** [Memory repair and optional Z3](benchmarks/corpus/LATE.md) raised development coverage to **716/800 (89.5%)**. All five new summaries have explicit path restrictions. [Usage](docs/contracts.md#late-witness-search) · [Historical results](benchmarks/corpus/LATE.md#historical-results)
 
 **Adaptive budgets.** The [800-function development rerun](benchmarks/corpus/ADAPTIVE.md) retained all 633 earlier successes and reached **711/800 (88.9%)**. Of these, 483 have no explicit refusals and 228 are restricted. Median cumulative wall time was 4.02 seconds per function, with 39.51 seconds at p95. Peak process RSS reached 3.18 GiB. The [attempt ledger](benchmarks/corpus/adaptive.csv) includes failures, CPU time, wall time, memory and proof digests.

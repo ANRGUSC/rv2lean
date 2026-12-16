@@ -402,7 +402,7 @@ def main():
                         help="cap cumulative subprocess wall time across --adaptive attempts")
     parser.add_argument("--require-unblocked", action="store_true",
                         help="decline sparse proofs with an explicit refusal")
-    parser.add_argument("--rescue",choices=["repair","regions","smt","joint"],help="late witness search with --refine")
+    parser.add_argument("--rescue",choices=["repair","regions","smt","joint","stack","fields"],help="late witness search with --refine")
     parser.add_argument("--no-z3",action="store_true",help="disable optional solver retries with --adaptive")
     parser.add_argument("--refine", action="store_true",
                         help="try comparison and pointer repairs with --expanded --focus")

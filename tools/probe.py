@@ -68,9 +68,10 @@ def table_guards(g, tables):
     return guards
 
 
-def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None, branches=None, layout=None):
+def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None,
+           branches=None, layout=None, sp=SIZE, field_limit=24, stops=None):
     reg = [0]*32
-    reg[2], reg[10:18] = SIZE, args
+    reg[2], reg[10:18] = sp, args
     # Track dependencies on initial memory separately from pointer origins.
     deps = [frozenset()]*32
     origin = [None]*32
@@ -86,6 +87,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             sources[10+j] = (("reg",j,4),)
     for step in range(steps):
         if pc not in g.index or pc in g.refused:
+            if stops is not None:
+                stops[g.refused.get(pc,"missing PC"),pc] += 1
             return None
         visited.add(pc)
         i = g.index[pc]
@@ -122,8 +125,11 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             v, nextpc = pc+4, (reg[src]+a[2]) & 0xfffffffe
             if a == (0,1,0):
                 if nextpc == 0:
-                    if len(fields) > 24: return None
-                    return dict(args=list(args),fill=fill,fields=sorted(fields),steps=step+1,
+                    if len(fields) > field_limit:
+                        if stops is not None:
+                            stops["field cap",pc] += 1
+                        return None
+                    return dict(**({"sp":sp} if sp!=SIZE else {}),args=list(args),fill=fill,fields=sorted(fields),steps=step+1,
                                 instructions=len(visited),stores=len(mem),
                                 patches=[(j,patches[j]) for j in sorted(used)],
                                 transfers=sorted(transfers),
@@ -132,6 +138,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                 if retries is not None:
                     values = (g.pc[j]-a[2] for j in g.indirect.get(i,())[:8])
                     retries.extend(repairs(origin[src],values,args,fill,patches))
+                if stops is not None:
+                    stops['indirect mismatch',pc] += 1
                 return None
             else:
                 transfers.add((hex(pc),hex(nextpc)))
@@ -145,6 +153,8 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             if layout is not None:
                 layout(origin[base],p,n,a[2])
             if p+n > SIZE:
+                if stops is not None:
+                    stops["stack bounds" if base==2 else "other bounds",pc] += 1
                 if feedback is not None:
                     feedback(origin[base],(4096-a[2],65536-a[2]),args,fill,patches)
                 return None
@@ -164,7 +174,10 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                     if origin[base]:
                         root, delta, _, _ = origin[base]
                         loc = f"(addImm {root} ({delta+a[2]}))"
-                    if len(loc)>256: return None
+                    if len(loc)>256:
+                        if stops is not None:
+                            stops["descriptor depth",pc] += 1
+                        return None
                     trace = deps[base] | {loc}
                     if n == 4: tag = f"(readWord {loc})", 0, None, p
             else:
@@ -190,13 +203,18 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
             sources[d] = lineage
             reg[d], origin[d], deps[d] = v & MASK, tag, trace
         pc = nextpc
+    if stops is not None:
+        stops['step cap',pc] += 1
     return None
 
 
-def proposals(g,report,steps=512,*,record=False):
+def proposals(g,report,steps=512,*,record=False,stops=None):
     patches = {int(addr,0)+j:b for addr,x in report['pointer_slots'].items()
                for j,b in enumerate(int(x,0).to_bytes(4,'little'))}
-    if report.get("rescue"):
+    mode = report.get("rescue")
+    sp = SIZE-256 if mode=="stack" else SIZE
+    limit = 128 if mode=="fields" else 24
+    if mode and mode not in ("stack","fields"):
         from rescue import candidates
         return candidates(g,report,patches,steps,record)
     tables = report.get("tables",{})
@@ -227,7 +245,7 @@ def proposals(g,report,steps=512,*,record=False):
         # additional candidate to prevent quadratic growth on long loops.
         bound = min(steps,8192) if refine and len(seen)>10 else steps
         plan = search(g,args,fill,memory,bound,record=record,
-                      feedback=suggest if refine else None,
+                      sp=sp,field_limit=limit,stops=stops,feedback=suggest if refine else None,
                       retries=queue if len(queue)<40 else None, guards=guards)
         if plan:
             plans.append(plan)
@@ -245,7 +263,8 @@ def proposals(g,report,steps=512,*,record=False):
             if key in tested:
                 continue
             tested.add(key)
-            plan = search(g,args,fill,memory,min(steps,2048),record=record,branches=branches)
+            plan = search(g,args,fill,memory,min(steps,2048),record=record,branches=branches,
+                          sp=sp,field_limit=limit,stops=stops)
             if plan:
                 plans.append(plan)
             if len(tested)>=64:

@@ -1,0 +1,85 @@
+project,symbol,baseline,diagnosis,pc,instruction,returns,stops,checks
+lvgl,_lv_txt_set_text_vfmt,no returning sparse probe,unresolved JALR,0x2069c,"jalr 1, 9, 0",0,"{""unresolved JALR"": 62}",{}
+lz4,LZ4_compress_fast,no returning sparse probe,step cap,0x21de4,"addi 6, 6, 1",0,"{""step cap"": 22}",{}
+lvgl,lv_obj_scroll_to,no accepting layout in budget screen,unknown branch reaches omitted edge,0x206ec,"slli 11, 20, 16",31,"{""descriptor depth"": 54, ""field cap"": 6, ""other bounds"": 39, ""step cap"": 12, ""unresolved JALR"": 18}","{""unknown branch reaches omitted edge"": 1}"
+lua,luaZ_fill,no returning sparse probe,unresolved JALR,0x20020,"jalr 1, 13, 0",0,"{""unresolved JALR"": 22}",{}
+lvgl,lv_obj_scrollbar_invalidate,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20f50,"addi 10, 2, 16",49,"{""descriptor depth"": 1, ""other bounds"": 11, ""unresolved JALR"": 35}","{""unknown branch reaches omitted edge"": 8}"
+lua,lua_rawgeti,no accepting layout in budget screen,no ranking candidate,0x20200,"lbu 13, 10, 9",4,"{""other bounds"": 128}","{""no ranking candidate"": 4}"
+lua,luaS_clearcache,no returning sparse probe,field cap,0x20054,"jalr 0, 1, 0",0,"{""field cap"": 22, ""other bounds"": 77}",{}
+lvgl,lv_obj_set_grid_align,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20dd8,"addi 13, 13, -1",1,"{""descriptor depth"": 1, ""field cap"": 1, ""other bounds"": 51, ""step cap"": 106}","{""unknown branch reaches omitted edge"": 1}"
+mbedtls,mbedtls_sha1_ret,deadline,checker timeout,,,70,"{""step cap"": 35}",{}
+mbedtls,mbedtls_psa_get_stats,no returning sparse probe,field cap,0x200c8,"jalr 0, 1, 0",0,"{""field cap"": 103}",{}
+mbedtls,mbedtls_aes_crypt_cfb8,no returning sparse probe,field cap,0x20840,"jalr 0, 1, 0",0,"{""field cap"": 61, ""other bounds"": 20, ""step cap"": 40}",{}
+lvgl,lv_spinbox_set_range,no returning sparse probe,unresolved JALR,0x26358,"jalr 1, 9, 0",0,"{""unresolved JALR"": 143}",{}
+lua,luaH_free,no returning sparse probe,unresolved JALR,0x20130,"jalr 1, 14, 0",0,"{""other bounds"": 4, ""unresolved JALR"": 88}",{}
+lz4,LZ4_compress_default,no returning sparse probe,step cap,0x21de4,"addi 6, 6, 1",0,"{""step cap"": 22}",{}
+lvgl,lv_textarea_cursor_up,no returning sparse probe,unresolved JALR,0x20dcc,"jalr 1, 12, 0",0,"{""descriptor depth"": 3, ""other bounds"": 44, ""step cap"": 41, ""unresolved JALR"": 72}",{}
+lvgl,lv_textarea_del_char_forward,no returning sparse probe,unresolved JALR,0x20470,"jalr 1, 9, 0",0,"{""other bounds"": 6, ""unresolved JALR"": 104}",{}
+lvgl,lv_calendar_create,no returning sparse probe,field cap,0x201a8,"jalr 0, 1, 0",0,"{""descriptor depth"": 11, ""field cap"": 9, ""other bounds"": 33, ""step cap"": 104, ""unresolved JALR"": 3}",{}
+lvgl,lv_tick_get,no accepting layout in budget screen,no ranking candidate,0x20010,"sb 11, 12, 32",20,{},"{""no ranking candidate"": 8}"
+nanopb,pb_field_iter_begin,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20060,"lhu 14, 10, 10",43,{},"{""unknown branch reaches omitted edge"": 8}"
+lvgl,lv_list_add_text,no returning sparse probe,step cap,0x2bbd0,"jal 0, 0",0,"{""descriptor depth"": 10, ""other bounds"": 32, ""step cap"": 115, ""unresolved JALR"": 3}",{}
+lua,lua_rawgetp,no accepting layout in budget screen,unknown branch reaches omitted edge,0x204ec,"addi 12, 0, 19",48,"{""other bounds"": 30, ""step cap"": 37}","{""unknown branch reaches omitted edge"": 2}"
+lvgl,lv_font_get_glyph_width,no returning sparse probe,unresolved JALR,0x20058,"jalr 1, 14, 0",0,"{""other bounds"": 24, ""unresolved JALR"": 66}",{}
+lvgl,_lv_img_cache_open,no accepting layout in budget screen,no ranking candidate,0x20298,"sb 11, 12, -844",44,"{""descriptor depth"": 12, ""other bounds"": 25, ""step cap"": 28, ""unresolved JALR"": 51}","{""no ranking candidate"": 8}"
+mbedtls,mbedtls_ccm_auth_decrypt,no returning sparse probe,stack bounds,0x20578,"lw 5, 2, 20",0,"{""stack bounds"": 22}",{}
+mbedtls,mbedtls_aes_crypt_ecb,no returning sparse probe,field cap,0x20ee0,"jalr 0, 1, 0",0,"{""field cap"": 62, ""other bounds"": 24, ""step cap"": 20}",{}
+lvgl,lv_obj_update_snap,no accepting layout in budget screen,unknown branch reaches omitted edge,0x207ac,"addi 9, 12, 0",91,"{""descriptor depth"": 5, ""field cap"": 16, ""other bounds"": 29, ""step cap"": 19}","{""unknown branch reaches omitted edge"": 5}"
+lvgl,lv_obj_set_flex_grow,no returning sparse probe,field cap,0x200e8,"jalr 0, 1, 0",0,"{""descriptor depth"": 1, ""field cap"": 1, ""other bounds"": 53, ""step cap"": 105}",{}
+zstd,POOL_tryAdd,no returning sparse probe,unresolved JALR,0x2000c,"jalr 1, 11, 0",0,"{""unresolved JALR"": 22}",{}
+lvgl,lv_spinner_create,no returning sparse probe,field cap,0x2010c,"jalr 0, 1, 0",0,"{""descriptor depth"": 11, ""field cap"": 7, ""other bounds"": 34, ""step cap"": 105, ""unresolved JALR"": 3}",{}
+lvgl,lv_spinbox_set_cursor_pos,no returning sparse probe,unresolved JALR,0x26420,"jalr 1, 9, 0",0,"{""step cap"": 14, ""unresolved JALR"": 128}",{}
+mbedtls,mbedtls_cipher_auth_encrypt_ext,no returning sparse probe,stack bounds,0x2050c,"lw 8, 2, 24",0,"{""stack bounds"": 22}",{}
+lvgl,lv_timer_create,no accepting layout in budget screen,no ranking candidate,0x20168,"sb 11, 12, 1864",14,"{""other bounds"": 7, ""step cap"": 75}","{""no ranking candidate"": 7}"
+lvgl,lv_label_set_text_static,no accepting layout in budget screen,unknown branch reaches omitted edge,0x21684,"lw 10, 2, 8",38,"{""field cap"": 2, ""other bounds"": 56, ""step cap"": 24, ""unresolved JALR"": 40}","{""unknown branch reaches omitted edge"": 2}"
+nanopb,pb_encode_ex,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20e00,"lhu 14, 10, 10",89,"{""field cap"": 9, ""other bounds"": 2, ""unresolved JALR"": 25}","{""unknown branch reaches omitted edge"": 7}"
+lvgl,lv_tabview_create,no returning sparse probe,field cap,0x2038c,"jalr 0, 1, 0",0,"{""descriptor depth"": 11, ""field cap"": 9, ""other bounds"": 33, ""step cap"": 104, ""unresolved JALR"": 3}",{}
+lua,luaS_remove,no accepting layout in budget screen,no ranking candidate,0x20020,"addi 12, 13, 0",22,"{""descriptor depth"": 65, ""other bounds"": 9}","{""no ranking candidate"": 8}"
+lvgl,lv_timer_create_basic,no accepting layout in budget screen,no ranking candidate,0x20178,"sb 11, 12, 1880",14,"{""other bounds"": 7, ""step cap"": 75}","{""no ranking candidate"": 7}"
+lvgl,lv_spinbox_set_value,no returning sparse probe,unresolved JALR,0x26344,"jalr 1, 9, 0",0,"{""unresolved JALR"": 136}",{}
+lvgl,lv_indev_reset_long_press,no accepting layout in budget screen,no ranking candidate,0x2004c,"sb 11, 12, 116",20,{},"{""no ranking candidate"": 8}"
+mbedtls,mbedtls_ssl_set_timer_cb,no returning sparse probe,non-ABI link,0x21260,"jal 5, 5772",0,"{""non-ABI link"": 46, ""other bounds"": 20, ""unresolved JALR"": 42}",{}
+lvgl,_lv_anim_core_init,no accepting layout in budget screen,no ranking candidate,0x20304,"sb 11, 12, -532",14,"{""other bounds"": 7, ""step cap"": 75}","{""no ranking candidate"": 7}"
+lvgl,lv_obj_set_flex_flow,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20dcc,"addi 13, 13, -1",1,"{""descriptor depth"": 1, ""field cap"": 1, ""other bounds"": 51, ""step cap"": 106}","{""unknown branch reaches omitted edge"": 1}"
+lvgl,lv_win_create,no returning sparse probe,field cap,0x2010c,"jalr 0, 1, 0",0,"{""descriptor depth"": 11, ""field cap"": 9, ""other bounds"": 33, ""step cap"": 104, ""unresolved JALR"": 3}",{}
+mbedtls,mbedtls_ctr_drbg_update,no returning sparse probe,field cap,0x20060,"jalr 0, 1, 0",0,"{""field cap"": 4, ""other bounds"": 1, ""step cap"": 105}",{}
+mbedtls,mbedtls_cipher_setup,no returning sparse probe,unresolved JALR,0x20038,"jalr 1, 10, 0",0,"{""other bounds"": 16, ""unresolved JALR"": 78}",{}
+lvgl,lv_spinbox_decrement,no returning sparse probe,unresolved JALR,0x26374,"jalr 1, 9, 0",0,"{""unresolved JALR"": 136}",{}
+lvgl,lv_textarea_set_password_bullet,no returning sparse probe,step cap,0x20078,"jal 0, 0",0,"{""descriptor depth"": 50, ""other bounds"": 46, ""step cap"": 64}",{}
+lua,luaZ_read,no accepting layout in budget screen,no ranking candidate,0x20090,"beq 10, 0, 12",39,"{""other bounds"": 11, ""step cap"": 3, ""unresolved JALR"": 43}","{""no ranking candidate"": 8}"
+lvgl,lv_disp_trig_activity,no accepting layout in budget screen,no ranking candidate,0x20054,"sb 11, 12, 140",56,{},"{""no ranking candidate"": 8}"
+nanopb,pb_field_iter_begin_extension,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20010,"lhu 14, 10, 10",58,"{""other bounds"": 3}","{""unknown branch reaches omitted edge"": 1}"
+mbedtls,mbedtls_cipher_auth_encrypt,no returning sparse probe,stack bounds,0x203f8,"lw 28, 2, 0",0,"{""stack bounds"": 22}",{}
+littlefs,lfs_fs_size,no returning sparse probe,unresolved JALR,0x20110,"jalr 1, 9, 0",0,"{""unresolved JALR"": 22}",{}
+lvgl,lv_refr_now,no accepting layout in budget screen,no ranking candidate,0x277cc,"sb 12, 13, 752",20,"{""descriptor depth"": 5, ""other bounds"": 3, ""unresolved JALR"": 68}","{""no ranking candidate"": 8}"
+mbedtls,mbedtls_gcm_auth_decrypt,no returning sparse probe,stack bounds,0x20840,"lw 8, 2, 52",0,"{""stack bounds"": 22}",{}
+zstd,ZSTD_estimateCStreamSize,no accepting layout in budget screen,unknown branch reaches omitted edge,0x208f4,"lw 10, 9, 0",49,"{""step cap"": 52}","{""unknown branch reaches omitted edge"": 6}"
+lua,luaD_rawrunprotected,no returning sparse probe,unresolved JALR,0x20050,"jalr 1, 9, 0",0,"{""unresolved JALR"": 22}",{}
+lz4,LZ4_compress,no returning sparse probe,step cap,0x21e0c,"bne 12, 0, -12",0,"{""step cap"": 78}",{}
+zstd,HUF_compress1X_repeat,no returning sparse probe,stack bounds,0x2198c,"lw 29, 2, 0",0,"{""stack bounds"": 22}",{}
+lua,luaT_gettm,no accepting layout in budget screen,no ranking candidate,0x20090,"lbu 14, 10, 9",38,"{""other bounds"": 50, ""step cap"": 8}","{""no ranking candidate"": 8}"
+zstd,ZSTD_CCtx_setParams,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20018,"lw 12, 11, 4",22,{},"{""unknown branch reaches omitted edge"": 8}"
+lz4,LZ4_resetStream,no returning sparse probe,step cap,0x20020,"addi 6, 6, 1",0,"{""step cap"": 22}",{}
+mbedtls,mbedtls_ccm_star_encrypt_and_tag,no returning sparse probe,stack bounds,0x20000,"lw 29, 2, 0",0,"{""stack bounds"": 22}",{}
+mbedtls,mbedtls_x509_key_size_helper,no returning sparse probe,non-ABI link,0x20380,"jal 5, 9296",0,"{""non-ABI link"": 66}",{}
+lz4,LZ4_resetStreamState,no returning sparse probe,step cap,0x20030,"sb 6, 11, 0",0,"{""step cap"": 22}",{}
+zstd,HIST_count_simple,no accepting layout in budget screen,no ranking candidate,0x20050,"lbu 10, 18, 0",69,"{""other bounds"": 14, ""step cap"": 13}","{""no ranking candidate"": 8}"
+zstd,ZSTD_estimateCStreamSize_usingCParams,no accepting layout in budget screen,unknown branch reaches omitted edge,0x208f4,"lw 10, 9, 0",96,"{""step cap"": 3}","{""unknown branch reaches omitted edge"": 8}"
+mbedtls,mbedtls_arc4_setup,no accepting layout in budget screen,unknown load base,,,62,"{""field cap"": 16, ""other bounds"": 22, ""step cap"": 12}","{""unknown load base"": 8}"
+mbedtls,mbedtls_ctr_drbg_seed,no accepting layout in budget screen,unknown load base,,,45,"{""other bounds"": 5, ""step cap"": 16, ""unresolved JALR"": 42}","{""unknown load base"": 8}"
+lua,luaV_modf,no returning sparse probe,non-ABI link,0x200f0,"jal 5, 6696",0,"{""non-ABI link"": 22}",{}
+zstd,HIST_countFast,no accepting layout in budget screen,no ranking candidate,0x20050,"lbu 10, 18, 0",54,"{""other bounds"": 3, ""step cap"": 39}","{""no ranking candidate"": 8}"
+mbedtls,mbedtls_des3_set3key_dec,no returning sparse probe,field cap,0x20628,"jalr 0, 1, 0",0,"{""field cap"": 10, ""step cap"": 12}",{}
+mbedtls,mbedtls_ccm_star_auth_decrypt,no returning sparse probe,stack bounds,0x204f8,"lw 18, 2, 36",0,"{""stack bounds"": 22}",{}
+mbedtls,mbedtls_ccm_encrypt_and_tag,no returning sparse probe,stack bounds,0x204e4,"lw 30, 2, 4",0,"{""stack bounds"": 22}",{}
+lua,luaH_getstr,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20264,"addi 10, 0, 19",38,"{""other bounds"": 50, ""step cap"": 8}","{""unknown branch reaches omitted edge"": 5}"
+lua,luaF_freeproto,no returning sparse probe,unresolved JALR,0x200e8,"jalr 1, 14, 0",0,"{""other bounds"": 1, ""unresolved JALR"": 23}",{}
+lz4,LZ4F_compressFrameBound,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20090,"addi 16, 0, 4",87,"{""other bounds"": 24}","{""unknown branch reaches omitted edge"": 8}"
+zstd,HUF_compress4X_repeat,no returning sparse probe,stack bounds,0x21da0,"lw 29, 2, 0",0,"{""stack bounds"": 22}",{}
+lua,luaE_freethread,no returning sparse probe,unresolved JALR,0x20100,"jalr 1, 14, 0",0,"{""other bounds"": 27, ""step cap"": 41, ""unresolved JALR"": 48}",{}
+lua,luaM_free_,no returning sparse probe,unresolved JALR,0x20024,"jalr 1, 14, 0",0,"{""other bounds"": 1, ""unresolved JALR"": 23}",{}
+zstd,ZSTD_decompressBound,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20120,"addi 10, 20, 0",109,"{""other bounds"": 16}","{""unknown branch reaches omitted edge"": 8}"
+nanopb,pb_get_encoded_size,no accepting layout in budget screen,unknown branch reaches omitted edge,0x20de4,"lhu 14, 10, 10",40,"{""other bounds"": 17, ""step cap"": 36, ""unresolved JALR"": 1}","{""unknown branch reaches omitted edge"": 8}"
+lua,luaH_getshortstr,no accepting layout in budget screen,no ranking candidate,0x20038,"lbu 14, 10, 9",38,"{""other bounds"": 50, ""step cap"": 8}","{""no ranking candidate"": 8}"
+zstd,ZSTD_estimateCCtxSize,no accepting layout in budget screen,no ranking candidate,0x20ab8,"addi 21, 18, 0",4,"{""step cap"": 99}","{""no ranking candidate"": 1}"
+cJSON,cJSON_Version,no returning sparse probe,non-ABI link,0x20350,"jal 5, 9296",0,"{""non-ABI link"": 22}",{}

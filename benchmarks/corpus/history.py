@@ -35,8 +35,8 @@ def main():
         report(file,values)
     values = {key(g[0]):max(map(score,g)) for g in groups}
     report("Adaptive replay",values)
-    late = read("late")
-    for tier in ("repair","regions","smt","joint"):
+    late = read("late")+read("memory")
+    for tier in ("repair","regions","smt","joint","stack","fields"):
         rows = [r for r in late if r["tier"]==tier]
         for r in rows:
             values[key(r)] = max(values[key(r)],score(r))

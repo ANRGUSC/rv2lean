@@ -90,7 +90,8 @@ WITNESS = """def witnessRegs (i : Reg) : Nat :=
 
 def explored(code, name, plan):
     """Propose a nonempty domain over the actual registers and descriptor reads."""
-    regs = ("def witnessRegs (i : Reg) : Nat :=\n  match i.val with\n  | 2 => 1048576\n" +
+    sp = plan.get("sp",1048576)
+    regs = (f"def witnessRegs (i : Reg) : Nat :=\n  match i.val with\n  | 2 => {sp}\n" +
             "".join(f"  | {10+i} => {v}\n" for i,v in enumerate(plan["args"])) + "  | _ => 0\n\n")
     if not plan["fields"]:
         return with_inputs(code,name).replace(WITNESS,regs)

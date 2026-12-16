@@ -29,7 +29,16 @@ def search_graph(selection, report, targets, refused, decode):
 def select_graph(g, report, targets):
     # Use whole discovered functions when small enough. Otherwise use one
     # returning proposal and make every outgoing edge an explicit refusal.
-    plans = proposals(g,report,report.pop("search_steps",512),record=True)
+    from collections import Counter
+    stops = Counter() if report.get("refine") and not report.get("rescue") else None
+    plans = proposals(g,report,report.pop("search_steps",512),record=True,stops=stops)
+    if not plans and stops:
+        import sys
+        reasons = {reason for reason,_ in stops}
+        if "field cap" in reasons:
+            print("rv2lean-retry: fields",file=sys.stderr)
+        elif reasons=={"stack bounds"}:
+            print("rv2lean-retry: stack",file=sys.stderr)
     require(plans, "no returning sparse probe")
     whole, limit = (EXPANDED_GRAPH,EXPANDED_SELECTION) if report.get("expanded") else (384,512)
     focused = report.get("focus") or len(g.pc)>whole or bool(g.refused)

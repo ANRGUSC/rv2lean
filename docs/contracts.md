@@ -288,3 +288,15 @@ or substitute another stage name. Z3 runs only inside the late child process.
 Candidates pass through the existing concrete simulator, layout screen and full
 Lean proof. The trusted Lean definitions are unchanged. See the
 [development results](../benchmarks/corpus/LATE.md).
+
+### Targeted stack and field retries
+
+When refinement has no accepted probe and a return exceeded 24 descriptor
+fields, adaptive mode tries `--rescue fields` with a ceiling of 128. If every
+probe stopped at an out-of-bounds SP-relative access, it instead tries
+`--rescue stack` with 256 bytes reserved above the initial stack pointer.
+Each retry has a 120-second cap subject to the cumulative deadline. Both
+run before region and SMT search and work with `--no-z3`. An unsuccessful
+retry leaves the original fallback stages available. As with other rescue
+stages, isolated replay requires `--auto --require-summary --sparse --expanded --focus --refine`.
+See [failure analysis](../benchmarks/corpus/DIAGNOSIS.md).
