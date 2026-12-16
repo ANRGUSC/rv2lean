@@ -7,10 +7,16 @@ ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e threshold build/adaptive.o
 run=(bin/rv2lean build/adaptive.elf build/Budget.lean --symbol threshold --adaptive)
 "${run[@]}" --report build/budget.json
 "${run[@]}" --check
+bin/rv2lean build/adaptive.elf build/Guided.lean --symbol threshold --adaptive \
+  --prior-report build/budget.json --report build/guided.json
 python3 - <<'PY'
 from pathlib import Path
 import json
 r = json.loads(Path("build/budget.json").read_text())
+g = json.loads(Path("build/guided.json").read_text())
+tiers = [a["tier"] for a in g["adaptive"]["attempts"]]
+assert tiers[:2] == ["refine","standard"] and len(set(tiers)) == len(tiers)
+assert g["certificate"] == r["certificate"]
 assert r["adaptive"]["winner"] == "refine"
 assert [a["tier"] for a in r["adaptive"]["attempts"]] == ["standard","explore","sparse","expanded","refine"]
 assert r["screen"][0] == "true" and r["witness"]["args"][0] == 73

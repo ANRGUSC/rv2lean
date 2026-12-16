@@ -203,8 +203,51 @@ def copyBody (p n t a : Reg) (width stride : Nat) (ext : Nat → Nat) (last : Bo
     (Flow.seq (Flow.store width (fun v => addImm (v.get p) 0) (fun v => v.get t))
       (copyTail p n a stride last))
 
-def Store.copied (s : Store) (p n t a : Reg) (start span x y k : Nat) : Store :=
+/-- Forward only known bytes whose source cannot have been overwritten. -/
+def Store.copiedByte (s : Store) (src width stride : Nat) (ext : Nat → Nat) (start span i : Nat) :=
+  if width = 1 ∧ stride = 1 then
+    (s.kept start span (src+(i-start))).map (fun b => mask (ext b) % 256)
+  else none
+
+theorem copied_step {s : Store} {ram : List Byte} {src start x y width stride span : Nat}
+    (ext : Nat → Nat) (lo : start ≤ x) (hi : x + stride ≤ start + span)
+    (space : width ≤ stride) (room : Stride.Fits ram.length width x)
+    (src_y : src+(x-start) = y) (lim : y < modulus)
+    (prev : ∀ i b, s.marked start span x (s.copiedByte src width stride ext start span) i =
+        some b → (ram[i]?.getD 0).val = b) :
+    ∀ i b, s.marked start span (x+stride) (s.copiedByte src width stride ext start span) i =
+        some b → ((Stride.put ram x width (mask (ext (Stride.fetch ram y width))))[i]?.getD 0).val = b := by
+  refine marked_step (ram:=ram) (s:=s) (start:=start) (len:=span) (mask (ext (Stride.fetch ram y width)))
+    (s.copiedByte src width stride ext start (span)) lo space room prev ?_
+  intro i b low hi fact
+  unfold Store.copiedByte at fact
+  split at fact
+  next unit =>
+    obtain ⟨one,step⟩ := unit
+    have ix : i = x := by omega
+    rw [ix,src_y] at fact
+    obtain ⟨uval,prior,eq'⟩ := Option.map_eq_some_iff.mp fact
+    have outside : y < start ∨ start+span ≤ y := by
+      unfold Store.kept at prior
+      split at prior
+      · assumption
+      · contradiction
+    have yy : (ram[y]?.getD 0).val = uval := by
+      apply prev
+      change s.marked start (span) x (s.copiedByte src width stride ext start (span)) y = some uval
+      rw [Store.marked,ite_eq_right (by omega : ¬(start ≤ y ∧ y < x))]
+      exact prior
+    have read1 : Stride.fetch ram y width = uval := by
+      rw [one]
+      simp [Stride.fetch, show List.range 1 = [0] from rfl, show mask y = y from Nat.mod_eq_of_lt lim,yy]
+    refine ⟨one,step,?_⟩
+    simpa only [read1] using eq'
+  · contradiction
+
+def Store.copied (s : Store) (p n t a : Reg) (src width stride : Nat) (ext : Nat → Nat)
+    (start span x y k : Nat) : Store :=
   {s.filled p n start span x k with
+    octet := s.marked start span x (s.copiedByte src width stride ext start span)
     reg := fun r => if r = a then .known y else if r = t then .unknown else
       (s.filled p n start span x k).reg r}
 
@@ -225,15 +268,15 @@ theorem copy_safe {s base v} (p n t a : Reg) (width stride : Nat) (ext : Nat →
     (readFit : src+stride*len ≤ s.size) (readLim : src+stride*len < modulus)
     (small : len < modulus) (pos : 0 < len) :
     ∃ w, Flow.loop (fun u => u.get n) (copyBody p n t a width stride ext last) v = some (w,false) ∧
-      Matches base (s.copied p n t a start (stride*len) (start+stride*len) (src+stride*len) 0) w := by
+      Matches base (s.copied p n t a src width stride ext start (stride*len) (start+stride*len) (src+stride*len) 0) w := by
   obtain ⟨hp,hn,ne,ht,ha,pt,nt,pa,na,at'⟩ := regs
   let I := fun k u => k ≤ len ∧ ∃ x y, start ≤ x ∧ x+stride*k = start+stride*len ∧
-    y+stride*k = src+stride*len ∧ Matches base (s.copied p n t a start (stride*len) x y k) u
+    y+stride*k = src+stride*len ∧ Matches base (s.copied p n t a src width stride ext start (stride*len) x y k) u
   have readCount : ∀ k u, I k u → u.get n = k := by
     rintro k u ⟨_,_,_,_,_,_,h⟩
     simpa [Store.copied,Store.filled,Word.rep,na,nt,ne] using h.regs n
   have initial : I len v := by
-    refine ⟨Nat.le_refl _,start,src,Nat.le_refl _,rfl,rfl,init.size,?_,?_,?_,by simp [Store.copied,Store.filled]⟩
+    refine ⟨Nat.le_refl _,start,src,Nat.le_refl _,rfl,rfl,init.size,?_,?_,?_,marked_init init _ _ _⟩
     · intro r
       by_cases i : r = a
       · subst r; simpa [Store.copied,aa] using init.regs a
@@ -282,7 +325,7 @@ theorem copy_safe {s base v} (p n t a : Reg) (width stride : Nat) (ext : Nat →
     · have mk : mask k = k := Nat.mod_eq_of_lt (by omega)
       have mx : mask (x+stride) = x+stride := Nat.mod_eq_of_lt (by omega)
       have my : mask (y+stride) = y+stride := Nat.mod_eq_of_lt (by omega)
-      refine ⟨?_,?_,?_,?_,by simp [Store.copied,Store.filled]⟩
+      refine ⟨?_,?_,?_,?_,?_⟩
       · simpa [Store.copied,Store.filled,z,m,l,Values.set,hp,hn,ha,ht,Stride.length_put] using h.size
       · intro r
         simp only [z,m,l,Values.set,ite_eq_right hp,ite_eq_right hn,ite_eq_right ha,ite_eq_right ht]
@@ -311,6 +354,10 @@ theorem copy_safe {s base v} (p n t a : Reg) (width stride : Nat) (ext : Nat →
           rw [away _ _ _ _ _ (by omega) hq (by omega)]
           rwa [ite_eq_left sep] at prev
         · trivial
+      · simp only [Values.get,z,m,l,Values.set,ite_eq_right hp,ite_eq_right hn,ite_eq_right ha,ite_eq_right ht,mask_mask, ↓reduceIte]
+        have roomu : Stride.Fits u.ram.length width x := by simpa [Stride.Fits,l,Values.set,ht] using room
+        exact copied_step (s:=s) (src:=src) (start:=start) (span:=stride*len) ext lo
+          (by omega) space roomu (by omega) (by omega) h.bytes
   obtain ⟨w,run,_,x,y,_,hx,hy,out⟩ := counted n I readCount step len pos v initial
   simp only [Nat.mul_zero,Nat.add_zero] at hx hy
   rw [hx,hy] at out
@@ -322,7 +369,7 @@ def Cert.copy (p n t a : Reg) (width stride : Nat) (ext : Nat → Nat) (last : B
     | .known x,.known k,.known y =>
       if x+stride*k ≤ s.size ∧ x+stride*k < modulus ∧ y+stride*k ≤ s.size ∧
           y+stride*k < modulus ∧ k < modulus ∧ 0 < k then
-        some (s.copied p n t a x (stride*k) (x+stride*k) (y+stride*k) 0,false)
+        some (s.copied p n t a y width stride ext x (stride*k) (x+stride*k) (y+stride*k) 0,false)
       else none
     | _,_,_ => none
   safe := by

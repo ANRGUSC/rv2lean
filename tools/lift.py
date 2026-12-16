@@ -407,6 +407,8 @@ def main():
                         help="prove a conditional summary over caller-supplied callback contracts with --auto")
     parser.add_argument("--adaptive", action="store_true",
                         help="try automatic RV32IM total summaries with increasing budgets (POSIX)")
+    parser.add_argument("--prior-report",type=Path,
+                        help="try a prior adaptive winner first on the same ELF, always rechecking Lean")
     parser.add_argument("--adaptive-seconds", type=int,
                         help="cap cumulative subprocess wall time across --adaptive attempts")
     parser.add_argument("--require-unblocked", action="store_true",
@@ -437,10 +439,13 @@ def main():
     args = parser.parse_args()
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
-    require(not args.require_unblocked or args.sparse, "--require-unblocked needs --sparse")
+    require(not args.prior_report or args.adaptive, "--prior-report needs --adaptive")
+    require(not args.require_unblocked or args.sparse or args.explore,
+            "--require-unblocked needs --sparse or --explore")
     require(not args.extended_check or args.refine,"--extended-check needs --refine")
     require(not args.rescue or args.refine,"--rescue requires --refine")
-    require(not args.no_z3 or args.adaptive,"--no-z3 requires --adaptive")
+    require(not args.no_z3 or args.adaptive or args.rescue in ("latch","callee","wide"),
+            "--no-z3 requires --adaptive or a rank search")
     require(not args.refine or (args.expanded and args.focus), "--refine needs --expanded --focus")
     if args.adaptive:
         require((args.symbol or args.address is not None) and
@@ -504,6 +509,8 @@ def main():
                     report["rescue"] = args.rescue
                     if byte_mode:
                         report["bytes_mode"] = True
+                        if args.rescue in ("latch","callee","wide") and not args.no_z3:
+                            report["rank_solver"] = True
     if args.export_contract:
         report["export_contract"] = True
     if args.open_calls:
@@ -538,7 +545,7 @@ def main():
                     report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
     report.pop("_prepared",None)
     if args.require_unblocked:
-        require(not report["flow"]["blocked"],"candidate still has explicit refusals")
+        require(not report.get("flow",{}).get("blocked"),"candidate still has explicit refusals")
     if args.export_contract:
         require("def contract " in code, "could not construct a closed helper contract")
     if args.open_calls:
@@ -634,7 +641,8 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 from budget import screen
                 attempts = screen(report,attempts,candidate,cmd,prepared[1] if prepared else None)
             shared = None
-            if prepared and len(attempts)>1 and report.get("screen")=="inconclusive":
+            large = bool(prepared and args.expanded and any(len(src)>256000 for _,src,_ in attempts))
+            if prepared and not large and len(attempts)>1 and report.get("screen")=="inconclusive":
                 # Fall back to isolated checks on unexpected diagnostics.
                 from fast import retry
                 shared = retry(prepared[0],ROOT,attempts,candidate.parent)
@@ -650,7 +658,7 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                     resources = (["-j1","-M7680","-s131072"] if report.get("extended_check") else
                                  ["-j1","-M6144","-s65536"])
                 if shared is None:
-                    if prepared and report.get("extended_check") and len(proposal)>256000:
+                    if large and len(proposal)>256000:
                         from parts import check
                         trial = check(cmd[:-1]+resources,proposal,ROOT)
                         report["split_check"] = True

@@ -127,13 +127,22 @@ def plan_source(pcs,actions,indexed):
     if not indexed:
         return "def blocks : Plan := [\n    "+",\n    ".join(actions)+" ]"
 
+    # Limit the size of individual definitions. A single giant tree can
+    # spend minutes in elaboration before the first theorem is reached.
+    branches = []
     def build(lo,hi):
         if hi==lo+1:
             return f"(.leaf {pcs[lo]:#x} ({actions[lo]}))"
         mid = (lo+hi)//2
-        return f"(.fork {pcs[mid]:#x}\n    {build(lo,mid)}\n    {build(mid,hi)})"
+        expr = f"(.fork {pcs[mid]:#x}\n    {build(lo,mid)}\n    {build(mid,hi)})"
+        if len(pcs)>128 and 16<hi-lo<=32:
+            label = f"nodes_{lo}_{hi}"
+            branches.append(f"def {label} : Sparse.Tree := {expr}\n\n")
+            return label
+        return expr
 
-    return f"""def tree : Sparse.Tree := {build(0,len(pcs))}
+    tree = build(0,len(pcs))
+    return "".join(branches) + f"""def tree : Sparse.Tree := {tree}
 
 def blocks : Plan := tree.entries.map Prod.snd
 

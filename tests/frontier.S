@@ -112,3 +112,43 @@ signedcopy:
     bne a2, zero, .Lsigned
     ret
 .size signedcopy, .-signedcopy
+
+.globl multiplier
+.type multiplier,@function
+multiplier:
+    li a1, 0xaaaaaaab
+    mulhu a1, a0, a1
+    srli a1, a1, 1
+    srli a0, a0, 10
+    add a0, a0, a1
+    addi a0, a0, 2
+    ret
+.size multiplier, .-multiplier
+
+.globl stream
+.type stream,@function
+stream:
+    li a2, 16
+    li a3, 37
+    mv t1, a0
+.Lpaint:
+    sb a3, 0(t1)
+    addi a2, a2, -1
+    addi t1, t1, 1
+    bne a2, zero, .Lpaint
+    li a2, 16
+    mv t1, a0
+    mv t2, a1
+.Lstream:
+    lbu t0, 0(t1)
+    sb t0, 0(t2)
+    addi t1, t1, 1
+    addi a2, a2, -1
+    addi t2, t2, 1
+    bne a2, zero, .Lstream
+    lbu a4, 3(a1)
+    bne a4, a3, .Lwrong
+    ret
+.Lwrong:
+    ebreak
+.size stream, .-stream

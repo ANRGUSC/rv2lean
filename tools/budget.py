@@ -200,7 +200,37 @@ def priority_stage(rows,allow_solver=True):
     if prior.get("deep",{}).get("status")=="timeout" and not any(map(score,rows)):
         return "extended"
     tier = adaptive_stage(base,allow_solver)
-    return None if tier in prior else tier
+    if tier and tier not in prior:
+        return tier
+    # A full unrolling may lose precision or hit a resource limit. Only
+    # change the invariant after exhausting ordinary alternatives.
+    if prior.get("deep",{}).get("hint")=="counted" and not any(map(score,rows)):
+        return "extended"
+    return None
+
+
+def guided_stage(rows,preferred=None,allow_solver=True):
+    """Replay a historical *strategy*, never a cached success flag.
+    If it misses or is restricted, reconstruct the ordinary search order.
+    Consume its actual result when that stage comes up again."""
+    allowed = TIERS.keys() | FRONTIER.keys() | MEMORY.keys() | RESCUE.keys()
+    if preferred in ("smt","joint"):
+        from importlib.util import find_spec
+        if not allow_solver or find_spec("z3") is None:
+            preferred = None
+    if preferred not in allowed or preferred=="standard":
+        return priority_stage(rows,allow_solver)
+    if not rows:
+        return preferred
+    if any(score(r)==2 for r in rows):
+        return None
+    logical = []
+    tried = {r["tier"]:r for r in rows}
+    while (next_tier:=priority_stage(logical,allow_solver)):
+        if next_tier not in tried:
+            return next_tier
+        logical.append(tried.pop(next_tier))
+    return None
 
 
 def options(tier,rows):
@@ -236,17 +266,29 @@ def adaptive(args):
     rows, paths = [], []
     remaining = args.adaptive_seconds*1000 if args.adaptive_seconds is not None else None
     from fast import workspace
+    preferred = getattr(args,"preferred",None)
+    if getattr(args,"prior_report",None):
+        from hashlib import sha256
+        prior = json.loads(args.prior_report.read_text())
+        if prior.get("sha256")==sha256(elf.read_bytes()).hexdigest():
+            preferred = prior.get("adaptive",{}).get("winner")
     with workspace() as folder:
-        while (tier:=priority_stage(rows,not getattr(args,"no_z3",False))):
+        while (tier:=guided_stage(rows,preferred,not getattr(args,"no_z3",False))):
             path = Path(folder)/(tier+".lean")
             flags, seconds = options(tier,rows)
-            if "--sparse" in flags and "--require-unblocked" not in flags and any(map(score,rows)):
+            if tier in ("latch","callee","wide") and getattr(args,"no_z3",False):
+                flags = flags+["--no-z3"]
+            if (("--sparse" in flags or "--explore" in flags) and "--require-unblocked" not in flags
+                    and any(map(score,rows))):
                 flags = flags+["--require-unblocked"]
             if remaining is not None:
                 if remaining <= 0:
                     break
                 seconds = min(seconds,remaining/1000)
             result = attempt(elf,path,selection,flags,seconds)
+            if tier=="deep" and result.get("reason")==NO_LAYOUT:
+                if "rv2lean-hint: counted" in path.with_suffix(".log").read_text(errors="replace").splitlines():
+                    result["hint"] = "counted"
             if tier=="refine" and result.get("reason")==NO_PATH:
                 lines = path.with_suffix(".log").read_text(errors="replace").splitlines()
                 for mode in ("callee","wide"):
@@ -332,5 +374,7 @@ structure Preview where
     report["screen"] = results
     viable = [a for a,r in zip(attempts,results) if r=="true"]
     if not viable:
+        if report.get("counted_alternative"):
+            print("rv2lean-hint: counted",file=sys.stderr)
         raise ValueError("no accepting layout in budget screen")
     return viable

@@ -103,6 +103,15 @@ theorem scalar_correct (x y z : Nat) (s : State) :
         if op in ("div","rem"):
             term = f"selectReg {s} {rd} ({env[args[2]]} = 0) _ _"
             evidence = f"exact congrArg (C.data {width} {s}) ({term})" if mixed else f"exact {term}"
+        if (op == "mulhu" and not mixed and
+                not any(f"(mask {arg})" in env[args[2]] for arg in args8.split())):
+            # Nat.mul recurses on the right. Keep a large materialized
+            # multiplier on the left of a symbolic input in the proof.
+            a, b = args[1:]
+            expr = f"({env[b]} * {env[a]}) / 2^32"
+            printed = f"({names[b]} * {names[a]}) / 2^32"
+            evidence = (f"exact congrArg (fun z => setReg {s} {rd} (z / 2^32)) "
+                        f"(Nat.mul_comm {env[a]} {env[b]})")
         if op == "sub":
             a, b = args[1:]
             expr = f"modulus + {env[a]} - {env[b]}"

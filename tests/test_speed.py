@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from budget import priority_stage, NO_LAYOUT, NO_PATH, options
+from budget import guided_stage, priority_stage, NO_LAYOUT, NO_PATH, options
 from fast import decode, selection, directory, workspace
 from flow import counted_block
 from lift import Insn, alu, decode_words
@@ -60,6 +60,44 @@ class Speed(unittest.TestCase):
         rows.append(dict(tier="regions",status="rejected",reason=NO_PATH))
         self.assertIsNone(priority_stage(rows,False))
         self.assertIn("--require-unblocked",options("sparse",[dict(status="total",method="restricted-inputs")])[0])
+
+    def test_counted_retry_preserves_other_routes(self):
+        rows = [dict(tier=tier,status="rejected",reason=NO_LAYOUT)
+                for tier in ["refine","deep","latch","repair","regions"]]
+        self.assertIsNone(priority_stage(rows,False))
+        rows[1]["hint"] = "counted"
+        self.assertEqual(priority_stage(rows[:3],False),"repair")
+        self.assertEqual(priority_stage(rows,False),"extended")
+        self.assertIn("deep",options("extended",rows)[0])
+        rows.append(dict(tier="extended",status="rejected",reason=NO_LAYOUT))
+        self.assertIsNone(priority_stage(rows,False))
+
+    def test_guided_fallback(self):
+        self.assertEqual(guided_stage([], "refine"), "refine")
+        self.assertEqual(guided_stage([], "joint", False), "standard")
+        self.assertEqual(guided_stage([], "bogus"), "standard")
+        for status in ("rejected","total"):
+            rows = [dict(tier="refine",status=status,method="restricted-inputs",reason=NO_PATH)]
+            self.assertEqual(guided_stage(rows,"refine"),"standard")
+            while (tier := guided_stage(rows,"refine",False)):
+                self.assertNotIn(tier,[r["tier"] for r in rows])
+                rows.append(dict(tier=tier,status="rejected",reason=NO_PATH))
+        self.assertIsNone(guided_stage([dict(tier="refine",status="total",method="inputs")],"refine"))
+
+    def test_weighted_rank(self):
+        from importlib.util import find_spec
+        from deep import infer
+        from ranking import weighted
+        from flow import operands
+        states = [[0,x,y]+[0]*29 for x,y in [(10,10),(8,11),(9,8),(7,9)]]
+        edges = [1,2,3]
+        self.assertIsNone(infer(states,edges))
+        self.assertIsNone(weighted(states+[states[-1]],edges+[4]))
+        if find_spec("z3") is not None:
+            expression = weighted(states,edges)
+            self.assertIn("v.get 1",expression)
+            self.assertIn("v.get 2",expression)
+            self.assertTrue(operands(expression).startswith("1 2 "))
 
     def test_counted_guards(self):
         ops = [Insn("sw",(10,11,0)),Insn("addi",(12,12,-1)),Insn("addi",(10,10,8)),Insn("bne",(12,0,-12))]

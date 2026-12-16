@@ -18,9 +18,66 @@ theorem advanceImm {x stride : Nat} (h : x+stride < modulus) : addImm x stride =
   simp only [Nat.mod_eq_of_lt (show x < 2^32 by omega), Int.ofNat_eq_natCast, Int.natCast_pow]
   split <;> omega
 
-def Store.filled (s : Store) (p n : Reg) (start len pos left : Nat) : Store where
+/-- An envelope may forget modified bytes. Earlier byte facts outside it
+    remain valid, even when an adjacent four-byte observation is killed. -/
+def Store.kept (s : Store) (start len i : Nat) :=
+  if i < start ∨ start+len ≤ i then s.byteAt i else none
+
+theorem kept_init {s v base} (h : Matches base s v) (start len : Nat) :
+    ∀ i b, s.kept start len i = some b → (v.ram[i]?.getD 0).val = b := by
+  intro i b hb
+  unfold Store.kept at hb
+  split at hb
+  · exact h.byteAt i b hb
+  · contradiction
+
+def Store.marked (s : Store) (start len x : Nat) (note : Nat → Option Nat) (i : Nat) :=
+  if start ≤ i ∧ i < x then note i else s.kept start len i
+
+theorem marked_init {s v base} (h : Matches base s v) (start len : Nat) (note : Nat → Option Nat) :
+    ∀ i b, s.marked start len start note i = some b → (v.ram[i]?.getD 0).val = b := by
+  intro i b hb
+  unfold Store.marked at hb
+  split at hb
+  · omega
+  · exact kept_init h start len i b hb
+
+theorem marked_step {s : Store} {ram : List Byte} {start len x stride width : Nat}
+    (val : Nat) (note : Nat → Option Nat) (lo : start ≤ x) (fit : width ≤ stride)
+    (room : Stride.Fits ram.length width x)
+    (prev : ∀ i b, s.marked start len x note i = some b → (ram[i]?.getD 0).val = b)
+    (fact : ∀ i b, x ≤ i → i < x+stride → note i = some b →
+        width = 1 ∧ stride = 1 ∧ val % 256 = b) :
+    ∀ i b, s.marked start len (x+stride) note i = some b →
+      ((Stride.put ram x width val)[i]?.getD 0).val = b := by
+  intro i b hb
+  by_cases mid : x ≤ i ∧ i < x+stride
+  · rw [Store.marked,ite_eq_left (show start ≤ i ∧ i < x+stride by omega)] at hb
+    obtain ⟨hw,hs,eq⟩ := fact i b mid.1 mid.2 hb
+    have ix : i = x := by omega
+    rw [writtenByte _ _ _ _ _ room (by omega),ix,Nat.sub_self,Nat.pow_zero,Nat.div_one]
+    exact eq
+  · rw [Stride.get_put]
+    · apply prev
+      have iff : (start ≤ i ∧ i < x) ↔ (start ≤ i ∧ i < x+stride) := by omega
+      simpa only [Store.marked,iff] using hb
+    · intro j hj
+      have lim := room.2
+      rw [mask,Nat.mod_eq_of_lt (show x+j < modulus by omega)]
+      omega
+
+def Store.dye (s : Store) (p n src : Reg) (width stride : Nat) : Option Nat :=
+  if width = 1 ∧ stride = 1 ∧ src ≠ p ∧ src ≠ n then
+    match s.reg src with
+    | .known c => some (c % 256)
+    | _ => none
+  else none
+
+def Store.filled (s : Store) (p n : Reg) (start len pos left : Nat)
+    (color : Option Nat := none) : Store where
   size := s.size
   reg r := if r = p then .known pos else if r = n then .known left else s.reg r
+  octet := s.marked start len pos (fun _ => color)
   writes := (start,len) :: s.writes
   cell q := if q+4 ≤ start ∨ start+len ≤ q then s.cell q else .unknown
 
@@ -29,9 +86,9 @@ theorem fill_safe {base s v} (width stride : Nat) (positive : 0 < width) (fits :
     (init : Matches base s v) (a : s.reg p = .known start) (b : s.reg n = .known len)
     (pos : 0 < len) :
     ∃ w, Flow.loop (fun v => v.get n) (fillBody width stride p n src) v = some (w,false) ∧
-      Matches base (s.filled p n start (stride*len) (start+stride*len) 0) w := by
+      Matches base (s.filled p n start (stride*len) (start+stride*len) 0 (s.dye p n src width stride)) w := by
   let I := fun u => ∃ x k : Nat, start ≤ x ∧ k+1 ≤ len ∧ x+stride*(k+1) = start+stride*len ∧
-    Matches base (s.filled p n start (stride*len) x (k+1)) u
+    Matches base (s.filled p n start (stride*len) x (k+1) (s.dye p n src width stride)) u
   apply Flow.invariant I
   · rintro u ⟨x,k,lo,bound,eq,h⟩
     rw [Nat.mul_succ] at eq
@@ -46,8 +103,8 @@ theorem fill_safe {base s v} (width stride : Nat) (positive : 0 < width) (fits :
     have mx : mask (x+stride) = x+stride := Nat.mod_eq_of_lt (by omega)
     have wx : w.get p = x+stride := by simp [w,Values.get,Values.set,hp,mx]
     have wk : w.get n = k := by simp [w,Values.get,Values.set,hp,hn,ne,mk]
-    have next : Matches base (s.filled p n start (stride*len) (x+stride) k) w := by
-      refine ⟨?_,?_,?_,?_,by simp [Store.filled]⟩
+    have next : Matches base (s.filled p n start (stride*len) (x+stride) k (s.dye p n src width stride)) w := by
+      refine ⟨?_,?_,?_,?_,?_⟩
       · simpa [Store.filled,w,t,Values.set,hp,hn,Stride.length_put] using h.size
       · intro r
         by_cases e : r = p
@@ -71,6 +128,22 @@ theorem fill_safe {base s v} (width stride : Nat) (positive : 0 < width) (fits :
           rw [away _ _ _ _ _ (by omega) hq (by omega)]
           rwa [ite_eq_left sep] at prev
         · trivial
+      · simp only [w,t,Values.set,ite_eq_right hp,ite_eq_right hn]
+        refine marked_step (s:=s) (start:=start) (len:=stride*len) (u.get src)
+          (fun _ => s.dye p n src width stride) lo fits room h.bytes ?_
+        intro i v' _ _ hb
+        change s.dye p n src width stride = some v' at hb
+        unfold Store.dye at hb
+        split at hb
+        next good =>
+          split at hb
+          next c rc =>
+            cases hb
+            have val : u.get src = c := by
+              simpa [Store.filled,good.2.2.1,good.2.2.2,rc,Word.rep] using h.regs src
+            exact ⟨good.1,good.2.1,by rw [val]⟩
+          all_goals contradiction
+        · contradiction
     have step : fillBody width stride p n src u = Flow.fork (fun v => v.get n ≠ v.get 0) Flow.again Flow.leave w := by
       have ad : addImm x 0 = x := by
         have m : mask x = x := Nat.mod_eq_of_lt (by omega)
@@ -96,7 +169,7 @@ theorem fill_safe {base s v} (width stride : Nat) (positive : 0 < width) (fits :
       · exact ⟨⟨x+stride,k,by omega,by omega,by omega,next⟩,by rw [wk,hk]; omega⟩
   · refine ⟨start,len-1,Nat.le_refl _,by omega,by rw [Nat.sub_add_cancel pos],?_⟩
     rw [Nat.sub_add_cancel pos]
-    refine ⟨init.size,?_,?_,?_,by simp [Store.filled]⟩
+    refine ⟨init.size,?_,?_,?_,marked_init init _ _ _⟩
     · intro r
       by_cases e : r = p
       · subst r; simpa [Store.filled,a] using init.regs p
@@ -115,7 +188,7 @@ def Cert.stridedFill (width stride : Nat) (positive : 0 < width) (fits : width �
   check s := match s.reg p,s.reg n with
     | .known x,.known k =>
       if x+stride*k ≤ s.size ∧ x+stride*k < modulus ∧ k < modulus ∧ 0 < k then
-        some (s.filled p n x (stride*k) (x+stride*k) 0,false)
+        some (s.filled p n x (stride*k) (x+stride*k) 0 (s.dye p n src width stride),false)
       else none
     | _,_ => none
   safe := by

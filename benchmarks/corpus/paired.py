@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import psutil
@@ -40,7 +41,7 @@ def worker(root,folder,limit,x):
     name = "Case"+x["sha256"][:16]
     path = folder/name
     args = SimpleNamespace(elf=Path(x["elf"]),output=path.with_suffix(".lean"),
-        name=name,report=path.with_suffix(".json"),symbol=None,address=x["address"],
+        name=name,report=path.with_suffix(".json"),symbol=None,address=x["address"],preferred=x.get("preferred"),
         size=x["bytes"],target=[],adaptive_seconds=limit,check=False,no_z3=False)
     original = budget.measure
     measurements = []
@@ -124,6 +125,59 @@ def audit(x,folder,group):
         inspect_winner(x,folder,{x["project"]+"/"+x["symbol"]:["total",kind]})
 
 
+class Capacity:
+    """Admit work by prior peak RSS. A single outlier can still run alone."""
+    def __init__(self,mib):
+        self.limit = 1024*mib
+        self.used = 0
+        self.cv = threading.Condition()
+
+    @contextmanager
+    def reserve(self,kib):
+        with self.cv:
+            self.cv.wait_for(lambda:not self.limit or not self.used or self.used+kib<=self.limit)
+            self.used += kib
+        try:
+            yield
+        finally:
+            with self.cv:
+                self.used -= kib
+                self.cv.notify_all()
+
+
+def estimates(path,cases):
+    # Read only the cost columns for the requested development keys.
+    cohort = {(x["project"],x["symbol"]) for x in cases}
+    weights = {}
+    if path:
+        with path.open() as f:
+            for row in csv.DictReader(f):
+                key = row["project"],row["symbol"]
+                if key not in cohort:
+                    continue
+                ram,time_ms = weights.get(key,(0,0))
+                weights[key] = (max(ram,int(row["tree_kib"]),int(row["rss_kib"])),
+                                time_ms+int(row["wall_ms"]))
+    return {x["sha256"]:weights.get((x["project"],x["symbol"]),(1024*1024,0)) for x in cases}
+
+
+def monitor(stop,stats):
+    """Simultaneous sum over the entire pool, including the Python workers."""
+    proc = psutil.Process()
+    last = time.monotonic()
+    while not stop.wait(.1):
+        rss = 0
+        for child in [proc,*proc.children(recursive=True)]:
+            try:
+                rss += child.memory_info().rss//1024
+            except psutil.Error:
+                continue
+        now = time.monotonic()
+        stats["pool_peak_kib"] = max(stats["pool_peak_kib"],rss)
+        stats["pool_kib_s"] += rss*(now-last)
+        last = now
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("label")
@@ -134,7 +188,14 @@ def main():
     p.add_argument("--resume",action="store_true")
     p.add_argument("--cold",action="store_true",help="disable batch preparation and producer caches")
     p.add_argument("--sample",type=int,help="first N by SHA-256, without looking at outcomes")
+    p.add_argument("--history",type=Path,help="stage CSV for peak RSS estimates and longest-first order")
+    p.add_argument("--memory-mib",type=int,default=0,help="target in-flight RSS, zero disables admission control")
+    p.add_argument("--monitor-pool",action="store_true",help="also record aggregate RSS for all concurrent jobs")
     args = p.parse_args()
+    if args.memory_mib<0:
+        p.error("memory target must be nonnegative")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+",args.label):
+        p.error("use a simple benchmark label")
     if args.jobs<1 or args.seconds<1 or (args.sample is not None and not 1<=args.sample<=800):
         p.error("positive jobs, seconds and sample of at most 800 required")
     root = args.root.resolve()
@@ -150,20 +211,36 @@ def main():
         start = time.monotonic()
         os.environ["RV2LEAN_BENCH_PREPARED"] = json.dumps(fast.prepare(root))
         print("prepare",time.monotonic()-start,flush=True)
+    weights = estimates(args.history,cases)
+    capacity = Capacity(args.memory_mib)
+    if args.history:
+        cases.sort(key=lambda x:-weights[x["sha256"]][1])
     def launch(x):
         path = folder/("Case"+x["sha256"][:16])
         if not args.collect and not (args.resume and path.with_suffix(".rows").exists()):
-            with path.with_suffix(".log").open("w") as out:
+            with capacity.reserve(weights[x["sha256"]][0]),path.with_suffix(".log").open("w") as out:
                 subprocess.run([sys.executable,Path(__file__).resolve(),"_worker",root,folder,
                                 str(args.seconds),json.dumps(x)],cwd=root,stdout=out,stderr=out,check=True)
         return json.loads(path.with_suffix(".rows").read_text())
     start = time.monotonic()
     rows = []
+    stats = dict(pool_peak_kib=0,pool_kib_s=0.)
+    stop = threading.Event()
+    if args.monitor_pool and not args.collect:
+        recorder = threading.Thread(target=monitor,args=(stop,stats),daemon=True)
+        recorder.start()
     with ThreadPoolExecutor(args.jobs) as pool:
         for i,group in enumerate(pool.map(launch,cases),1):
             rows.extend(group)
             if i%25==0:print(i,sum(r["winner"] for r in rows),round(time.monotonic()-start,2),flush=True)
-    print("elapsed",time.monotonic()-start,flush=True)
+    elapsed = time.monotonic()-start
+    print("elapsed",elapsed,flush=True)
+    if args.monitor_pool and not args.collect:
+        stop.set()
+        recorder.join()
+        stats.update(elapsed=elapsed,jobs=args.jobs,memory_mib=args.memory_mib,
+                     seconds=args.seconds,history=args.history.name if args.history else None)
+        (HERE/(args.label+"-pool.json")).write_text(json.dumps(stats,indent=2)+"\n")
     groups = {}
     for row in rows:
         groups.setdefault((row["project"],row["symbol"]),[]).append(row)

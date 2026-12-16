@@ -316,6 +316,9 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         self.bulk = (not self.linked and (report or {}).get("expanded") and
                      (not report.get("refine") or report.get("rescue")=="wide"
                       or report.get("extended_check")))
+        self.find_bulk = bool(report and report.get("rescue")=="deep" and not self.bulk)
+        self.has_bulk = False
+        self.rank_solver = bool((report or {}).get("rank_solver"))
         self.incoming = (report or {}).pop("_incoming",None)
         self.samples = (report or {}).pop("_samples",None)
         # Screen larger witness obligations before building instruction proofs.
@@ -337,6 +340,8 @@ def layoutCheck : Flow.Layout.Cert {main.fn} := {main.check}
 def accepts (l : Flow.Layout) := layoutCheck.accepts l
 """
         if report is not None:
+            if self.has_bulk:
+                report["counted_alternative"] = True
             report["flow"] = dict(ranks=self.ranks, functions=len(self.functions),
                                   fragments=len(self.lines))
             if self.explore:
@@ -550,14 +555,19 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     latches = {self.addr[j] for j in sub.latches}
                     edges = [j for j,q in enumerate(self.incoming[pc]) if j and q in latches]
                     rank = infer(self.samples[pc],edges) or rank
+                    if not rank and self.rank_solver:
+                        from ranking import weighted
+                        rank = weighted(self.samples[pc],edges)
                     if not rank:
                         rest = self.refuse(pc, "no ranking candidate")
                         break
                 fill = None
-                if self.bulk and sub.nodes==set(range(i,i+len(sub.nodes))):
+                if (self.bulk or self.find_bulk) and sub.nodes==set(range(i,i+len(sub.nodes))):
                     match = counted_block(self.op[i:i+len(sub.nodes)],self.alu)
-                    if match:
+                    if match and self.bulk:
                         rank,fill = match
+                    elif match:
+                        self.has_bulk = True
                 self.ranks[hex(pc)] = rank
                 body = self.region(g, link, i, sub, True)
                 stop = sub.stop
