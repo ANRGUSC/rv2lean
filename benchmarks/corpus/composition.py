@@ -99,7 +99,14 @@ def generate(symbol,d,effects,linear):
             a,b,off = ins.args
             addr = (reg[b if ins.op in LOADS else a]+off)&MASK
             require(addr>=4096,f'low-page access in probe at {pc:#x}')
-    code,stats = realize(raw,'Program',args,patches,provider,visit=visit,paged=False if linear else None)
+    entries=[]
+    if '--post-callbacks' in sys.argv and symbol=='VP8GetCostLuma4':
+        from firmware import Symbols
+        entry,_=Symbols(ELFFile(BytesIO(provider))).select('dc_cost')
+        entries.append(entry)
+        patches.update(enumerate(entry.to_bytes(4,'little'),0x22108))
+    code,stats = realize(raw,'Program',args,patches,provider,visit=visit,
+                         paged=False if linear else None,entries=entries)
     validate(code,item,raw,provider)
     if effects:
         code = 'import RV2Lean.Observation\n'+code+effect_source(symbol)
@@ -159,6 +166,8 @@ def run(item,root,lean,lean_path,seconds,effects,linear):
     if symbol in PROVIDERS:
         replay = '--test-callbacks' in sys.argv
         source = HERE/('replay_providers.c' if replay else 'providers.c')
+        if '--post-callbacks' in sys.argv:
+            source = HERE/'post_providers.c'
         extra = ['-I'+str(build.SRC/'u8g2/csrc')] if replay else []
         if replay and PROVIDERS[symbol]=='u8g2_font_calc_vref_top':
             source = build.SRC/'u8g2/csrc/u8g2_font.c'
@@ -166,9 +175,11 @@ def run(item,root,lean,lean_path,seconds,effects,linear):
             '-mabi=ilp32','-Os','-ffreestanding','-fno-builtin','-ffunction-sections',
             '-fdata-sections','-c',source,'-o',d/'provider.o']) and stage('link',
             ['ld.lld-19','--no-relax','-m','elf32lriscv','-Ttext=0x80000','--gc-sections',
+             *(['-u','dc_cost'] if symbol=='VP8GetCostLuma4' else []),
              '-e',PROVIDERS[symbol],d/'provider.o','-o',d/'provider.elf'])
     info = {}
     flags = (['--test-callbacks'] if '--test-callbacks' in sys.argv else []) + (['--effects'] if effects else []) + (['--linear'] if linear else [])
+    if '--post-callbacks' in sys.argv: flags.append('--post-callbacks')
     if success and stage('generate',[sys.executable,__file__,*flags,'--generate',symbol,str(d)]):
         info = json.loads((d/'proposal.json').read_text())
         for mod in info['modules']:
@@ -209,7 +220,11 @@ def main():
     if '--test-callbacks' in sys.argv:
         import replay_layouts
         cohort, fixture, PROVIDERS = replay_layouts.cohort, replay_layouts.fixture, replay_layouts.PROVIDERS
+    if '--post-callbacks' in sys.argv:
+        import post_layouts
+        cohort, fixture, PROVIDERS = post_layouts.cohort, post_layouts.fixture, post_layouts.PROVIDERS
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--post-callbacks',action='store_true',help='post-disclosure provider study on six-project cohort')
     p.add_argument('--test-callbacks',action='store_true',help='post-disclosure provider study on the original test split')
     p.add_argument('directory',type=Path)
     p.add_argument('--generate',help=argparse.SUPPRESS)
@@ -220,6 +235,8 @@ def main():
     p.add_argument('--seconds',type=int,default=1200,help='wall limit per stage')
     p.add_argument('--rebuild',action='store_true',help='rebuild the locked development inputs')
     args = p.parse_args()
+    require(not (args.post_callbacks and (args.test_callbacks or args.effects or args.rebuild)),
+            'use blind_build.py and a single callback mode')
     if args.generate:
         generate(args.generate,args.directory,args.effects,args.linear)
         return

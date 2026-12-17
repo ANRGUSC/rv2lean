@@ -1,0 +1,12 @@
+project,symbol,tier,status,method,winner,wall_ms,cpu_ms,rss_kib,tree_kib,sampled_cpu_ms,proof_bytes,case_ms,reason,cuts,fields,digest
+fixmath,fix16_sqrt,standard,rejected,,0,273,263,22260,18824,180,0,16686,"no witnessed, framed total summary",,,
+fixmath,fix16_sqrt,explore,error,,0,2274,2247,812680,832028,2190,0,16686,checker or generator,,,
+fixmath,fix16_sqrt,sparse,error,,0,2712,2681,819644,838964,2610,0,16686,checker or generator,,,
+fixmath,fix16_sqrt,focus,error,,0,2628,2580,810664,830860,2480,0,16686,checker or generator,,,
+fixmath,fix16_sqrt,expanded,rejected,,0,1166,1153,777948,796132,1090,0,16686,no accepting layout in budget screen,,,
+fixmath,fix16_sqrt,refine,rejected,,0,977,962,779824,800212,890,0,16686,no accepting layout in budget screen,,,
+fixmath,fix16_sqrt,deep,rejected,,0,1637,1638,784104,804532,1610,0,16686,no accepting layout in budget screen,,,
+fixmath,fix16_sqrt,latch,total,restricted-inputs,1,4836,4799,819040,839856,4720,30396,16686,,3,0,28e5386e082a847811e7852eada8cba9d893b3c4ad88cfd180a2dc8740982d86
+fixmath,fix16_sqrt,repair,rejected,,0,164,161,22260,18760,80,0,16686,candidate still has explicit refusals,,,
+fixmath,fix16_ssub,standard,total,inputs,1,1113,1532,793176,813608,1400,13050,1118,,0,0,13db4ba47fc6a8ab1e1622f53fc3b7f84999bdcbbe6608c79c86bceeff9f4261
+fixmath,fix16_sub,standard,total,inputs,1,1085,1313,784620,802996,1240,9529,1090,,0,0,d66913216a4283d71c620de2a63c96bc7e73e11a8921397b5a47d9483ca107e9

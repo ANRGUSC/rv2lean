@@ -1,5 +1,7 @@
 # RV32IM function benchmarks
 
+The [prospective six-project evaluation](BLIND.md) and [post-disclosure experiments](ADVANCES.md) report separate scores, callback instances, memory failures and paired performance measurements.
+
 The [original held-out set replay](HELDOUT.md) evaluates the final development implementation on all 200 locked test ELFs, with separate adaptive budgets, conditional results, nonvacuity checks and per-stage measurements.
 
 The [callback and layout study](COMPOSITION.md) revisits the last 17 development cases. It separates proofs on the original binaries from conditional callers with checked external implementations. See the [per-function measurements](composition.csv) and [stage measurements](composition-stages.csv).

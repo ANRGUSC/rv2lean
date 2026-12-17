@@ -6,6 +6,10 @@
 
 The contribution is the combination of automatic extraction from a linked RV32 ELF, readable functional summaries for supported code, and Lean proofs of execution, termination, the result and the memory frame under explicit assumptions. The [three-compiler nested-loop proof](benchmarks/Nested.lean) and [Espressif application proofs](benchmarks/esp32/Power.lean) demonstrate the distinction. The [related work](#how-rv2lean-builds-on-prior-work) includes earlier verified binary lifters and decompilers in several proof systems.
 
+**New six-project evaluation.** The [frozen automatic study](benchmarks/corpus/BLIND.md) obtained 186/200 closed proofs, including 34 with explicit path restrictions, plus 11 conditional callers. [Post-disclosure work](benchmarks/corpus/ADVANCES.md) recovered the three remaining functions and linked all 11 callers to checked example providers. The updated count on original images is 189/200 closed. Every summary still has entry conditions.
+
+Use `--adaptive --witnessed` to require an inhabited domain, a total transform and a frame proof in the same generated module. Supply the ordinary ELF, output, entry selection and `--report` arguments. The witnessed mode can skip faster scalar extraction paths to ensure these specific obligations are present.
+
 | Checked workload | Total summaries | Guarded functions | State only | Rejected |
 |---|---:|---:|---:|---:|
 | [Targeted compiler probes](benchmarks/) at [05a4443](https://github.com/ANRGUSC/rv2lean/commit/05a44436d5ba21696af9a9f43b42f07e03b777b9) | 15 | 0 | 31 | 5 |
