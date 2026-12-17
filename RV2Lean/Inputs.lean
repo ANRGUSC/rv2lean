@@ -45,4 +45,12 @@ theorem inhabited {f : Fn} (c : Cert f) (regs : Reg → Nat) (n : Nat)
   refine ⟨⟨regs, List.replicate n 0, []⟩,?_⟩
   simpa only [List.length_replicate] using h
 
+/-- Relate the two result projections before specializing the control-flow graph.
+This avoids kernel reduction through the concrete structured program. -/
+theorem Cert.domain_frame {f : Fn} (c : Cert f) (v : Values)
+    (h : c.domain.needs v.regs v.ram.length)
+    (i : Nat) (sep : Outside (c.writes (inputs v.regs v.ram.length)) i) :
+    (c.domain.result v h).ram[i]? = v.ram[i]? :=
+  c.result_frame h.2 v (entry_inputs v h.1) i sep
+
 end RV2Lean.Flow.Layout

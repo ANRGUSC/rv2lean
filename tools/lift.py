@@ -574,37 +574,8 @@ def main():
              "total transform" if "theorem transform_correct" in code else
              "total call" if "theorem call_correct" in code else "")
     if not layer and not args.sparse:
-        machine = "C.machine" if "def image : C.Image" in code else "machine"
-        rule = f"""
-/-- Supply a cutpoint predicate, a decreasing rank and proofs about the
-    generated transformer. The conclusion is about the original image. -/
-theorem prove_return_wf {{α : Type}} [order : WellFoundedRelation α]
-    (s : State) (post inv : State → Prop) (rank : State → α)
-    (start : inv s)
-    (step : ∀ t, inv t →
-      (∃ k u, lifted 0 k t = .returned u ∧ post u) ∨
-      ∃ k u, (∀ n, lifted 0 (k+n) t = lifted 0 n u) ∧ inv u ∧ order.rel (rank u) (rank t)) :
-    Ensures ({machine} image) s post := by
-  apply byCutpointsWF inv rank start
-  intro t ht
-  rcases step t ht with ⟨k,u,done,h⟩ | ⟨k,u,seg,h,lt⟩
-  · exact Or.inl ⟨k,u,(correspondence 0 k t).trans done,h⟩
-  · right
-    refine ⟨k,u,?_,h,lt⟩
-    intro n
-    rw [correspondence, correspondence, seg]
-
-theorem prove_return (s : State) (post inv : State → Prop) (rank : State → Nat)
-    (start : inv s)
-    (step : ∀ t, inv t →
-      (∃ k u, lifted 0 k t = .returned u ∧ post u) ∨
-      ∃ k u, (∀ n, lifted 0 (k+n) t = lifted 0 n u) ∧ inv u ∧ rank u < rank t) :
-    Ensures ({machine} image) s post := by
-  exact prove_return_wf s post inv rank start step
-
-"""
-        name = args.name or output.stem
-        code=code.removesuffix(f"end {name}\n")+rule+f"end {name}\n"
+        from return_rules import append_rules
+        code=append_rules(code,args.name or output.stem)
     output.parent.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=os.environ.get("RV2LEAN_SCRATCH",ROOT)) as tmp:
         candidate = Path(tmp)/"Candidate.lean"
@@ -630,7 +601,7 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                         continue
                     seen.add(key)
                     kind = "descriptors" if plan["fields"] else "inputs"
-                    proposal = explored(code, name, plan)
+                    proposal = explored(code, name, plan, shared_frame=True)
                     if args.sparse:
                         from sparse import loaded_theorem
                         proposal = loaded_theorem(proposal, name, kind)
@@ -642,7 +613,7 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                         break
             else:
                 fields = field_candidates(report)
-                attempts = [("inputs", with_inputs(code, name), None)]
+                attempts = [("inputs", with_inputs(code, name, shared_frame=True), None)]
                 if fields:
                     attempts.append(("fields", with_fields(code, name, fields), None))
                     if args.witnessed and any(a["base"] is None for a in

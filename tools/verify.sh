@@ -25,6 +25,10 @@ python3 tests/test_realize.py -v
 python3 benchmarks/corpus/history.py
 python3 benchmarks/corpus/composition_report.py --check
 python3 tests/test_speed.py -v
+python3 tests/test_portfolio.py -v
+python3 benchmarks/corpus/blind_report.py
+tests/broaden.sh
+tests/provider_bank.sh
 python3 tests/test_rescue.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh

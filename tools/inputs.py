@@ -1,8 +1,10 @@
 """Propose a public-input domain. Lean must also exhibit an inhabitant."""
 
-def with_inputs(code, name):
+def with_inputs(code, name, *, shared_frame=False):
     # A single, deterministic nonzero ABI probe for all programs. It only witnesses
     # nonemptiness. The exported theorem quantifies over the actual input registers.
+    frame = ("layoutCheck.domain_frame v h i sep" if shared_frame else
+             "layoutCheck.result_frame h.2 v (Flow.Layout.entry_inputs v h.1) i sep")
     end = f"end {name}\n"
     return code.removesuffix(end) + """
 def entryConditions (r : Reg → Nat) (n : Nat) := layoutCheck.domain.needs r n
@@ -26,7 +28,7 @@ theorem transform_correct (v : Flow.Values) (h : entryConditions v.regs v.ram.le
 theorem transform_frame (v : Flow.Values) (h : entryConditions v.regs v.ram.length)
     (i : Nat) (sep : Flow.Layout.Outside (layoutCheck.writes (Flow.Layout.inputs v.regs v.ram.length)) i) :
     (transform v h).ram[i]? = v.ram[i]? :=
-  layoutCheck.result_frame h.2 v (Flow.Layout.entry_inputs v h.1) i sep
+  """ + frame + """
 
 """ + end
 
@@ -88,13 +90,13 @@ WITNESS = """def witnessRegs (i : Reg) : Nat :=
 
 """
 
-def explored(code, name, plan):
+def explored(code, name, plan, *, shared_frame=False):
     """Propose a nonempty domain over the actual registers and descriptor reads."""
     sp = plan.get("sp",1048576)
     regs = (f"def witnessRegs (i : Reg) : Nat :=\n  match i.val with\n  | 2 => {sp}\n" +
             "".join(f"  | {10+i} => {v}\n" for i,v in enumerate(plan["args"])) + "  | _ => 0\n\n")
     if not plan["fields"]:
-        return with_inputs(code,name).replace(WITNESS,regs)
+        return with_inputs(code,name,shared_frame=shared_frame).replace(WITNESS,regs)
     fields = ", ".join(plan["fields"])
     r = "r" if "(r " in fields else "_r"
     word = "readWord" if "readWord " in fields else "_readWord"

@@ -108,3 +108,32 @@ theorem Loaded.overlay_total {code : Code} {rom part : Image} (h : Loaded code r
   · exact (ite_eq_right guard).trans (h.step step)
 
 end RV2Lean.Sparse
+
+namespace RV2Lean.Sparse
+
+/-- Resolve several independently verified functions inside one provider ELF.
+    The caller sees one common overlay. Each function must lie entirely inside
+    it and match its bytes at their original addresses. -/
+def subprovider (part bank : Image) (rest : Action)
+    (same : Flow.checkComponent part bank = true)
+    (start : bank.base ≤ part.base)
+    (stop : part.base + 4*part.text.length ≤ bank.base + 4*bank.text.length) :
+    Flow.Component part where
+  tick := overlay bank rest
+  inside := by
+    intro pc v found lim
+    have bounds : bank.base ≤ pc ∧ pc < bank.base + 4*bank.text.length := by
+      unfold index at found
+      split at found <;> first | omega | contradiction
+    exact (ite_eq_left bounds).trans ((Flow.Component.loaded part bank same).inside pc v found lim)
+
+def Linked.attachMany (code : Code) (bank : Image) (sep : disjoint code bank = true)
+    (resolve : Nat → Flow.Callback (overlay bank (machine code))) : Linked code where
+  tick := overlay bank (machine code)
+  inside := by
+    intro pc v mem
+    have out := of_decide_eq_true (List.all_eq_true.mp sep pc mem)
+    exact ite_eq_right (show ¬(bank.base ≤ pc ∧ pc < bank.base + 4*bank.text.length) by omega)
+  callback := resolve
+
+end RV2Lean.Sparse

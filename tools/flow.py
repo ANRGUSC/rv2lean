@@ -324,6 +324,7 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
                       or report.get("extended_check")))
         self.find_bulk = bool(report and report.get("rescue")=="deep" and not self.bulk)
         self.has_bulk = False
+        self.prefer_counters = bool((report or {}).get("witnessed"))
         self.rank_solver = bool((report or {}).get("rank_solver"))
         self.incoming = (report or {}).pop("_incoming",None)
         self.samples = (report or {}).pop("_samples",None)
@@ -570,7 +571,13 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     from deep import infer
                     latches = {self.addr[j] for j in sub.latches}
                     edges = [j for j,q in enumerate(self.incoming[pc]) if j and q in latches]
-                    rank = infer(self.samples[pc],edges) or rank
+                    prefer = []
+                    if self.prefer_counters:
+                        for j in sorted(sub.latches):
+                            if self.op[j].op in BRANCH:
+                                prefer.extend(self.op[j].args[:2])
+                        prefer.extend(range(10,18))
+                    rank = infer(self.samples[pc],edges,prefer=prefer) or rank
                     if not rank and self.rank_solver:
                         from ranking import weighted
                         rank = weighted(self.samples[pc],edges)

@@ -11,6 +11,7 @@ private def imports (s : String) (pos : String.Pos.Raw) : String :=
 
 -- The Lean frontend needs to initialize imports before parsing commands.
 unsafe def main (args : List String) : IO UInt32 := do
+  initSearchPath (← findSysroot)
   let some first := args.head? | return 1
   let source ← IO.FS.readFile first
   let ctx := Parser.mkInputContext source first
@@ -19,6 +20,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   let opts := ({} : Options).setBool `warningAsError true |>.setBool `Elab.async false
   enableInitializersExecution
   let (env, log) ← processHeader header opts msgs ctx (trustLevel := 0) (mainModule := `Candidate)
+  for m in log.toList do IO.eprintln (← m.toString)
   if log.hasErrors then return 1
   for path in args, i in [:args.length] do
     let start ← IO.monoMsNow

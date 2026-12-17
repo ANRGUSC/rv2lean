@@ -116,7 +116,7 @@ def refinement(span, pcs, trace):
     return dict(reentries=depth,_cut_edges=cuts)
 
 
-def realize(raw, name, args, patches, helper=None, *, paged=None, **kwargs):
+def realize(raw, name, args, patches, helper=None, *, paged=None, entries=(), **kwargs):
     require(re.fullmatch(r'[A-Z][A-Za-z0-9_]*',name), 'need a Lean namespace')
     span,initial = image(raw)
     other = None
@@ -127,12 +127,18 @@ def realize(raw, name, args, patches, helper=None, *, paged=None, **kwargs):
         initial.update(data)
     plan,samples,incoming = propose(span,args,{**initial,**patches},other,**kwargs)
     sites,targets = set(),defaultdict(set)
+    bindings = {}
+    providers = {other[1],*entries} if other else set()
+    require(not entries or other is not None,'additional entries need a provider')
     for site,dest in plan['transfers']:
-        if other and int(dest,0)==other[1]:
+        if int(dest,0) in providers:
+            require(bindings.setdefault(int(site,0),int(dest,0))==int(dest,0),
+                    'varying provider entry at the same site')
             sites.add(int(site,0))
         else:
             targets[site].add(dest)
     require(bool(sites)==bool(helper), 'no executed provider call')
+    require(providers==set(bindings.values()),'unused provider entry')
     require(not sites.intersection(int(x,0) for x in targets), 'mixed internal and external targets')
     pcs = [p for p in plan['visited'] if span[0] <= p < span[0]+len(span[3])]
     if paged is None:
@@ -153,9 +159,13 @@ def realize(raw, name, args, patches, helper=None, *, paged=None, **kwargs):
         report.update(refinement(span,pcs,plan['trace']))
         caller = emit()
     if helper:
-        provider,_ = component(helper,other[1],'Provider',False,forward=True)
+        if entries:
+            from provider_bank import render
+            provider=render(helper,other,bindings)
+        else:
+            provider,_ = component(helper,other[1],'Provider',False,forward=True)
         require(set(map(hex,sites))==set(report['flow']['callbacks']), 'unresolved site')
-        caller = compose(caller,provider,plan,name)
+        caller = compose(caller,provider,plan,name,multiple=bool(entries))
     else:
         expose = windowed if len(plan['fields'])>256 else explored
         caller = loaded_theorem(expose(caller,name,plan),name,
@@ -173,7 +183,12 @@ def realize(raw, name, args, patches, helper=None, *, paged=None, **kwargs):
     return caller,stats
 
 
-def compose(caller,provider,plan,name):
+def compose(caller,provider,plan,name,*,multiple=False):
+    attach=(".attachMany image Provider.image (by decide +kernel) Provider.resolve" if multiple else
+            ".attach image Provider.image (by decide +kernel) (by decide) Provider.contract")
+    site="site" if multiple else "_"
+    destination="(linked.callback site).entry" if multiple else "Provider.image.entry"
+    aligned="(linked.callback site).aligned" if multiple else "by decide"
     src = f"""import RV2Lean.Link
 import RV2Lean.Counted
 open Machine.RiscV RV2Lean
@@ -184,7 +199,7 @@ set_option maxHeartbeats 40000000
 
 def image := Caller.image
 def linked : Sparse.Linked image :=
-  .attach image Provider.image (by decide +kernel) (by decide) Provider.contract
+  {attach}
 def structured := Caller.structured linked
 def layoutCheck : Flow.Layout.Cert structured := Caller.layoutCheck linked
 def accepts (l : Flow.Layout) := layoutCheck.accepts l
@@ -205,8 +220,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true) (v : Flow.Valu
     return src + suffix + f"""
 /-- Remove the contract while retaining the same destination. -/
 def withoutProvider : Sparse.Linked image := {{ linked with
-  callback := fun _ => ⟨Provider.image.entry, by decide,
-    ⟨fun _ => Flow.blocked Provider.image.entry,
+  callback := fun {site} => ⟨{destination}, {aligned},
+    ⟨fun _ => Flow.blocked {destination},
       fun _ _ => Flow.Sound.blocked,fun _ => Flow.Layout.Cert.blocked _⟩⟩ }}
 
 theorem provider_required : Caller.accepts withoutProvider ({layout}) = false := by
@@ -253,6 +268,8 @@ def main():
     parser.add_argument('caller',type=Path)
     parser.add_argument('output',type=Path)
     parser.add_argument('--provider',type=Path,help='single callback ELF at its linked address')
+    parser.add_argument('--provider-entry',action='append',default=[],type=lambda x:int(x,0),
+                        help='additional executed function entry in the same provider ELF')
     parser.add_argument('--args',nargs=8,type=lambda x:int(x,0),required=True,metavar='WORD')
     parser.add_argument('--word',action='append',default=[],metavar='ADDRESS=VALUE')
     parser.add_argument('--steps',type=int,default=200000,help='untrusted search only')
@@ -274,7 +291,7 @@ def main():
     with TemporaryDirectory(dir=lift.ROOT) as folder:
         lift.prepared = (lean,folder)
         helper = args.provider.read_bytes() if args.provider else None
-        code,info = realize(args.caller.read_bytes(),dest.stem,args.args,patches,helper,limit=args.steps)
+        code,info = realize(args.caller.read_bytes(),dest.stem,args.args,patches,helper,limit=args.steps,entries=args.provider_entry)
         for mod,text in modules(code,dest.stem):
             src = Path(folder)/(mod+'.lean')
             src.write_text(text)
