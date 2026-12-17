@@ -10,6 +10,8 @@ The contribution is the combination of automatic extraction from a linked RV32 E
 
 Use `--adaptive --witnessed` to require an inhabited domain, a total transform and a frame proof in the same generated module. Supply the ordinary ELF, output, entry selection and `--report` arguments. The witnessed mode can skip faster scalar extraction paths to ensure these specific obligations are present.
 
+[Strict domain extensions](benchmarks/corpus/BROADEN.md) can admit additional inputs while retaining the previous results and memory guarantees. For a trusted restricted certificate and its matching report, run `python tools/broaden.py input.elf Prior.lean report.json Joined.lean`. Only a successful, strictly larger domain is written.
+
 | Checked workload | Total summaries | Guarded functions | State only | Rejected |
 |---|---:|---:|---:|---:|
 | [Targeted compiler probes](benchmarks/) at [05a4443](https://github.com/ANRGUSC/rv2lean/commit/05a44436d5ba21696af9a9f43b42f07e03b777b9) | 15 | 0 | 31 | 5 |
