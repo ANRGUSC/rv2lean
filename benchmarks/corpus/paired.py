@@ -58,7 +58,7 @@ def worker(root,folder,limit,x):
     path = folder/name
     args = SimpleNamespace(elf=Path(x["elf"]),output=path.with_suffix(".lean"),
         name=name,report=path.with_suffix(".json"),symbol=None,address=x["address"],preferred=x.get("preferred"),
-        size=x["bytes"],target=[],adaptive_seconds=limit,check=False,no_z3=False)
+        size=x["bytes"],target=[],adaptive_seconds=limit,check=False,no_z3=False,witnessed=x.get("witnessed",False))
     original = budget.measure
     measurements = []
     def measure(cmd,log,seconds,**opts):
@@ -136,6 +136,10 @@ def audit(x,folder,group):
             or best["digest"]!=hashlib.sha256(code).hexdigest() or best["proof_bytes"]!=len(code)
             or re.search(rb"\b(sorry|admit|axiom|native_decide)\b|#eval",code)):
         raise ValueError("unchecked or stale output")
+    if x.get("witnessed"):
+        if not all(("theorem "+n+" ").encode() in code for n in
+                   ("domain_inhabited","transform_correct","transform_frame")):
+            raise ValueError("missing witnessed summary")
     kind = best["method"]
     if "sparse_selection" in data:
         check_sparse(folder,x,kind)

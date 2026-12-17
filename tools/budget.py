@@ -278,6 +278,12 @@ def adaptive(args):
         while (tier:=guided_stage(rows,preferred,not getattr(args,"no_z3",False))):
             path = Path(folder)/(tier+".lean")
             flags, seconds = options(tier,rows)
+            if getattr(args,"witnessed",False):
+                flags = flags+["--witnessed"]
+                # Leave room to infer memory descriptors after an expensive
+                # failed initial guess. Later stages retain their own budgets.
+                if tier=="standard" and remaining is not None and remaining>=12000:
+                    seconds = min(seconds,max(5,remaining/3000))
             if tier in ("latch","callee","wide") and getattr(args,"no_z3",False):
                 flags = flags+["--no-z3"]
             if (("--sparse" in flags or "--explore" in flags) and "--require-unblocked" not in flags

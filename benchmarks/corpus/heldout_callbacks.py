@@ -49,11 +49,13 @@ def audit(x,stem,sparse):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--blind",action="store_true")
     p.add_argument("ledgers",nargs="+")
     p.add_argument("--jobs",type=int,default=2)
     p.add_argument("--seconds",type=int,default=15)
     a=p.parse_args()
-    rows=heldout.inputs()
+    rows=heldout.blind_inputs() if a.blind else heldout.inputs()
+    label="blind-callbacks" if a.blind else "heldout-callbacks"
     won=set()
     covered=set()
     for path in a.ledgers:
@@ -65,7 +67,7 @@ def main():
                     won.add(key)
     assert covered=={(x["project"],x["symbol"]) for x in rows}
     rows=[x for x in rows if (x["project"],x["symbol"]) not in won]
-    out=heldout.build.OUT/"heldout-callbacks"
+    out=heldout.build.OUT/label
     out.mkdir(exist_ok=False)
     def run(x):
         results=[]
@@ -126,8 +128,8 @@ def main():
         stop.set()
         th.join()
     stats.update(elapsed=time.monotonic()-start,cases=len(rows),jobs=a.jobs,seconds_per_attempt=a.seconds)
-    (heldout.build.HERE/"heldout-callbacks-pool.json").write_text(json.dumps(stats,indent=2)+"\n")
-    with (heldout.build.HERE/"heldout-callbacks.csv").open("w") as f:
+    (heldout.build.HERE/(label+"-pool.json")).write_text(json.dumps(stats,indent=2)+"\n")
+    with (heldout.build.HERE/(label+".csv")).open("w") as f:
         w=csv.DictWriter(f,results[0].keys(),lineterminator="\n")
         w.writeheader()
         w.writerows(results)

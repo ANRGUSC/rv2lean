@@ -323,7 +323,7 @@ theorem terminates {{stop fuel : Nat}} {{s t : State}}
 
 '''
     from scalar import scalar_layer
-    expr = "" if state_only or indirect or explore or export else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
+    expr = "" if state_only or indirect or explore or export or (report or {}).get("witnessed") else scalar_layer(program, (entry-base)//4, base, alu, cond, lit, BRANCH)
     if auto and not require_scalar and expr:
         # Sharing the structured fragments avoids reducing long
         # chains of masked symbolic arithmetic in a single kernel equality.
@@ -405,6 +405,8 @@ def main():
                         help="export a reusable Lean contract for a closed RV32IM helper with --auto")
     parser.add_argument("--open-calls", action="store_true",
                         help="prove a conditional summary over caller-supplied callback contracts with --auto")
+    parser.add_argument("--witnessed",action="store_true",
+                        help="require kernel-checked nonempty domains and a memory frame (automatic RV32IM)")
     parser.add_argument("--adaptive", action="store_true",
                         help="try automatic RV32IM total summaries with increasing budgets (POSIX)")
     parser.add_argument("--prior-report",type=Path,
@@ -437,6 +439,9 @@ def main():
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
+    require(not args.witnessed or args.adaptive or
+            (args.auto and args.require_summary and not (args.open_calls or args.layout or args.export_contract)),
+            "--witnessed needs --adaptive or --auto --require-summary")
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
     require(not args.prior_report or args.adaptive, "--prior-report needs --adaptive")
@@ -497,6 +502,9 @@ def main():
         subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
+    if args.witnessed:
+        require(raw[36:40]==bytes(4),"--witnessed requires RV32IM")
+        report["witnessed"] = True
     if args.sparse:
         report["sparse"] = True
         if args.expanded:
@@ -637,6 +645,16 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 attempts = [("inputs", with_inputs(code, name), None)]
                 if fields:
                     attempts.append(("fields", with_fields(code, name, fields), None))
+                    if args.witnessed and any(a["base"] is None for a in
+                                              report["analysis_hints"]["memory_accesses"]):
+                        # A loaded pointer is often the base of a later access.
+                        # Try the observed-field witness before repeating Lean
+                        # with a register-only proposal. Both remain available.
+                        attempts.reverse()
+            # A separate screen costs an entire Lean frontend invocation.
+            # For a single short witnessed candidate go straight to the kernel.
+            if args.witnessed and len(attempts)==1 and len(attempts[0][1])<48000 and not args.expanded:
+                report.pop("_preview",None)
             if "_preview" in report:
                 from budget import screen
                 attempts = screen(report,attempts,candidate,cmd,prepared[1] if prepared else None)
@@ -688,6 +706,10 @@ theorem prove_return (s : State) (post inv : State → Prop) (rank : State → N
                 report[kind+"_skipped"] = ("witness rejected" if "is false" in trial.stdout
                     else "witness not verified")
         report.pop("_preview",None)
+        if args.witnessed:
+            require(verified and all("theorem "+n+" " in code for n in
+                ("domain_inhabited","transform_correct","transform_frame")),
+                "no witnessed, framed total summary")
         require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
         if args.check:
             require(output.read_bytes() == code.encode(), "generated file is stale")

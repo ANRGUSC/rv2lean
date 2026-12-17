@@ -157,13 +157,18 @@ def run(item,root,lean,lean_path,seconds,effects,linear):
         return result['exit']==0
     success = True
     if symbol in PROVIDERS:
-        success = stage('compile',['clang-19','--target=riscv32-unknown-elf','-march=rv32im',
+        replay = '--test-callbacks' in sys.argv
+        source = HERE/('replay_providers.c' if replay else 'providers.c')
+        extra = ['-I'+str(build.SRC/'u8g2/csrc')] if replay else []
+        if replay and PROVIDERS[symbol]=='u8g2_font_calc_vref_top':
+            source = build.SRC/'u8g2/csrc/u8g2_font.c'
+        success = stage('compile',['clang-19',*extra,'--target=riscv32-unknown-elf','-march=rv32im',
             '-mabi=ilp32','-Os','-ffreestanding','-fno-builtin','-ffunction-sections',
-            '-fdata-sections','-c',HERE/'providers.c','-o',d/'provider.o']) and stage('link',
+            '-fdata-sections','-c',source,'-o',d/'provider.o']) and stage('link',
             ['ld.lld-19','--no-relax','-m','elf32lriscv','-Ttext=0x80000','--gc-sections',
              '-e',PROVIDERS[symbol],d/'provider.o','-o',d/'provider.elf'])
     info = {}
-    flags = (['--effects'] if effects else []) + (['--linear'] if linear else [])
+    flags = (['--test-callbacks'] if '--test-callbacks' in sys.argv else []) + (['--effects'] if effects else []) + (['--linear'] if linear else [])
     if success and stage('generate',[sys.executable,__file__,*flags,'--generate',symbol,str(d)]):
         info = json.loads((d/'proposal.json').read_text())
         for mod in info['modules']:
@@ -200,7 +205,12 @@ def write(path,rows):
 
 
 def main():
+    global cohort, fixture, PROVIDERS
+    if '--test-callbacks' in sys.argv:
+        import replay_layouts
+        cohort, fixture, PROVIDERS = replay_layouts.cohort, replay_layouts.fixture, replay_layouts.PROVIDERS
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--test-callbacks',action='store_true',help='post-disclosure provider study on the original test split')
     p.add_argument('directory',type=Path)
     p.add_argument('--generate',help=argparse.SUPPRESS)
     p.add_argument('--effects',action='store_true',help='separate postcondition replay of the eleven callers')

@@ -34,8 +34,22 @@ def rebuild():
         build.link(key, {r["symbol"] for r in rows if r["project"] == key})
     inputs()
 
+def blind_inputs():
+    import blind_build
+    path = build.HERE/"blind.jsonl"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    check.require(digest=="c6923150ebbe604a02cc20da6b1ae2d0fc88917574715e599e3f9fb3e6ff1a66","blind manifest changed")
+    rows = list(map(json.loads,path.read_text().splitlines()))
+    check.require(rows==blind_build.sample(),"blind sampling drift")
+    for x in rows:
+        path = build.OUT/x["project"]/"images"/(x["symbol"]+".elf")
+        check.require(hashlib.sha256(path.read_bytes()).hexdigest()==x["sha256"],"ELF drift")
+        x.update(elf=str(path),witnessed=True)
+    return rows
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--blind", action="store_true")
     p.add_argument("--rebuild", action="store_true")
     p.add_argument("--seconds", type=int, default=15)
     p.add_argument("--jobs", type=int, default=2)
@@ -45,7 +59,9 @@ def main():
     if a.rebuild:
         rebuild()
         return
-    cases = inputs()
+    if a.blind and (a.label not in ("blind-15","blind-90","blind-600") or a.rebuild):
+        p.error("use a blind label and blind_build.py for the new split")
+    cases = blind_inputs() if a.blind else inputs()
     if a.retry_from:
         prior = []
         for path in a.retry_from:
@@ -101,7 +117,7 @@ def main():
         recorder.join()
     stats.update(elapsed=elapsed, jobs=a.jobs, seconds=a.seconds, prepare_seconds=prepare,
                  revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),
-                 manifest_sha256=check.LOCKS["test"][1], cases=len(groups),
+                 manifest_sha256=hashlib.sha256((build.HERE/("blind.jsonl" if a.blind else "test.jsonl")).read_bytes()).hexdigest(), cases=len(groups),
                  retry_from=[str(p) for p in a.retry_from] if a.retry_from else None)
     (build.HERE / (a.label+"-pool.json")).write_text(json.dumps(stats,indent=2)+"\n")
     rows = [r for x in cases for r in groups[x["sha256"]]]

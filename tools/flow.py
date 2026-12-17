@@ -310,6 +310,10 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         return Fragment(ref(name), proof_ref, name + "_domain", ref("layout_" + name))
 
     def emit(self, report):
+        # The all-path acyclic domain need not be inhabited. When requested,
+        # use the layout checker and a separate witness even on short blocks.
+        if (report or {}).get("witnessed"):
+            self.acyclic = False
         self.paged = (report or {}).get("paged",False)
         self.reentries = (report or {}).get("reentries",0)
         self.alternate = set((report or {}).get("alternate_returns",()))
