@@ -1,0 +1,18 @@
+project,symbol,sparse,status,exit,timeout,wall_ms,cpu_ms,rss_kib,tree_kib,callbacks,cuts,proof_bytes,digest,reason
+webp,WebPRescalerImportRow,0,conditional,0,False,2456,2272,785372,915820,1,0,10210,fb41c880e35acf1b50224edabedb3f75a68f6128b9c3d10f9772b88871d9a375,
+brotli,BrotliDestroyManagedDictionary,0,conditional,0,False,3383,2646,791480,922444,1,0,12115,fd1f64e87f5a57b8c23c7d0a15478a7f0c246cc6b83fce79bf30646d17139c56,
+fixmath,fix16_sqrt,0,rejected,1,False,943,384,114232,136472,0,0,0,,rv2lean: no unresolved JALR for --open-calls
+fixmath,fix16_sqrt,1,rejected,1,False,678,312,114572,136188,0,0,0,,rv2lean: no unresolved JALR for --open-calls
+brotli,BrotliDecoderDestroyInstance,0,conditional,0,False,9267,8860,859772,990488,14,0,71681,67983ce82f574f72233e2226bc853df3227d8dede4dc611ab7b3f5f972cf5584,
+brotli,BrotliDecoderHuffmanTreeGroupInit,0,conditional,0,False,6155,3802,809216,939572,1,0,20442,ea4a11ce49e6209145eb1806ff6a763615f118a3166fd435a34c0723f9e448da,
+brotli,BrotliSharedDictionaryDestroyInstance,0,conditional,0,False,3987,3216,802296,932948,4,0,21125,69e7380f3707cb0e377cb208d8c64d4079a123c06f2eedd1e5307b1c48ba1656,
+fixmath,fix16_ssub,0,rejected,1,False,889,352,112124,134372,0,0,0,,rv2lean: no unresolved JALR for --open-calls
+fixmath,fix16_ssub,1,rejected,1,False,699,307,112464,134424,0,0,0,,rv2lean: no unresolved JALR for --open-calls
+webp,VP8GetCostLuma4,0,conditional,0,False,7526,4293,824364,954808,2,0,24599,39e9f8033fc3741172cb0ab4d5bef1a40713a24fe21f8f7f19ab36a8f577b6d8,
+fixmath,fix16_sub,0,rejected,1,False,806,304,112176,134324,0,0,0,,rv2lean: no unresolved JALR for --open-calls
+fixmath,fix16_sub,1,rejected,1,False,962,371,112260,134384,0,0,0,,rv2lean: no unresolved JALR for --open-calls
+brotli,BrotliDecoderStateCleanup,0,conditional,0,False,8309,6829,850216,980692,13,0,60601,078c1fe8f052ad2a0b0a054480932901644fb2800b4e34a7c2e2aa75d1318128,
+brotli,BrotliDestroyBlockSplit,0,conditional,0,False,4011,2631,795472,926108,1,0,15745,ff34bed3a744e9dfaba95e859d275dac2383dd387b46ce303be67e016951fec2,
+brotli,BrotliDecoderStateCleanupAfterMetablock,0,conditional,0,False,4338,3554,814144,944544,6,0,26086,46d3810888c4767a38585550d26d9272bc2dce7db776c2024df1fe6cb3292d4b,
+protobuf,protobuf_c_service_invoke_internal,0,conditional,0,False,3925,2318,786716,917452,1,0,8089,f98d40ab80b3f211d4787ecddeffe85ae2becc8e8264df1ae77c33f85fc0d226,
+brotli,BrotliBootstrapFree,0,conditional,0,False,3345,1911,785312,915776,1,0,9073,a2caa86759fe4cdf10ab9a106a06f1b18a70bfa5a2d706675308af8938975718,

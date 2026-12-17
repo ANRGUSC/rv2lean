@@ -1,0 +1,15 @@
+{
+  "pool_peak_kib": 3805664,
+  "pool_kib_s": 386172750.6883505,
+  "elapsed": 182.8615079409999,
+  "jobs": 2,
+  "seconds": 600,
+  "prepare_seconds": 0.2997099369999887,
+  "revision": "2c8c8cabfdcb7c4bb3dba3be4cbb75e6d8ae7e84",
+  "manifest_sha256": "c6923150ebbe604a02cc20da6b1ae2d0fc88917574715e599e3f9fb3e6ff1a66",
+  "cases": 15,
+  "retry_from": [
+    "benchmarks/corpus/blind-15.csv",
+    "benchmarks/corpus/blind-90.csv"
+  ]
+}

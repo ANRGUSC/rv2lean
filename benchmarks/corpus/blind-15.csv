@@ -1,0 +1,452 @@
+project,symbol,tier,status,method,winner,wall_ms,cpu_ms,rss_kib,tree_kib,sampled_cpu_ms,proof_bytes,case_ms,reason,cuts,fields,digest
+webp,WebPMuxGetFeatures,standard,rejected,,0,185,177,22272,17352,100,0,12219,direct call span exceeds 768 bytes,,,
+webp,WebPMuxGetFeatures,explore,rejected,,0,333,323,22272,19920,290,0,12219,"no witnessed, framed total summary",,,
+webp,WebPMuxGetFeatures,sparse,rejected,,0,195,185,22272,16104,90,0,12219,inner exits require a common continuation,,,
+webp,WebPMuxGetFeatures,focus,total,restricted-descriptors,1,11238,11047,942360,963348,10970,95291,12219,,11,12,f7850b40cf92edf072c6df4169580d1812c555000685e8a3080cade9e3cbc2b2
+webp,WebPMuxGetFeatures,expanded,rejected,,0,249,245,22272,19628,190,0,12219,inner exits require a common continuation,,,
+fixmath,fix16_lerp16,standard,total,inputs,1,1288,1650,790452,810636,1600,11698,1292,,0,0,a7d3ef457e9bc390e63385607d5e7f7d623012d4eca55c8b2722e8e27ed37267
+webp,WebPAvoidSlowMemory,standard,total,inputs,1,2691,3000,792360,810816,2940,13659,2701,,0,0,2a963a0a042e1983cee2a6aa5b5f2153c3ef7294afc628e0e773ac32cae695de
+webp,VP8LGetWindowRows,standard,total,inputs,1,1322,1662,790280,810780,1540,10496,1326,,0,0,113839f2af23407f0f76655226bfe4cb81bfc524cd8bf4a84a19665c8fa3fc65
+webp,VP8LDistanceToPlaneCode,standard,total,inputs,1,1339,2153,802768,823628,2120,20877,1343,,0,0,c06839211f71d712b72fe76004c028731fc1c05de9b105d85995dd925ae80dca
+fixmath,fract32_create,standard,rejected,,0,673,665,22272,18768,590,0,15018,direct call span exceeds 768 bytes,,,
+fixmath,fract32_create,explore,timeout,,0,14329,3852,821484,843164,14060,0,15018,deadline,,,
+toml,toml_array_type,standard,total,inputs,1,1003,1297,789740,810144,1210,11321,1007,,0,0,2cee86cbe0c00dac8c6a13b0040c34694eac8ee1b240720d2d0db44d651555af
+ogg,oggpack_bits,standard,total,inputs,1,938,1124,785772,799016,1090,7908,941,,0,0,33a0282f226d1859ecce46b07173c222131c8c5d63a2f573f20550ea524982e3
+webp,WebPMemoryWriterInit,standard,total,inputs,1,924,1121,786128,804484,1100,8590,926,,0,0,c1d12004cd5f4180fe29f12c37ce97bdcfab71f030467134b992c0ceb2bdded2
+webp,WebPInitYUV444Converters,standard,total,inputs,1,1392,2077,809184,828484,2000,19989,1395,,0,0,c26b1298fa8405548b04174da7e752624639f8cd14d13093a004ebd15ed512a4
+webp,VP8LPredictor7_C,standard,total,inputs,1,1004,1208,790324,810548,1110,9602,1007,,0,0,5cc8404faf9d402db0bb59eb08f2a9fa4ccb553049f8f1c7b15e03e9873b9b2f
+brotli,BrotliEncoderHasMoreOutput,standard,total,inputs,1,1755,1961,873700,894008,1920,7957,1758,,0,0,bc69abf80e003855f882c0e415a425e34b87bf2d2137c43b9dfbdf540aea85d8
+webp,WebPDemuxPrevFrame,standard,rejected,,0,205,198,22272,15832,180,0,6591,"no witnessed, framed total summary",,,
+webp,WebPDemuxPrevFrame,explore,total,descriptors,1,6379,6225,841916,862408,6110,46347,6591,,0,7,c9d7f8c0fd071423dcbcdc050bd992c98e24214f2e7e657c89254866197c10e8
+webp,MuxImageGetNth,standard,total,fields,1,990,1449,796384,817240,1380,18297,993,,0,0,219040d14024d2773e34cf56d06109b29c6474c3486103df5782fa1539d2f803
+webp,WebPAnimDecoderReset,standard,total,inputs,1,1873,2676,825568,844064,2630,23327,1875,,0,0,85f20808d621a37eac5b346b17e00f37e8b0a0ef1e763e62d55bc6f9a2bc90ab
+webp,WebPRescalerImportRow,standard,rejected,,0,177,153,22272,16696,70,0,1461,unsupported indirect transfer at 0x20020,,,
+webp,WebPRescalerImportRow,explore,rejected,,0,153,139,22272,18776,90,0,1461,no return instruction,,,
+webp,WebPRescalerImportRow,sparse,rejected,,0,230,215,22272,19748,170,0,1461,no returning sparse probe,,,
+webp,WebPRescalerImportRow,expanded,rejected,,0,337,326,22272,19824,290,0,1461,no returning sparse probe,,,
+webp,WebPRescalerImportRow,refine,rejected,,0,195,169,22272,14388,70,0,1461,no returning sparse probe,,,
+webp,WebPRescalerImportRow,callee,rejected,,0,155,145,22272,19328,90,0,1461,no returning sparse probe,,,
+webp,WebPRescalerImportRow,regions,rejected,,0,188,170,22272,14996,70,0,1461,no reachable return in selected graph,,,
+ogg,oggpackB_reset,standard,total,fields,1,988,1220,790432,808972,1140,9911,990,,0,0,5f411c7d42e380b82d2c8c15f4b97105a8d15eef24061091524685ca0de57537
+webp,VP8Status,standard,total,inputs,1,818,989,788388,804608,970,8722,821,,0,0,c98543232d23fc6bd36b12dac1f2e316eabcc682778354eff0520dc9c028759e
+webp,WebPShiftAlphaWindow,standard,total,fields,1,4305,6207,859868,880328,6160,50841,4308,,0,0,c3f3a3320bb949c357960d72a4fc291c14892971e272d7a48b2cabb3d13e65dc
+webp,WebPAnimDecoderHasMoreFrames,standard,total,inputs,1,887,1074,786428,801356,1020,9136,890,,0,0,2107e2a8c113c71dab94b35186a5f92e4f563705819709efd250f9e32a8e6216
+webp,VP8CheckSignature,standard,total,inputs,1,1071,1425,792196,810976,1370,12978,1074,,0,0,31f01193771b7fdda98bd9929a9d903e5a9762621b5aa847aa499ffff5109bc7
+webp,VP8LHistogramSetClear,standard,rejected,,0,1243,1212,786740,806856,1180,0,7837,no accepting layout in budget screen,,,
+webp,VP8LHistogramSetClear,explore,total,descriptors,1,6581,6534,844552,865220,6500,48977,7837,,0,4,e488145e22c6b6e7f7d41e1e707a20df2ba40dfd47ffe883a54a606355db633d
+brotli,BrotliEncoderSetParameter,standard,rejected,,0,133,124,22272,19324,90,0,5417,unsupported indirect transfer at 0x20038,,,
+brotli,BrotliEncoderSetParameter,explore,total,descriptors,1,5273,5083,833916,854172,5060,47996,5417,,0,2,527d2131b46652ceb73f2cdb7a8e4733b99e76da60ddbdddd51208ca77cc962a
+webp,WebPAnimEncoderGetChunk,standard,rejected,,0,206,183,22268,16160,170,0,14739,direct call span exceeds 768 bytes,,,
+webp,WebPAnimEncoderGetChunk,explore,rejected,,0,189,176,22268,16492,80,0,14739,"no witnessed, framed total summary",,,
+webp,WebPAnimEncoderGetChunk,sparse,rejected,,0,183,179,22268,18760,80,0,14739,inner exits require a common continuation,,,
+webp,WebPAnimEncoderGetChunk,focus,total,restricted-descriptors,1,13929,13673,924692,944116,13640,90376,14739,,12,10,3eb17b71eecf706b6deba9b99d0e6e3e0e1ea964432ea6763fd38e7bafe73027
+webp,WebPAnimEncoderGetChunk,expanded,rejected,,0,215,200,22268,20292,190,0,14739,inner exits require a common continuation,,,
+webp,WebPRescalerImportRowShrink_C,standard,rejected,,0,163,162,22272,19476,90,0,4016,"no witnessed, framed total summary",,,
+webp,WebPRescalerImportRowShrink_C,explore,rejected,,0,1087,1051,780048,800404,980,0,4016,no accepting layout in budget screen,,,
+webp,WebPRescalerImportRowShrink_C,sparse,rejected,,0,204,194,22272,18756,190,0,4016,no accepting layout in budget screen,,,
+webp,WebPRescalerImportRowShrink_C,focus,total,restricted-descriptors,1,2201,2148,806972,827288,2080,13901,4016,,1,1,cdb7e74dfe1298eb7b754fbbd7d1eaac81ac98284ab978e85b8fe82a580925d4
+webp,WebPRescalerImportRowShrink_C,expanded,rejected,,0,348,343,22272,20068,300,0,4016,candidate still has explicit refusals,,,
+webp,WebPRescaleNeededLines,standard,total,inputs,1,1238,1663,788372,808704,1560,9991,1240,,0,0,eb7ea6cb28db4116b0ebae4b4875942d605626eeeb83a6aef6a51d8d9ac03086
+webp,VP8SSIMDspInit,standard,total,inputs,1,1282,1647,794652,815196,1590,14670,1294,,0,0,9cd5a0a36e916cc34d3e0eed83ed67ad8ef906aaaa3609d0b41e0f7b078afcf4
+ogg,oggpack_read1,standard,total,fields,1,1351,1936,802608,820380,1890,17387,1353,,0,0,f373cead1421eaa21cb8b6401fb39048f39f7ad9ecb36b360af32be0a4ec8b14
+webp,WebPConfigLosslessPreset,standard,timeout,,0,5054,2546,790608,808760,5040,0,15014,deadline,,,
+webp,WebPConfigLosslessPreset,explore,timeout,,0,9952,3772,790800,883336,9420,0,15014,deadline,,,
+webp,VP8LConvertBGRAToRGBA_C,standard,rejected,,0,185,157,22272,15648,80,0,11676,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToRGBA_C,explore,rejected,,0,1565,1579,788316,808836,1540,0,11676,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToRGBA_C,sparse,rejected,,0,2532,2464,788680,807144,2390,0,11676,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToRGBA_C,focus,rejected,,0,3033,2901,789360,808788,2860,0,11676,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToRGBA_C,expanded,rejected,,0,1868,1617,776812,795032,1540,0,11676,no accepting layout in budget screen,,,
+webp,VP8LConvertBGRAToRGBA_C,refine,total,restricted-inputs,1,2466,2362,783844,804176,2250,6646,11676,,1,0,072115c1cc27dd2f2d4dbe12e2b75a8482a3c52b155a5447c7c0a609f69cde65
+webp,VP8LoadFinalBytes,standard,total,fields,1,1572,2201,811960,832036,2110,17909,1595,,0,0,d04bac1ba4f385d7d8ad8caa9c2788b03585613d35d5d8b0549d06f6690ae45a
+webp,VP8LPredictor12_C,standard,timeout,,0,5002,1598,782132,801916,4900,0,14626,deadline,,,
+webp,VP8LPredictor12_C,explore,total,descriptors,1,9590,9083,821392,841844,9000,27584,14626,,0,3,f370089f715ed5ad6fcd22c5d15efa9886c840755ceb8b97bb79e6435d1bfc6e
+webp,WebPReplaceTransparentPixels,standard,rejected,,0,231,216,22264,19748,190,0,15024,direct call span exceeds 768 bytes,,,
+webp,WebPReplaceTransparentPixels,explore,timeout,,0,14772,5156,829704,852268,14140,0,15024,deadline,,,
+webp,WebPAnimDecoderGetInfo,standard,total,inputs,1,1808,2356,812568,832900,2280,20126,1812,,0,0,96dc1cf3bef9f9a8d5ea336c7ba9e12857e5f81d34d89451748d5a35cb7098c7
+fixmath,uint32_log2,standard,total,inputs,1,2224,2666,799220,819492,2570,16329,2241,,0,0,4cbc89efb03383c6cd2e6a943276e9aef3597d69f910affc4e5774e5a9100ff8
+webp,WebPDemuxNextFrame,standard,rejected,,0,252,224,22272,19584,170,0,7979,"no witnessed, framed total summary",,,
+webp,WebPDemuxNextFrame,explore,total,descriptors,1,7707,7194,839284,859924,7170,44482,7979,,0,3,fca1ff3ed6a497d0fa7ad0704b0a94ba5c07a0203bf4b67a238d5ab45d5a83e6
+brotli,BrotliDestroyManagedDictionary,standard,rejected,,0,285,256,22272,18796,190,0,2091,unsupported indirect transfer at 0x20024,,,
+brotli,BrotliDestroyManagedDictionary,explore,rejected,,0,143,137,22272,18820,90,0,2091,"no witnessed, framed total summary",,,
+brotli,BrotliDestroyManagedDictionary,sparse,rejected,,0,146,134,22272,19256,90,0,2091,no returning sparse probe,,,
+brotli,BrotliDestroyManagedDictionary,expanded,rejected,,0,136,132,22272,19548,90,0,2091,no returning sparse probe,,,
+brotli,BrotliDestroyManagedDictionary,refine,rejected,,0,258,206,22272,19296,150,0,2091,no returning sparse probe,,,
+brotli,BrotliDestroyManagedDictionary,callee,rejected,,0,204,196,22272,16656,90,0,2091,no returning sparse probe,,,
+brotli,BrotliDestroyManagedDictionary,regions,rejected,,0,186,182,22272,18752,90,0,2091,no returning sparse probe,,,
+brotli,BrotliDestroyManagedDictionary,smt,rejected,,0,209,202,56536,18824,200,0,2091,no returning sparse probe,,,
+brotli,BrotliDestroyManagedDictionary,joint,rejected,,0,480,395,56412,43104,350,0,2091,no returning sparse probe,,,
+ogg,oggpackB_readinit,standard,total,inputs,1,1871,2340,818288,834528,2300,20083,1875,,0,0,ed5bf09d3a5d026bd0c60e476b72643ba0719626e64f8fc2eb5a438b4828b22f
+webp,VP8LCheckSignature,standard,total,inputs,1,1027,1239,788652,806816,1210,11070,1034,,0,0,b83abd2f6c0e27830707d7d80f4be763ba9e0e40e0b4ea07c9532d518470d2bd
+ogg,ogg_page_eos,standard,total,fields,1,1038,1014,784120,802056,980,7728,1042,,0,0,80da91f043ae1edcd510232f224ab5676f630553f699310ba3ebcf67e9cb431c
+brotli,BrotliDecoderTakeOutput,standard,timeout,,0,5007,2648,800864,821740,4750,0,15015,deadline,,,
+brotli,BrotliDecoderTakeOutput,explore,timeout,,0,9995,2736,801112,948164,9700,0,15015,deadline,,,
+webp,WebPInitConvertARGBToYUV,standard,total,inputs,1,1611,2164,803728,822288,2060,30155,1615,,0,0,9cd8d3be116fbd42fc6b20e71c7b73a4fa64cce3ea8d3ce651f01a90549b7a1a
+webp,WebPInitSamplers,standard,total,inputs,1,2045,2772,807152,827524,2750,20204,2050,,0,0,15379e73f8a5fb86afb53f3aaff12baef958f03514e503c0d36055b6203b647b
+ogg,oggpackB_bytes,standard,total,inputs,1,1681,1716,789908,810312,1690,9539,1688,,0,0,b42d07d2d09b35d9a6c3aa3dfca3a687e9a8248097281bb833ee99ce514198a5
+webp,WebPMultARGBRow_C,standard,timeout,,0,5003,131,22272,961156,5640,0,10213,deadline,,,
+webp,WebPMultARGBRow_C,explore,total,descriptors,1,5202,5132,808816,829364,5030,27895,10213,,0,2,96fab6d7e0800114764ed76b7d2412e6cb8125a24ba387445e61fc2f3fb3570a
+webp,MuxGetSynthesizedSize,standard,total,fields,1,4447,5557,819544,840064,5460,26172,4451,,0,0,039ce580182f5d0a67268033da4ba2316bd60bcad24e37f031132f7d19171180
+fixmath,fix16_log2,standard,rejected,,0,252,223,22268,19636,160,0,14906,"no witnessed, framed total summary",,,
+fixmath,fix16_log2,explore,rejected,,0,6108,6010,844752,865116,5920,0,14906,"no witnessed, framed total summary",,,
+fixmath,fix16_log2,sparse,rejected,,0,1791,1774,786528,804732,1710,0,14906,no accepting layout in budget screen,,,
+fixmath,fix16_log2,focus,rejected,,0,2855,2796,826456,846828,2780,0,14906,"no witnessed, framed total summary",,,
+fixmath,fix16_log2,expanded,rejected,,0,1774,1695,790016,808120,1630,0,14906,no accepting layout in budget screen,,,
+fixmath,fix16_log2,refine,total,restricted-inputs,1,2100,2062,783684,804088,2020,7062,14906,,1,0,4a534088362c5c7c6e550649143b4fe592aa2625f4517d1003db60d2f2118fec
+fixmath,fix16_sqrt,standard,rejected,,0,183,179,22264,18392,90,0,15021,"no witnessed, framed total summary",,,
+fixmath,fix16_sqrt,explore,error,,0,2937,2882,805400,824924,2840,0,15021,checker or generator,,,
+fixmath,fix16_sqrt,sparse,error,,0,2711,2633,818220,838224,2580,0,15021,checker or generator,,,
+fixmath,fix16_sqrt,focus,error,,0,2750,2619,811500,831728,2600,0,15021,checker or generator,,,
+fixmath,fix16_sqrt,expanded,rejected,,0,1045,1006,779284,798740,970,0,15021,no accepting layout in budget screen,,,
+fixmath,fix16_sqrt,refine,rejected,,0,1068,1033,781236,801616,1000,0,15021,no accepting layout in budget screen,,,
+fixmath,fix16_sqrt,deep,rejected,,0,1651,1507,785628,805968,1490,0,15021,no accepting layout in budget screen,,,
+fixmath,fix16_sqrt,latch,rejected,,0,1576,1480,785632,805960,1430,0,15021,no accepting layout in budget screen,,,
+fixmath,fix16_sqrt,repair,timeout,,0,1081,175,22268,798824,970,0,15021,deadline,,,
+webp,VP8LHistogramStoreRefs,standard,rejected,,0,133,130,22272,19256,80,0,15010,direct call span exceeds 768 bytes,,,
+webp,VP8LHistogramStoreRefs,explore,timeout,,0,14872,1043,777996,839560,13970,0,15010,deadline,,,
+webp,VP8LRefsCursorNextBlock,standard,rejected,,0,2195,2809,795616,813172,2730,0,3952,"no witnessed, framed total summary",,,
+webp,VP8LRefsCursorNextBlock,explore,total,descriptors,1,1741,1688,788488,808716,1660,12755,3952,,0,2,21b830193200322aa60c9ecb93c31be267ffd060382388c11772569ef54e7b7e
+webp,VP8SetHistogramData,standard,total,inputs,1,4834,5239,869616,890308,5210,16675,4840,,0,0,aa7b2e160c66b644c9ee0fa909882b462cb680e93ea65af124dad398c7c5d376
+brotli,BrotliHistogramBitCostDistanceCommand,standard,rejected,,0,226,206,22268,19780,170,0,15010,direct call span exceeds 768 bytes,,,
+brotli,BrotliHistogramBitCostDistanceCommand,explore,timeout,,0,14779,1218,775516,896460,13250,0,15010,deadline,,,
+brotli,BrotliDecoderDestroyInstance,standard,rejected,,0,143,130,22272,19236,90,0,3517,unsupported indirect transfer at 0x20044,,,
+brotli,BrotliDecoderDestroyInstance,explore,rejected,,0,1389,1223,774676,794884,1170,0,3517,no accepting layout in budget screen,,,
+brotli,BrotliDecoderDestroyInstance,sparse,rejected,,0,229,204,22272,19904,180,0,3517,no returning sparse probe,,,
+brotli,BrotliDecoderDestroyInstance,expanded,rejected,,0,267,213,22272,19324,160,0,3517,no returning sparse probe,,,
+brotli,BrotliDecoderDestroyInstance,refine,rejected,,0,251,208,22272,19648,160,0,3517,no returning sparse probe,,,
+brotli,BrotliDecoderDestroyInstance,callee,rejected,,0,256,225,22272,19624,160,0,3517,no returning sparse probe,,,
+brotli,BrotliDecoderDestroyInstance,regions,rejected,,0,275,226,22272,19284,170,0,3517,no returning sparse probe,,,
+brotli,BrotliDecoderDestroyInstance,smt,rejected,,0,334,294,56440,40132,270,0,3517,no returning sparse probe,,,
+brotli,BrotliDecoderDestroyInstance,joint,rejected,,0,351,309,56500,55280,270,0,3517,no returning sparse probe,,,
+fixmath,fix16_add,standard,total,inputs,1,1591,1595,791024,809896,1550,10756,1594,,0,0,d070e476f0368e8201332f25de42118750dff47d1dc3eff4814cac7afdafcaf4
+toml,toml_table_in,standard,total,fields,1,3118,3295,819332,839684,3240,30945,3122,,0,0,2e1c49f8f13fcc3f5a8f4b15ae7cd28d1f2790e2dcd3e38669ee9472ad568984
+brotli,BrotliDecoderSetMetadataCallbacks,standard,total,inputs,1,1377,1215,783656,802080,1180,7599,1381,,0,0,807dc160b2986906b9021aad8b218ed3dffe5a76a64ba82257cd90540606a68e
+brotli,BrotliDecoderSetParameter,standard,total,inputs,1,2068,2127,793384,813536,2060,17248,2072,,0,0,298b17bad72276e6ea04777ea1a2d875ca0079938ee15340b6c8790d6b88124e
+webp,VP8LPredictor6_C,standard,total,inputs,1,1750,1610,788152,808376,1530,9615,1757,,0,0,8ce2762681ed3ef929a1427f8d303e7b6020c2b3cca37835fceb067d7d7eb22d
+webp,VP8SetIntra16Mode,standard,rejected,,0,4652,5238,820984,841476,5210,0,15020,"no witnessed, framed total summary",,,
+webp,VP8SetIntra16Mode,explore,error,,0,3309,2902,814540,834976,2870,0,15020,checker or generator,,,
+webp,VP8SetIntra16Mode,sparse,error,,0,3192,3135,814560,834876,3040,0,15020,checker or generator,,,
+webp,VP8SetIntra16Mode,focus,error,,0,2528,2402,813852,834076,2350,0,15020,checker or generator,,,
+webp,VP8SetIntra16Mode,expanded,timeout,,0,1321,204,22144,797144,1120,0,15020,deadline,,,
+brotli,BrotliDecoderHasMoreOutput,standard,total,inputs,1,1657,1558,796804,813040,1530,13076,1665,,0,0,88da6d1b2c1e5af52b4195deedc91f06667136efdc7c711902e2d69def0a5080
+toml,toml_raw_at,standard,total,fields,1,1391,1423,790432,811004,1360,11317,1394,,0,0,da95abda9b58714c6aa269212f31da0104930cc31205d7104c3d5369988516b1
+webp,WebPRescalerImportRowExpand_C,standard,rejected,,0,295,285,22016,19400,190,0,4817,"no witnessed, framed total summary",,,
+webp,WebPRescalerImportRowExpand_C,explore,rejected,,0,1643,1433,782008,802528,1410,0,4817,no accepting layout in budget screen,,,
+webp,WebPRescalerImportRowExpand_C,sparse,rejected,,0,249,228,22016,20084,190,0,4817,no accepting layout in budget screen,,,
+webp,WebPRescalerImportRowExpand_C,focus,total,restricted-descriptors,1,2308,2014,815328,835656,1960,15618,4817,,1,1,a7dcfb36facc12635aef4f636c8eb63ab6b04f09d00ac9c63145be9d32331307
+webp,WebPRescalerImportRowExpand_C,expanded,rejected,,0,301,285,22016,18812,180,0,4817,candidate still has explicit refusals,,,
+webp,ChunkSearchList,standard,rejected,,0,235,219,22272,19940,190,0,2534,"no witnessed, framed total summary",,,
+webp,ChunkSearchList,explore,rejected,,0,269,188,22272,19292,130,0,2534,"no witnessed, framed total summary",,,
+webp,ChunkSearchList,sparse,rejected,,0,282,185,22272,18820,100,0,2534,inner exits require a common continuation,,,
+webp,ChunkSearchList,focus,total,restricted-descriptors,1,1532,1338,794768,814836,1320,14747,2534,,1,2,81bef1b3593a09147a9c2b4611463332705abc42c878943bbc700706652a4166
+webp,ChunkSearchList,expanded,rejected,,0,199,185,22272,16160,90,0,2534,inner exits require a common continuation,,,
+webp,WebPPictureInitInternal,standard,total,inputs,1,2210,2855,818088,838656,2800,28842,2223,,0,0,c7c7aa66e5c4abb4e30465c1437bcc74d27bcc1a67d67032acce8b1ef24d688d
+webp,VP8IteratorStartI4,standard,rejected,,0,2191,1893,788224,808500,1830,0,12523,no accepting layout in budget screen,,,
+webp,VP8IteratorStartI4,explore,total,descriptors,1,10313,9831,860228,880728,9790,52578,12523,,0,5,dfffb17fadb872881a495969b2c1bd8e3e30985ddece0e685ac300f9568228f5
+webp,WebPRescalerExport,standard,rejected,,0,298,273,22272,18752,180,0,12200,unsupported indirect transfer at 0x20098,,,
+webp,WebPRescalerExport,explore,total,restricted-descriptors,1,11607,11340,910784,931604,11250,96937,12200,,1,2,9f1fc367e2f9af85703dd7f1f1b4c313461dec277eb248863a82d826203c9a37
+webp,WebPRescalerExport,sparse,rejected,,0,142,135,22272,19252,90,0,12200,candidate still has explicit refusals,,,
+webp,WebPRescalerExport,expanded,rejected,,0,141,129,22272,19320,90,0,12200,candidate still has explicit refusals,,,
+webp,WebPSetWorkerInterface,standard,rejected,,0,187,175,22272,19408,90,0,4062,unsupported indirect transfer at 0x200d8,,,
+webp,WebPSetWorkerInterface,explore,total,descriptors,1,3868,3721,828320,848624,3700,33377,4062,,0,6,0f86dc27d6b50a04b7bcd56ba566ad5f015b86fcd87af016d21686a9e68abdc5
+webp,VP8LBitWriterSwap,standard,total,inputs,1,2078,2772,831860,852496,2730,23266,2082,,0,0,6de5da717aea30e9f86758abe3dbd772dc626be6a4d6eeb181ea4b312c13e69c
+webp,VP8LCollectColorBlueTransforms_C,standard,rejected,,0,2505,3660,819664,840028,3580,0,8032,"no witnessed, framed total summary",,,
+webp,VP8LCollectColorBlueTransforms_C,explore,total,descriptors,1,5521,4767,818836,839404,4680,28525,8032,,0,1,969424eef47ccd286474ab5d8c75746147e62f086016cacc7cf77a5982f524a0
+ogg,oggpack_look,standard,total,fields,1,3899,4811,827992,848464,4690,32882,3903,,0,0,9ffe7e901872f1a1887eb32f2ec5e824a0cc43d8e99596c030886a7c16b1d24f
+ogg,oggpackB_writecheck,standard,total,inputs,1,1150,1284,788568,806748,1270,9913,1153,,0,0,6098f6e8f66d75fe85842e4fac0850615fc4183cec34d8aa4b1b941ef6ce2527
+webp,VP8InitIoInternal,standard,total,inputs,1,1305,1799,805520,826300,1710,20871,1308,,0,0,3c0417cab8d9e81e2a31e93b6705c122a6098448f332e8a1426d6fcc3f13837d
+toml,toml_array_in,standard,total,fields,1,3363,4168,826748,847168,4140,30945,3366,,0,0,9cbaa384e923ac2f4fd0dad98cd6baf49eb0a508deafff34f5e67bbff9a95ee4
+webp,VP8GetInfo,standard,total,inputs,1,2106,3132,825660,846256,3080,29420,2112,,0,0,ece8226e20237e99e06fb8960f2326cfe881492b16556e56013a64703d7c3223
+webp,WebPAnimEncoderGetError,standard,total,inputs,1,1064,1143,783736,799028,1100,8039,1067,,0,0,5097ed724ebe727a11e30783d8e59edaf7ad4eb950e17b2650c953591d9100d8
+brotli,BrotliDecoderHuffmanTreeGroupInit,standard,rejected,,0,222,206,22272,19712,180,0,1573,unsupported indirect transfer at 0x20040,,,
+brotli,BrotliDecoderHuffmanTreeGroupInit,explore,rejected,,0,238,147,22272,19952,120,0,1573,"no witnessed, framed total summary",,,
+brotli,BrotliDecoderHuffmanTreeGroupInit,sparse,rejected,,0,261,245,22272,19384,180,0,1573,no returning sparse probe,,,
+brotli,BrotliDecoderHuffmanTreeGroupInit,expanded,rejected,,0,208,195,22272,16168,180,0,1573,no returning sparse probe,,,
+brotli,BrotliDecoderHuffmanTreeGroupInit,refine,rejected,,0,198,188,22272,15896,80,0,1573,no returning sparse probe,,,
+brotli,BrotliDecoderHuffmanTreeGroupInit,callee,rejected,,0,211,206,22272,19584,190,0,1573,no returning sparse probe,,,
+brotli,BrotliDecoderHuffmanTreeGroupInit,regions,rejected,,0,210,199,22272,17280,190,0,1573,no reachable return in selected graph,,,
+ogg,ogg_stream_eos,standard,total,inputs,1,1048,1195,792444,808836,1140,9688,1054,,0,0,57e1efc99c344f4c0cbe4479e26890e147dd4a62b979835bcf39908bbff5fe5b
+ogg,oggpack_adv,standard,total,inputs,1,1223,1615,805356,825476,1600,16123,1229,,0,0,ac71fde3a792f94985cb8ba878f5e621273585dbcd8daa13f273b477c323b62d
+ogg,ogg_stream_packetout,standard,total,fields,1,3919,5546,842812,863088,5470,42816,3923,,0,0,68281d3a0252986fa35ea56418459b861ffd620138d654623f8c34a26086df14
+webp,MuxImageDiskSize,standard,rejected,,0,207,198,22144,15824,180,0,3947,"no witnessed, framed total summary",,,
+webp,MuxImageDiskSize,explore,total,descriptors,1,3735,3585,825744,845896,3510,36784,3947,,0,4,ba87014ecb98f1c487028e9ccf07ee990e539237d7dfd3ce60b583b17b66b14e
+brotli,BrotliDecoderErrorString,standard,total,inputs,1,1126,1492,790864,811004,1480,13221,1129,,0,0,411aee42c7f65d519fb1490462d441bc7cad52d31bb951e2ef4a12604e5e84e8
+brotli,BrotliSetDepth,standard,rejected,,0,134,131,22272,19264,90,0,2573,"no witnessed, framed total summary",,,
+brotli,BrotliSetDepth,explore,rejected,,0,226,203,22272,19968,170,0,2573,"no witnessed, framed total summary",,,
+brotli,BrotliSetDepth,sparse,rejected,,0,262,251,22272,19292,180,0,2573,inner exits require a common continuation,,,
+brotli,BrotliSetDepth,focus,total,restricted-descriptors,1,1674,1546,806496,826688,1490,19480,2573,,1,2,df5b2868550593fe736a8c2bd88e3a12cfce51d0ddcb7a51cdc26314e25b65c1
+brotli,BrotliSetDepth,expanded,rejected,,0,262,252,22276,19728,180,0,2573,inner exits require a common continuation,,,
+webp,SearchColorNoIdx,standard,rejected,,0,215,211,22264,19908,190,0,7688,"no witnessed, framed total summary",,,
+webp,SearchColorNoIdx,explore,rejected,,0,251,248,22264,19784,200,0,7688,"no witnessed, framed total summary",,,
+webp,SearchColorNoIdx,sparse,rejected,,0,430,385,22264,19920,370,0,7688,no returning sparse probe,,,
+webp,SearchColorNoIdx,expanded,rejected,,0,1818,1730,22264,20080,1640,0,7688,no returning sparse probe,,,
+webp,SearchColorNoIdx,refine,total,restricted-descriptors,1,4961,4762,786044,806252,4680,9292,7688,,1,1,ca0f88389cca4cf341e1e215e809055792c2b55db7381d86b5b1cf6950a4b506
+webp,MuxGetChunkListFromId,standard,total,inputs,1,880,1117,792996,813180,1050,10545,883,,0,0,c9da2baad3d2f16b472dcc61ad398373122fc797c4bfe63c5b7086243e521849
+toml,toml_array_at,standard,total,fields,1,1173,1417,792664,811052,1340,11317,1176,,0,0,80b989b75e4d179569046b204d2d2bc2637efcdea08287df7c1265404da392ec
+fixmath,fix16_sdiv,standard,rejected,,0,165,157,22272,18748,90,0,15019,"no witnessed, framed total summary",,,
+fixmath,fix16_sdiv,explore,rejected,,0,1795,1748,786724,807048,1670,0,15019,no accepting layout in budget screen,,,
+fixmath,fix16_sdiv,sparse,rejected,,0,224,213,22272,20244,190,0,15019,no accepting layout in budget screen,,,
+fixmath,fix16_sdiv,focus,rejected,,0,1474,1427,784460,802700,1360,0,15019,no accepting layout in budget screen,,,
+fixmath,fix16_sdiv,expanded,rejected,,0,1641,1471,790220,810492,1450,0,15019,no accepting layout in budget screen,,,
+fixmath,fix16_sdiv,refine,rejected,,0,1821,1652,787968,808560,1580,0,15019,no accepting layout in budget screen,,,
+fixmath,fix16_sdiv,deep,timeout,,0,7882,2491,798500,844048,7700,0,15019,deadline,,,
+webp,VP8LReadBits,standard,timeout,,0,5003,1971,788804,877268,7050,0,11131,deadline,,,
+webp,VP8LReadBits,explore,total,inputs,1,6124,5953,855232,875508,5890,52351,11131,,0,0,a9d1d13d07e18ce5f4dbbc29a08f71ecdf63228973baaf2654b04129bbeccfef
+webp,VP8LRefsCursorInit,standard,total,fields,1,979,1267,793024,811176,1180,11847,984,,0,0,1c5ce34919159c58450b44cd0cd075d7d478987032f806bc94224eb679114d7f
+webp,VP8InitFilter,standard,rejected,,0,221,205,22272,19740,180,0,14785,direct call span exceeds 768 bytes,,,
+webp,VP8InitFilter,explore,total,descriptors,1,14559,14018,943384,963860,13900,56137,14785,,0,3,dea4dfa88d77f7d20a072eb39993e46dde7bfc86da80a661caaa6a2d853ec4cd
+webp,VP8LCollectColorRedTransforms_C,standard,rejected,,0,2223,3235,812340,829688,3160,0,5668,"no witnessed, framed total summary",,,
+webp,VP8LCollectColorRedTransforms_C,explore,total,descriptors,1,3440,3409,809340,829476,3300,24362,5668,,0,1,d7ff165293b8ad2f380e02d381fe674054405c524b71cb123481206c93275699
+webp,WebPCopyDecBuffer,standard,total,inputs,1,1826,2407,836812,857072,2310,23408,1835,,0,0,8a54b978e6c0aba1940e7a3426e2f7ab4898aef76c7a766d1e49b11203d7b24b
+webp,WebPGetInfo,standard,rejected,,0,259,230,22264,19236,170,0,6910,direct call span exceeds 768 bytes,,,
+webp,WebPGetInfo,explore,rejected,,0,1083,1007,776648,797444,930,0,6910,no accepting layout in budget screen,,,
+webp,WebPGetInfo,sparse,total,restricted-inputs,1,5376,5289,868420,888900,5200,60175,6910,,4,0,d42097adcc7c491dd8a8182f2f0897972590a96a55cb0e46d10ca0298478e6d6
+webp,WebPGetInfo,expanded,rejected,,0,183,174,24700,19304,90,0,6910,candidate still has explicit refusals,,,
+fixmath,fix16_acos,standard,rejected,,0,159,155,22272,19444,90,0,15033,direct call span exceeds 768 bytes,,,
+fixmath,fix16_acos,explore,rejected,,0,3811,3722,817292,839600,3670,0,15033,no accepting layout in budget screen,,,
+fixmath,fix16_acos,sparse,rejected,,0,3317,3020,791188,812912,2970,0,15033,no accepting layout in budget screen,,,
+fixmath,fix16_acos,focus,rejected,,0,5761,5025,808220,829380,4940,0,15033,no accepting layout in budget screen,,,
+fixmath,fix16_acos,expanded,timeout,,0,1970,283,23000,805372,1660,0,15033,deadline,,,
+webp,ChunkGetIdFromTag,standard,rejected,,0,1452,1900,803392,821524,1860,0,2973,"no witnessed, framed total summary",,,
+webp,ChunkGetIdFromTag,explore,total,descriptors,1,1517,1419,798848,814984,1320,17684,2973,,0,8,2797e48639032c93f8e3fa640160bb00dfd80d1e558e275471ec889f0ee8c4a2
+webp,VP8LBitWriterReset,standard,total,inputs,1,927,1137,774028,794176,1120,10270,929,,0,0,550e527c9ab4ff6b5142ad06080bd19ee47d70d3c37c7e19da6d1517deff26db
+webp,VP8DefaultProbas,standard,timeout,,0,5002,184,22268,988228,5360,0,15011,deadline,,,
+webp,VP8DefaultProbas,explore,timeout,,0,10000,324,22268,1051236,8440,0,15011,deadline,,,
+webp,VP8LBackwardRefsInit,standard,total,inputs,1,1776,2067,807488,825032,2030,20824,1779,,0,0,082d4f41276283376dca1f732280b3ddde643d2b046fb0303baf097be3ce3798
+webp,ChunkGetTagFromFourCC,standard,total,inputs,1,1309,1293,789420,809916,1210,10258,1313,,0,0,e54d8f6e2760d848e305c69a3fd03cb93637e3cef33ed128a7b335205dc3f939
+protobuf,protobuf_c_enum_descriptor_get_value,standard,rejected,,0,145,135,22272,19120,80,0,6356,"no witnessed, framed total summary",,,
+protobuf,protobuf_c_enum_descriptor_get_value,explore,total,descriptors,1,6204,5176,827256,847548,5140,33614,6356,,0,1,e96254823523110d16075702b4819c12ed357cb548d978423395f8b2554d19f0
+brotli,BrotliDecoderIsUsed,standard,total,inputs,1,1351,1462,790844,811020,1440,9918,1354,,0,0,b078c03e50d12de6b628a6cd93feb49c762f730399216b99b67775ed09026b3b
+webp,VP8IteratorRotateI4,standard,rejected,,0,1644,1420,779936,799924,1400,0,4906,no accepting layout in budget screen,,,
+webp,VP8IteratorRotateI4,explore,total,descriptors,1,3241,2880,819032,839128,2810,28414,4906,,0,3,ae8afb556a5e38ba2d57b04a219bdc2ae40e5ee88d4cbf6a29a0122892518f7a
+webp,VP8LPredictor10_C,standard,total,inputs,1,1825,1897,791916,812496,1830,14532,1829,,0,0,6b6ac8537d91d99e850b7c11dcfac9f9484510d792d6bc8d222b5d8ce2bce5f8
+toml,toml_rtob,standard,rejected,,0,2835,3349,817984,838592,3290,0,8179,"no witnessed, framed total summary",,,
+toml,toml_rtob,explore,total,descriptors,1,5334,4374,816028,836296,4360,30215,8179,,0,5,974ed32894ab5863462b564a4956ab69d57aa3eb711d6a67eab4f50764c0dfdc
+ogg,ogg_page_granulepos,standard,total,fields,1,2216,2144,796596,816968,2080,14919,2220,,0,0,d7989bfc5dbfa22947da360de539a2e1947007b5750e035edb10df9b4cca21c7
+webp,WebPIDecGetYUVA,standard,total,fields,1,4699,4729,832248,852652,4650,34701,4707,,0,0,04cb3d673dc822335df8d023ffe85eb54925de6b2142da76fbdf347fa6a3090b
+ogg,ogg_page_packets,standard,rejected,,0,3154,3346,797740,817504,3280,0,5414,"no witnessed, framed total summary",,,
+ogg,ogg_page_packets,explore,total,descriptors,1,2242,1877,790624,810788,1850,15237,5414,,0,2,dfcf5757c9edb3cad7a95b9e9a2dd66e945471c637c1f2aea3a4d37040db83f6
+webp,WebPMuxGetAnimationParams,standard,rejected,,0,252,223,22272,19596,190,0,12165,unsupported indirect transfer at 0x20054,,,
+webp,WebPMuxGetAnimationParams,explore,rejected,,0,239,225,22272,19992,180,0,12165,"no witnessed, framed total summary",,,
+webp,WebPMuxGetAnimationParams,sparse,rejected,,0,283,239,22272,19316,160,0,12165,inner exits require a common continuation,,,
+webp,WebPMuxGetAnimationParams,focus,total,restricted-descriptors,1,11062,10004,878828,899376,9920,69740,12165,,7,7,f8cdc858d16d2756f0132e345347334d8bd82b8b760d16e530077dcda4be12f8
+webp,WebPMuxGetAnimationParams,expanded,rejected,,0,310,272,22272,20160,250,0,12165,inner exits require a common continuation,,,
+webp,VP8TBufferInit,standard,total,inputs,1,1518,1547,789852,810424,1470,10480,1520,,0,0,62c234b4bb749257441214f9432e701c3dcfd0cfd1e002088186a903859e66e9
+webp,WebPValidateAllocatedPicture,standard,rejected,,0,259,200,22144,19468,150,0,15017,direct call span exceeds 768 bytes,,,
+webp,WebPValidateAllocatedPicture,explore,timeout,,0,14746,4986,821688,890540,13850,0,15017,deadline,,,
+brotli,BrotliEncoderTakeOutput,standard,total,fields,1,2704,3004,815300,836044,2980,22643,2718,,0,0,5531aebb5a65eec807da3cb86bec66fc4c0dd114f2270ed3a0a2193240618352
+ogg,ogg_page_continued,standard,total,fields,1,1430,1292,787852,808180,1200,7728,1447,,0,0,db4022e8d00bf8a759e0791defbfb1149b31f91cf95acfe2b02af66112b543b7
+webp,VP8GetSignedValue,standard,rejected,,0,3641,3118,801044,819468,3100,0,15012,no accepting layout in budget screen,,,
+webp,VP8GetSignedValue,explore,timeout,,0,11365,7560,812996,833712,10970,0,15012,deadline,,,
+ogg,ogg_sync_init,standard,total,inputs,1,2108,2256,809776,828296,2220,17752,2114,,0,0,1fb8d7194ed30404c1c443c2ed6a6586e9b23a8f914748f4deb3a9f817ce50cc
+webp,WebPRescalerWorkSize,standard,rejected,,0,275,254,22272,19604,180,0,15010,direct call span exceeds 768 bytes,,,
+webp,WebPRescalerWorkSize,explore,timeout,,0,14728,4796,832004,854656,14350,0,15010,deadline,,,
+webp,VP8LAddGreenToBlueAndRed_C,standard,timeout,,0,5010,151,22272,909716,5230,0,7442,deadline,,,
+webp,VP8LAddGreenToBlueAndRed_C,explore,total,inputs,1,2426,2341,796852,817408,2290,16812,7442,,0,0,f7264450c21470b3de515e1aeed22e4577b56ee76ef24c3db796fd07e99fe5a8
+brotli,BrotliEncoderDestroyPreparedDictionary,standard,rejected,,0,226,209,22272,19728,180,0,11478,unsupported indirect transfer at 0x20214,,,
+brotli,BrotliEncoderDestroyPreparedDictionary,explore,total,restricted-descriptors,1,10908,10790,891932,912792,10700,96289,11478,,2,1,31d25f3593aad184a1940f2293363efdd1306ccace26748318092b744b51fb19
+brotli,BrotliEncoderDestroyPreparedDictionary,sparse,rejected,,0,146,145,22272,18800,90,0,11478,candidate still has explicit refusals,,,
+brotli,BrotliEncoderDestroyPreparedDictionary,expanded,rejected,,0,163,153,22272,18812,90,0,11478,candidate still has explicit refusals,,,
+webp,VP8ExitCritical,standard,rejected,,0,186,176,22264,15884,90,0,3330,unsupported indirect transfer at 0x20030,,,
+webp,VP8ExitCritical,explore,total,restricted-descriptors,1,2687,2644,811904,832124,2600,21720,3330,,2,2,48cb67baaec3f5a15b10ab4c607a40d623cf1af3e83193b893e19710927d2dbd
+webp,VP8ExitCritical,sparse,rejected,,0,199,181,22264,19428,80,0,3330,candidate still has explicit refusals,,,
+webp,VP8ExitCritical,expanded,rejected,,0,247,227,22264,19540,180,0,3330,candidate still has explicit refusals,,,
+fixmath,fix16_lerp32,standard,total,inputs,1,1643,2082,789172,809380,2060,13585,1648,,0,0,8e2288df87b4473e93f59519b1d081dfa98e7aaa35e96edd8d01a50ca50e6785
+webp,VP8InitRandom,standard,rejected,,0,216,203,22264,19732,190,0,15015,direct call span exceeds 768 bytes,,,
+webp,VP8InitRandom,explore,timeout,,0,14793,6338,848096,871368,14600,0,15015,deadline,,,
+ogg,ogg_page_bos,standard,total,fields,1,804,921,788260,803752,760,7728,806,,0,0,4f0c25ec47fe59fe6339d10f6a5c6a9d4b0856a583d8e63be3c8c2e4c9fe61b2
+fixmath,fix16_sadd,standard,total,inputs,1,1142,1541,792464,810860,1490,14027,1146,,0,0,70195b9f27db2bea98f88ac5097423afd45273aa097b5176c497a40c2ff9a354
+brotli,BrotliSharedDictionaryDestroyInstance,standard,rejected,,0,142,132,22272,18792,80,0,1714,unsupported indirect transfer at 0x20030,,,
+brotli,BrotliSharedDictionaryDestroyInstance,explore,rejected,,0,146,127,22272,18840,80,0,1714,"no witnessed, framed total summary",,,
+brotli,BrotliSharedDictionaryDestroyInstance,sparse,rejected,,0,142,130,22272,19372,90,0,1714,no returning sparse probe,,,
+brotli,BrotliSharedDictionaryDestroyInstance,expanded,rejected,,0,311,300,22272,19876,280,0,1714,no returning sparse probe,,,
+brotli,BrotliSharedDictionaryDestroyInstance,refine,rejected,,0,143,129,22272,19292,90,0,1714,no returning sparse probe,,,
+brotli,BrotliSharedDictionaryDestroyInstance,callee,rejected,,0,133,131,22272,19356,90,0,1714,no returning sparse probe,,,
+brotli,BrotliSharedDictionaryDestroyInstance,regions,rejected,,0,142,131,22272,19284,80,0,1714,no returning sparse probe,,,
+brotli,BrotliSharedDictionaryDestroyInstance,smt,rejected,,0,314,303,56048,23284,290,0,1714,no returning sparse probe,,,
+brotli,BrotliSharedDictionaryDestroyInstance,joint,rejected,,0,227,221,56428,55268,190,0,1714,no returning sparse probe,,,
+protobuf,protobuf_c_message_descriptor_get_field,standard,rejected,,0,226,222,22272,19948,180,0,4362,"no witnessed, framed total summary",,,
+protobuf,protobuf_c_message_descriptor_get_field,explore,total,descriptors,1,4129,4087,823408,843864,3990,33614,4362,,0,1,ddb908e62837de04638b4b120582f9d3bba26254f5b59c5fb1e0e33561bd2370
+ogg,ogg_page_checksum_set,standard,rejected,,0,153,145,22272,18800,90,0,10306,"no witnessed, framed total summary",,,
+ogg,ogg_page_checksum_set,explore,total,descriptors,1,10145,10028,873480,894084,9990,79205,10306,,0,3,9489a421b9641dafc3ca92fe2a7fc5162ff39fe5f82e6aaedffcbd48324be44d
+toml,toml_key_in,standard,total,fields,1,1225,1679,797084,817520,1610,15649,1229,,0,0,484a33d6f2a1ae6d5d11ad66ae41807b6a2a42b9e93f8405fc29eaea020dee02
+webp,WebPInitUpsamplers,standard,total,inputs,1,1291,1861,811216,831716,1780,19935,1295,,0,0,9dcfed5fd8365a9d47f518b913c6f3bec82619963d3df5ed4918752fb1ae6871
+fixmath,fix16_ssub,standard,rejected,,0,3060,3424,1050388,1070504,3400,0,15018,"no witnessed, framed total summary",,,
+fixmath,fix16_ssub,explore,error,,0,9296,9248,1639368,1659752,9150,0,15018,checker or generator,,,
+fixmath,fix16_ssub,sparse,timeout,,0,2649,133,22144,1035548,2620,0,15018,deadline,,,
+webp,WebPMultARGBRows,standard,rejected,,0,210,182,22272,16400,90,0,3008,unsupported indirect transfer at 0x2004c,,,
+webp,WebPMultARGBRows,explore,rejected,,0,266,261,22272,18796,180,0,3008,"no witnessed, framed total summary",,,
+webp,WebPMultARGBRows,sparse,rejected,,0,200,191,22272,16244,90,0,3008,no returning sparse probe,,,
+webp,WebPMultARGBRows,expanded,rejected,,0,204,192,22272,16324,90,0,3008,no returning sparse probe,,,
+webp,WebPMultARGBRows,refine,total,restricted-inputs,1,2105,2052,781680,802016,1970,6753,3008,,1,0,a2efd2466199af6ac810978c054e1f392e7f98bac3e6f95c02283c5dceb0a363
+ogg,oggpackB_adv1,standard,total,inputs,1,1070,1347,792608,810864,1270,11669,1073,,0,0,e7c1987ece640f74bf9b0c53533859957c2a162007b2663ee2c13ba7a5c653a9
+webp,VP8IteratorProgress,standard,rejected,,0,323,300,22272,19744,280,0,4432,unsupported indirect transfer at 0x20088,,,
+webp,VP8IteratorProgress,explore,total,restricted-descriptors,1,3643,3544,815564,835644,3430,27445,4432,,1,7,9d8e450732f664f03001c6bc40e65597489bff502ae394d85958911b59b8017e
+webp,VP8IteratorProgress,sparse,rejected,,0,269,240,22272,19292,170,0,4432,candidate still has explicit refusals,,,
+webp,VP8IteratorProgress,expanded,rejected,,0,185,181,22272,17556,90,0,4432,candidate still has explicit refusals,,,
+webp,VP8InitScanline,standard,rejected,,0,2169,3272,804416,824168,3190,0,3896,"no witnessed, framed total summary",,,
+webp,VP8InitScanline,explore,total,descriptors,1,1721,1692,799488,819804,1600,18948,3896,,0,1,bbc6e69a740fedd95fdf935af59a02cb86fe0a65c6916c0ec2d56f2ded003d87
+webp,WebPEncodingSetError,standard,total,inputs,1,1025,1201,788308,804712,1170,8612,1030,,0,0,18a7ef004a8e2e51db7a07310155a28d3b005ff8a44b4e7218453fbdbf6fafd8
+brotli,BrotliSharedDictionaryAttach,standard,total,fields,1,1025,1507,799176,819608,1490,15568,1028,,0,0,31c0cb14565d80ee0a188aca10236da01c1cd5619e62054cb66dad1711717b11
+ogg,ogg_page_pageno,standard,total,fields,1,1071,1277,792556,806472,1230,10797,1077,,0,0,f1603ca70327a0d50c4c9ce3dfceeffa21925f88adce7fb522955193e2326b40
+ogg,oggpack_writetrunc,standard,total,fields,1,1216,1595,796836,817336,1480,14344,1220,,0,0,9f34c506f8a2d20b7ec9014a378d2acb33d4f3016ea1aa31982c47527881d6a2
+ogg,ogg_sync_pageout,standard,rejected,,0,133,127,22272,19268,80,0,9072,direct call span exceeds 768 bytes,,,
+ogg,ogg_sync_pageout,explore,rejected,,0,797,758,775824,796152,660,0,9072,no accepting layout in budget screen,,,
+ogg,ogg_sync_pageout,sparse,rejected,,0,154,152,22272,18772,90,0,9072,no accepting layout in budget screen,,,
+ogg,ogg_sync_pageout,focus,total,restricted-descriptors,1,7832,7738,945660,966268,7640,80593,9072,,5,5,4fdc4036778942ec6e924bf67e87b93c1f07db09d00ee4fe8de91d6645c3c5b6
+ogg,ogg_sync_pageout,expanded,rejected,,0,146,144,22272,19260,90,0,9072,candidate still has explicit refusals,,,
+webp,VP8LGetInfo,standard,rejected,,0,209,194,22264,19752,170,0,15012,direct call span exceeds 768 bytes,,,
+webp,VP8LGetInfo,explore,timeout,,0,14794,2466,805380,974300,14690,0,15012,deadline,,,
+webp,VP8GetCostLuma4,standard,rejected,,0,163,160,22264,16476,90,0,2576,unsupported indirect transfer at 0x20084,,,
+webp,VP8GetCostLuma4,explore,rejected,,0,1333,1327,774316,794664,1290,0,2576,no accepting layout in budget screen,,,
+webp,VP8GetCostLuma4,sparse,rejected,,0,224,220,22264,19924,190,0,2576,no returning sparse probe,,,
+webp,VP8GetCostLuma4,expanded,rejected,,0,203,198,22264,15896,190,0,2576,no returning sparse probe,,,
+webp,VP8GetCostLuma4,refine,rejected,,0,223,216,22264,19844,190,0,2576,no returning sparse probe,,,
+webp,VP8GetCostLuma4,callee,rejected,,0,223,219,22264,19940,190,0,2576,no returning sparse probe,,,
+webp,VP8GetCostLuma4,regions,rejected,,0,195,193,22264,16164,90,0,2576,no reachable return in selected graph,,,
+webp,VP8LBitEntropyInit,standard,total,inputs,1,1128,1347,788368,808428,1310,9439,1133,,0,0,3b0ffa9f476b3b526705f6f43e9e55867b4122c1a1ded0df3ef92db7c27f391d
+webp,WebPInitAlphaProcessing,standard,total,inputs,1,1698,2683,822392,842868,2600,28092,1700,,0,0,ac3ede038bf4e85a26afb6d9b06249e25b586dd5c4b4aefff77ad0c885ebfddf
+webp,WebPGetFeaturesInternal,standard,rejected,,0,223,220,22268,19716,190,0,15009,direct call span exceeds 768 bytes,,,
+webp,WebPGetFeaturesInternal,explore,timeout,,0,14780,1326,780344,882840,14650,0,15009,deadline,,,
+webp,VP8FiltersInit,standard,total,inputs,1,1311,1994,803572,823460,1900,19469,1314,,0,0,c30bea10ad37ddec9efeda67ca6f047d312013c80fae00dfa6a74e0198963a0b
+webp,VP8LInitBitReader,standard,total,inputs,1,1904,2689,813660,827812,2640,23946,1908,,0,0,385ca3176950945b1565897e4d76eba2ac3e5c107c65fa0f15225edb5c01fce6
+ogg,ogg_page_serialno,standard,total,fields,1,956,1166,790616,808528,1120,10797,961,,0,0,c9f8db6884f4f3199bc6f9330cabc598d7d873984b9d6d5c75a35af077ffd532
+ogg,ogg_sync_reset,standard,total,inputs,1,870,1172,792588,808776,1130,11685,873,,0,0,5ba1f22a922d949719b5e523e24f7423f382a2443bde4c3a5c06739bca3233bb
+webp,WebPDemuxNextChunk,standard,rejected,,0,215,203,22272,19444,130,0,6100,"no witnessed, framed total summary",,,
+webp,WebPDemuxNextChunk,explore,total,restricted-descriptors,1,5448,5348,850840,871400,5300,49869,6100,,1,1,1dfcd74c5999412848037002c881f0a8775f133a5d526e48c8e8c4af4e25911b
+webp,WebPDemuxNextChunk,sparse,rejected,,0,274,259,22272,19728,190,0,6100,candidate still has explicit refusals,,,
+webp,WebPDemuxNextChunk,expanded,rejected,,0,153,145,22272,18824,90,0,6100,candidate still has explicit refusals,,,
+webp,WebPRescalerNeeds64Bit,standard,rejected,,0,132,124,22272,19312,90,0,15008,direct call span exceeds 768 bytes,,,
+webp,WebPRescalerNeeds64Bit,explore,timeout,,0,14870,5138,827620,850352,14780,0,15008,deadline,,,
+ogg,ogg_stream_packetpeek,standard,total,fields,1,3256,4720,850524,870972,4650,42834,3261,,0,0,f57f3d1449387bc05ec10e1f473b3c8e5d2522e8f07564e40dd1a1662d4c4525
+webp,VP8IteratorNzToBytes,standard,rejected,,0,2030,1979,781768,801368,1960,0,7811,no accepting layout in budget screen,,,
+webp,VP8IteratorNzToBytes,explore,total,descriptors,1,5777,5675,815336,835912,5590,28380,7811,,0,1,41968b35eb7c2986de429dbb528311fd98040248b64f51787789e95f7f17143b
+webp,VP8IteratorBytesToNz,standard,total,fields,1,2731,3791,815228,835880,3680,24376,2736,,0,0,e1088e94959b872e1d44baa57804a76582760efcf846a81e18f0e99a4e386a92
+webp,VP8EncFinishAlpha,standard,rejected,,0,201,191,22272,19448,90,0,4318,unsupported indirect transfer at 0x2003c,,,
+webp,VP8EncFinishAlpha,explore,total,restricted-descriptors,1,3252,3188,823600,842144,3160,30771,4318,,2,4,e094acb1511cf41a88ee2e5d260a366447c442a956981fe570c5f51f1a8d7e7c
+webp,VP8EncFinishAlpha,sparse,rejected,,0,531,512,22272,19988,490,0,4318,candidate still has explicit refusals,,,
+webp,VP8EncFinishAlpha,expanded,rejected,,0,270,249,22272,19780,170,0,4318,candidate still has explicit refusals,,,
+webp,MuxImageCount,standard,rejected,,0,321,312,22264,19964,290,0,4469,"no witnessed, framed total summary",,,
+webp,MuxImageCount,explore,total,descriptors,1,4138,4087,813556,833660,3980,30576,4469,,0,2,83e15f1ff00f0982302ed35443fb13067e43b9ea822c2585d7061cde20a5a108
+brotli,BrotliEncoderMaxCompressedSize,standard,total,inputs,1,1503,1830,790604,811032,1730,11064,1506,,0,0,7494766ce8901974a6b77a06e50f7c403d6f2d5b99c6053ac2203ba1d972194d
+brotli,BrotliInitZopfliNodes,standard,timeout,,0,5001,204,22272,972772,5260,0,6332,deadline,,,
+brotli,BrotliInitZopfliNodes,explore,total,inputs,1,1318,1304,788264,810096,1280,13263,6332,,0,0,030f9100807810d8e08c9b28a86c60ff93616278e8904974b61593cfd3a0f48e
+fixmath,fix16_smul,standard,total,inputs,1,1709,2497,805284,825724,2390,20773,1713,,0,0,aac990d097f119615310fe906645b69822f09260688c47b13ad90c84d0fd9611
+brotli,BrotliOptimizeHistograms,standard,rejected,,0,177,161,22272,14020,80,0,15009,direct call span exceeds 768 bytes,,,
+brotli,BrotliOptimizeHistograms,explore,timeout,,0,14825,4436,821604,883940,14700,0,15009,deadline,,,
+webp,VP8InitResidual,standard,total,inputs,1,1403,1841,798988,817124,1760,15514,1406,,0,0,85a8888ef58f5efe9d8d7bb8f3c1646e8adec262ee80b70039f7332cc40abf14
+webp,WebPSamplerProcessPlane,standard,rejected,,0,188,180,22272,18024,90,0,4378,unsupported indirect transfer at 0x20078,,,
+webp,WebPSamplerProcessPlane,explore,rejected,,0,796,777,776560,796852,670,0,4378,no accepting layout in budget screen,,,
+webp,WebPSamplerProcessPlane,sparse,rejected,,0,158,155,22272,18756,90,0,4378,no returning sparse probe,,,
+webp,WebPSamplerProcessPlane,expanded,rejected,,0,196,193,22272,18752,90,0,4378,no returning sparse probe,,,
+webp,WebPSamplerProcessPlane,refine,rejected,,0,153,145,22272,18792,90,0,4378,no returning sparse probe,,,
+webp,WebPSamplerProcessPlane,stack,total,restricted-descriptors,1,2849,2781,806868,827300,2760,19404,4378,,1,1,f822b476dff7d90d59236dd9823235f79ebbba720416dafe63418f2d8b3afac1
+webp,VP8LHistogramCreate,standard,rejected,,0,152,147,22272,18764,90,0,15016,direct call span exceeds 768 bytes,,,
+webp,VP8LHistogramCreate,explore,rejected,,0,2170,2161,787548,808400,2100,0,15016,no accepting layout in budget screen,,,
+webp,VP8LHistogramCreate,sparse,rejected,,0,246,239,22280,20028,180,0,15016,no returning sparse probe,,,
+webp,VP8LHistogramCreate,expanded,rejected,,0,2022,1939,794204,812856,1870,0,15016,no accepting layout in budget screen,,,
+webp,VP8LHistogramCreate,refine,timeout,,0,10412,1094,22280,831688,10270,0,15016,deadline,,,
+ogg,ogg_stream_reset_serialno,standard,total,inputs,1,1126,1714,800948,821352,1640,15749,1129,,0,0,892202856519a4500a8bed722cd14b102b0651e91f7dce7eff57a490f073d37d
+webp,VP8LConvertBGRAToBGR_C,standard,rejected,,0,183,149,22272,15644,60,0,6755,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToBGR_C,explore,rejected,,0,1295,1262,787312,806868,1180,0,6755,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToBGR_C,sparse,rejected,,0,1312,1247,788408,808936,1160,0,6755,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToBGR_C,focus,rejected,,0,1098,1087,789300,808808,980,0,6755,"no witnessed, framed total summary",,,
+webp,VP8LConvertBGRAToBGR_C,expanded,rejected,,0,765,735,776824,792128,670,0,6755,no accepting layout in budget screen,,,
+webp,VP8LConvertBGRAToBGR_C,refine,total,restricted-inputs,1,2089,2021,783828,804196,1960,6646,6755,,1,0,9ca3350c0095b00b832710839083f59731300583834f99d4736de072be56217c
+webp,WebPIDecGetRGB,standard,total,fields,1,1466,2317,813396,834264,2270,24963,1469,,0,0,e8386b1bd31a2ec3204ba3a4735c1e45d3940c49f6335d2d47385359d07a37b2
+webp,VP8LClearBackwardRefs,standard,total,fields,1,1139,1412,790548,811032,1390,11141,1146,,0,0,4c4061d9f1b2a1c3c520d799672801cd1f3218b845a08d4361c77903ac15dbdf
+webp,WebPDemuxPrevChunk,standard,rejected,,0,235,231,22272,19900,190,0,7085,"no witnessed, framed total summary",,,
+webp,WebPDemuxPrevChunk,explore,total,restricted-descriptors,1,6378,6268,853200,873520,6180,51064,7085,,1,1,14ef5ab6770700caa1ecfce67ff39e1cd257295c7ace6ccbd7d96c0046d25a0b
+webp,WebPDemuxPrevChunk,sparse,rejected,,0,234,226,22280,20180,180,0,7085,candidate still has explicit refusals,,,
+webp,WebPDemuxPrevChunk,expanded,rejected,,0,226,218,22280,20044,190,0,7085,candidate still has explicit refusals,,,
+ogg,oggpackB_read1,standard,total,fields,1,1224,1819,811752,832120,1790,17802,1228,,0,0,6c22d7e9acdf308ca565b4e1d04982f2f99d4f3653d0044708275d265492ae60
+fixmath,fract32_smul,standard,total,inputs,1,1002,1302,788528,806232,1260,9535,1005,,0,0,9416cdd16328fb5e72197ee348f657e7ec1cbb5c17217e86049a4fe6ff3d94ac
+toml,toml_bool_at,standard,total,fields,1,4167,5783,849384,867968,5690,52563,4172,,0,0,af1eb2c31d0781fdc01216ee2c024e8bc0b325d8e9787e486d13f819b729a36c
+brotli,BrotliEncoderIsFinished,standard,total,inputs,1,1282,1599,865880,883732,1520,11030,1289,,0,0,e7322955d7d14b4131afdf68511079e12d5f9c50fcdf05da2af669602cb3d67f
+protobuf,protobuf_c_service_generated_init,standard,total,fields,1,1141,1599,796844,815224,1560,15353,1143,,0,0,bc33c82055610a643bea866875215b435bf34faed3a2805e04e022a1b8f58b20
+brotli,BrotliWarmupBitReader,standard,total,fields,1,1575,2007,816144,836368,1950,21117,1579,,0,0,6a9531138ea77058c7ec559b1f7f5046b1e00c519d85986f95f81b320332bbe3
+fixmath,fix16_log,standard,rejected,,0,153,134,22272,19400,70,0,3947,direct call span exceeds 768 bytes,,,
+fixmath,fix16_log,explore,rejected,,0,247,230,22272,20104,180,0,3947,"no witnessed, framed total summary",,,
+fixmath,fix16_log,sparse,rejected,,0,406,259,22272,20016,160,0,3947,external or recursive call,,,
+fixmath,fix16_log,focus,rejected,,0,252,221,22272,19524,160,0,3947,"no witnessed, framed total summary",,,
+fixmath,fix16_log,expanded,rejected,,0,224,215,22272,20684,190,0,3947,external or recursive call,,,
+fixmath,fix16_log,refine,total,restricted-inputs,1,2654,2493,783728,805112,2400,7170,3947,,1,0,23bbfaeee94d4d1405f47548037f50a5bba194b36b303aa9325f3f41206a6c16
+brotli,BrotliInitBlockSplit,standard,total,inputs,1,975,1100,788436,804316,1040,8657,977,,0,0,957ca7224360536948ff652a018aede9476b70aad9c14c2ec48cf68bcef3b8d1
+ogg,oggpack_look1,standard,total,fields,1,1003,1284,790448,808816,1190,11247,1006,,0,0,014931dcd108022a6ee101211b5196cfefd6c00ec8ec15ff35843ce75ca80fc6
+fixmath,fix16_mod,standard,total,inputs,1,1029,1235,788444,806756,1100,9112,1032,,0,0,0e75fae29dd079e55780e35b9808600a7870d50d18a1d8af643634645aac5f75
+fixmath,fix16_sub,standard,rejected,,0,4437,4344,1050428,1070576,4320,0,15027,"no witnessed, framed total summary",,,
+fixmath,fix16_sub,explore,error,,0,10197,10082,1639376,1659716,9990,0,15027,checker or generator,,,
+fixmath,fix16_sub,sparse,timeout,,0,370,281,22264,28812,290,0,15027,deadline,,,
+brotli,BrotliDecoderStateMetablockBegin,standard,total,inputs,1,1445,1906,813348,833768,1880,18167,1449,,0,0,8f818f558e6bf7f51c784f64d65f5a8a8b1d30a7860c1f01638f3cfc59982553
+ogg,ogg_stream_pageout_fill,standard,rejected,,0,207,195,22144,16048,180,0,15007,direct call span exceeds 768 bytes,,,
+ogg,ogg_stream_pageout_fill,explore,timeout,,0,14795,4112,827760,904864,14380,0,15007,deadline,,,
+fixmath,fix16_sin,standard,timeout,,0,5002,2643,799236,820700,4950,0,15008,deadline,,,
+fixmath,fix16_sin,explore,timeout,,0,10000,2725,799004,823108,9810,0,15008,deadline,,,
+brotli,BrotliCleanupSharedEncoderDictionary,standard,rejected,,0,180,165,22268,15912,80,0,8771,unsupported indirect transfer at 0x20168,,,
+brotli,BrotliCleanupSharedEncoderDictionary,explore,total,restricted-descriptors,1,8005,7819,854944,875436,7730,67174,8771,,1,2,ac97cd4dd0a8859f6358b7087742a6086012887db01bafe83b23de2cdf4061a0
+brotli,BrotliCleanupSharedEncoderDictionary,sparse,rejected,,0,331,305,22268,19920,270,0,8771,candidate still has explicit refusals,,,
+brotli,BrotliCleanupSharedEncoderDictionary,expanded,rejected,,0,234,223,22268,19660,190,0,8771,candidate still has explicit refusals,,,
+ogg,ogg_stream_pageout,standard,rejected,,0,184,173,22272,18068,90,0,15023,direct call span exceeds 768 bytes,,,
+ogg,ogg_stream_pageout,explore,timeout,,0,14824,4171,827548,893868,14640,0,15023,deadline,,,
+ogg,ogg_stream_reset,standard,total,inputs,1,1091,1547,803456,823648,1440,15358,1094,,0,0,77d73a240c8093686b17218c8f12863a085e561dcbfe8147d299e8584bc06a14
+fixmath,fix16_mul,standard,total,inputs,1,1019,1524,799376,819520,1510,15488,1025,,0,0,6e469d0c5371575becea939d91443753e2a0dc2ab3937d7f3af4f9a6a6b6e3a6
+brotli,BrotliHistogramBitCostDistanceLiteral,standard,rejected,,0,241,200,22272,19664,160,0,15008,direct call span exceeds 768 bytes,,,
+brotli,BrotliHistogramBitCostDistanceLiteral,explore,timeout,,0,14762,2214,801208,863964,13730,0,15008,deadline,,,
+brotli,BrotliDecoderStateCleanup,standard,rejected,,0,304,284,22272,18800,180,0,1817,unsupported indirect transfer at 0x200b8,,,
+brotli,BrotliDecoderStateCleanup,explore,rejected,,0,707,691,772360,791268,680,0,1817,no accepting layout in budget screen,,,
+brotli,BrotliDecoderStateCleanup,sparse,rejected,,0,144,140,22272,18792,90,0,1817,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanup,expanded,rejected,,0,165,157,22272,18760,90,0,1817,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanup,refine,rejected,,0,187,185,22272,16300,90,0,1817,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanup,callee,rejected,,0,155,152,22272,18780,90,0,1817,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanup,regions,rejected,,0,142,132,22272,19288,90,0,1817,no reachable return in selected graph,,,
+fixmath,fix16_lerp8,standard,total,inputs,1,1400,1715,792612,812824,1640,11730,1404,,0,0,a84bb84ec5051fafc3d2e00ba6e2ef35eb00b43f3735e72664aca1a3fbbb9b8e
+brotli,BrotliDestroyBlockSplit,standard,rejected,,0,125,122,22272,19452,90,0,1771,unsupported indirect transfer at 0x20050,,,
+brotli,BrotliDestroyBlockSplit,explore,rejected,,0,133,131,22272,19412,90,0,1771,"no witnessed, framed total summary",,,
+brotli,BrotliDestroyBlockSplit,sparse,rejected,,0,165,152,22272,19472,80,0,1771,no returning sparse probe,,,
+brotli,BrotliDestroyBlockSplit,expanded,rejected,,0,345,339,22272,19828,310,0,1771,no returning sparse probe,,,
+brotli,BrotliDestroyBlockSplit,refine,rejected,,0,235,208,22272,19836,180,0,1771,no returning sparse probe,,,
+brotli,BrotliDestroyBlockSplit,callee,rejected,,0,175,153,22272,19488,80,0,1771,no returning sparse probe,,,
+brotli,BrotliDestroyBlockSplit,regions,rejected,,0,142,137,22272,19316,80,0,1771,no returning sparse probe,,,
+brotli,BrotliDestroyBlockSplit,smt,rejected,,0,217,210,51956,35680,190,0,1771,no returning sparse probe,,,
+brotli,BrotliDestroyBlockSplit,joint,rejected,,0,207,200,51756,19332,190,0,1771,no returning sparse probe,,,
+ogg,oggpackB_look1,standard,total,fields,1,1005,1272,795308,815488,1210,12035,1007,,0,0,d9ffad31d506fdae543d8aacf737b20028f0c1c17e64c67f5c9f20a85372dc77
+toml,toml_raw_in,standard,total,fields,1,2333,3636,818232,837608,3510,31318,2336,,0,0,1da3fa30bd13be671934f1eeeaca3d0d75ca9d4e27f198b37b1f175c1c1d1610
+brotli,BrotliHistogramBitCostDistanceDistance,standard,rejected,,0,163,151,22268,17584,80,0,15010,direct call span exceeds 768 bytes,,,
+brotli,BrotliHistogramBitCostDistanceDistance,explore,timeout,,0,14843,661,775384,904036,13290,0,15010,deadline,,,
+fixmath,fix16_cos,standard,timeout,,0,5003,3227,801200,819228,5050,0,15011,deadline,,,
+fixmath,fix16_cos,explore,timeout,,0,10000,3333,800980,821836,7910,0,15011,deadline,,,
+brotli,BrotliDecoderStateCleanupAfterMetablock,standard,rejected,,0,165,150,22268,18796,90,0,1562,unsupported indirect transfer at 0x2001c,,,
+brotli,BrotliDecoderStateCleanupAfterMetablock,explore,rejected,,0,149,141,22268,18824,80,0,1562,"no witnessed, framed total summary",,,
+brotli,BrotliDecoderStateCleanupAfterMetablock,sparse,rejected,,0,256,197,22268,18760,140,0,1562,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanupAfterMetablock,expanded,rejected,,0,215,192,22268,19812,170,0,1562,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanupAfterMetablock,refine,rejected,,0,218,186,22268,19856,170,0,1562,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanupAfterMetablock,callee,rejected,,0,268,210,22268,19376,150,0,1562,no returning sparse probe,,,
+brotli,BrotliDecoderStateCleanupAfterMetablock,regions,rejected,,0,268,215,22268,19296,160,0,1562,no reachable return in selected graph,,,
+toml,toml_bool_in,standard,rejected,,0,3058,2357,790588,810868,2310,0,15020,no accepting layout in budget screen,,,
+toml,toml_bool_in,explore,timeout,,0,11947,2273,793084,889540,9070,0,15020,deadline,,,
+toml,toml_table_at,standard,total,fields,1,1838,1472,790864,811256,1400,11322,1844,,0,0,ab1345e49c78933a400386d5cdd75d2578c66e3d6a2a4707eb16e5119b131d8e
+ogg,ogg_stream_check,standard,total,inputs,1,1695,1819,790364,810976,1780,9519,1698,,0,0,8b85c5a1bf49032d38015e6d4ae2ea1c8ab360a412bed8933309975ee38b2555
+fixmath,fix16_asin,standard,rejected,,0,496,231,22272,19448,180,0,15023,direct call span exceeds 768 bytes,,,
+fixmath,fix16_asin,explore,rejected,,0,5489,4307,815280,837328,4260,0,15023,no accepting layout in budget screen,,,
+fixmath,fix16_asin,sparse,rejected,,0,286,240,22684,20008,160,0,15023,no accepting layout in budget screen,,,
+fixmath,fix16_asin,focus,rejected,,0,4876,4178,808344,829288,4140,0,15023,no accepting layout in budget screen,,,
+fixmath,fix16_asin,expanded,timeout,,0,3858,154,22628,839064,3740,0,15023,deadline,,,
+ogg,oggpackB_look,standard,timeout,,0,5003,1605,782160,840416,5060,0,10154,deadline,,,
+ogg,oggpackB_look,explore,total,inputs,1,5145,4301,822896,843520,4250,32086,10154,,0,0,1af5566d0bab43b69330dc49e63b0832394d06dc44641b126cb35836e191ea0e
+brotli,BrotliDecoderIsFinished,standard,total,inputs,1,2117,2039,800840,821560,2000,15636,2132,,0,0,29d7e0b7095d7700dc24d6be85c5db195fb05486b6bb96ae5ff7ca383ec220b2
+protobuf,protobuf_c_service_invoke_internal,standard,rejected,,0,399,240,22264,18792,170,0,1889,unsupported indirect transfer at 0x20018,,,
+protobuf,protobuf_c_service_invoke_internal,explore,rejected,,0,231,194,22264,19760,170,0,1889,no return instruction,,,
+protobuf,protobuf_c_service_invoke_internal,sparse,rejected,,0,318,276,22264,19560,260,0,1889,no returning sparse probe,,,
+protobuf,protobuf_c_service_invoke_internal,expanded,rejected,,0,203,155,22264,16292,140,0,1889,no returning sparse probe,,,
+protobuf,protobuf_c_service_invoke_internal,refine,rejected,,0,234,187,22264,19520,140,0,1889,no returning sparse probe,,,
+protobuf,protobuf_c_service_invoke_internal,callee,rejected,,0,204,181,22264,19428,90,0,1889,no returning sparse probe,,,
+protobuf,protobuf_c_service_invoke_internal,regions,rejected,,0,247,210,22264,19424,160,0,1889,no reachable return in selected graph,,,
+ogg,ogg_sync_wrote,standard,total,inputs,1,1431,1448,788436,807860,1390,10947,1437,,0,0,e4505b68516632b217b707118b61ff1cbdda7df053ad7b8ad393766fbed92585
+brotli,BrotliBootstrapFree,standard,rejected,,0,293,224,22268,18748,150,0,2534,unsupported indirect transfer at 0x20014,,,
+brotli,BrotliBootstrapFree,explore,rejected,,0,265,222,22268,19292,170,0,2534,"no witnessed, framed total summary",,,
+brotli,BrotliBootstrapFree,sparse,rejected,,0,287,210,22268,18832,140,0,2534,no returning sparse probe,,,
+brotli,BrotliBootstrapFree,expanded,rejected,,0,239,220,22268,19640,180,0,2534,no returning sparse probe,,,
+brotli,BrotliBootstrapFree,refine,rejected,,0,234,204,22268,19860,180,0,2534,no returning sparse probe,,,
+brotli,BrotliBootstrapFree,callee,rejected,,0,263,217,22268,19284,160,0,2534,no returning sparse probe,,,
+brotli,BrotliBootstrapFree,regions,rejected,,0,339,257,22268,19852,220,0,2534,no returning sparse probe,,,
+brotli,BrotliBootstrapFree,smt,rejected,,0,296,252,56400,19464,160,0,2534,no returning sparse probe,,,
+brotli,BrotliBootstrapFree,joint,rejected,,0,268,233,56408,55232,170,0,2534,no returning sparse probe,,,
