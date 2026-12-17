@@ -1,0 +1,239 @@
+project,symbol,tier,status,method,winner,wall_ms,cpu_ms,rss_kib,tree_kib,sampled_cpu_ms,proof_bytes,case_ms,reason,cuts,fields,digest
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,standard,rejected,,0,153,144,22272,19060,90,0,2803,direct call span exceeds 768 bytes,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,explore,rejected,,0,1350,1343,766324,785216,1300,0,2803,no accepting layout in budget screen,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,sparse,rejected,,0,163,155,22272,18764,90,0,2803,no returning sparse probe,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,expanded,rejected,,0,162,161,22272,19420,90,0,2803,no returning sparse probe,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,refine,rejected,,0,152,151,22272,19064,90,0,2803,no returning sparse probe,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,callee,rejected,,0,163,155,22272,19112,80,0,2803,no returning sparse probe,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,regions,rejected,,0,142,137,22272,19124,90,0,2803,no returning sparse probe,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,smt,rejected,,0,286,278,51988,34260,190,0,2803,no returning sparse probe,,,
+u8g2,u8g2_Setup_ssd1309_128x128_noname0_2,joint,rejected,,0,217,213,51688,35244,190,0,2803,no returning sparse probe,,,
+u8g2,u8x8_d_st7571_128x128,standard,rejected,,0,183,174,22260,16336,90,0,17440,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_st7571_128x128,explore,total,restricted-inputs,1,16835,16868,952728,974492,16830,131843,17440,,9,0,2d8807aef03f66cad022ef21cc39ecff4b3222ffc3eadc9ab219f3fa9b1a05c4
+u8g2,u8x8_d_st7571_128x128,sparse,rejected,,0,209,201,22260,17720,190,0,17440,candidate still has explicit refusals,,,
+u8g2,u8x8_d_st7571_128x128,expanded,rejected,,0,203,200,22260,16228,190,0,17440,candidate still has explicit refusals,,,
+u8g2,u8x8_d_st7565_lm6063,standard,rejected,,0,216,209,22268,19728,190,0,18678,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_st7565_lm6063,explore,total,restricted-inputs,1,18083,18141,961288,983128,18090,137324,18678,,9,0,3101b30c453d1eae4f5d5c0154c3989edc04c9e74dbf193b924a67e6e3f93207
+u8g2,u8x8_d_st7565_lm6063,sparse,rejected,,0,184,174,22268,16668,90,0,18678,candidate still has explicit refusals,,,
+u8g2,u8x8_d_st7565_lm6063,expanded,rejected,,0,174,162,22268,16544,90,0,18678,candidate still has explicit refusals,,,
+u8g2,u8g2_SetDrawColor,standard,total,transform,1,1114,1105,773492,794092,1070,5867,1120,,0,0,c4e6fb7ccd8a59a41caefb92063d4b8cdd0be1c6ec65c1e6e1ab727acb643093
+libpng,png_get_y_offset_microns,standard,total,transform,1,1741,1721,779660,800296,1640,10991,1743,,0,0,d01393ab4baba731507d07c41a45525fd64ac446cc207f0f597ab59728ec64ee
+u8g2,u8g2_DrawUTF8,standard,rejected,,0,317,309,22272,19724,290,0,43559,direct call span exceeds 768 bytes,,,
+u8g2,u8g2_DrawUTF8,explore,rejected,,0,1012,958,771380,792276,850,0,43559,no accepting layout in budget screen,,,
+u8g2,u8g2_DrawUTF8,sparse,rejected,,0,163,159,22272,19452,90,0,43559,no returning sparse probe,,,
+u8g2,u8g2_DrawUTF8,expanded,rejected,,0,162,159,22272,19452,90,0,43559,no returning sparse probe,,,
+u8g2,u8g2_DrawUTF8,refine,rejected,,0,265,260,22272,19588,190,0,43559,no returning sparse probe,,,
+u8g2,u8g2_DrawUTF8,callee,total,restricted-descriptors,1,40798,40680,826884,849332,40570,35201,43559,,2,2,96445ae742b7ef0be6d30ea7a11d4782d780f087b2052efffbb432789ce521e6
+u8g2,u8g2_DrawUTF8,regions,rejected,,0,176,172,22272,16604,90,0,43559,no returning sparse probe,,,
+u8g2,u8g2_DrawUTF8,smt,rejected,,0,306,295,56840,35724,290,0,43559,no returning sparse probe,,,
+u8g2,u8g2_DrawUTF8,joint,rejected,,0,322,308,56540,56708,280,0,43559,no returning sparse probe,,,
+freetype,FT_Glyph_Copy,standard,rejected,,0,194,188,22264,14884,90,0,7782,unsupported indirect transfer at 0x20088,,,
+freetype,FT_Glyph_Copy,explore,total,restricted-descriptors,1,7189,7197,868340,888736,7080,57291,7782,,2,1,e19109276c192efcc7e64d25fc46fd567ce9c1096f97f99b3702f3a4707dfdfa
+freetype,FT_Glyph_Copy,sparse,rejected,,0,214,209,22264,19976,200,0,7782,candidate still has explicit refusals,,,
+freetype,FT_Glyph_Copy,expanded,rejected,,0,176,166,22264,19400,80,0,7782,candidate still has explicit refusals,,,
+libpng,png_chunk_unknown_handling,standard,rejected,,0,262,244,22264,19500,180,0,4784,no total summary for this control flow or memory pattern,,,
+libpng,png_chunk_unknown_handling,explore,total,restricted-descriptors,1,4070,3989,823372,843964,3960,27936,4784,,1,1,e499d289bf6f1bc790a980fa63b2d4b99093784e28ff3bc4e420f785499512e9
+libpng,png_chunk_unknown_handling,sparse,rejected,,0,258,254,22264,18776,190,0,4784,candidate still has explicit refusals,,,
+libpng,png_chunk_unknown_handling,expanded,rejected,,0,178,174,22264,18748,90,0,4784,candidate still has explicit refusals,,,
+zlib,deflateInit_,standard,rejected,,0,299,265,22272,18744,170,0,14137,unsupported indirect transfer at 0x20128,,,
+zlib,deflateInit_,explore,total,restricted-inputs,1,13474,13437,961856,982476,13400,88220,14137,,1,0,c26f1777282a42d20da4a85c59169f2458469beb0b7a84ce84e3832b92d1f388
+zlib,deflateInit_,sparse,rejected,,0,173,164,22272,18776,90,0,14137,candidate still has explicit refusals,,,
+zlib,deflateInit_,expanded,rejected,,0,183,175,22272,16304,90,0,14137,candidate still has explicit refusals,,,
+freetype,FT_Outline_Reverse,standard,rejected,,0,1439,1434,778868,799408,1400,0,5863,no accepting layout in budget screen,,,
+freetype,FT_Outline_Reverse,explore,total,descriptors,1,4417,4436,820124,843312,4340,33303,5863,,0,1,46f95be2a03fb6319422ba0ee54a9b6bc5d094f7fd0a611dde61c50a57081355
+libtommath,mp_set_i64,standard,rejected,,0,204,202,22272,12580,190,0,5718,no total summary for this control flow or memory pattern,,,
+libtommath,mp_set_i64,explore,total,restricted-descriptors,1,5191,5182,824912,845476,5150,36083,5718,,1,2,52080c5c030dccf70c04f92f48d475d23d4e69a8e12ffe9cd8921acf85fbd597
+libtommath,mp_set_i64,sparse,rejected,,0,163,158,22272,18752,90,0,5718,candidate still has explicit refusals,,,
+libtommath,mp_set_i64,expanded,rejected,,0,153,144,22272,18808,90,0,5718,candidate still has explicit refusals,,,
+u8g2,u8g2_add_vector_x,standard,error,,0,10562,10462,1640512,1661032,10380,0,12716,checker or generator,,,
+u8g2,u8g2_add_vector_x,explore,total,inputs,1,2150,2118,787424,807712,2030,14155,12716,,0,0,a89ef49c4442d713ec931756078528c129fc5e7454ef4712f2e23bdad828213e
+freetype,FT_New_Library,standard,rejected,,0,266,262,22260,18748,190,0,3543,unsupported indirect transfer at 0x200a0,,,
+freetype,FT_New_Library,explore,rejected,,0,1276,1274,773708,794116,1190,0,3543,no accepting layout in budget screen,,,
+freetype,FT_New_Library,sparse,rejected,,0,323,313,22260,19944,290,0,3543,no returning sparse probe,,,
+freetype,FT_New_Library,expanded,rejected,,0,307,301,22260,18748,290,0,3543,no returning sparse probe,,,
+freetype,FT_New_Library,refine,rejected,,0,323,315,22260,20192,290,0,3543,no returning sparse probe,,,
+freetype,FT_New_Library,callee,rejected,,0,274,266,22260,19664,190,0,3543,no returning sparse probe,,,
+freetype,FT_New_Library,regions,rejected,,0,175,165,22260,17924,90,0,3543,no returning sparse probe,,,
+freetype,FT_New_Library,smt,rejected,,0,336,325,56720,56636,290,0,3543,no returning sparse probe,,,
+freetype,FT_New_Library,joint,rejected,,0,247,240,56144,52540,190,0,3543,no returning sparse probe,,,
+freetype,FT_Select_Charmap,standard,total,fields,1,4593,6243,837580,858212,6180,48754,4595,,0,0,d92d2798db53113594ada9c7fe0f72b831e859bc952eec37738d53612a5e1fae
+u8g2,u8x8_d_sed1330_256x128,standard,rejected,,0,320,312,22260,19804,230,0,11294,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_sed1330_256x128,explore,total,restricted-inputs,1,10639,10677,920324,941020,10580,95859,11294,,7,0,d3df250a1b70f8a17656b436f2552b79a8edc5b50d535998e0f8138d13b0b04d
+u8g2,u8x8_d_sed1330_256x128,sparse,rejected,,0,163,158,22260,18752,90,0,11294,candidate still has explicit refusals,,,
+u8g2,u8x8_d_sed1330_256x128,expanded,rejected,,0,163,162,22260,18748,90,0,11294,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_btn_exit_wm_if,standard,rejected,,0,153,148,22264,19036,90,0,32695,direct call span exceeds 768 bytes,,,
+u8g2,mui_u8g2_btn_exit_wm_if,explore,total,restricted-inputs,1,32073,32045,1105228,1128412,31930,242267,32695,,3,0,faf7379589374c2afb53b033f6c107263f904dae114a60b6b385e3ce04f0c4be
+u8g2,mui_u8g2_btn_exit_wm_if,sparse,rejected,,0,185,178,22264,17224,80,0,32695,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_btn_exit_wm_if,expanded,rejected,,0,271,255,22264,19660,190,0,32695,candidate still has explicit refusals,,,
+u8g2,mui_fds_get_token_cnt,standard,rejected,,0,143,137,22260,18784,90,0,9555,unsupported indirect transfer at 0x20094,,,
+u8g2,mui_fds_get_token_cnt,explore,total,descriptors,1,9406,9436,887048,907920,9400,96461,9555,,0,3,9944522f6219d91634e4fc3d342acd0f42ad96343b7fd7f6734478f044e2aa39
+u8g2,u8g2_DrawGlyph,standard,rejected,,0,193,184,22272,16260,90,0,90021,unsupported indirect transfer at 0x20654,,,
+u8g2,u8g2_DrawGlyph,explore,rejected,,0,1682,1672,22272,20412,1590,0,90021,no total summary for this control flow or memory pattern,,,
+u8g2,u8g2_DrawGlyph,sparse,rejected,,0,2837,2823,779524,799752,2780,0,90021,no accepting layout in budget screen,,,
+u8g2,u8g2_DrawGlyph,focus,rejected,,0,265,255,22272,19956,190,0,90021,no accepting layout in budget screen,,,
+u8g2,u8g2_DrawGlyph,expanded,timeout,,0,85028,84855,26868,27360,84840,0,90021,deadline,,,
+u8g2,mui_u8g2_u8_opt_line_wa_mse_pi,standard,rejected,,0,204,190,22272,17528,180,0,16663,direct call span exceeds 768 bytes,,,
+u8g2,mui_u8g2_u8_opt_line_wa_mse_pi,explore,total,restricted-descriptors,1,15991,16079,973396,995620,16050,162515,16663,,1,1,62b217319237f8f9ca7e3739efb7f6c8b40b5c2342c48cd9e30dfdfcda0d061c
+u8g2,mui_u8g2_u8_opt_line_wa_mse_pi,sparse,rejected,,0,258,248,22272,19356,190,0,16663,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_u8_opt_line_wa_mse_pi,expanded,rejected,,0,196,186,22272,19412,90,0,16663,candidate still has explicit refusals,,,
+libpng,png_set_option,standard,total,transform,1,2021,2022,788064,808700,2010,12390,2025,,0,0,eec61907f60b1f4684c79d3b8666e7f31be20fc43b620969d1f097d9fad72d09
+libpng,png_get_gAMA,standard,rejected,,0,163,154,22272,19476,90,0,59041,direct call span exceeds 768 bytes,,,
+libpng,png_get_gAMA,explore,total,descriptors,1,58870,58919,1202532,1226348,58890,247391,59041,,0,1,f820379b9ddaa0b51a141a0dd4671789c54e22c7e4eaa27f4755c17d70e92264
+u8g2,u8x8_d_ssd1325_nhd_128x64,standard,rejected,,0,174,167,22260,16444,80,0,25502,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_ssd1325_nhd_128x64,explore,total,restricted-inputs,1,24930,24899,1027140,1048960,24840,177377,25502,,9,0,d7a519000be57c5e183ea5de6fc06a2df6ae2cda99bd4a22bc7e2625ebd10a20
+u8g2,u8x8_d_ssd1325_nhd_128x64,sparse,rejected,,0,196,192,22260,15204,90,0,25502,candidate still has explicit refusals,,,
+u8g2,u8x8_d_ssd1325_nhd_128x64,expanded,rejected,,0,183,173,22260,18892,90,0,25502,candidate still has explicit refusals,,,
+u8g2,u8x8_cad_SendData,standard,rejected,,0,197,193,22260,19412,80,0,1258,unsupported indirect transfer at 0x20018,,,
+u8g2,u8x8_cad_SendData,explore,rejected,,0,163,156,22260,19456,90,0,1258,no return instruction,,,
+u8g2,u8x8_cad_SendData,sparse,rejected,,0,163,159,22260,19444,80,0,1258,no returning sparse probe,,,
+u8g2,u8x8_cad_SendData,expanded,rejected,,0,174,173,22260,17008,90,0,1258,no returning sparse probe,,,
+u8g2,u8x8_cad_SendData,refine,rejected,,0,143,140,22260,19092,90,0,1258,no returning sparse probe,,,
+u8g2,u8x8_cad_SendData,callee,rejected,,0,245,238,22260,19688,190,0,1258,no returning sparse probe,,,
+u8g2,u8x8_cad_SendData,regions,rejected,,0,162,154,22260,19208,90,0,1258,no reachable return in selected graph,,,
+freetype,FT_Get_Var_Design_Coordinates,standard,rejected,,0,143,142,22268,19072,90,0,5862,unsupported indirect transfer at 0x20130,,,
+freetype,FT_Get_Var_Design_Coordinates,explore,total,restricted-descriptors,1,5342,5321,837600,858000,5200,43593,5862,,2,1,dd8e95756c67eb1157e174457b0129ce4467d6e5a8554b96d636124a42d410b2
+freetype,FT_Get_Var_Design_Coordinates,sparse,rejected,,0,204,203,22268,19444,190,0,5862,candidate still has explicit refusals,,,
+freetype,FT_Get_Var_Design_Coordinates,expanded,rejected,,0,163,156,22268,19488,80,0,5862,candidate still has explicit refusals,,,
+libpng,png_set_read_user_transform_fn,standard,total,transform,1,1141,1123,773320,793904,1090,5837,1144,,0,0,9372238677c2c98bc2bd9cf2c9118bff050d682ce30f2f5057c6d3478ccd3f1a
+freetype,FT_Outline_Get_Bitmap,standard,rejected,,0,186,176,22272,16104,90,0,11330,unsupported indirect transfer at 0x20188,,,
+freetype,FT_Outline_Get_Bitmap,explore,total,restricted-descriptors,1,10662,10703,909576,930304,10660,84381,11330,,1,3,2250ea07b9a1e577b6ccb516ed084b09b59044475b0b4506da5cb2a2bb2cd1b8
+freetype,FT_Outline_Get_Bitmap,sparse,rejected,,0,284,281,22272,19244,190,0,11330,candidate still has explicit refusals,,,
+freetype,FT_Outline_Get_Bitmap,expanded,rejected,,0,186,183,22272,16016,90,0,11330,candidate still has explicit refusals,,,
+freetype,FT_Stream_ReadUShortLE,standard,rejected,,0,163,160,22260,18736,80,0,4463,unsupported indirect transfer at 0x20058,,,
+freetype,FT_Stream_ReadUShortLE,explore,total,restricted-descriptors,1,3930,3862,817852,838224,3760,27847,4463,,1,2,fff504f97089fb4e8ac85ef85661854f3aa93eaf3e68b676303571e2479790af
+freetype,FT_Stream_ReadUShortLE,sparse,rejected,,0,195,193,22260,19412,80,0,4463,candidate still has explicit refusals,,,
+freetype,FT_Stream_ReadUShortLE,expanded,rejected,,0,156,151,22260,18724,90,0,4463,candidate still has explicit refusals,,,
+u8g2,u8x8_GetUTF8Len,standard,rejected,,0,1639,1629,785240,803572,1600,0,8370,no accepting layout in budget screen,,,
+u8g2,u8x8_GetUTF8Len,explore,total,descriptors,1,6725,6693,849992,870432,6670,52903,8370,,0,2,c4b48324d1b39fe19983c647fa1baeca213f18535d39e6302d560fd52cf39855
+u8g2,u8x8_d_st7920_192x32,standard,rejected,,0,153,142,22264,18764,90,0,11939,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_st7920_192x32,explore,total,restricted-inputs,1,11402,11396,942432,963668,11330,111294,11939,,8,0,6e3e1338dfd81d353e5631650a7d8d1b7545bc0fd050a8539c10b12505ce0529
+u8g2,u8x8_d_st7920_192x32,sparse,rejected,,0,216,210,22264,20016,180,0,11939,candidate still has explicit refusals,,,
+u8g2,u8x8_d_st7920_192x32,expanded,rejected,,0,154,152,22264,18720,90,0,11939,candidate still has explicit refusals,,,
+libpng,png_get_valid,standard,total,transform,1,1440,1419,777756,798288,1370,9463,1445,,0,0,4e2c41d85d7cdec510b8c26d0b9b2b70c8835dd91cd2ffcbf1176d42d9c42127
+u8g2,mui_u8g2_get_if_flags,standard,total,transform,1,1477,1431,777420,797796,1370,8048,1480,,0,0,516336a209539f80e6a1587bc6f83091816ca60d4dd6f5410f0e3c24204bae55
+u8g2,u8x8_d_ssd1309_128x128_noname0,standard,rejected,,0,152,141,22264,19080,80,0,14645,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_ssd1309_128x128_noname0,explore,total,restricted-inputs,1,14070,14065,956712,978416,14040,132029,14645,,9,0,0af8cf905a1607270f8fa1796b517f9aa3220c72bb0b7228b3bf90559f39e3a5
+u8g2,u8x8_d_ssd1309_128x128_noname0,sparse,rejected,,0,164,158,22264,18760,90,0,14645,candidate still has explicit refusals,,,
+u8g2,u8x8_d_ssd1309_128x128_noname0,expanded,rejected,,0,246,241,22264,19544,180,0,14645,candidate still has explicit refusals,,,
+freetype,FT_Outline_GetInsideBorder,standard,rejected,,0,153,150,22144,19052,90,0,16554,direct call span exceeds 768 bytes,,,
+freetype,FT_Outline_GetInsideBorder,explore,total,descriptors,1,16396,16367,942644,964512,16320,110832,16554,,0,1,7e5541ed618aff7068050c5c6653759ea31bd221be942337cbf58fc312a8c68e
+libpng,png_gamma_8bit_correct,standard,rejected,,0,165,153,22260,19056,80,0,4831,direct call span exceeds 768 bytes,,,
+libpng,png_gamma_8bit_correct,explore,total,restricted-inputs,1,4210,4164,845128,866028,4080,27762,4831,,1,0,77950f963a10f44e5c95c5120ddf3e7ecaf724fc90a686b5ec49cae83a548492
+libpng,png_gamma_8bit_correct,sparse,rejected,,0,222,212,22260,21892,190,0,4831,candidate still has explicit refusals,,,
+libpng,png_gamma_8bit_correct,expanded,rejected,,0,224,218,22260,21040,200,0,4831,candidate still has explicit refusals,,,
+libpng,png_get_hIST,standard,total,transform,1,1809,1782,779660,800404,1750,10158,1813,,0,0,d1f25b63297e0d989006a98bb0490bac4339825c782252428c51e71a76a0fae0
+u8g2,mui_GetSelectableFieldOptionCnt,standard,rejected,,0,167,161,22260,18572,90,0,10785,unsupported indirect transfer at 0x20094,,,
+u8g2,mui_GetSelectableFieldOptionCnt,explore,total,descriptors,1,10603,10630,901272,921320,10550,108351,10785,,0,2,dce9e41d8d755450eb8c84bd663972b6dfcdfaa7cdfa47eb59a07959a7f416bf
+u8g2,u8x8_d_uc1604_jlx12864,standard,rejected,,0,214,207,22264,20020,180,0,15206,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_uc1604_jlx12864,explore,total,restricted-inputs,1,14523,14500,956872,978268,14460,133783,15206,,9,0,894280b960cc124831b359ed182736e3ee07217d9f2f82ab206d3eb93599083f
+u8g2,u8x8_d_uc1604_jlx12864,sparse,rejected,,0,254,246,22272,19660,190,0,15206,candidate still has explicit refusals,,,
+u8g2,u8x8_d_uc1604_jlx12864,expanded,rejected,,0,207,192,22272,15340,170,0,15206,candidate still has explicit refusals,,,
+u8g2,u8x8_u16toa,standard,rejected,,0,4998,5910,1050944,1071316,5870,0,10446,no total summary for this control flow or memory pattern,,,
+u8g2,u8x8_u16toa,explore,total,inputs,1,5443,5407,1118180,1138592,5350,22167,10446,,0,0,23610d0f066fe0e86d6b87bd7afa2b425ba9251181a28b8e83548a32f3d89417
+u8g2,mui_u8g2_draw_button_utf,standard,rejected,,0,205,186,22272,15788,180,0,38727,direct call span exceeds 768 bytes,,,
+u8g2,mui_u8g2_draw_button_utf,explore,rejected,,0,1621,1612,775768,796596,1500,0,38727,no accepting layout in budget screen,,,
+u8g2,mui_u8g2_draw_button_utf,sparse,rejected,,0,173,164,22272,18752,90,0,38727,no returning sparse probe,,,
+u8g2,mui_u8g2_draw_button_utf,expanded,rejected,,0,153,148,22272,18788,90,0,38727,no returning sparse probe,,,
+u8g2,mui_u8g2_draw_button_utf,refine,rejected,,0,195,192,22272,15956,90,0,38727,no returning sparse probe,,,
+u8g2,mui_u8g2_draw_button_utf,callee,rejected,,0,35538,35506,27616,27944,35450,0,38727,no returning sparse probe,,,
+u8g2,mui_u8g2_draw_button_utf,regions,rejected,,0,277,268,22272,19756,190,0,38727,no returning sparse probe,,,
+u8g2,mui_u8g2_draw_button_utf,smt,rejected,,0,297,287,56948,40900,190,0,38727,no returning sparse probe,,,
+u8g2,mui_u8g2_draw_button_utf,joint,rejected,,0,245,239,57972,56444,190,0,38727,no returning sparse probe,,,
+u8g2,u8x8_d_ls013b7dh05_144x168,standard,rejected,,0,163,158,22260,19416,90,0,11048,unsupported indirect transfer at 0x20228,,,
+u8g2,u8x8_d_ls013b7dh05_144x168,explore,total,restricted-inputs,1,10561,10554,891344,911944,10450,80404,11048,,5,0,0c6da01cf0db57ab6e15702e3cce66ba8e0ac76a768ef76c696c107e9690b58c
+u8g2,u8x8_d_ls013b7dh05_144x168,sparse,rejected,,0,163,160,22260,18748,90,0,11048,candidate still has explicit refusals,,,
+u8g2,u8x8_d_ls013b7dh05_144x168,expanded,rejected,,0,153,150,22260,18756,90,0,11048,candidate still has explicit refusals,,,
+u8g2,u8x8_d_s1d15300_100x32i,standard,rejected,,0,153,149,22272,19072,90,0,14200,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_s1d15300_100x32i,explore,total,restricted-inputs,1,13710,13750,944952,966164,13720,122687,14200,,8,0,c6ac1db14cb33666d6f041a96dbd30438a1effe75ad23a95a861ef3cdcdec679
+u8g2,u8x8_d_s1d15300_100x32i,sparse,rejected,,0,163,161,22272,18900,90,0,14200,candidate still has explicit refusals,,,
+u8g2,u8x8_d_s1d15300_100x32i,expanded,rejected,,0,163,151,22272,18756,80,0,14200,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_btn_exit_wm_fi,standard,rejected,,0,153,147,22260,19052,90,0,38307,direct call span exceeds 768 bytes,,,
+u8g2,mui_u8g2_btn_exit_wm_fi,explore,total,restricted-inputs,1,37781,37779,1104652,1127896,37680,242267,38307,,3,0,5975cc2bee2df69dc6685824c07b6a7c7b7feea65cf894558d2028a0d9a17b9e
+u8g2,mui_u8g2_btn_exit_wm_fi,sparse,rejected,,0,152,152,22260,18764,90,0,38307,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_btn_exit_wm_fi,expanded,rejected,,0,213,204,22260,20308,190,0,38307,candidate still has explicit refusals,,,
+u8g2,u8x8_d_gp1294ai_256x48,standard,rejected,,0,259,250,22260,19580,190,0,39731,direct call span exceeds 768 bytes,,,
+u8g2,u8x8_d_gp1294ai_256x48,explore,total,restricted-inputs,1,39027,38882,1036920,1059136,38790,180289,39731,,10,0,2e2eb9941304496ec046b76929e6650cf89cf9c7a59fac0a01a64c8161ee46a1
+u8g2,u8x8_d_gp1294ai_256x48,sparse,rejected,,0,218,209,22260,20080,180,0,39731,candidate still has explicit refusals,,,
+u8g2,u8x8_d_gp1294ai_256x48,expanded,rejected,,0,218,208,22260,20020,200,0,39731,candidate still has explicit refusals,,,
+u8g2,u8x8_d_il3820_v2_296x128,standard,rejected,,0,291,277,22272,19092,190,0,26673,unsupported indirect transfer at 0x201f4,,,
+u8g2,u8x8_d_il3820_v2_296x128,explore,total,restricted-descriptors,1,25979,25840,1037172,1060524,25770,200438,26673,,11,2,7d337a8373e93e3e806b3b308d18eeb5e545e7c8cb77369631f98fa94c8ac21c
+u8g2,u8x8_d_il3820_v2_296x128,sparse,rejected,,0,164,157,22272,18760,90,0,26673,candidate still has explicit refusals,,,
+u8g2,u8x8_d_il3820_v2_296x128,expanded,rejected,,0,226,216,22272,20152,190,0,26673,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_btn_back_wm_fi,standard,rejected,,0,207,201,22268,19756,180,0,14289,direct call span exceeds 768 bytes,,,
+u8g2,mui_u8g2_btn_back_wm_fi,explore,total,restricted-inputs,1,13570,13464,926852,946996,13370,86166,14289,,2,0,757a36b49c864eb484147d2cccfcef6ca94ad3f077bd4ac01c595d86b5e9e82f
+u8g2,mui_u8g2_btn_back_wm_fi,sparse,rejected,,0,254,249,22268,19472,190,0,14289,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_btn_back_wm_fi,expanded,rejected,,0,246,238,22268,19816,180,0,14289,candidate still has explicit refusals,,,
+libtommath,mp_reduce_is_2k_l,standard,total,fields,1,3780,5050,796900,817336,5030,18240,3783,,0,0,da16d7fed7802db77f093c1ae87048c99c1227ada1099aaeeed0341c505e9d1f
+u8g2,mui_u8g2_btn_exit_w2_if,standard,rejected,,0,195,194,22268,15628,80,0,36869,direct call span exceeds 768 bytes,,,
+u8g2,mui_u8g2_btn_exit_w2_if,explore,total,restricted-inputs,1,36301,35613,871032,893104,35530,244581,36869,,3,0,4e2a9bf43fdfe2646134ac80b829c385ad4acb77c3367211041b3e21226adc39
+u8g2,mui_u8g2_btn_exit_w2_if,sparse,rejected,,0,205,185,22268,16224,170,0,36869,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_btn_exit_w2_if,expanded,rejected,,0,155,151,22268,18804,90,0,36869,candidate still has explicit refusals,,,
+u8g2,u8log_WriteHex8,standard,rejected,,0,288,276,22272,19624,200,0,25919,unsupported indirect transfer at 0x20268,,,
+u8g2,u8log_WriteHex8,explore,rejected,,0,3791,3768,790568,811100,3740,0,25919,no accepting layout in budget screen,,,
+u8g2,u8log_WriteHex8,sparse,rejected,,0,422,420,22272,19972,390,0,25919,no returning sparse probe,,,
+u8g2,u8log_WriteHex8,expanded,rejected,,0,1139,1129,22272,20312,1100,0,25919,no returning sparse probe,,,
+u8g2,u8log_WriteHex8,refine,rejected,,0,3419,3393,790524,811236,3370,0,25919,no accepting layout in budget screen,,,
+u8g2,u8log_WriteHex8,deep,total,restricted-descriptors,1,8503,8086,852680,873420,8020,64542,25919,,8,22,e907a494535368e0662c2b685cabfab1c89408ecb3708cc31059e390bb23d8b5
+u8g2,u8log_WriteHex8,repair,rejected,,0,622,605,22272,20252,590,0,25919,no returning sparse probe,,,
+u8g2,u8log_WriteHex8,regions,rejected,,0,1273,1265,22272,20272,1190,0,25919,no returning sparse probe,,,
+u8g2,u8log_WriteHex8,joint,rejected,,0,6420,6302,62980,63008,6270,0,25919,no returning sparse probe,,,
+freetype,FT_MulFix,standard,timeout,,0,90003,321,22272,639636,81200,0,90014,deadline,,,
+u8g2,mui_u8g2_s8_min_max_wm_mud_pf,standard,rejected,,0,272,238,22264,19276,190,0,21667,direct call span exceeds 768 bytes,,,
+u8g2,mui_u8g2_s8_min_max_wm_mud_pf,explore,total,restricted-inputs,1,20982,14917,882412,902716,14860,64279,21667,,1,0,f9aece3dfe5e0d590d47b5f2845175f370d676488a17c53504c16270136e86ff
+u8g2,mui_u8g2_s8_min_max_wm_mud_pf,sparse,rejected,,0,238,228,22264,19604,190,0,21667,candidate still has explicit refusals,,,
+u8g2,mui_u8g2_s8_min_max_wm_mud_pf,expanded,rejected,,0,162,153,22264,18756,90,0,21667,candidate still has explicit refusals,,,
+freetype,FT_Select_Size,standard,rejected,,0,236,217,22260,19648,180,0,67104,unsupported indirect transfer at 0x201ac,,,
+freetype,FT_Select_Size,explore,total,restricted-descriptors,1,66301,65958,1020064,1043220,65890,236189,67104,,1,1,d0b4f9b150a7df9ffad11161ea48127e1768a38c4d6c7d90496f481abfa6e091
+freetype,FT_Select_Size,sparse,rejected,,0,269,259,22260,20028,200,0,67104,candidate still has explicit refusals,,,
+freetype,FT_Select_Size,expanded,rejected,,0,284,281,22260,18756,190,0,67104,candidate still has explicit refusals,,,
+freetype,FTC_Manager_Reset,standard,rejected,,0,174,161,22272,17536,90,0,13635,direct call span exceeds 768 bytes,,,
+freetype,FTC_Manager_Reset,explore,total,restricted-descriptors,1,13096,11159,951504,972320,11070,75861,13635,,3,3,2b3222c1bf01d9d644ec799969c3862c025727447aeec6a8673b15bcd138d1f2
+freetype,FTC_Manager_Reset,sparse,rejected,,0,162,153,22272,18744,90,0,13635,candidate still has explicit refusals,,,
+freetype,FTC_Manager_Reset,expanded,rejected,,0,193,187,22272,16244,90,0,13635,candidate still has explicit refusals,,,
+freetype,FT_Vector_Transform_Scaled,standard,rejected,,0,184,175,22260,16012,90,0,54322,direct call span exceeds 768 bytes,,,
+freetype,FT_Vector_Transform_Scaled,explore,total,descriptors,1,54125,53981,1103472,1126600,53860,207144,54322,,0,7,0dffbf0bd6ff642cc4e327390535332ede5a077857273ccae381459e6b9663d3
+zlib,deflateResetKeep,standard,rejected,,0,143,133,22260,19104,90,0,46340,direct call span exceeds 768 bytes,,,
+zlib,deflateResetKeep,explore,total,restricted-descriptors,1,45726,45680,1082740,1104676,45640,232062,46340,,2,4,508a9b4ff7b1be4631fdaa56e295d2f759e9b4dab58d457ce7a20f280ba76b3e
+zlib,deflateResetKeep,sparse,rejected,,0,224,210,22260,20064,180,0,46340,candidate still has explicit refusals,,,
+zlib,deflateResetKeep,expanded,rejected,,0,234,225,22260,20832,180,0,46340,candidate still has explicit refusals,,,
+freetype,FT_ClassicKern_Free,standard,rejected,,0,224,213,22260,20016,190,0,2159,unsupported indirect transfer at 0x20018,,,
+freetype,FT_ClassicKern_Free,explore,rejected,,0,235,227,22260,19736,190,0,2159,no total summary for this control flow or memory pattern,,,
+freetype,FT_ClassicKern_Free,sparse,rejected,,0,315,301,22260,15708,290,0,2159,no returning sparse probe,,,
+freetype,FT_ClassicKern_Free,expanded,rejected,,0,193,192,22268,16440,90,0,2159,no returning sparse probe,,,
+freetype,FT_ClassicKern_Free,refine,rejected,,0,204,193,22268,15676,180,0,2159,no returning sparse probe,,,
+freetype,FT_ClassicKern_Free,callee,rejected,,0,153,143,22268,18768,90,0,2159,no returning sparse probe,,,
+freetype,FT_ClassicKern_Free,regions,rejected,,0,163,157,22268,18720,90,0,2159,no returning sparse probe,,,
+freetype,FT_ClassicKern_Free,smt,rejected,,0,356,353,56500,52904,290,0,2159,no returning sparse probe,,,
+freetype,FT_ClassicKern_Free,joint,rejected,,0,285,275,56524,36444,190,0,2159,no returning sparse probe,,,
+zlib,inflateSetDictionary,standard,rejected,,0,165,163,22272,19260,90,0,41468,direct call span exceeds 768 bytes,,,
+zlib,inflateSetDictionary,explore,total,restricted-descriptors,1,40841,40520,875348,897412,40440,191698,41468,,4,4,83e277e50e1bfa0a6aca48b8bd422f5c58b459cfcbe50a48fe49ab514fb58429
+zlib,inflateSetDictionary,sparse,rejected,,0,245,225,22272,19676,180,0,41468,candidate still has explicit refusals,,,
+zlib,inflateSetDictionary,expanded,rejected,,0,207,199,22272,18736,190,0,41468,candidate still has explicit refusals,,,
+zlib,_tr_align,standard,total,transform,1,5621,5519,812616,833112,5490,42774,5624,,0,0,2d2bbc43f9c5b6028d2b60697b94568ec6c57bd9d632109b08bbfe1c4c702109
+libpng,png_gamma_significant,standard,error,,0,13840,13718,1639732,1659732,13630,0,16106,checker or generator,,,
+libpng,png_gamma_significant,explore,total,inputs,1,2259,1725,774320,794652,1700,8803,16106,,0,0,0224a7e28f8bfdd5c984ddf9e17df5c4aadfe461a7d27cb11f3cad0604f026b2
+libtommath,mp_set,standard,rejected,,0,203,193,22272,15300,180,0,5454,no total summary for this control flow or memory pattern,,,
+libtommath,mp_set,explore,total,restricted-descriptors,1,4926,4939,794316,814408,4880,16728,5454,,1,2,1e28d28b021556f5f3761dae9676137b592dc1598a0740fa5c0790873515e74a
+libtommath,mp_set,sparse,rejected,,0,163,159,22272,19424,90,0,5454,candidate still has explicit refusals,,,
+libtommath,mp_set,expanded,rejected,,0,152,144,22272,18796,90,0,5454,candidate still has explicit refusals,,,
+zlib,inflateBackEnd,standard,rejected,,0,249,228,22272,19812,180,0,2317,unsupported indirect transfer at 0x2002c,,,
+zlib,inflateBackEnd,explore,total,restricted-descriptors,1,1600,1562,787800,808244,1460,13485,2317,,1,1,f81f616f2c425cb145ddbc61c5e75e3d3ebdac474f995ec1ae833bb5057ff15a
+zlib,inflateBackEnd,sparse,rejected,,0,234,231,22272,19672,190,0,2317,candidate still has explicit refusals,,,
+zlib,inflateBackEnd,expanded,rejected,,0,224,213,22272,19848,180,0,2317,candidate still has explicit refusals,,,
+zlib,inflateResetKeep,standard,total,fields,1,3409,4751,836860,857516,4690,35757,3412,,0,0,305d02cc2303d9c4fcf5f5a9368ae041020f62b90db749cf0111ede33e911ea2
+libtommath,mp_prime_rabin_miller_trials,standard,rejected,,0,1175,1730,791460,812120,1650,0,2728,no total summary for this control flow or memory pattern,,,
+libtommath,mp_prime_rabin_miller_trials,explore,total,descriptors,1,1549,1554,796068,814368,1500,17994,2728,,0,20,bc09ec106ee1629361788fe2d8d48fe76de3c3e9caf441e68da73dcc66a03490
+libpng,png_push_fill_buffer,standard,total,fields,1,2871,4273,840700,861408,4240,38800,2873,,0,0,b48b53b103719aae55719514e481236b879ec8b0f8e0e6f294affdef440b8b7d
+libtommath,mp_zero,standard,rejected,,0,178,169,22272,19392,80,0,2989,no total summary for this control flow or memory pattern,,,
+libtommath,mp_zero,explore,total,restricted-descriptors,1,2497,2483,781796,797232,2400,10642,2989,,1,1,a6f4c9fd8e195e11597bfb198d7b6b97ca9b53c0bd542400e38fa41370a21bd2
+libtommath,mp_zero,sparse,rejected,,0,153,149,22272,18772,90,0,2989,candidate still has explicit refusals,,,
+libtommath,mp_zero,expanded,rejected,,0,152,142,22272,18764,80,0,2989,candidate still has explicit refusals,,,
+libpng,png_get_x_offset_inches,standard,rejected,,0,225,221,22264,20248,190,0,90037,direct call span exceeds 768 bytes,,,
+libpng,png_get_x_offset_inches,explore,total,restricted-descriptors,1,67416,67116,1021736,1045500,67090,246422,90037,,1,1,cf8a78b8974e2c27adf39752eedb1cde4b50ee93928c91e692133e2d480cc623
+libpng,png_get_x_offset_inches,sparse,rejected,,0,185,173,22264,16108,90,0,90037,candidate still has explicit refusals,,,
+libpng,png_get_x_offset_inches,expanded,timeout,,0,22179,9548,1034064,1058992,21530,0,90037,deadline,,,
+libtommath,mp_set_u64,standard,rejected,,0,259,248,22260,19676,190,0,11940,no total summary for this control flow or memory pattern,,,
+libtommath,mp_set_u64,explore,error,,0,2375,2375,804416,824800,2320,0,11940,checker or generator,,,
+libtommath,mp_set_u64,sparse,error,,0,2847,2822,804384,824712,2790,0,11940,checker or generator,,,
+libtommath,mp_set_u64,focus,error,,0,2370,2364,804476,824936,2300,0,11940,checker or generator,,,
+libtommath,mp_set_u64,expanded,total,restricted-descriptors,1,4078,4033,814500,834728,4020,23826,11940,,1,2,b17544eb2558d1510603cb339c92db3d3776c2909f579c6faf5e9e202a5aba37

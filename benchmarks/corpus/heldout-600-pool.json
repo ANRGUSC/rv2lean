@@ -1,0 +1,15 @@
+{
+  "pool_peak_kib": 1571660,
+  "pool_kib_s": 72662127.390523,
+  "elapsed": 245.9530562390064,
+  "jobs": 2,
+  "seconds": 600,
+  "prepare_seconds": 0.3642635549986153,
+  "revision": "7a768c70f75a0354bc3080c6c80416d527bc37f6",
+  "manifest_sha256": "4a9a39477ff963d1d8002f636887483dcc2557e17483d27e139d499c77ba01f1",
+  "cases": 7,
+  "retry_from": [
+    "benchmarks/corpus/heldout-15.csv",
+    "benchmarks/corpus/heldout-90.csv"
+  ]
+}
