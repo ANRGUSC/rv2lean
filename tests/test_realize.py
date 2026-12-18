@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from realize import propose, refinement, modules
+from realize import alternate_returns, propose, refinement, modules
 from inputs import windowed
 
 WORDS = (256,768,8,4,2,1,3,5)
@@ -26,6 +26,18 @@ class Realization(unittest.TestCase):
             propose(caller,WORDS,{},segment(4096,0x00008067))
         with self.assertRaisesRegex(ValueError,'nonzero'):
             propose(caller,WORDS[:-1]+(0,),{},cb)
+
+    def test_alternate_link_return_requires_consistent_nesting(self):
+        code = segment(0x1000,
+            0x008002ef,  # jal t0,+8
+            0x00000013,  # continuation
+            0x008000ef,  # nested jal ra,+8
+            0x00028067,  # jr t0
+            0x00008067)  # ret
+        trace = [0x1000,0x1008,0x1010,0x100c,0x1004]
+        self.assertEqual(alternate_returns([code], trace), {0x100c})
+        self.assertEqual(alternate_returns([code], trace + [0x100c,0x1004]), set())
+        self.assertEqual(alternate_returns([code], trace[:-1] + [0x1000]), set())
 
     def test_refinement(self):
         # The entry is revisited through jal ra. Neither a summary nor

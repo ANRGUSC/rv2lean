@@ -116,6 +116,35 @@ def refinement(span, pcs, trace):
     return dict(reentries=depth,_cut_edges=cuts)
 
 
+def alternate_returns(spans, trace):
+    """Propose checked t0 returns only when all visits close a nested x5 call."""
+    stack = []
+    confirmed, rejected = set(), set()
+    for pc, dest in zip(trace, trace[1:]):
+        for start, _, _, data in spans:
+            if start <= pc < start + len(data):
+                at = pc - start
+                ins = decode(int.from_bytes(data[at:at+4], "little"))
+                break
+        else:
+            continue
+        if not ins:
+            continue
+        op, args = ins
+        if op in ("jal", "jalr") and args[0] in (1, 5):
+            stack.append((args[0], pc + 4))
+        elif op == "jalr" and args in ((0, 1, 0), (0, 5, 0)):
+            matches = bool(stack) and stack[-1] == (args[1], dest)
+            if args[1] == 5:
+                (confirmed if matches else rejected).add(pc)
+            if matches:
+                stack.pop()
+            elif args[1] == 1:
+                # Unmodeled link manipulation cannot justify later suggestions.
+                stack.clear()
+    return confirmed - rejected
+
+
 def realize(raw, name, args, patches, helper=None, *, paged=None, entries=(), **kwargs):
     require(re.fullmatch(r'[A-Z][A-Za-z0-9_]*',name), 'need a Lean namespace')
     span,initial = image(raw)
@@ -126,11 +155,14 @@ def realize(raw, name, args, patches, helper=None, *, paged=None, entries=(), **
         other,data = image(helper)
         initial.update(data)
     plan,samples,incoming = propose(span,args,{**initial,**patches},other,**kwargs)
+    alternates = alternate_returns([span] + ([other] if other else []), plan['trace'])
     sites,targets = set(),defaultdict(set)
     bindings = {}
     providers = {other[1],*entries} if other else set()
     require(not entries or other is not None,'additional entries need a provider')
     for site,dest in plan['transfers']:
+        if int(site,0) in alternates:
+            continue
         if int(dest,0) in providers:
             require(bindings.setdefault(int(site,0),int(dest,0))==int(dest,0),
                     'varying provider entry at the same site')
@@ -145,7 +177,7 @@ def realize(raw, name, args, patches, helper=None, *, paged=None, entries=(), **
         paged = plan['steps'] > 4096
     report = dict(paged=paged,sparse=True,expanded=True,refine=True,_samples=samples,_incoming=incoming,
                   discovered_pcs=pcs,indirect={s:sorted(t) for s,t in targets.items()},
-                  external_sites=sorted(sites),refused={},_executed=pcs)
+                  external_sites=sorted(sites),alternate_returns=sorted(alternates),refused={},_executed=pcs)
     def emit():
         return lift.generate(raw,'Caller' if helper else name,report=report,selection=span,auto=True)
     saved = report.copy()
