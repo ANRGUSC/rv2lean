@@ -269,3 +269,7 @@ Further details are in the [feasibility study](docs/feasibility.md), [upstream b
 ## License
 
 RV2Lean is distributed under the [BSD 3-Clause License](LICENSE). The [vendored code](vendor/README.md) retains its [original copyright and MIT notice](vendor/LICENSE). Separately downloaded models, toolchains and protocol sources retain their own licenses.
+
+## Contributing
+
+We welcome contributions, including AI-assisted work. See [CONTRIBUTING.md](CONTRIBUTING.md) for project-specific starting points and review guidelines.
