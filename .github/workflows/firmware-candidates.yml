@@ -10,6 +10,8 @@ on:
       - tests/test_firmware_preflight.py
       - tools/firmware_probe.py
       - tools/firmware_edge.py
+      - tools/firmware_handoff.py
+      - RV2Lean/C3Segments.lean
       - tests/test_firmware_probe.py
 permissions:
   contents: read
@@ -57,7 +59,7 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
-          lake build RV2Lean.Layout
+          lake build RV2Lean.Layout RV2Lean.C3Segments
           python tools/firmware_probe.py "$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE/firmware.elf" "$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE/firmware.bin" --symbol _Z10emptyQueuev --symbol '~jsonDispatch' --symbol '~enqueueJsonObject' > intake/probe.json
       - name: Check the exact first blocked direct transfers independently
         run: |
@@ -76,6 +78,12 @@ jobs:
             if python tools/firmware_edge.py "$build/firmware.elf" "$build/firmware.bin" --symbol "$symbol" --pc "$pc" --proof-out "intake/$edge.lean" > "intake/$edge-edge.json" 2> "intake/$edge-edge.log"; then
               python tools/firmware_edge.py "$build/firmware.elf" "$build/firmware.bin" --replay "intake/$edge-edge.json" "intake/$edge.lean" > "intake/$edge-replay.json"
               echo "$edge: independently checked direct transfer; callee still open"
+              if python tools/firmware_handoff.py "$build/firmware.elf" "$build/firmware.bin" "intake/$edge-edge.json" "intake/$edge.lean" --proof-out "intake/$edge-handoff.lean" > "intake/$edge-handoff.json" 2> "intake/$edge-handoff.log"; then
+                echo "$edge: checked entry into the exact linked callee, no callee completion claim"
+              else
+                rm -f "intake/$edge-handoff.json"
+                echo "$edge: callee entry is not proved; see exact diagnostic"
+              fi
             else
               echo "$edge: not checked; see exact diagnostic"
               rm -f "intake/$edge-edge.json"
@@ -169,16 +177,21 @@ jobs:
           python -m pip install pyelftools==0.33
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
-          lake build RV2Lean.Compressed
+          lake build RV2Lean.Compressed RV2Lean.C3Segments
           python -m unittest discover -s tests -p 'test_firmware_*.py'
           PYTHONPATH=tools python - <<'PY'
           from pathlib import Path
           from tempfile import TemporaryDirectory
           from firmware_edge import direct_jump, lean_text, run_lean
+          from firmware_handoff import compose_text
           v = bytes.fromhex("0120eff0dfff")
           rd, displacement = direct_jump(v[2:])
           spec = lean_text(v, 0x1000, v[2:], 0x1002, rd, displacement)
           with TemporaryDirectory() as root:
               run_lean(spec, Path(root))
               run_lean(spec.replace("0xef, 0xf0, 0xdf, 0xff]", "0x6f, 0xf0, 0xdf, 0xff]", 1), Path(root), reject=True)
+              jump = bytes.fromhex("ef004000")
+              proof = lean_text(jump, 0x1000, jump, 0x1000, 1, 4)
+              handoff = compose_text(proof, {"pc": "0x1000", "destination": "0x1004", "link_register": 1, "width": 4}, bytes.fromhex("0100"))
+              run_lean(handoff, Path(root))
           PY
