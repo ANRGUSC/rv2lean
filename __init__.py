@@ -36,3 +36,9 @@ def project():
 
 def main():
     return subprocess.call([sys.executable, str(project()/"tools/lift.py"), *sys.argv[1:]])
+
+
+def firmware_preflight():
+    """Run firmware artifact intake without building the Lean project."""
+    return subprocess.call([sys.executable, str(project()/"tools/firmware_preflight.py"),
+                            *sys.argv[1:]])

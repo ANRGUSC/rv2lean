@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rv2lean"
-version = "0.2.0"
+version = "0.3.0"
 description = "Produce kernel-checked Lean 4 certificates from RV32 ELF functions"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -17,6 +17,7 @@ bench = ["psutil>=5.9"]
 
 [project.scripts]
 rv2lean = "rv2lean_cli:main"
+rv2lean-firmware-preflight = "rv2lean_cli:firmware_preflight"
 
 [tool.setuptools]
 packages = ["rv2lean_cli"]

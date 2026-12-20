@@ -7,6 +7,7 @@ on:
       - examples/esp-idf/**
       - tools/**
       - tests/idf.py
+      - tests/firmware_preflight.py
       - RV2Lean/**
       - lean-toolchain
   pull_request:
@@ -37,6 +38,10 @@ jobs:
           .venv/bin/pip install -r requirements.txt
           source .venv/bin/activate
           tools/check-idf.sh
+      - name: Inventory linked ELF and bootable application identity
+        run: |
+          .venv/bin/python tests/firmware_preflight.py
+          .venv/bin/python tools/firmware_preflight.py build/idf/rv2lean_c3.elf build/idf/rv2lean_c3.bin > build/idf/Preflight.json
       - uses: actions/upload-artifact@v4
         with:
           name: esp32c3-merge
@@ -47,3 +52,4 @@ jobs:
             build/idf/flasher_args.json
             build/idf/boot.log
             build/idf/IdFMerge.*
+            build/idf/Preflight.json

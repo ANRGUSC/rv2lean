@@ -209,6 +209,13 @@ Each module exposes the following interface.
 
 * [`Total`](RV2Lean/Total.lean) and `C.Correct` require some finite execution returning at zero with the stated observation. The latter preserves all RAM and prior events. The IM scalar contract uses the inductive `Returns` relation.
 
+## Complete firmware evaluation
+
+The [RV2Lean 0.3 firmware campaign](benchmarks/firmware-c3/) tracks
+complete third-party ESP32-C3 application builds and functional proof
+obligations. Artifact preflight checks a linked ELF against an application BIN;
+this identity check is not an application proof.
+
 ## Supported profile and boundaries
 
 For difficult RV32IM functions on Linux or macOS, use [adaptive budgets](docs/contracts.md#adaptive-budgets). This example uses the ELF built above.
