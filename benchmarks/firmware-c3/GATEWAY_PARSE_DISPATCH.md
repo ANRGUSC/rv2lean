@@ -20,3 +20,20 @@ It does not model interrupts or validate both branches all the way to
 return, close the deque semantics, or prove the parser's return. It is a
 machine-code obligation toward the FIFO/accounting refinement; it does not
 change either frozen application verdict.
+
+## Dispatch configuration gate
+
+`GatewayMQTTGate.lean` validates another 14-byte compiled window at
+`jsonDispatch:0x42053fbe`. From the actual first flag read, with the
+configuration base in `a5` and readable relevant flag bytes, Lean verifies:
+
+- MQTT disabled, or enabled but offline: route to shared cleanup, without
+  entering the publish path.
+- MQTT enabled and not offline: route to the publication path entry.
+
+Both routes leave the modeled write overlay, I/O, and architectural memory
+unchanged before crossing the next boundary. The disabled/offline route
+leaves `a0=0` going into cleanup; the proof stops before stack restoration
+and makes no claim about eventual delivery or parser/refinement closure.
+The same trusted host binder compares these exact gate bytes against the
+paired preflighted image in CI.

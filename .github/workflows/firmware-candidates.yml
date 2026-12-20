@@ -68,6 +68,7 @@ jobs:
           python tools/firmware_gateway_counter.py "$build/firmware.elf" "$build/firmware.bin" > intake/gateway-counter-binding.json
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayDispatchReturn.lean
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayParseDispatch.lean
+          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayMQTTGate.lean
       - name: Check the exact first blocked direct transfers independently
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
@@ -134,6 +135,15 @@ jobs:
           test "${#elfs[@]}" -eq 1
           elf="${elfs[0]}"
           python tools/firmware_preflight.py "$elf" "${elf%.elf}.bin" > intake/preflight.json
+          mkdir -p paired
+          cp "$elf" paired/firmware.elf
+          cp "${elf%.elf}.bin" paired/firmware.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emonwifi-c3-paired-executables
+          retention-days: 14
+          path: paired
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -168,7 +178,16 @@ jobs:
           (cd "$RUNNER_TEMP/tasmota" && pio run -e "$TASMOTA_PROFILE") 2>&1 | tee intake/build.log
           git -C "$RUNNER_TEMP/tasmota" diff --exit-code
           (cd "$RUNNER_TEMP/tasmota" && pio pkg list -e "$TASMOTA_PROFILE") > intake/packages.txt
-          python tools/firmware_preflight.py "$PLATFORMIO_BUILD_DIR/$TASMOTA_PROFILE/firmware.elf" "$PLATFORMIO_BUILD_DIR/$TASMOTA_PROFILE/firmware.bin" > intake/preflight.json
+          bin="$PLATFORMIO_BUILD_DIR/$TASMOTA_PROFILE"
+          python tools/firmware_preflight.py "$bin/firmware.elf" "$bin/firmware.bin" > intake/preflight.json
+          mkdir -p paired
+          cp "$bin/firmware.elf" "$bin/firmware.bin" paired/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tasmota-c3-paired-executables
+          retention-days: 14
+          path: paired
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
