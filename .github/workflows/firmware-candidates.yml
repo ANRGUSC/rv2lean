@@ -17,7 +17,7 @@ permissions:
   contents: read
 concurrency:
   group: firmware-intake-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   gateway:
     runs-on: ubuntu-24.04
@@ -61,6 +61,12 @@ jobs:
           export PATH="$HOME/.elan/bin:$PATH"
           lake build RV2Lean.Layout RV2Lean.C3Segments
           python tools/firmware_probe.py "$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE/firmware.elf" "$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE/firmware.bin" --symbol _Z10emptyQueuev --symbol '~jsonDispatch' --symbol '~enqueueJsonObject' > intake/probe.json
+      - name: Check successful-dispatch counter slice against the paired build
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          build="$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE"
+          python tools/firmware_gateway_counter.py "$build/firmware.elf" "$build/firmware.bin" > intake/gateway-counter-binding.json
+          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayDispatchReturn.lean
       - name: Check the exact first blocked direct transfers independently
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
