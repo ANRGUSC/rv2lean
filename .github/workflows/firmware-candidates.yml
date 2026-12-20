@@ -3,6 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: [rv2lean-0.3-firmware-gate]
+    paths:
+      - .github/workflows/firmware-candidates.yml
+      - benchmarks/firmware-c3/config/**
+      - tools/firmware_*.py
+      - tests/test_firmware_*.py
   pull_request:
     paths:
       - .github/workflows/firmware-candidates.yml
@@ -69,6 +74,7 @@ jobs:
               symbol=_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE; pc=0x42053f96
             fi
             if python tools/firmware_edge.py "$build/firmware.elf" "$build/firmware.bin" --symbol "$symbol" --pc "$pc" --proof-out "intake/$edge.lean" > "intake/$edge-edge.json" 2> "intake/$edge-edge.log"; then
+              python tools/firmware_edge.py "$build/firmware.elf" "$build/firmware.bin" --replay "intake/$edge-edge.json" "intake/$edge.lean" > "intake/$edge-replay.json"
               echo "$edge: independently checked direct transfer; callee still open"
             else
               echo "$edge: not checked; see exact diagnostic"
@@ -146,3 +152,33 @@ jobs:
           name: tasmota-c3-intake
           path: intake
           if-no-files-found: ignore
+
+  edge-kernel-controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check instruction certificate generation in Lean
+        run: |
+          set -euo pipefail
+          python -m pip install pyelftools==0.33
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake build RV2Lean.Compressed
+          python -m unittest discover -s tests -p 'test_firmware_*.py'
+          PYTHONPATH=tools python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from firmware_edge import direct_jump, lean_text, run_lean
+          v = bytes.fromhex("0120eff0dfff")
+          rd, displacement = direct_jump(v[2:])
+          spec = lean_text(v, 0x1000, v[2:], 0x1002, rd, displacement)
+          with TemporaryDirectory() as root:
+              run_lean(spec, Path(root))
+              run_lean(spec.replace("0xef, 0xf0, 0xdf, 0xff]", "0x6f, 0xf0, 0xdf, 0xff]", 1), Path(root), reject=True)
+          PY
