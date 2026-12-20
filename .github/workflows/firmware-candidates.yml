@@ -1,13 +1,6 @@
 name: RV2Lean 0.3 firmware candidate intake
 on:
   workflow_dispatch:
-  push:
-    branches: [rv2lean-0.3-firmware-gate]
-    paths:
-      - .github/workflows/firmware-candidates.yml
-      - benchmarks/firmware-c3/config/**
-      - tools/firmware_*.py
-      - tests/test_firmware_*.py
   pull_request:
     paths:
       - .github/workflows/firmware-candidates.yml
@@ -20,6 +13,9 @@ on:
       - tests/test_firmware_probe.py
 permissions:
   contents: read
+concurrency:
+  group: firmware-intake-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   gateway:
     runs-on: ubuntu-24.04
@@ -67,11 +63,15 @@ jobs:
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
           build="$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE"
+          objdump="$PLATFORMIO_CORE_DIR/packages/toolchain-riscv32-esp/bin/riscv32-esp-elf-objdump"
           for edge in queue dispatch; do
             if [ "$edge" = queue ]; then
               symbol=_Z10emptyQueuev; pc=0x42054050
             else
               symbol=_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE; pc=0x42053f96
+            fi
+            if [ -x "$objdump" ]; then
+              "$objdump" -d --disassemble="$symbol" "$build/firmware.elf" > "intake/$edge-disassembly.txt"
             fi
             if python tools/firmware_edge.py "$build/firmware.elf" "$build/firmware.bin" --symbol "$symbol" --pc "$pc" --proof-out "intake/$edge.lean" > "intake/$edge-edge.json" 2> "intake/$edge-edge.log"; then
               python tools/firmware_edge.py "$build/firmware.elf" "$build/firmware.bin" --replay "intake/$edge-edge.json" "intake/$edge.lean" > "intake/$edge-replay.json"
