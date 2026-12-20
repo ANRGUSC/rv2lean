@@ -67,6 +67,7 @@ jobs:
           build="$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE"
           python tools/firmware_gateway_counter.py "$build/firmware.elf" "$build/firmware.bin" > intake/gateway-counter-binding.json
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayDispatchReturn.lean
+          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayParseDispatch.lean
       - name: Check the exact first blocked direct transfers independently
         run: |
           export PATH="$HOME/.elan/bin:$PATH"

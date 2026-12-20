@@ -1,4 +1,4 @@
-"""Validate the actual gateway firmware slice used by the counter-resume theorem."""
+"""Validate the actual gateway firmware slice used by the dispatch and counter theorems."""
 import argparse
 import json
 from pathlib import Path
@@ -12,11 +12,25 @@ ADDRESS = 0x42054188
 SYMBOL = "_Z10emptyQueuev"
 
 
-def match_slice(base, code):
-    start = ADDRESS - base
-    if start < 0 or code[start:start + len(EXPECTED)] != EXPECTED:
-        raise ValueError("gateway counter return bytes differ from the reviewed proof")
-    return code[start:start + len(EXPECTED)]
+def match_slice(base, code, address=ADDRESS, expected=EXPECTED):
+    start = address - base
+    if start < 0 or code[start:start + len(expected)] != expected:
+        raise ValueError(f"gateway bytes at {address:#x} differ from the reviewed proof")
+    return code[start:start + len(expected)]
+
+
+PARSE_TO_DISPATCH = (
+    (SYMBOL, 0x42054156, bytes.fromhex("15c5")),
+    (SYMBOL, 0x42054182, bytes.fromhex("2800eff07fdf")),
+    ("_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE", 0x42053f7a, bytes.fromhex("0111")),
+)
+
+
+def selected(raw, app, symbol):
+    option = SimpleNamespace(symbol=symbol, include=[], esp32_c3=True,
+                             idf_app=app, size=None, address=None)
+    (base, _, _, code), _ = select(raw, option, {})
+    return base, code
 
 
 def main():
@@ -26,12 +40,17 @@ def main():
     args = p.parse_args()
     raw, binary = args.elf.read_bytes(), args.app.read_bytes()
     identity = preflight(raw, binary)
-    option = SimpleNamespace(symbol=SYMBOL, include=[], esp32_c3=True,
-                             idf_app=args.app, size=None, address=None)
-    (base, _, _, code), _ = select(raw, option, {})
-    chunk = match_slice(base, code)
+    windows = {SYMBOL: selected(raw, args.app, SYMBOL)}
+    chunk = match_slice(*windows[SYMBOL])
+    connected = []
+    for symbol, pc, expected in PARSE_TO_DISPATCH:
+        if symbol not in windows:
+            windows[symbol] = selected(raw, args.app, symbol)
+        matched = match_slice(*windows[symbol], pc, expected)
+        connected.append({"symbol": symbol, "pc": hex(pc), "instruction_hex": matched.hex()})
     print(json.dumps({"elf_sha256": identity["elf_sha256"], "app_sha256": identity["app_sha256"],
                       "symbol": SYMBOL, "pc": hex(ADDRESS), "instruction_hex": chunk.hex(),
+                      "parse_to_dispatch": connected,
                       "match": "trusted host check against the reviewed theorem's code slice",
                       "application_guarantees_closed": 0}, indent=2))
 
