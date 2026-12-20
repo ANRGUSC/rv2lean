@@ -55,3 +55,33 @@ jobs:
           name: gateway-c3-intake
           path: intake
           if-no-files-found: ignore
+
+  emonwifi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the energy monitor adapter application
+        run: |
+          set -euo pipefail
+          python -m pip install esphome==2026.12.0 pyelftools==0.33
+          export PLATFORMIO_CORE_DIR="$RUNNER_TEMP/firmware-platformio"
+          mkdir -p "$RUNNER_TEMP/emonwifi" intake
+          cp benchmarks/firmware-c3/config/emonwifi-energy-adapter.yaml "$RUNNER_TEMP/emonwifi/firmware.yaml"
+          python -m pip freeze --all > intake/python-packages.txt
+          (cd "$RUNNER_TEMP/emonwifi" && esphome config firmware.yaml && esphome compile firmware.yaml) 2>&1 | tee intake/build.log
+          mapfile -t elfs < <(find "$RUNNER_TEMP/emonwifi/.esphome/build" -name firmware.elf -type f)
+          test "${#elfs[@]}" -eq 1
+          elf="${elfs[0]}"
+          python tools/firmware_preflight.py "$elf" "${elf%.elf}.bin" > intake/preflight.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emonwifi-c3-intake
+          path: intake
+          if-no-files-found: ignore

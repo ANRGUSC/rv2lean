@@ -14,8 +14,14 @@
       "config": "PlatformIO tasmota32c3, Athom PG03V3-US16A-TAS configuration",
       "build_provenance": "C3 firmware family is commercially shipped; the vendor-installed firmware revision and byte identity have not been established.",
       "obligations": [
-        {"id": "relay-off-routing", "draft": "With the documented GPIO mapping, no lock or interlock override, a local OFF command reaches the configured relay output and leaves other configured outputs unchanged. Include the command dispatch and GPIO boundary, rather than proving a setter alone."},
-        {"id": "settings-reset", "draft": "For an acknowledged persistent power-on policy update followed by restart, the policy used by relay startup equals the acknowledged value, under an explicit flash and reset contract. Exclude neither failed storage commits nor the reset transition from the specification silently."}
+        {
+          "id": "relay-off-routing",
+          "draft": "With the documented GPIO mapping, no lock or interlock override, a local OFF command reaches the configured relay output and leaves other configured outputs unchanged. Include the command dispatch and GPIO boundary, rather than proving a setter alone."
+        },
+        {
+          "id": "settings-reset",
+          "draft": "For an acknowledged persistent power-on policy update followed by restart, the policy used by relay startup equals the acknowledged value, under an explicit flash and reset contract. Exclude neither failed storage commits nor the reset transition from the specification silently."
+        }
       ]
     },
     {
@@ -28,22 +34,37 @@
       "config": "PlatformIO airm2m_core_esp32c3",
       "build_provenance": "Official complete C3 release configuration and distribution artifacts; possible shipped Theengs products are not proof that this board/release image was factory-installed.",
       "obligations": [
-        {"id": "queue-order", "draft": "For the supported, successfully enqueued telemetry class, connected drain attempts hand off admitted entries in FIFO order. Treat broker delivery, accepted filtering, intentional drops and concurrent producers explicitly."},
-        {"id": "queue-accounting", "draft": "BLE producer and MQTT consumer operations conserve admitted entries up to individually accounted dequeue or documented discard, including queue-full handling under the modeled RTOS contract. Do not assume disconnect buffering/retries the pinned firmware does not implement."}
+        {
+          "id": "queue-order",
+          "draft": "For the supported, successfully enqueued telemetry class, connected drain attempts hand off admitted entries in FIFO order. Treat broker delivery, accepted filtering, intentional drops and concurrent producers explicitly."
+        },
+        {
+          "id": "queue-accounting",
+          "draft": "BLE producer and MQTT consumer operations conserve admitted entries up to individually accounted dequeue or documented discard, including queue-full handling under the modeled RTOS contract. Do not assume disconnect buffering/retries the pinned firmware does not implement."
+        }
       ]
     },
     {
       "id": "emonwifi-energy-adapter",
       "revision": "233202ec68e92a2a6b56d3c1355babb5a07b3fd1",
       "source": "https://github.com/openenergymonitor/emonWiFi",
-      "license": "CC-BY-SA-4.0 device repo; separately pin ESPHome and its code license",
+      "license": "CC-BY-SA-4.0 device repo; GPL-3.0 ESPHome",
       "product": "https://shop.openenergymonitor.com/emonwifi/",
-      "config": "Manufacturer-documented ESPHome esp32-c3-devkitm-1 with ESP-IDF, emontx UART adapter and named channels",
+      "config": "config/emonwifi-energy-adapter.yaml",
       "build_provenance": "Manufacturer markets the ESP32-C3 hardware and documents building an ESPHome configuration. Not a claim of preinstalled or bit-identical binary.",
       "obligations": [
-        {"id": "uart-channel-routing", "draft": "A supported valid input measurement arriving through UART and application parsing reaches only its configured sensor channel with documented scaling, independently of chunking that stays within the modeled receive capacity."},
-        {"id": "counter-restart", "draft": "On the documented source restart indication, the application issues its version refresh request without silently remapping channels. Specify when version and counter are recognized, and when no claim is made."}
-      ]
+        {
+          "id": "uart-channel-routing",
+          "draft": "A supported valid input measurement arriving through UART and application parsing reaches only its configured sensor channel with documented scaling, independently of chunking that stays within the modeled receive capacity."
+        },
+        {
+          "id": "counter-restart",
+          "draft": "On the documented source restart indication, the application issues its version refresh request without silently remapping channels. Specify when version and counter are recognized, and when no claim is made."
+        }
+      ],
+      "code_source": "https://github.com/esphome/esphome",
+      "code_revision": "96ac1ea5ace2297abaa705608b70e30861b324ae",
+      "builder": "ESPHome 2026.12.0 / ESP-IDF 6.1.1"
     }
   ]
 }
