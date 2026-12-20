@@ -74,3 +74,15 @@ It records package versions, not a frozen lock for every transitive dependency.
 The reported proof status is **not attempted**, not a functional claim.
 A later probe records first-pass RV2Lean state-only tool results separately;
 even checked state correspondence does not close any application guarantee.
+
+## TLS runtime boundary
+
+The actual emonWiFi build has a PT_TLS segment. The existing static
+firmware selector rejects it before instruction decoding. The inspection gate
+may identify the pair, but the proof loader still refuses it. The small Lean
+TLS allocation model follows the layout described in the pinned
+[ESP-IDF 6.1.1 RISC-V port](https://github.com/espressif/esp-idf/blob/v6.1.1/components/freertos/FreeRTOS-Kernel/portable/riscv/port.c#L2437-L2506):
+rounded reservation, 16-byte alignment, initialized bytes, zero fill, and
+the per-task thread pointer. It does not establish the linked initializer
+bytes, compiled runtime behavior, context-switch correctness, or an
+application guarantee. Those remain open proof obligations.
