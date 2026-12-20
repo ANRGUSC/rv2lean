@@ -55,16 +55,18 @@ def preflight(raw, app, expected_elf=None, expected_app=None):
     # section may straddle multiple adjacent regions in the packed app.
     inspect(app, raw, entry,
             (entry, None, None, raw[entry_offset:entry_offset + alignment]), report)
+    # RTC code can be file-backed. This checks stored bytes, not runtime
+    # immutability or the boot/wake path that generated them.
     code = []
     for seg in report["idf"]["segments"]:
-        if seg["kind"] in {"iram", "irom"}:
+        if seg["kind"] in {"iram", "irom", "rtc"}:
             base = int(seg["address"], 16)
-            code.append((base, base + seg["size"], seg["offset"]))
+            code.append((base, base + seg["size"], seg["offset"], seg["kind"]))
     result = []
     for addr, off, size, name in sections:
         cursor = addr
         parts = []
-        for lo, hi, loc in sorted(code):
+        for lo, hi, loc, kind in sorted(code):
             if not lo <= cursor < hi:
                 continue
             end = min(addr + size, hi)
@@ -73,7 +75,7 @@ def preflight(raw, app, expected_elf=None, expected_app=None):
             section_offset = off + cursor - addr
             require(app[pos:pos + n] == raw[section_offset:section_offset + n],
                     f"{name}: executable bytes differ in app BIN at {cursor:#x}")
-            parts.append({"address": hex(cursor), "size": n, "app_offset": pos})
+            parts.append({"address": hex(cursor), "size": n, "app_offset": pos, "region": kind})
             cursor = end
             if cursor == addr + size:
                 break
