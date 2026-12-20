@@ -11,6 +11,7 @@ on:
       - tools/idf.py
       - tests/test_firmware_preflight.py
       - tools/firmware_probe.py
+      - tools/firmware_edge.py
       - tests/test_firmware_probe.py
 permissions:
   contents: read
@@ -57,6 +58,23 @@ jobs:
           export PATH="$HOME/.elan/bin:$PATH"
           lake build RV2Lean.Layout
           python tools/firmware_probe.py "$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE/firmware.elf" "$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE/firmware.bin" --symbol _Z10emptyQueuev --symbol '~jsonDispatch' --symbol '~enqueueJsonObject' > intake/probe.json
+      - name: Check the exact first blocked direct transfers independently
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          build="$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE"
+          for edge in queue dispatch; do
+            if [ "$edge" = queue ]; then
+              symbol=_Z10emptyQueuev; pc=0x42054050
+            else
+              symbol=_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE; pc=0x42053f96
+            fi
+            if python tools/firmware_edge.py "$build/firmware.elf" "$build/firmware.bin" --symbol "$symbol" --pc "$pc" --proof-out "intake/$edge.lean" > "intake/$edge-edge.json" 2> "intake/$edge-edge.log"; then
+              echo "$edge: independently checked direct transfer; callee still open"
+            else
+              echo "$edge: not checked; see exact diagnostic"
+              rm -f "intake/$edge-edge.json"
+            fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
