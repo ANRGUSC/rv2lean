@@ -58,21 +58,22 @@ structure Area where
 /-- A successful allocation names where the port initializes TP, not
     where a task saves the final stack pointer after frame allocation. -/
 def allocate (t : Template) (lo top : Nat) : Option Area :=
-  if reserve t ≤ top ∧ lo ≤ base t top ∧ top ≤ 2^32 then
+  if reserve t ≤ top ∧ lo ≤ base t top ∧ top < 2^32 then
     some ⟨base t top, t⟩
   else none
 
 theorem allocate_safe (t : Template) (lo top : Nat) (area : Area)
     (ok : allocate t lo top = some area) :
     area.template.size + area.start ≤ top ∧ lo ≤ area.start ∧
-    area.start % 16 = 0 ∧ top ≤ 2^32 := by
+    area.start % 16 = 0 ∧ top < 2^32 := by
   unfold allocate at ok
   split at ok
   next fit =>
     cases ok
     have h1 := reserve_covers t
     have h2 := reserve_below_top t top fit.1
-    exact ⟨by omega, fit.2.1, base_aligned t top, fit.2.2⟩
+    have h3 : t.size + base t top ≤ top := by omega
+    exact ⟨h3, fit.2.1, base_aligned t top, fit.2.2⟩
   next =>
     simp at ok
 
