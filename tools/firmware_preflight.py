@@ -48,26 +48,40 @@ def preflight(raw, app, expected_elf=None, expected_app=None):
         require(addr + size <= following[0], f"{name}: overlapping executable sections")
     boot = [s for s in sections if s[0] <= entry <= s[0] + s[2] - alignment]
     require(len(boot) == 1, "boot entry is not in file-backed executable code")
-    addr, off, size, _ = boot[0]
+    addr, off, _, _ = boot[0]
+    entry_offset = off + entry - addr
     report = {}
-    # The shared parser validates chip, image/ELF digest binding, load regions,
-    # aliases, checksum, boot entry and flash alignment before section matching.
-    inspect(app, raw, entry, (addr, None, None, raw[off:off + size]), report)
+    # Validate container and boot-entry bytes using the shared parser. An ELF
+    # section may straddle multiple adjacent regions in the packed app.
+    inspect(app, raw, entry,
+            (entry, None, None, raw[entry_offset:entry_offset + alignment]), report)
+    code = []
+    for seg in report["idf"]["segments"]:
+        if seg["kind"] in {"iram", "irom"}:
+            base = int(seg["address"], 16)
+            code.append((base, base + seg["size"], seg["offset"]))
     result = []
     for addr, off, size, name in sections:
-        matches = []
-        for seg in report["idf"]["segments"]:
-            base = int(seg["address"], 16)
-            if seg["kind"] in {"iram", "irom"} and base <= addr and addr + size <= base + seg["size"]:
-                matches.append(seg["offset"] + addr - base)
-        require(len(matches) == 1, f"{name}: not wholly in one app code segment")
-        (bin_offset,) = matches
+        cursor = addr
+        parts = []
+        for lo, hi, loc in sorted(code):
+            if not lo <= cursor < hi:
+                continue
+            end = min(addr + size, hi)
+            pos = loc + cursor - lo
+            n = end - cursor
+            section_offset = off + cursor - addr
+            require(app[pos:pos + n] == raw[section_offset:section_offset + n],
+                    f"{name}: executable bytes differ in app BIN at {cursor:#x}")
+            parts.append({"address": hex(cursor), "size": n, "app_offset": pos})
+            cursor = end
+            if cursor == addr + size:
+                break
+        require(cursor == addr + size, f"{name}: executable section not mapped at {cursor:#x}")
         data = raw[off:off + size]
-        require(app[bin_offset:bin_offset + size] == data,
-                f"{name}: executable bytes differ in app BIN")
         result.append({"name": name, "address": hex(addr), "size": size,
-                       "elf_offset": off, "app_offset": bin_offset, "sha256": digest(data)})
-    return {"schema": 1, "target": "esp32c3", "gate": "executable-section-identity-only",
+                       "elf_offset": off, "app_parts": parts, "sha256": digest(data)})
+    return {"schema": 2, "target": "esp32c3", "gate": "executable-section-identity-only",
             "proof_status": "not_attempted", "elf_sha256": elf_hash, "app_sha256": app_hash,
             "entry": hex(entry), "executable_sections": result}
 

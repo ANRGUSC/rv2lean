@@ -63,3 +63,14 @@ C3 build through PlatformIO 6.1.19 and records the resulting package inventory.
 It is a development intake job, not a frozen transitive dependency lock or
 held-out evaluation. Source/binary publication and proof replay are separate
 from collecting the job's build logs and intake JSON.
+
+## First measured third-party build
+
+[Gateway CI 50643764532](https://github.com/ANRGUSC/rv2lean/actions/runs/50643764532)
+compiled the unmodified OpenMQTTGateway v1.9.1 airm2m_core_esp32c3 profile.
+Its [intake evidence](https://github.com/ANRGUSC/rv2lean/actions/runs/50643764532/artifacts/17372782811)
+matched 1,489,452 executable bytes in two ELF sections to the app BIN.
+It records package versions, not a frozen lock for every transitive dependency.
+The reported proof status is **not attempted**, not a functional claim.
+A later probe records first-pass RV2Lean state-only tool results separately;
+even checked state correspondence does not close any application guarantee.

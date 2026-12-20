@@ -41,7 +41,7 @@ class Preflight(unittest.TestCase):
             int(s["address"], 16) <= entry < int(s["address"], 16) + s["size"]
         )), offsets[-1])
         bad = bytearray(self.app)
-        bad[section["app_offset"]] ^= 1
+        bad[section["app_parts"][-1]["app_offset"]] ^= 1
         pos, checksum = 24, 0xef
         for _ in range(bad[1]):
             _, size = unpack_from("<II", bad, pos)

@@ -19,24 +19,28 @@ START = 0x40380000
 CODE = bytes.fromhex("1300000067800000")
 
 
-def fixture_elf():
+def fixture_elf(split_section=False):
     strings = b"\0.boot\0.body\0.shstrtab\0"
     sections = b"".join(pack("<10I", *entry) for entry in [
-        (0,) * 10, (1, 1, 6, START, 52, 4, 0, 0, 4, 0),
-        (7, 1, 6, START + 4, 56, 4, 0, 0, 4, 0),
+        (0,) * 10, (1, 1, 6, START, 52, 8 if split_section else 4, 0, 0, 4, 0),
+        (7, 1, 6, START + 4, 56, 0 if split_section else 4, 0, 0, 4, 0),
         (13, 3, 0, 0, 60, len(strings), 0, 0, 1, 0),
     ])
     return pack("<16sHHIIIIIHHHHHH", b"\x7fELF\1\1\1", 2, 243, 1, START,
                 0, 60 + len(strings), 1, 52, 0, 0, 40, 4, 3) + CODE + strings + sections
 
 
-def fixture_bin(elf, code=CODE):
+def fixture_bin(elf, code=CODE, split_section=False, gap=0):
     header = bytearray(24)
-    header[0], header[1], header[12], header[23] = 0xe9, 2, 5, 1
+    header[0], header[1], header[12], header[23] = 0xe9, 3 if split_section else 2, 5, 1
     header[4:8] = pack("<I", START)
     descriptor = bytes.fromhex("3254cdab") + bytes(140) + sha256(elf).digest()
     body = header + pack("<II", 0x3c000020, len(descriptor)) + descriptor
-    body += pack("<II", START, len(code)) + code
+    if split_section:
+        body += pack("<II", START, 4) + code[:4]
+        body += pack("<II", START + 4 + gap, 4) + code[4:]
+    else:
+        body += pack("<II", START, len(code)) + code
     body += bytes(15 - len(body) % 16) + bytes([reduce(xor, descriptor + code, 0xef)])
     return bytes(body) + sha256(body).digest()
 
@@ -53,6 +57,16 @@ class TestFirmwarePreflight(unittest.TestCase):
         elf = fixture_elf()
         with self.assertRaisesRegex(ValueError, r"\.body: executable bytes differ"):
             preflight(elf, fixture_bin(elf, CODE[:4] + b"\0" * 4))
+
+    def test_section_can_cross_adjacent_mappings(self):
+        elf = fixture_elf(split_section=True)
+        report = preflight(elf, fixture_bin(elf, split_section=True))
+        (section,) = report["executable_sections"]
+        self.assertEqual([part["size"] for part in section["app_parts"]], [4, 4])
+        with self.assertRaisesRegex(ValueError, "not mapped"):
+            preflight(elf, fixture_bin(elf, split_section=True, gap=4))
+        with self.assertRaisesRegex(ValueError, "executable bytes differ"):
+            preflight(elf, fixture_bin(elf, CODE[:4] + b"\0" * 4, split_section=True))
 
     def test_build_pin_is_distinct(self):
         elf = fixture_elf()
