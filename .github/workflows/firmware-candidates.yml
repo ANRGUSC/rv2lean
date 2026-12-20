@@ -1,6 +1,8 @@
 name: RV2Lean 0.3 firmware candidate intake
 on:
   workflow_dispatch:
+  push:
+    branches: [rv2lean-0.3-firmware-gate]
   pull_request:
     paths:
       - .github/workflows/firmware-candidates.yml
@@ -15,8 +17,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      PLATFORMIO_CORE_DIR: ${{ runner.temp }}/firmware-platformio
-      PLATFORMIO_BUILD_DIR: ${{ runner.temp }}/firmware-build
       GATEWAY_SOURCE: 1b28de93a4853020e4ad39c4a25562c23218d818
       GATEWAY_PROFILE: airm2m_core_esp32c3
     steps:
@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Select isolated PlatformIO paths
+        run: |
+          echo "PLATFORMIO_CORE_DIR=$RUNNER_TEMP/firmware-platformio" >> "$GITHUB_ENV"
+          echo "PLATFORMIO_BUILD_DIR=$RUNNER_TEMP/firmware-build" >> "$GITHUB_ENV"
       - name: Parser controls
         run: |
           python -m pip install pyelftools==0.33 platformio==6.1.19
