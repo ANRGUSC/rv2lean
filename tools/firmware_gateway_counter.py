@@ -25,6 +25,8 @@ PARSE_TO_DISPATCH = (
     ("_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE", 0x42053f7a, bytes.fromhex("0111")),
     ("_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE", 0x42053fbe,
      bytes.fromhex("03c507000dcd83c7370001458deb")),
+    ("_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE", 0x42053ffc,
+     bytes.fromhex("f2406244232449c9d2444249b249224a05618280")),
 )
 
 

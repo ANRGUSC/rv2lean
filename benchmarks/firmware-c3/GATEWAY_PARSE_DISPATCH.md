@@ -37,3 +37,17 @@ leaves `a0=0` going into cleanup; the proof stops before stack restoration
 and makes no claim about eventual delivery or parser/refinement closure.
 The same trusted host binder compares these exact gate bytes against the
 paired preflighted image in CI.
+
+## Exact cleanup and caller-resume witnesses
+
+`GatewayCleanupWitness.lean` proves by Lean kernel reduction two concrete
+valid modeled resume traces. The disabled and offline gate configurations
+both run the actual nine-instruction epilogue, restore the prior configured
+gateway-state word from its saved register, restore stack and link, take the
+actual zero-return caller branch, and reach cleanup past the counter block
+without observable I/O or a counter write. The witness with a different
+saved return PC fails, rather than assuming a return.
+
+These are nonvacuity and composition checks on two concrete modeled frames.
+They do not replace an all-state cleanup/refinement theorem. The gateway
+script also validates the actual 20-byte epilogue window at `0x42053ffc`.

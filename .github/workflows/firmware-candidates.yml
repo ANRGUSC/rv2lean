@@ -69,6 +69,7 @@ jobs:
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayDispatchReturn.lean
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayParseDispatch.lean
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayMQTTGate.lean
+          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayCleanupWitness.lean
       - name: Check the exact first blocked direct transfers independently
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
