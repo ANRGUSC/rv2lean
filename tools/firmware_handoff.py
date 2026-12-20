@@ -8,7 +8,7 @@ import tempfile
 from types import SimpleNamespace
 
 from firmware import select
-from firmware_edge import packet_at, replay, run_lean
+from firmware_edge import direct_jump, packet_at, replay, run_lean
 from firmware_preflight import preflight
 
 
@@ -20,7 +20,7 @@ def lean_packet(data):
 def compose_text(edge_source, record, callee_bytes):
     pc = int(record["pc"], 0)
     destination = int(record["destination"], 0)
-    result = record["link_register"]
+    result, displacement = direct_jump(bytes.fromhex(record["instruction_hex"]))
     ra = (pc + record["width"]) % (1 << 32)
     return "import RV2Lean.C3Segments\n" + edge_source + f"""
 namespace FirmwareHandoffCertificate
@@ -35,23 +35,43 @@ def handoff (b : C3.Board) : C3.Board :=
 theorem step_caller (b : C3.Board) (pc : b.cpu.pc = {pc})
     (live : b.cpu.halted = false) (clean : b.cpu.trap = none) :
     C3.step caller b .run = some (handoff b) := by
-  simp [C3.step, caller, C3.fetch, FirmwareEdgeCertificate.independently_decoded,
-        C3.execute, C.execute, C.jumpTo, handoff, pc, live, clean, modulus] <;> rfl
+  have ready : (!b.cpu.halted && b.cpu.trap.isNone) = true := by simp [live, clean]
+  have range : (caller.base ≤ b.cpu.pc && b.cpu.pc < modulus && b.cpu.pc % 2 == 0) = true := by
+    rw [pc]
+    decide +kernel
+  have decoded : C3.fetch caller.text (b.cpu.pc - caller.base) =
+      some ({record["width"]}, .jal {result} ({displacement})) := by
+    rw [pc]
+    decide +kernel
+  rw [C3Segments.step_from_fetch _ _ _ _ ready range decoded]
+  have actual := FirmwareEdgeCertificate.selected_instruction_effect b.cpu pc
+  rw [FirmwareEdgeCertificate.kernel_selected] at actual
+  change (do
+    let (w, i) ← C.unpack FirmwareEdgeCertificate.packet
+    C.execute w i b.cpu) = _ at actual
+  rw [FirmwareEdgeCertificate.independently_decoded] at actual
+  change C.execute {record["width"]} (.jal {result} ({displacement})) b.cpu =
+    some (handoff b).cpu at actual
+  change (C.execute {record["width"]} (.jal {result} ({displacement})) b.cpu).map
+    (fun cpu => {{b with cpu := cpu}}) = _
+  rw [actual] <;> rfl
 
 theorem next_instruction_is_in_the_linked_callee
     (b : C3.Board) (pc : b.cpu.pc = {pc})
     (live : b.cpu.halted = false) (clean : b.cpu.trap = none) :
     C3Segments.run windows b [.run, .run] = C3.step callee (handoff b) .run := by
+  have callerHere : C3Segments.startsAt caller {pc} = true := by decide +kernel
+  have calleeNotHere : C3Segments.startsAt callee {pc} = false := by decide +kernel
+  have callerNotThere : C3Segments.startsAt caller {destination} = false := by decide +kernel
+  have calleeThere : C3Segments.startsAt callee {destination} = true := by decide +kernel
   have before : C3Segments.atPC windows b.cpu.pc = some caller := by
     rw [pc]
-    rfl
-  have after : C3Segments.atPC windows (handoff b).cpu.pc = some callee := by rfl
-  change (C3Segments.step windows b .run).bind
-    (fun next => (C3Segments.step windows next .run).bind some) = _
-  rw [C3Segments.route_run windows b caller before, step_caller b pc live clean]
-  change (C3Segments.step windows (handoff b) .run).bind some = _
-  rw [C3Segments.route_run windows (handoff b) callee after]
-  cases C3.step callee (handoff b) .run <;> rfl
+    simp [C3Segments.atPC, windows, callerHere, calleeNotHere]
+  have after : C3Segments.atPC windows (handoff b).cpu.pc = some callee := by
+    change C3Segments.atPC windows {destination} = some callee
+    simp [C3Segments.atPC, windows, callerNotThere, calleeThere]
+  exact C3Segments.execute_next_window_result windows b (handoff b) caller callee
+    before (step_caller b pc live clean) after
 
 end FirmwareHandoffCertificate
 """

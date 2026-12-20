@@ -79,7 +79,7 @@ theorem kernel_selected :
 
 theorem independently_decoded :
     C.unpack packet = some ({width}, .jal {rd} ({displacement})) := by
-  rfl
+  decide +kernel
 
 theorem selected_instruction_effect (s : State) (entry : s.pc = {pc}) :
     (do
