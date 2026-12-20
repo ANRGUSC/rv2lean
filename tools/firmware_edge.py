@@ -32,6 +32,13 @@ def direct_jump(buf):
     raise ValueError("instruction is not a supported direct JAL/C.J/C.JAL")
 
 
+def direct_edge_fields(pc, packet):
+    rd, displacement = direct_jump(packet)
+    return {"pc": hex(pc), "instruction_hex": packet.hex(),
+            "destination": hex((pc + displacement) % (1 << 32)), "width": len(packet),
+            "link_register": rd}
+
+
 def packet_at(base, code, pc):
     start = 0
     while start < len(code):
@@ -119,9 +126,7 @@ def derive(raw, binary, symbol, pc, work, expected=None):
               "elf_sha256": identity["elf_sha256"], "app_sha256": identity["app_sha256"],
               "caller_symbol": symbol, "selected_function_start": hex(base),
               "selected_function_sha256": sha256(code).hexdigest(),
-              "pc": hex(pc), "instruction_hex": buf.hex(),
-              "destination": hex((pc + displacement) % (1 << 32)), "width": len(buf),
-              "link_register": rd, "lean_sha256": sha256(text.encode()).hexdigest(),
+              **direct_edge_fields(pc, buf), "lean_sha256": sha256(text.encode()).hexdigest(),
               "binding": "trusted host ELF/app parsing and SHA-256; kernel-checked slice-to-packet and effect",
               "open": ["callee execution", "return composition", "application property"]}
     return report, text, identity, offset + pc - base
@@ -148,7 +153,8 @@ def replay(raw, binary, prior, certificate, work):
     record, expected, _, _ = derive(raw, binary, prior["caller_symbol"], int(prior["pc"], 0),
                                     work, expected=prior)
     if any(record.get(key) != prior.get(key) for key in
-           ("pc", "caller_symbol", "selected_function_sha256", "destination", "lean_sha256")):
+           ("pc", "caller_symbol", "selected_function_sha256", "instruction_hex",
+            "destination", "width", "link_register", "lean_sha256")):
         raise ValueError("edge record does not match the regenerated selection")
     if certificate != expected or sha256(certificate.encode()).hexdigest() != prior["lean_sha256"]:
         raise ValueError("stale or changed Lean module")

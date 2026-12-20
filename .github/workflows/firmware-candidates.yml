@@ -95,6 +95,14 @@ jobs:
           name: gateway-c3-intake
           path: intake
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gateway-c3-paired-executables
+          retention-days: 14
+          path: |
+            ${{ env.PLATFORMIO_BUILD_DIR }}/${{ env.GATEWAY_PROFILE }}/firmware.elf
+            ${{ env.PLATFORMIO_BUILD_DIR }}/${{ env.GATEWAY_PROFILE }}/firmware.bin
 
   emonwifi:
     runs-on: ubuntu-24.04
@@ -182,7 +190,7 @@ jobs:
           PYTHONPATH=tools python - <<'PY'
           from pathlib import Path
           from tempfile import TemporaryDirectory
-          from firmware_edge import direct_jump, lean_text, run_lean
+          from firmware_edge import direct_edge_fields, direct_jump, lean_text, run_lean
           from firmware_handoff import compose_text
           v = bytes.fromhex("0120eff0dfff")
           rd, displacement = direct_jump(v[2:])
@@ -192,6 +200,6 @@ jobs:
               run_lean(spec.replace("0xef, 0xf0, 0xdf, 0xff]", "0x6f, 0xf0, 0xdf, 0xff]", 1), Path(root), reject=True)
               jump = bytes.fromhex("ef004000")
               proof = lean_text(jump, 0x1000, jump, 0x1000, 1, 4)
-              handoff = compose_text(proof, {"pc": "0x1000", "destination": "0x1004", "link_register": 1, "width": 4}, bytes.fromhex("0100"))
+              handoff = compose_text(proof, direct_edge_fields(0x1000, jump), bytes.fromhex("0100"))
               run_lean(handoff, Path(root))
           PY
