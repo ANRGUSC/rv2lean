@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 22:25 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 22:35 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -102,11 +102,12 @@ Board as of 2026-12-21 22:25 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: development · start from `multi-agent`
 - Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
 - Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
-- Owner: antigravity-s20261221a · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-22 00:15 UTC**
-- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tools/firmware_off.py`
+- Owner: antigravity-s20261221a · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-22 00:35 UTC**
+- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffComplete.lean`, `path/benchmarks/firmware-c3/TasmotaOffDriverImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffDrivers.lean`, `path/benchmarks/firmware-c3/TasmotaOffGpio.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffSymbolic.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tests/test_firmware_off.py`, `path/tools/firmware_off.py`
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — Canonical command and both driver scans replayed. Other accepted forms, provisioning and individual driver semantics remain open. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-21 22:15 UTC · **antigravity-s20261221a** — Claiming TS-OFF. First step: download original TS-D pair, audit frozen TS-OFF spec against existing TasmotaOff modules, and map all open gaps (admitted command forms, initial states/policy modes, inversion/Athom provisioning, unaligned load, and compiled Xdrv/Xsns/service callbacks through GPIO boundary).
+  - 2026-12-21 22:35 UTC · **antigravity-s20261221a** — Audit on original TS-D pair (b347df7d/5e092824): (1) All 41 compiled Xdrv functions on events 27 & 207 and all 48 compiled Xsns functions on event 27 return 0 cleanly on Athom V3 with zero GPIO calls (Xdrv10(27) stores SystemEvents, Xdrv03(27) stores Energy-\>power\_steady\_counter=2 when energy\_driver!=0); (2) compiled digitalWrite(5, level) branches past RGB pin 30 into perimanGetPinBus(5,1) -\> gpio\_set\_level(5, level) -\> GPIO\_OUT\_W1TC/W1TS\_REG (0x6000400c/0x60004008 := 1\<\<5); (3) compiled TemplateGpios + inlined GpioInit in setup() maps Athom V3 GPIO\[5\] (224/256) to gpio\_pin\[5\]=0x00e0 and rel\_inverted; (4) ExecuteCommand/CommandHandler/CmndPower admits all 32 case variants of Power, indices empty/1/0, payloads 0 and all case variants of OFF/state-0 tokens, all local sources, both initial relay states, both inversions, and PowerOnState in \{0,1,2,3,5\} (while mode 4 POWER\_ALL\_ALWAYS\_ON and PowerLock explicitly override). Plan: build compositional symbolic engine + exact TS-D driver/GPIO/provisioning binding and close TS-OFF end-to-end.
 
 ## Waiting
 
