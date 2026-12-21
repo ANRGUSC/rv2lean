@@ -17,10 +17,9 @@ TOKEN = "a" * 32
 
 
 def args(task="triage", **kwargs):
-    return argparse.Namespace(task=task, owner="agent-a", branch="agent/a/triage",
-                              note="In progress", checkpoint=None, scope=[], minutes=5,
-                              token=TOKEN, **{}) if not kwargs else argparse.Namespace(**{
-                                  **vars(args(task)), **kwargs})
+    return argparse.Namespace(**dict(task=task, owner="agent-a", branch="agent/a/triage",
+                                   note="In progress", checkpoint=None, scope=[], minutes=5,
+                                   token=TOKEN) | kwargs)
 
 
 def add(board, name, scope, deps=(), kind="development"):
@@ -101,6 +100,39 @@ class Transitions(unittest.TestCase):
         self.assertIn("recommend-merge", client.render(result))
         result, _ = client.change(result, "reopen", args("review-a"), NOW+4)
         self.assertIsNone(result["tasks"]["review-a"]["decision"])
+
+    def test_controller_is_reserved_via_its_task(self):
+        for scope in ("role/controller", "role/controller/merge"):
+            with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+                self.claim(scope=[scope])
+            result = self.claim()
+            with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+                client.change(result, "renew", args("a", scope=[scope]), NOW+1)
+        result = self.claim("controller", scope=["path/manifest.json"])
+        self.assertIn("role/controller", result["tasks"]["controller"]["lease"]["scopes"])
+
+    def test_malformed_snapshot_cannot_bypass_controller(self):
+        bad_task = copy.deepcopy(self.board)
+        bad_task["tasks"]["a"]["scopes"].append("role/controller")
+        with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+            client.validate(bad_task)
+        bad_lease = self.claim()
+        bad_lease["tasks"]["a"]["lease"]["scopes"].append("role/controller")
+        with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+            client.validate(bad_lease)
+        with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+            client.change(bad_lease, "note", args("a"), NOW+1)
+
+    def test_reopened_dependency_prevents_completion(self):
+        result = add(self.board, "dependent", "path/docs", ["a"])
+        result = self.claim("a", board=result)
+        result, _ = client.change(result, "release", args("a", state="done", decision=None, checkpoint="abc"), NOW+1)
+        result = self.claim("dependent", now=NOW+2, board=result)
+        result, _ = client.change(result, "reopen", args("a"), NOW+3)
+        with self.assertRaisesRegex(client.Conflict, "dependency a"):
+            client.change(result, "release", args("dependent", state="done", decision=None, checkpoint="def"), NOW+4)
+        result, _ = client.change(result, "release", args("dependent", state="open", decision=None), NOW+4)
+        self.assertIsNone(result["tasks"]["dependent"]["lease"])
 
     def test_invalid_inputs(self):
         for invalid in ("path/../src", "src/*", "role/"):
