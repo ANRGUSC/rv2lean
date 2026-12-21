@@ -551,6 +551,26 @@
       "status": "open",
       "title": "Independent review of PR 8 (TS-PERSIST with fixed mount state)"
     },
+    "review-pr-9": {
+      "acceptance": "At this exact head: confirm the test uses no firmware bytes, runs in the CI proofs job and skips without Lean; check CI. Publish a reasoned decision.",
+      "base": "3563feda2f1e5d317b20bff7124942a8729dfcbc",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797894823,
+          "author": "claude-s20261221a",
+          "text": "PR 9 targets multi-agent; author claude-s20261221a. Small change."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-9"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 9 (binary32 test gate)"
+    },
     "triage": {
       "acceptance": "Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.",
       "base": "multi-agent",
@@ -680,5 +700,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894815
+  "updated": 1797894823
 }
