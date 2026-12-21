@@ -6,6 +6,11 @@ closed.** All development claims have restricted or conditional evidence.
 Held-out images remain unexamined. A successful replay means the selected
 proofs and their input checks passed. It does not qualify a release.
 
+**A successful write alone is insufficient in the TS-D storage model.**
+[Two boots of identical committed bytes](Tasmota.md) select different
+power-on policies if filesystem availability changes. The evidence is
+conditional on the modeled storage APIs and startup transitions.
+
 ## Run the checks
 
 Use a source checkout with Python 3.11 or later and the Lean toolchain in
@@ -22,13 +27,20 @@ python -m unittest discover -s tests -p 'test_firmware_*.py'
 The first command after installation builds the separate `Firmware` Lake target
 with warnings treated as errors, checks that every evaluation module is listed,
 audits transitive axiom dependencies by source module and replays them with
-`leanchecker`. The only allowed axioms are `propext`, `Classical.choice` and
+`leanchecker`. The large Tasmota and ESPHome replays run in sequence to limit peak memory.
+The only allowed axioms are `propext`, `Classical.choice` and
 `Quot.sound`. The count includes Lean-generated declarations. It does not
 measure application coverage. Tests needing the original images skip when the
 images are absent. For a faster local iteration use `lake build GatewayExecution`
 or `lake build GatewayJSONHistory`.
 
 ## Rebind all proof inputs to the original firmware
+
+The schema 2 report records a scope decision and required Lean theorems
+for each claim. The evaluator rejects missing claims, unaudited targets,
+and changes to the verdict outside the reviewed categories. It hashes the
+proofs, generators, mutation tests, frozen protocol and toolchain inputs.
+Replaying the earlier schema requires its original source revision.
 
 Keep a local copy of the three pairs. The [original CI artifacts](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275)
 have limited retention. With GitHub CLI access to the run, download them once.
@@ -63,12 +75,66 @@ replaced by a fresh build in the original-pair evaluation.
 
 | Claim | Checked evidence | Key obligations still open |
 |---|---|---|
-| GW-ORDER | [Compiled queue branches and updates](GatewayExecution.lean), [two equal JSON records](GatewayJSONHistory.lean), [descending block addresses](GatewayDequeWitness.lean), [failed dispatch](GatewayPublish.md) | All caller paths, storage lifetime, map relocation, serializer and parser correspondence, mutex and scheduler refinement |
-| GW-ACCOUNT | [Distinct admissions and conservation](GatewayFIFO.lean) on every represented prefix, [five distinct rejections](GatewayGuardLedger.lean) on linked fixtures | Prove the event mapping for every allowed runtime path, including interference between the cached length check and acquisition |
-| TS-OFF | [Command dispatch to one inactive GPIO5 write](Tasmota.md) from both initial power states, including an inversion control | Input decoding, full admissible RAM states, callbacks, provisioning and absence of other writes |
-| TS-PERSIST | [Six policy values and two boot backend choices](TasmotaReplay.lean), including a stale-file control | Full settings serialization, actual commit and reset path, selection of the latest valid record |
-| EM-CHANNEL | [Three registered sensors, arbitrary binary32 forwarding](EmonChannel.lean) and an integer conversion boundary | UART chunking, JSON key selection, unique publication, runtime numerical conversion over the complete domain |
-| EM-RESTART | [Unsigned counter decision and linked restart trace](EmonEvidence.md) through timer and UART calls | All accepted prefixes, arbitrary counter parsing, task initialization, scheduler and UART contracts |
+| GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean) and [copy to reader](GatewayContentBytes.lean) | All caller, allocator, serialization, parser and scheduling paths |
+| GW-ACCOUNT | [Every represented prefix](GatewayAdmissionSchedule.lean), delayed pre-lock checks, [a failed parse](GatewayAdmissionWitness.lean) | Coherence of multiword reads and all task and memory handoffs |
+| TS-OFF | [Local command buffer through a single inactive GPIO5 write](Tasmota.md) from both initial power states | Other command forms, provisioning, callbacks, unaligned access and remaining states |
+| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file | Verify the mount history, flash contract and omitted setup on the intended device |
+| EM-CHANNEL | [Linked line assembly and routing](EmonStream.md), three keys and unsigned publication | General deserialization, other number formats, driver and ROM correspondence |
+| EM-RESTART | [Both MSG forms, timer capture and serviced UART command](EmonRefresh.lean) for all supported nonincreasing positive counters | Caller and runtime correspondence, including ABI, initialization and scheduling |
+
+## Gateway schedules and observable order
+
+The strongest current [schedule theorem](GatewayAdmissionSchedule.lean)
+accepts an initially empty queue with zero cached length. Producers may
+pause after the compiled slot and capacity checks. A producer can resume
+once with that observation after other operations have occurred. A single
+consumer may also pause after measuring a nonempty queue. The occurrence
+number is assigned by the linked push commit. Waiting order and the
+return value of the enqueue function do not assign IDs.
+
+For every finite prefix Lean proves the following equalities of lists.
+
+- **Admissions** equal removals followed by resident records. Admission IDs
+  have no duplicates. This implies both multiset conservation and that
+  every removal has a prior admission.
+- **Removals** equal completed records followed by the optional active
+  record. A parse failure completes a removal without a dispatch attempt.
+  A failed local dispatch still counts as an attempt.
+- **Rejections** equal the rejected events of the prefix, in order.
+  Empty input, full cache, an empty drain and failed acquisitions are
+  separate from admissions.
+
+The [iterator distance](GatewayAdmissionDistance.lean) and [cache
+checks](GatewayAdmission.lean) operate on the linked instructions. The
+drainer refreshes the cached word before removal. In the schedule model,
+the cached length can exceed the current resident count by at most one.
+A full rejection implies at least 17 residents. Neither the check nor a
+successful pre-lock read reserves space.
+
+[GatewayService](GatewayService.lean) associates each admission with its
+string bytes and a fresh ID. Reused slots and equal records remain distinct.
+[Relocation](GatewayRelocation.lean) preserves the live sequence for
+overlapping map moves in either direction. [The linked commit](GatewayEdgeCommit.lean)
+and [a nonempty recentering example](GatewayRecenter.lean) exercise the
+moving-map case. The map copy itself must satisfy the transfer contract.
+
+[The string path](GatewayContentBytes.lean) follows a positive count of
+scalar byte or word transfers through the constructor, ordinary enqueue
+and the parser's input range, starting at a prepared copy loop on an
+empty queue. The two ABI transitions preserve memory. A [heap-string
+example](GatewayContentHeap.lean) also exercises the unrolled path.
+[Allocation request and return](GatewayContentHandoff.lean) and the
+[reader](GatewayContent.lean) have separate parametric proofs.
+[The guarded witness](GatewayAdmissionWitness.lean) follows a real copy,
+admission, removal, modeled parser error and linked no-dispatch result.
+
+The schedule requires coherent multiword distance samples, actual return
+states for modeled calls, serialized consumer behavior, preservation of
+live storage and iterators between observed steps, and a valid initial
+queue. These assumptions still require a correspondence proof for all
+runtime paths. The examples use selected ABI returns. They do not cover
+every allocator, serialization, parse and dispatch path or show that the
+RTOS enforces the required atomicity.
 
 ### How the FIFO proofs fit together
 

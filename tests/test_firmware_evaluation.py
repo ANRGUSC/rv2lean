@@ -5,14 +5,15 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from firmware_evaluation import CASES, compare, evaluate, manifest
+from firmware_evaluation import ASSESSMENTS, CASES, compare, evaluate, manifest, reviewed_claims
 
 
 class DevelopmentEvaluation(unittest.TestCase):
     def test_inputs_include_specification_and_all_sources(self):
         files = manifest()
         for path in ("benchmarks/firmware-c3/FIRST_TOUCH.md", "benchmarks/firmware-c3/GatewayFIFO.lean",
-                     "tools/firmware_evaluation.py", "RV2Lean/ESP32C3.lean", "lean-toolchain"):
+                     "tools/firmware_evaluation.py", "RV2Lean/ESP32C3.lean", "lean-toolchain",
+                     "tests/test_firmware_stream.py", "tools/TasmotaOffProposer.lean"):
             self.assertIn(path, files)
         self.assertEqual(6, len({k for keys in CASES.values() for k in keys}))
 
@@ -35,3 +36,25 @@ class DevelopmentEvaluation(unittest.TestCase):
         for changed in [False, 1, "0", None]:
             with self.subTest(changed=changed), self.assertRaisesRegex(ValueError, "stale"):
                 compare({"closed": 0}, {"closed": changed})
+
+    def test_scope_decisions_have_audited_targets(self):
+        records = reviewed_claims()
+        self.assertEqual(set(records), {key for group in CASES.values() for key in group})
+        self.assertIn("TasmotaPersist.latestRefuted", records["TS-PERSIST"]["theorems"])
+        self.assertIn("EmonTimer.compiledRefresh", records["EM-RESTART"]["theorems"])
+        for row in records.values():
+            self.assertIn(row["status"], ("conditional", "path-restricted"))
+            self.assertTrue(row["scope"])
+
+    def test_rejects_missing_unaudited_and_promoted_claims(self):
+        with patch.dict(ASSESSMENTS):
+            del ASSESSMENTS["GW-ORDER"]
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                reviewed_claims()
+        for status, proofs, scope in (
+                ("conditional", ["Proof.absent"], "unregistered"),
+                ("closed", ["GatewayAdmissionSchedule.everyPrefix"], "no review"),
+                ("conditional", ["GatewayAdmissionSchedule.everyPrefix"], "")):
+            with patch.dict(ASSESSMENTS, {"GW-ORDER": (status, proofs, scope)}):
+                with self.assertRaises(ValueError):
+                    reviewed_claims()

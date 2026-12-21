@@ -10,6 +10,77 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Shared by the kernel audit and the evidence index.
+REQUIRED = (
+    "GatewayQueueScenario.twoDrainsFIFOAndAccounting",
+    "GatewayQueueScenario.staleSecondCopyRejected",
+    "GatewayFIFO.compiled_fifo",
+    "GatewayPayload.bytes_fifo",
+    "GatewayJSONHistory.compiledJSONFIFO",
+    "GatewayJSONHistory.compiledJSONPayload",
+    "GatewayDequeWitness.compiledCrossing",
+    "GatewayPrefixWitness.compiledFourArms",
+    "GatewayOrderedDispatch.ordered",
+    "GatewayEdgeCommit.MapUpdate.compiled",
+    "GatewayRelocation.rebase",
+    "GatewayMobile.grow",
+    "GatewayService.everyPrefix",
+    "GatewayRecenter.serviceStep",
+    "GatewayGuardService.everyPrefix",
+    "GatewayAdmission.distanceExact",
+    "GatewayAdmission.producerCapacity",
+    "GatewayAdmission.refresh",
+    "GatewayAdmission.Rejected.sound",
+    "GatewayAdmissionWitness.compiledGuardedService",
+    "GatewayAdmissionSchedule.everyPrefix",
+    "GatewayContent.readerWindow",
+    "GatewayContent.atReader",
+    "GatewayContentHeap.throughReader",
+    "GatewayContentCopy.constructorReturn",
+    "GatewayContentHandoff.heapTransfer",
+    "GatewayContentLoops.transfer",
+    "GatewayContentBytes.loopToReader",
+    "GatewayExecution.compiledQueue",
+    "GatewayPublishFIFO.compiled_classification",
+    "GatewayPublishJoined.admitted_removed_and_failed",
+    "GatewayGuard.fiveRejectionsAreDistinct",
+    "Tasmota.relayOff",
+    "Tasmota.invertedControl",
+    "Tasmota.roundTrip",
+    "Tasmota.staleFileWins",
+    "TasmotaOff.command",
+    "TasmotaOff.anyAdditionalRegions",
+    "TasmotaPersist.completeRecord",
+    "TasmotaPersist.filePriority",
+    "TasmotaPersist.failedCommit",
+    "TasmotaPersist.mountChange",
+    "TasmotaPersist.stableFallback",
+    "TasmotaPersist.stableFile",
+    "TasmotaPersist.latestRefuted",
+    "TasmotaPersist.sameCommittedBytes",
+    "EmonStream.readArrayRequest",
+    "EmonStream.readArrayReturn",
+    "EmonStream.loopTailCorrect",
+    "EmonStartup.configured",
+    "EmonStream.anyPartition",
+    "EmonStream.batchCorrect",
+    "EmonStream.batchToJSON",
+    "EmonStream.chunkIndependent",
+    "EmonStream.allChunksToJSON",
+    "EmonStreamRoute.voltage",
+    "EmonStreamRoute.power",
+    "EmonStreamRoute.energy",
+    "EmonStreamScalar.unsignedToPublication",
+    "EmonRestartReading.compiledReading",
+    "EmonTimer.compiledRefresh",
+    "EmonTimer.Checked.nonvacuous",
+    "EmonBinary.restartDecision",
+    "EmonBinary.requestAndCallback",
+    "EmonChannel.registeredForwarding",
+    "EmonChannel.roundedIntegerWitness",
+)
+
+
 def modules() -> list[str]:
     config = tomllib.loads((ROOT / "lakefile.toml").read_text())
     lib = next(lib for lib in config["lean_lib"] if lib["name"] == "Firmware")
@@ -31,19 +102,7 @@ open Lean
 set_option maxHeartbeats 16000000 in
 run_meta do
   let sources : List Name := [""" + roots + """]
-  let required := [``GatewayQueueScenario.twoDrainsFIFOAndAccounting,
-    ``GatewayQueueScenario.staleSecondCopyRejected, ``GatewayFIFO.compiled_fifo,
-    ``GatewayPayload.bytes_fifo, ``GatewayJSONHistory.compiledJSONFIFO,
-    ``GatewayJSONHistory.compiledJSONPayload, ``GatewayDequeWitness.compiledCrossing,
-    ``GatewayPrefixWitness.compiledFourArms,
-    ``GatewayOrderedDispatch.ordered,
-    ``GatewayEdgeCommit.MapUpdate.compiled, ``GatewayRelocation.rebase,
-    ``GatewayMobile.grow, ``GatewayService.everyPrefix, ``GatewayRecenter.serviceStep,
-    ``GatewayExecution.compiledQueue, ``GatewayPublishFIFO.compiled_classification,
-    ``GatewayPublishJoined.admitted_removed_and_failed, ``GatewayGuard.fiveRejectionsAreDistinct,
-    ``Tasmota.relayOff, ``Tasmota.invertedControl, ``Tasmota.roundTrip, ``Tasmota.staleFileWins,
-    ``EmonBinary.restartDecision, ``EmonBinary.requestAndCallback,
-    ``EmonChannel.registeredForwarding, ``EmonChannel.roundedIntegerWitness]
+  let required := [""" + ", ".join("``" + name for name in REQUIRED) + """]
   let env ← getEnv
   let names := env.header.moduleNames
   let mut checked : Nat := 0
@@ -77,6 +136,9 @@ def main() -> None:
     def run(*args: str) -> None:
         subprocess.run(["lake", *args], cwd=ROOT, env=env, check=True)
 
+    # Keep the large instruction replays out of each other's peak memory.
+    for target in ("TasmotaOffWitness", "EmonStreamRoute", "TasmotaPersist"):
+        run("build", target)
     run("build", "Firmware")
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "FirmwareAudit.lean"

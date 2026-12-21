@@ -44,6 +44,12 @@ theorem trapFree {b : C3.Board} (ok : live b) : b.cpu.trap = none := by
 def classify (x : Nat) : Nat :=
   if x = 13 then 0x4201136c else if x = 10 then 0x420112c0 else 0x42011356
 
+structure LoopRegs (b v : C3.Board) : Prop where
+  stack : read v.cpu 2 = read b.cpu 2
+  first : read v.cpu 18 = read b.cpu 18
+  pending : read v.cpu 20 = read b.cpu 20
+  stop : read v.cpu 21 = read b.cpu 21
+
 /-- The linked inner loop loads both inputs and selects one of the three
 arms (CR, LF or payload). No branch outcome is supplied. -/
 theorem select (b : C3.Board) (n x : Nat)
@@ -52,7 +58,8 @@ theorem select (b : C3.Board) (n x : Nat)
     (hn : n ≤ 1024) (hx : x < 256) :
     ∃ v, C3.run ingest b (List.replicate (if x = 13 then 6 else 8) .run) = some v ∧
       v.cpu.pc = classify x ∧ live v ∧ read v.cpu 8 = obj ∧
-      read v.cpu 12 = n ∧ read v.cpu 15 = x ∧ v.writes = b.writes ∧ v.regions = b.regions := by
+      read v.cpu 12 = n ∧ read v.cpu 15 = x ∧ v.writes = b.writes ∧ v.regions = b.regions ∧
+      LoopRegs b v := by
   let a := ld b 0x420112a0 12 count 2 n
   let c := put a 0x420112a4 14 1025
   let d := ld c 0x420112a8 15 (addr b.cpu 18 0) 1 x
@@ -94,7 +101,8 @@ theorem select (b : C3.Board) (n x : Nat)
     split <;> rfl
   by_cases cr : x = 13
   · rw [ite_eq_left cr] at sg
-    refine ⟨pc f 0x4201136c, ?_, by simp [classify,cr,pc], ok, base, tiny (by omega), tiny (by omega), rfl, rfl⟩
+    refine ⟨pc f 0x4201136c, ?_, by simp [classify,cr,pc], ok, base, tiny (by omega), tiny (by omega), rfl, rfl,
+      ⟨rfl,rfl,rfl,rfl⟩⟩
     simp only [ite_eq_left cr]
     change C3.run ingest b [.run,.run,.run,.run,.run,.run] = some (pc f 0x4201136c)
     simp [C3.run, List.foldlM, sa, sc, sd, se, sf, sg]
@@ -120,7 +128,8 @@ theorem select (b : C3.Board) (n x : Nat)
       by_cases lf : x = 10
       · rw [ite_eq_right (not_not_intro lf),ite_eq_left lf]; rfl
       · rw [ite_eq_left lf,ite_eq_right lf]; rfl
-    refine ⟨v, ?_, rfl, ok, base, tiny (by omega), tiny (by omega), rfl, rfl⟩
+    refine ⟨v, ?_, rfl, ok, base, tiny (by omega), tiny (by omega), rfl, rfl,
+      ⟨rfl,rfl,rfl,rfl⟩⟩
     rw [ite_eq_right cr]
     change C3.run ingest b [.run,.run,.run,.run,.run,.run,.run,.run] = _
     simp [C3.run, List.foldlM, sa, sc, sd, se, sf, sg, sh, sv]
@@ -156,7 +165,8 @@ theorem appendByte (b : C3.Board) (n x : Nat)
     (w : C3.mapped b count 2 true = true) :
     ∃ v, C3.run accumulate b [.run,.run,.run,.run,.run,.run] = some v ∧
       v.cpu.pc = 0x4201136c ∧ live v ∧ read v.cpu 8 = obj ∧ v.regions = b.regions ∧
-      v.writes = newWrites count 2 (n+1) ++ (newWrites (line+n) 1 x ++ b.writes) := by
+      v.writes = newWrites count 2 (n+1) ++ (newWrites (line+n) 1 x ++ b.writes) ∧
+      LoopRegs b v := by
   let a := put b 0x4201135a 14 1023
   let c := pc a 0x4201135e
   let d := put c 0x42011362 14 (obj+n)
@@ -203,7 +213,7 @@ theorem appendByte (b : C3.Board) (n x : Nat)
     simp only [C3.execute, C3.writeMem, p, source, C3.store,
       show ((count == 0x60000000) && (2:Nat) == 4) = false by decide, Bool.false_eq_true, ite_false, mapped]
     rfl
-  refine ⟨g, ?_, rfl, ok, base, rfl, rfl⟩
+  refine ⟨g, ?_, rfl, ok, base, rfl, rfl,⟨rfl,rfl,rfl,rfl⟩⟩
   simp [C3.run, List.foldlM, sa, sc, sd, se, sf, sg]
 
 /-- The LF path resets the count, writes the NUL terminator, and

@@ -92,14 +92,14 @@ local instance (b : C3.Board) : Decidable (GatewayFIFO.ready b) := by
   unfold GatewayFIFO.ready
   infer_instance
 
-private def position (b : C3.Board) (p : Nat) (i : Pos) : Option (PLift (At blocks b p i)) :=
+def position (b : C3.Board) (p : Nat) (i : Pos) : Option (PLift (At blocks b p i)) :=
   if h : i.index < 21 ∧ C3.load b p 4 = some (i.slot blocks) ∧
       C3.load b (p+4) 4 = some front ∧ C3.load b (p+8) 4 = some (front+504) ∧
       C3.load b (p+12) 4 = some i.link then
     some ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2⟩⟩
   else none
 
-private theorem same {b c p i} (l : At blocks b p i) (r : At blocks c p i) : Frame b c p := by
+theorem same {b c p i} (l : At blocks b p i) (r : At blocks c p i) : Frame b c p := by
   intro a lower upper aligned
   have h : a = p ∨ a = p+4 ∨ a = p+8 ∨ a = p+12 := by omega
   rcases h with rfl | rfl | rfl | rfl
@@ -202,7 +202,7 @@ def push : Option { result : C3.Board × C3.Board //
                   (.put (.regular path) bytes (by decide) (emptyKeep lo.down hi.down))⟩⟩
           else none
 
-private def readerEvidence (b : C3.Board) :
+def readerEvidence (b : C3.Board) :
     Option { parsed : C3.Board // GatewayPayload.ReaderAt b parsed front sp (front+8) 7 ∧
       GatewayPayload.reader parsed sp = some json.payload } :=
   match norm : C3Segments.run [parserCaller]

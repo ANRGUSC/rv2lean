@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from check_firmware import ROOT, modules
+from check_firmware import REQUIRED, ROOT, modules
 from firmware_preflight import preflight
 
 DIRECTORY = ROOT / "benchmarks" / "firmware-c3"
@@ -25,15 +25,70 @@ CHECKS = {
 }
 
 
+# Human-reviewed scope decisions, independent of a successful build. Each
+# claim must cite declarations required by the transitive dependency audit.
+# A new verdict needs a new review and an explicit change to this allowlist.
+ASSESSMENTS = {
+    "GW-ORDER": (
+        "conditional", ["GatewayAdmissionSchedule.everyPrefix", "GatewayContent.readerWindow",
+                        "GatewayContentHeap.throughReader", "GatewayContentBytes.loopToReader",
+                        "GatewayRecenter.serviceStep"],
+        "Ordered removals and classified attempts for represented schedules. "
+        "Complete serializer, allocation, copy, parser and caller correspondence remains open."),
+    "GW-ACCOUNT": (
+        "conditional", ["GatewayAdmissionSchedule.everyPrefix", "GatewayAdmission.Rejected.sound",
+                        "GatewayAdmissionWitness.compiledGuardedService"],
+        "Prefix conservation assumes coherent sampling, mutex and task correspondence, "
+        "live storage frames and coverage of every intervening runtime path."),
+    "TS-OFF": (
+        "path-restricted", ["TasmotaOff.command", "TasmotaOff.anyAdditionalRegions"],
+        "Power1 OFF from both initial relay states. Fixed provisioning, callback models, "
+        "an unaligned load and additional command spellings require review."),
+    "TS-PERSIST": (
+        "conditional", ["TasmotaPersist.latestRefuted", "TasmotaPersist.sameCommittedBytes",
+                        "TasmotaPersist.failedCommit", "TasmotaPersist.completeRecord"],
+        "Refuted in the storage model when a filesystem unavailable at the successful NVS "
+        "save is readable after reset. Runtime reachability and omitted setup code remain open."),
+    "EM-CHANNEL": (
+        "path-restricted", ["EmonStream.batchToJSON", "EmonStreamRoute.voltage",
+                            "EmonStreamRoute.power", "EmonStreamRoute.energy",
+                            "EmonStreamScalar.unsignedToPublication"],
+        "Line and unsigned publication results use driver and ROM contracts. "
+        "General JSON parsing, all numeric forms and unique routing remain open."),
+    "EM-RESTART": (
+        "conditional", ["EmonStartup.configured", "EmonTimer.compiledRefresh",
+                        "EmonTimer.Checked.nonvacuous"],
+        "Both MSG prefixes through timer registration and serviced UART emission. "
+        "Requires active input, initialized memory, logger ABI and scheduler capture contracts. "
+        "Full caller and linked runtime correspondence remains open."),
+}
+
+
+def reviewed_claims() -> dict:
+    expected = [key for claims in CASES.values() for key in claims]
+    if len(expected) != len(set(expected)) or set(expected) != ASSESSMENTS.keys():
+        raise ValueError("each frozen claim must have exactly one assessment")
+    result = {}
+    for claim in expected:
+        status, proofs, scope = ASSESSMENTS[claim]
+        if status not in ("conditional", "path-restricted") or not scope.strip():
+            raise ValueError(f"unreviewed verdict or empty scope for {claim}")
+        if not proofs or set(proofs) - set(REQUIRED):
+            raise ValueError(f"missing required audit target for {claim}")
+        result[claim] = {"status": status, "theorems": proofs, "scope": scope}
+    return result
+
+
 def manifest() -> dict[str, str]:
     """Include the specification, proof sources, loaders and the pinned toolchain."""
     inputs = [ROOT / name for name in (
         "lean-toolchain", "lakefile.toml", "lake-manifest.json", "requirements.txt",
-        "vendor/SHA256SUMS", "RV2Lean.lean",
+        "vendor/SHA256SUMS", "RV2Lean.lean", "tools/TasmotaOffProposer.lean",
     )]
     for folder, ext in (("RV2Lean", "lean"), ("vendor", "lean"), ("tools", "py"),
                         ("benchmarks/firmware-c3", "lean")):
         inputs.extend((ROOT / folder).rglob("*." + ext))
+    inputs.extend((ROOT / "tests").glob("test_firmware_*.py"))
     inputs.extend(DIRECTORY / name for name in ("FIRST_TOUCH.md", "candidates.json",
                   "config/emonwifi-energy-adapter.yaml"))
     return {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -70,6 +125,7 @@ def compare(actual: dict, prior: dict) -> None:
 def evaluate(directory: Path, prior: dict | None) -> dict:
     files = manifest()
     names = modules()
+    assessments = reviewed_claims()
     if prior is not None:
         compare(files, prior.get("sources"))
     for name in CASES:
@@ -83,9 +139,10 @@ def evaluate(directory: Path, prior: dict | None) -> dict:
     for cmd in (["tools/check_firmware.py"],
                 ["-m", "unittest", "discover", "-s", "tests", "-p", "test_firmware_*.py"]):
         subprocess.run([sys.executable, *cmd], cwd=ROOT, env=environment, stdout=sys.stderr, check=True)
-    result = {"schema": 1, "gate": "development-image-and-proof-replay",
-              "application_guarantees_closed": 0,
-              "development": {claim: "path-restricted" for claims in CASES.values() for claim in claims},
+    result = {"schema": 2, "gate": "development-image-and-proof-replay",
+              "application_guarantees_closed": sum(a["status"] == "closed" for a in assessments.values()),
+              "development": {key: a["status"] for key, a in assessments.items()},
+              "assessments": assessments,
               "held_out": {claim: "unattempted" for claims in CASES.values() for claim in claims},
               "specification": "benchmarks/firmware-c3/FIRST_TOUCH.md",
               "sources": files, "modules": names,

@@ -136,25 +136,53 @@ structure Eligible (xs : List Nat) : Prop where
   bounded : (payload xs).length ≤ 1024
   regular : ∀ x ∈ xs, x < 256 ∧ x ≠ 10
 
+/-- The append and CR paths cannot overwrite the unconsumed stack array
+or the device table. The frame includes the actual cursor registers. -/
+structure Preserved (b v : C3.Board) : Prop extends LoopRegs b v where
+  ok : live v
+  base : read v.cpu 8 = obj
+  regions : v.regions = b.regions
+  outside : ∀ p, p < line ∨ count+2 ≤ p → C3.byteAt v p = C3.byteAt b p
+
+theorem consumeWithFrame {last b x xs}
+    (old : Buffer last xs) (s : Sample last b x)
+    (allowed : x < 256 ∧ x ≠ 10) (bound : (xs ++ payload [x]).length ≤ 1024) :
+    ∃ v, consume b x = some v ∧ v.cpu.pc = 0x4201136c ∧
+      Buffer v (xs ++ payload [x]) ∧ v.regions = last.regions ∧ Preserved b v := by
+  have hn : xs.length ≤ 1024 := by rw [List.length_append] at bound; omega
+  have fresh := s.keep old hn
+  obtain ⟨mid,run,site,ok,base,rn,rx,writes,regions,regs⟩ :=
+    select b xs.length x s.site s.ok s.base fresh.len s.stack hn allowed.1
+  have initial := keep fresh regions writes
+  by_cases cr : x = 13
+  · exact ⟨mid, by unfold consume; rw [run]; simp [cr], by simpa [classify,cr] using site,
+      by simpa [payload,cr] using initial, regions.trans s.regions,
+      ⟨regs,ok,base,regions,fun _ _ => by simp only [C3.byteAt,writes,regions]⟩⟩
+  · have h : xs.length < 1024 := by simp [payload,cr] at bound; omega
+    obtain ⟨v,hr,hpc,okv,basev,frame,w,after⟩ := appendByte mid xs.length x
+      (by simpa [classify,cr,allowed.2] using site) ok base rn rx h
+      (initial.room.2 _ hn) initial.room.1
+    refine ⟨v, by unfold consume; rw [run]; simp [cr,hr],
+      hpc, by simpa [payload,cr] using appended initial h frame w, frame.trans (regions.trans s.regions),
+      ⟨⟨after.stack.trans regs.stack,after.first.trans regs.first,after.pending.trans regs.pending,
+        after.stop.trans regs.stop⟩,okv,basev,frame.trans regions,?_⟩⟩
+    intro p outside
+    have ne : (p == line+xs.length) = false := by
+      rw [beq_eq_false_iff_ne]; unfold count line at *; omega
+    have lo : (p == count) = false := by
+      rw [beq_eq_false_iff_ne]; unfold count line at *; omega
+    have hi : (p == count+1) = false := by
+      rw [beq_eq_false_iff_ne]; unfold count line at *; omega
+    rw [values,single] at w
+    simp [C3.byteAt,w,writes,frame,regions,List.lookup_cons,ne,lo,hi]
+
 theorem consumeCorrect {last b x xs}
     (old : Buffer last xs) (s : Sample last b x)
     (allowed : x < 256 ∧ x ≠ 10) (bound : (xs ++ payload [x]).length ≤ 1024) :
     ∃ v, consume b x = some v ∧ v.cpu.pc = 0x4201136c ∧
       Buffer v (xs ++ payload [x]) ∧ v.regions = last.regions := by
-  have hn : xs.length ≤ 1024 := by rw [List.length_append] at bound; omega
-  have fresh := s.keep old hn
-  obtain ⟨mid,run,site,ok,base,rn,rx,writes,regions⟩ :=
-    select b xs.length x s.site s.ok s.base fresh.len s.stack hn allowed.1
-  have initial := keep fresh regions writes
-  by_cases cr : x = 13
-  · exact ⟨mid, by unfold consume; rw [run]; simp [cr], by simpa [classify,cr] using site,
-      by simpa [payload,cr] using initial, regions.trans s.regions⟩
-  · have h : xs.length < 1024 := by simp [payload,cr] at bound; omega
-    obtain ⟨v,hr,hpc,_,_,frame,w⟩ := appendByte mid xs.length x
-      (by simpa [classify,cr,allowed.2] using site) ok base rn rx h
-      (initial.room.2 _ hn) initial.room.1
-    exact ⟨v, by unfold consume; rw [run]; simp [cr,hr],
-      hpc, by simpa [payload,cr] using appended initial h frame w, frame.trans (regions.trans s.regions)⟩
+  obtain ⟨v,hr,site,buf,regions,_⟩ := consumeWithFrame old s allowed bound
+  exact ⟨v,hr,site,buf,regions⟩
 
 structure Complete (v : C3.Board) (xs : List Nat) : Prop where
   atExit : v.cpu.pc = 0x420112da
@@ -170,7 +198,7 @@ theorem finishCorrect {last b xs}
     (old : Buffer last xs) (s : Sample last b 10) (hn : xs.length ≤ 1024) :
     ∃ v, finish b = some v ∧ Complete v xs := by
   have fresh := s.keep old hn
-  obtain ⟨mid,run,site,ok,base,rn,_,writes,regions⟩ :=
+  obtain ⟨mid,run,site,ok,base,rn,_,writes,regions,_⟩ :=
     select b xs.length 10 s.site s.ok s.base fresh.len s.stack hn (by decide)
   have initial := keep fresh regions writes
   obtain ⟨v,hr,hpc,live',obj',n,p,frame,w⟩ := endLine mid xs.length site ok base rn hn

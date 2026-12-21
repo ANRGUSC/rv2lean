@@ -13,11 +13,13 @@ From the repository root, after installing the pinned toolchain and requirements
 ```sh
 python tools/firmware_tasmota.py /path/to/firmware.elf /path/to/firmware.bin
 python -m unittest discover -s tests -p 'test_firmware_tasmota.py'
-lake build TasmotaReplay
-lake env leanchecker --verbose TasmotaImage TasmotaReplay
+python tools/firmware_off.py /path/to/firmware.elf /path/to/firmware.bin
+python tools/firmware_persist.py /path/to/firmware.elf /path/to/firmware.bin
+lake build TasmotaOffWitness
+lake build TasmotaLatest
 ```
 
-The host checks the paired image, sized symbols and executable sections. It
+The original relay checker checks the paired image, sized symbols and executable sections. It
 regenerates 403 instruction packets in 30 windows, compares the exact Lean
 table, and checks the six read-only data excerpts in both ELF and app.
 For a fresh development build, `--compare-build` compares these specific
@@ -29,7 +31,37 @@ PT_TLS segment with 24 initialized bytes and 68 bytes total. The static
 proof loader still rejects TLS inputs. These replays start with explicit
 machine states and do not execute task startup or context switches.
 
-## TS-OFF is path-restricted
+## TS-OFF from the local command buffer
+
+[The command theorem](TasmotaOffWitness.lean) starts with the actual eleven
+bytes of `Power1 OFF` including NUL. The index and payload fields are initially
+`0xffffffff`. The two replays start with the relay on and off. Both reach
+the linked command decoder, set the mailbox values, call the relay code
+and return with exactly one observed GPIO operation, `digitalWrite(5, 0)`.
+An [extension lemma](TasmotaOffFrame.lean) permits arbitrary additional
+memory regions when the original state, mappings and defined bytes are
+preserved. The proof does not require the rest of RAM to be empty.
+
+There are 2,402 modeled steps starting on and 2,391 starting off, including
+service transitions. Each of the 22 [checkpoint proofs](TasmotaOffCheckpoints.lean)
+compares the complete machine state and logs. The kernel checks each segment
+from its predecessor. To reproduce the proposals independently, run
+
+```sh
+mkdir -p build
+lake build TasmotaOffSteps
+lake env lean --run tools/TasmotaOffProposer.lean > build/off.lean
+cmp build/off.lean benchmarks/firmware-c3/TasmotaOffCheckpoints.lean
+```
+
+[Service contracts](TasmotaOffCommand.lean) cover ROM helpers, formatting,
+settings, allocation, callbacks and GPIO. A linked `strcmp` word load at
+`0x4038ae74` reads four bytes at `0x3fcc0fb1`. The normal C3 model rejects
+this misaligned read. This replay uses an explicit little-endian byte
+assembly rule at that PC and proves that it is the only unaligned access
+in either trace. Actual handling on the board is outside the proof.
+
+### Relay configuration and inversion
 
 [`relayOff`](TasmotaReplay.lean) starts at `0x420014fc` in `DecodeCommand`
 after the token lookup, with command code 9, one synonym, mailbox index 1
@@ -49,24 +81,48 @@ are concrete fixtures. The listed callback targets have explicit model
 returns that leave RAM unchanged, issue no other GPIO calls and return zero.
 Those assumptions cover driver, notification, pulse timer and response
 operations. The GPIO boundary is the Arduino call, before hardware effects.
-Still open are input-to-mailbox parsing, the full admitted state space,
-provisioning, callback behavior and absence of interfering operations.
+Other spellings, alternative RAM states, provisioning and effects of the
+summarized callbacks on other channels are still open.
 
-## TS-PERSIST has conditional coverage
+## TS-PERSIST and the meaning of a successful commit
 
-[`roundTrip`](TasmotaReplay.lean) checks all six policy bytes and both
-backend choices. The compiled setter stores the byte at offset `0x398`.
-The save slice passes the 4096-byte buffer first to the filesystem at
-`/.settings` and then to NVS at `main/Settings`. A fresh boot fixture takes
-the filesystem-success or NVS-fallback path, checks the holder `0x1209` and
-selects source 2 or 1 respectively. A later setup slice reads the observed
-policy byte at `0x42006790`.
+[The storage proof](TasmotaPersist.lean) models 4,096 bytes with a sparse
+overlay on common zero-filled RAM. `completeRecord` proves that installing
+a captured record preserves every byte given equal backing data. The
+compiled paths check the setting at offset `0x398`, holder `0x1209`,
+record size, generation, file and NVS arguments. The model only updates
+NVS after successful `nvs_commit`. A failed commit preserves its prior
+record. The filesystem contract uses a complete write followed by close.
+A separate [fixture test](../../tests/test_firmware_persist.py) reconstructs
+the checksums and CRCs for both generations and all six policy values.
 
-Only the observed byte is carried between these slices. Valid durable
-storage, reset, preservation of the buffer between slices and successful
-read responses are modeled. No actual flash write, complete CRC validation
-or complete reset execution is proved. In a negative control, a readable
-file with policy 0 wins over an NVS value of 3. An NVS update alone cannot
-justify the latest-policy claim when the file is stale. Failed or torn writes
-remain outside the coherent-commit model. Both [frozen claims](FIRST_TOUCH.md)
-remain open. No held-out input was used.
+### Why a newer NVS policy can be missed in this model
+
+Start with generation 1, policy 0 committed to both `/.settings` and
+`main/Settings`. Before the second save, let a LittleFS allocation of
+132 bytes fail. The registration path tries two partition labels and the
+fallback filesystem. With no filesystem mounted, the compiled save code
+returns from the file helper without writing and successfully commits
+generation 2, policy 3 to NVS. There is no torn write. Take one controlled
+reset after that commit.
+
+| Filesystem at save | Filesystem after reset | Boot reads | Selected generation | Policy |
+|---|---|---|---:|---:|
+| unavailable | available | file | 1 | 0 |
+| unavailable | unavailable | NVS | 2 | 3 |
+| available | available | file | 2 | 3 |
+
+[The first two rows](TasmotaLatest.lean) share exactly the same durable
+records. `filePriority` proves that once file reading succeeds, even the
+presence of a newer NVS record cannot change this modeled boot. The
+`latestRefuted` theorem rules out the latest-policy specification **in this
+model** if it permits the first row. Stable-backend examples are controls.
+The older [six-value replay](TasmotaReplay.lean) checks the policy byte only.
+
+This result is conditional. The modeled allocation outcome, available
+partitions, API durability, checksum helper, preserved memory across omitted
+code, and the reset-to-boot state require independent validation. It does
+not establish that this mount history occurs on an Athom device. A release
+review needs to establish whether an NVS-only commit followed by a readable
+older file is reachable under the frozen settings and reset contract.
+Changing the contract to exclude that case would require a separate review.

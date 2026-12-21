@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from firmware_edge import changed_pair
 from firmware_preflight import preflight
-from firmware_stream import CODE, TARGET, generate
+from firmware_stream import CODE, TARGET, INIT, STARTUP, generate
 
 
 class StreamBinding(unittest.TestCase):
@@ -31,14 +31,16 @@ class StreamBinding(unittest.TestCase):
         raw = (root / "firmware.elf").read_bytes()
         app = (root / "firmware.bin").read_bytes()
         ident = preflight(raw, app)
-        source = generate(raw, app)
-        self.assertEqual(source, TARGET.read_bytes())
-        for name, pc, _ in CODE:
+        self.assertEqual(generate(raw, app), TARGET.read_bytes())
+        self.assertEqual(generate(raw, app, startup=True), STARTUP.read_bytes())
+        for name, pc, _ in CODE + INIT:
+            startup = name in {row[0] for row in INIT}
+            source = STARTUP.read_bytes() if startup else TARGET.read_bytes()
             with self.subTest(name=name):
                 section, = [s for s in ident["executable_sections"]
                             if 0 <= pc - int(s["address"], 16) < s["size"]]
                 offset = section["elf_offset"] + pc - int(section["address"], 16)
                 mutated = changed_pair(raw, app, ident, pc, offset, 4 if raw[offset] & 3 == 3 else 2)
                 with self.assertRaisesRegex(ValueError, "differs from the recorded build"):
-                    generate(*mutated)
-                self.assertNotEqual(generate(*mutated, compare_build=True), source)
+                    generate(*mutated, startup=startup)
+                self.assertNotEqual(generate(*mutated, compare_build=True, startup=startup), source)

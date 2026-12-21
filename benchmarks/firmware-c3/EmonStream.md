@@ -1,8 +1,53 @@
 # EM-D line assembly and channel routing
 
-**EM-CHANNEL remains path-restricted.** Two different results cover the input
-loop and the callback. They share the linked instructions and an explicit
-logger return model. Neither changes the frozen [evaluation](FIRST_TOUCH.md).
+**EM-CHANNEL remains path-restricted.** The results below cover parts of the
+input loop and the callback. The frozen [evaluation](FIRST_TOUCH.md) is
+unchanged.
+
+## Complete receive batch
+
+[EmonStream.batchCorrect and batchToJSON](EmonStreamLoop.lean) run from
+the positive availability check through every byte and chunk on one
+board. Start with a pending count equal to the supplied bytes including
+one final LF, an initialized device, a writable stack array below that
+device and a mapped line buffer. The count must fit in a machine word.
+Before LF, allow arbitrary bytes other than LF with at most 1024 non-CR
+bytes. Each request uses the compiled argument registers and link. The
+successful `read_array` model writes that chunk to successive stack
+addresses once. The linked loop then reads the actual stack cells, updates
+the assembled line, tests the cursor and issues another request as needed.
+A multiple of 64 payload bytes with no CRs requires a further read for LF.
+
+This theorem constructs the execution from the input. No per-byte or
+between-chunk register reset, line state, sampled length, branch result
+or intermediate board is an input. The completed bytes are exactly the
+input with CRs and the final LF removed, followed by NUL, with a cleared
+length. A leading opening brace and a null raw callback at completion give
+the same JSON entry and argument guarantees as the general partition
+theorem below. The availability report, successful device reads, logger
+return and scheduling are assumptions. This batch result covers a line
+ending at the end of a single availability report. It does not cover
+arbitrary stalls, failures or a second line in that report.
+
+## Linked read request and success path
+
+[EmonStream.readArrayRequest and readArrayReturn](EmonStreamDriver.lean)
+cover the instructions on both sides of `read_array`. For every positive
+pending count `n`, the caller requests `min n 64` bytes at the stack pointer
+and installs return address `0x4201128e`. The proof assumes the initialized
+device pointer, virtual table and method address. Given a successful return
+with preserved object, stack and count registers and space for a 64-byte
+chunk without pointer wrap, the caller subtracts exactly the request,
+sets the begin and end pointers and reaches the first byte load at
+`0x4201129c`. The two proofs leave the device implementation, contents of
+the returned array and subsequent loop iterations as separate obligations.
+
+[EmonStream.loopTailCorrect](EmonStreamAdvance.lean) covers the ten linked
+instructions after CR or a successful append. For a length at most 1024
+and a cursor inside a chunk in low RAM, they bypass the callbacks,
+increment the cursor exactly once and branch to another read request
+at the end of the chunk or to the next byte load otherwise. Memory, pending
+count, object, stack and end pointer are preserved.
 
 ## Universal line result
 
@@ -70,13 +115,26 @@ publication return. General JSON parsing, object representations, numeric
 types and runtime environment correspondence remain open. The
 [arbitrary-bit forwarding theorem](EmonChannel.lean) is separate.
 
+## Unsigned publication for all 32-bit payloads
+
+[EmonStreamScalar.unsignedToPublication](EmonStreamScalar.lean) starts at
+the unsigned dispatch site with ArduinoJson tag 10 in the tag register and
+a mapped payload word. For every such word the linked caller loads that
+word and passes it unchanged to ROM `__floatunsisf` at `0x40000810`. For
+any conversion function supplied at this boundary, the caller returns via
+the actual link, restores the saved slot from the stack, loads the sensor
+pointer from that slot and calls `publish_state` at `0x42017e3e` with exactly
+the returned 32 bits. The frame assumption identifies the saved link, slot,
+saved register and sensor field. This result does not prove ROM rounding,
+the origin of the tag or the selection of that slot for arbitrary JSON.
+
 ## Reproduce
 
 With the [development inputs](README.md) and pinned tools, run from the
 repository root.
 
 ```sh
-lake build EmonStreamRoute
+lake build EmonStreamRoute EmonStreamLoop EmonStreamScalar
 python tools/firmware_stream.py build/pairs/emonwifi/firmware.elf build/pairs/emonwifi/firmware.bin
 RV2LEAN_EMON_PAIR=build/pairs/emonwifi python -m unittest discover -s tests -p 'test_firmware_stream.py'
 ```
