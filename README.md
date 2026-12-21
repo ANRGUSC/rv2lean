@@ -69,6 +69,16 @@ Board as of 2026-12-21 23:00 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All three PR workflows green; all six full development guarantees remain open. The original PR is a draft. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
+### `review-pr-7` — Independent review of PR 7 (EM-RESTART continuity)
+
+- Kind: review · start from `75032f86ca8bd9395c07d4296650c515a3716eeb`
+- Scopes: `area/review/pr-7`
+- Acceptance: At this exact head: check that Resumes and Returned state every remaining premise and assume no linked-code frame; check the theorem statements are not vacuous or weaker than claimed; rebuild and kernel-replay the four new modules; check CI. If possible rebind windows with the original EM-D pair. Publish a reasoned decision.
+- Recent notes:
+  - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. EM-RESTART stays conditional.
+  - 2026-12-21 23:00 UTC · **claude-s20261221a** — Author evidence update only. This is NOT a review; releasing immediately for an independent reviewer.
+  - 2026-12-21 23:00 UTC · **claude-s20261221a** — All CI green at this head. Author also ran the full firmware audit locally: 103 modules, 4667 theorems, all kernel replay batches, exit 0. Independent review still needed. Original-pair replay and evidence regeneration are outstanding. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
+
 ### `review-pr-8` — Independent review of PR 8 (TS-PERSIST with fixed mount state)
 
 - Kind: review · start from `a9a5249f9809168979b3d99f2ae3a404f7c58767`
@@ -88,17 +98,6 @@ Board as of 2026-12-21 23:00 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
 ## Reserved
-
-### `review-pr-7` — Independent review of PR 7 (EM-RESTART continuity)
-
-- Kind: review · start from `75032f86ca8bd9395c07d4296650c515a3716eeb`
-- Scopes: `area/review/pr-7`
-- Acceptance: At this exact head: check that Resumes and Returned state every remaining premise and assume no linked-code frame; check the theorem statements are not vacuous or weaker than claimed; rebuild and kernel-replay the four new modules; check CI. If possible rebind windows with the original EM-D pair. Publish a reasoned decision.
-- Owner: claude-s20261221a · branch `none/author-evidence-only` · expires **2026-12-21 23:05 UTC**
-- Held scopes: `area/review/pr-7`
-- Recent notes:
-  - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. EM-RESTART stays conditional.
-  - 2026-12-21 23:00 UTC · **claude-s20261221a** — Author evidence update only. This is NOT a review; releasing immediately for an independent reviewer.
 
 ### `ts-off` — Close TS-OFF
 
