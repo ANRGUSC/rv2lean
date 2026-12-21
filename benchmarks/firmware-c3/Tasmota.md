@@ -17,6 +17,7 @@ python tools/firmware_off.py /path/to/firmware.elf /path/to/firmware.bin
 python tools/firmware_persist.py /path/to/firmware.elf /path/to/firmware.bin
 lake build TasmotaOffWitness
 lake build TasmotaMatrix
+lake build TasmotaOpenFailure
 ```
 
 The original relay checker checks the paired image, sized symbols and executable sections. It
@@ -200,6 +201,45 @@ value is also 0. In the last case a correct value can conceal a stale
 generation. Five of the 24 combinations return a different value. These
 are logical combinations. They do not estimate device failure frequency.
 An unchanged policy by itself does not establish a save trigger.
+
+### The same outcome with the filesystem always mounted
+
+[TasmotaOpenFailure](TasmotaOpenFailure.lean) removes the change of mount
+state. LittleFS is mounted at every boot and at both saves. During the second
+save, `FS::open` returns an empty `File` for `/.settings`. The linked
+`TfsSaveFile` logs the failure, skips the write and close calls and returns 0.
+The caller resumes at `0x42002cde` with the NVS arguments and does not test
+the result. NVS set and commit then succeed. After one controlled reset the
+file read succeeds and selects generation 1.
+
+- `staleFile` covers all six second values, starting from policy 0. The boot
+  policy is always the first one. `latestIff` states that it equals the last
+  committed policy only when the new value repeats the old.
+- `mountedRefuted` rules out the latest-policy specification for a fixed,
+  mounted filesystem when a complete NVS commit counts as durable.
+- `bothWritten` is the control. If the file write and the NVS commit both
+  succeed, either boot source gives the new policy.
+
+No byte of the old file is written on this path, so this is not a torn write.
+The helper writes a log line for the failed open. `SettingsSave` ignores the
+returned value, logs its usual completion message and has no return value.
+
+The failed open is an environment reply. Upstream Arduino
+[FS code](https://github.com/espressif/arduino-esp32/blob/master/libraries/FS/src/vfs_api.cpp)
+returns an empty file when an allocation or `fopen` fails, for example when
+no descriptor is free. That link is the current upstream source, not the
+pinned package. Its occurrence on the Athom device is not measured here.
+
+**The verdict depends on how the frozen claim is read.** These readings need
+a maintainer decision, and this work does not change the claim or its status.
+
+| Meaning of "a successful durable write" | Result in the storage model |
+|---|---|
+| Any backend completes a durable commit | Refuted, with the mount state fixed |
+| Every attempted backend write succeeds | Holds for the checked cases: policy 0 followed by any of six values, with either boot source |
+
+Under the second reading, a failed open is a failed write and must be
+reported separately, as the claim requires.
 
 This result is conditional. The modeled allocation outcome, available
 partitions, API durability, checksum helper, preserved memory across omitted
