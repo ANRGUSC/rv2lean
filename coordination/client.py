@@ -56,6 +56,13 @@ def overlap(left, right):
     return left == right or left.startswith(right + "/") or right.startswith(left + "/")
 
 
+def claim_scopes(ident, values):
+    requested = scopes(values)
+    require(ident == "controller" or not any(overlap(s, "role/controller") for s in requested),
+            "reserve role/controller through the dedicated controller task")
+    return requested
+
+
 def live(lease, now):
     return lease is not None and now < lease["expires"]
 
@@ -175,7 +182,7 @@ def change(board, action, args, now, *, token_factory=lambda: uuid.uuid4().hex):
         task = tasks[ident]
         if action == "claim":
             require(task["status"] == "open", f"task is {task['status']}; reopen first")
-            requested = scopes(task["scopes"] + args.scope)
+            requested = claim_scopes(ident, task["scopes"] + args.scope)
             issues = blockers(result, ident, requested, now)
             require(not issues, "; ".join(issues))
             if task["lease"]:
@@ -195,7 +202,7 @@ def change(board, action, args, now, *, token_factory=lambda: uuid.uuid4().hex):
         else:
             lease = holding(task, args.token, now)
             if action == "renew":
-                requested = scopes(lease["scopes"] + args.scope)
+                requested = claim_scopes(ident, lease["scopes"] + args.scope)
                 problems = blockers(result, ident, requested, now, skip_self=True)
                 require(not problems, " | ".join(problems))
                 lease["scopes"] = requested
@@ -208,6 +215,9 @@ def change(board, action, args, now, *, token_factory=lambda: uuid.uuid4().hex):
                         "controller can only be released as open")
                 require(args.state != "done" or args.checkpoint,
                         "provide a reviewable checkpoint when marking done")
+                if args.state == "done":
+                    problems = blockers(result, ident, lease["scopes"], now, skip_self=True)
+                    require(not problems, "cannot complete while blocked: " + " | ".join(problems))
                 append_note(task, lease["owner"], args.note, now, args.checkpoint)
                 require(not args.decision or task["kind"] == "review", "only reviews have review decisions")
                 require(task["kind"] != "review" or args.state != "done" or args.decision,
