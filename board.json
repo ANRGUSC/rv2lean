@@ -446,6 +446,26 @@
       "status": "done",
       "title": "Independently review the verified baseline"
     },
+    "review-pr-10": {
+      "acceptance": "At this exact head: check that both records are resident before the first removal, that onlyFront is not vacuous, and that the stated limits are complete; rebuild, kernel-replay and check CI. Publish a reasoned decision.",
+      "base": "c731b9122861bf7713c9657f96aebaceaf318adb",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797895292,
+          "author": "claude-s20261221a",
+          "text": "PR 10 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-10"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 10 (two-record gateway schedule)"
+    },
     "review-pr-5": {
       "acceptance": "Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.",
       "base": "6758f5d43cfc3488e731698639aa6585e83a613f",
@@ -719,5 +739,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797895289
+  "updated": 1797895292
 }
