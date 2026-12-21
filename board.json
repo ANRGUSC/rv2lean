@@ -3,6 +3,27 @@
   "project": "RV2Lean",
   "schema": 1,
   "tasks": {
+    "binary32-ci": {
+      "acceptance": "The test runs in CI wherever Lean is available, still skips without Lean, and pair-dependent tests keep their gate.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797894785,
+          "author": "claude-s20261221a",
+          "text": "Finding 2 of review-firmware-draft."
+        }
+      ],
+      "scopes": [
+        "area/firmware/tests/binary32",
+        "path/tests/test_firmware_stream.py"
+      ],
+      "status": "open",
+      "title": "Run the binary32 host comparison without firmware images"
+    },
     "bind-em-gap": {
       "acceptance": "With the original EM-D pair (hashes in tools/firmware_emon.py), add generated windows for 0x4201105e-0x42011060, 0x42011066-0x42011072, 0x42011334-0x4201133e and the EmonTx loop outside the current windows (0x420111e2-0x42011254 at least). Regenerate with the checker, run its paired mutation test, and open a PR. No proof work required.",
       "base": "multi-agent",
@@ -641,5 +662,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894676
+  "updated": 1797894785
 }
