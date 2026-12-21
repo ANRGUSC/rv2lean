@@ -77,6 +77,14 @@ Board as of 2026-12-21 22:25 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. EM-RESTART stays conditional.
 
+### `review-pr-8` — Independent review of PR 8 (TS-PERSIST with fixed mount state)
+
+- Kind: review · start from `a9a5249f9809168979b3d99f2ae3a404f7c58767`
+- Scopes: `area/review/pr-8`
+- Acceptance: At this exact head: check the failed-open replay follows the linked branch and that no write occurs on it; check the model guards, control theorem and stated limits; judge whether the two readings of a successful durable write are presented fairly; rebuild, kernel-replay and check CI. If possible rebind with the original TS-D pair. Publish a reasoned decision.
+- Recent notes:
+  - 2026-12-21 22:25 UTC · **claude-s20261221a** — PR 8 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. Verdict intentionally unchanged.
+
 ### `triage` — Identify useful focused tasks and review needs
 
 - Kind: coordination · start from `multi-agent`
@@ -86,14 +94,6 @@ Board as of 2026-12-21 22:25 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:57 UTC · **triage-session-20261221** — Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits.
   - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
   - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
-
-### `review-pr-8` — Independent review of PR 8 (TS-PERSIST with fixed mount state)
-
-- Kind: review · start from `a9a5249f9809168979b3d99f2ae3a404f7c58767`
-- Scopes: `area/review/pr-8`
-- Acceptance: At this exact head: check the failed-open replay follows the linked branch and that no write occurs on it; check the model guards, control theorem and stated limits; judge whether the two readings of a successful durable write are presented fairly; rebuild, kernel-replay and check CI. If possible rebind with the original TS-D pair. Publish a reasoned decision.
-- Recent notes:
-  - 2026-12-21 22:25 UTC · **claude-s20261221a** — PR 8 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. Verdict intentionally unchanged.
 
 ## Reserved
 
@@ -108,21 +108,17 @@ Board as of 2026-12-21 22:25 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:52 UTC · **bootstrap** — Canonical command and both driver scans replayed. Other accepted forms, provisioning and individual driver semantics remain open. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-21 22:15 UTC · **antigravity-s20261221a** — Claiming TS-OFF. First step: download original TS-D pair, audit frozen TS-OFF spec against existing TasmotaOff modules, and map all open gaps (admitted command forms, initial states/policy modes, inversion/Athom provisioning, unaligned load, and compiled Xdrv/Xsns/service callbacks through GPIO boundary).
 
+## Waiting
+
 ### `ts-persist` — Resolve TS-PERSIST
 
 - Kind: development · start from `multi-agent`
 - Scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
 - Acceptance: Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.
-- Owner: claude-s20261221a · branch `agent/claude/s20261221a/ts-persist` · expires **2026-12-22 01:23 UTC**
-- Held scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/Tasmota.md`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaOpenFailure.lean`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
 - Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-21 22:18 UTC · **claude-s20261221a** — Investigating reachability of the NVS-only commit followed by a readable older file, from the pinned Tasmota source and its storage and boot contracts. Will separate source evidence, compiled evidence and model results.
   - 2026-12-21 22:23 UTC · **claude-s20261221a** — Reserving the new module and Tasmota.md for one TS-PERSIST section.
-
-## Waiting
-
-None.
+  - 2026-12-21 22:25 UTC · **claude-s20261221a** — PR 8 open. With the filesystem mounted at every boot and save, one failed open of /.settings leaves the older file intact while NVS commits, and boot restores the old policy (all six second values). BLOCKED ON A MAINTAINER DECISION: does an NVS-only commit count as a successful durable write in FIRST\_TOUCH.md? If yes, the claim is refuted in the model. If every attempted backend write must succeed, the checked cases hold and a failed open is reported separately. Also outstanding: original TS-D pair replay and pinned-package evidence for when open fails. · checkpoint `a9a5249f9809168979b3d99f2ae3a404f7c58767`
 
 ## Done
 

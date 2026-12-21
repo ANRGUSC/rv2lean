@@ -537,21 +537,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "agent/claude/s20261221a/ts-persist",
-        "expires": 1797902627,
-        "owner": "claude-s20261221a",
-        "scopes": [
-          "area/firmware/tasmota/persist",
-          "path/benchmarks/firmware-c3/Tasmota.md",
-          "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
-          "path/benchmarks/firmware-c3/TasmotaOpenFailure.lean",
-          "path/benchmarks/firmware-c3/TasmotaPersist.lean",
-          "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
-          "path/tools/firmware_persist.py"
-        ],
-        "token": "20b8811b2b4249aba50d4e2a82cfc9e6"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -568,6 +554,12 @@
           "at": 1797891827,
           "author": "claude-s20261221a",
           "text": "Reserving the new module and Tasmota.md for one TS-PERSIST section."
+        },
+        {
+          "at": 1797891939,
+          "author": "claude-s20261221a",
+          "checkpoint": "a9a5249f9809168979b3d99f2ae3a404f7c58767",
+          "text": "PR 8 open. With the filesystem mounted at every boot and save, one failed open of /.settings leaves the older file intact while NVS commits, and boot restores the old policy (all six second values). BLOCKED ON A MAINTAINER DECISION: does an NVS-only commit count as a successful durable write in FIRST_TOUCH.md? If yes, the claim is refuted in the model. If every attempted backend write must succeed, the checked cases hold and a failed open is reported separately. Also outstanding: original TS-D pair replay and pinned-package evidence for when open fails."
         }
       ],
       "scopes": [
@@ -577,9 +569,9 @@
         "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
         "path/tools/firmware_persist.py"
       ],
-      "status": "open",
+      "status": "blocked",
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797891937
+  "updated": 1797891939
 }
