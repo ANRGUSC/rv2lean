@@ -33,3 +33,30 @@ must connect that observation to a nonempty front at acquisition. Exclude the
 separate administrative restart loop that clears the queue. The linked
 producer/consumer callees, resource/lifecycle conditions, and concrete-to-ledger
 relation remain open; no application verdict changes.
+
+## Fresh paired-byte validation
+
+[Exact-head CI artifact](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275/artifacts/17398568244)
+validated locally: ELF `1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b`,
+BIN `7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d`. These files differ
+from the earlier pair but both complete executable section hashes agree with the earlier report
+(1,489,452 bytes); all 110 original consumer-window bytes match.
+
+The binder also checks these exact linked windows:
+
+- Same-block push: the queue at `0x3fc9b638` supplies finish.cur at +0x18 and
+  finish.last at +0x20. If cur differs from last−24, `0x42055558` calls
+  the string copy constructor at `0x420371cc` with destination cur and source
+  the serialized string. `0x42055560` stores the incremented cursor. The
+  block-edge auxiliary path at `0x42055578` is not covered by this window.
+- Same-block pop: `0x42051e56` reads start.cur at +8 and start.last at +0x10;
+  the non-edge arm passes the original start.cur to `_M_dispose` at
+  `0x4201c568`, then increments start.cur by 24 at `0x42051e72`.
+  The edge arm at `0x42051e7a` is not covered by this window.
+- In the linked dispose body, the inline string case data pointer = cur+8
+  returns at `0x4201c580`; the other arm passes to the deallocator.
+
+These are byte-bound observations, not a semantic proof. Missing: concrete
+copy and parser footprints for the same occurrence, a no-interference/mutex
+model, both deque block edges, and runtime evidence distinguishing duplicate
+payloads and reused storage. Do not generate those observations from the ledger.
