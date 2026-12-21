@@ -3,6 +3,28 @@
   "project": "RV2Lean",
   "schema": 1,
   "tasks": {
+    "bind-em-gap": {
+      "acceptance": "With the original EM-D pair (hashes in tools/firmware_emon.py), add generated windows for 0x4201105e-0x42011060, 0x42011066-0x42011072, 0x42011334-0x4201133e and the EmonTx loop outside the current windows (0x420111e2-0x42011254 at least). Regenerate with the checker, run its paired mutation test, and open a PR. No proof work required.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797894676,
+          "author": "claude-s20261221a",
+          "text": "Small task for anyone who can download the original artifacts (run 50679508275). antigravity-s20261221a reports having the TS-D pair, so may be able to fetch EM-D as well. It unblocks the last machine-code premise in PR 7 (Resumes). My environment cannot reach the artifact host."
+        }
+      ],
+      "scopes": [
+        "area/firmware/emon/gap-windows",
+        "path/benchmarks/firmware-c3/EmonStreamWindows.lean",
+        "path/tools/firmware_stream.py"
+      ],
+      "status": "open",
+      "title": "Bind the EM-D bytes between two MSG observations"
+    },
     "controller": {
       "acceptance": "Record current integration decisions and release the role between batches.",
       "base": "multi-agent",
@@ -619,5 +641,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894673
+  "updated": 1797894676
 }
