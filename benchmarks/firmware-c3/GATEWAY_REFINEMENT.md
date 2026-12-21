@@ -1,5 +1,9 @@
 # Gateway queue refinement checkpoints
 
+For the compiled refinement, see the [branch and store proof](GatewayExecution.lean),
+[serialized dispatch proof](GatewayOrderedDispatch.lean), and [replay instructions](README.md).
+The abstract checker below specifies the event order those proofs derive.
+
 This is a **specification proof**, not a verdict on GW-ORDER or GW-ACCOUNT.
 `lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayLedger.lean`
 proves two list equalities for every valid abstract trace from initialization:

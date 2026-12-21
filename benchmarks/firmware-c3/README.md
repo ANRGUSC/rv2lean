@@ -48,10 +48,11 @@ only on success. Store it alongside trusted copies of the inputs.
 
 ```sh
 python tools/firmware_evaluation.py build/pairs > build/development.json
-python tools/firmware_evaluation.py build/pairs --replay build/development.json
+python tools/firmware_evaluation.py build/pairs --replay benchmarks/firmware-c3/development-evidence.json
 ```
 
-Replay recomputes the checks and requires the identical result, including both
+The second command compares a fresh run to the [recorded development
+result](development-evidence.json). It requires an exact match, including both
 file hashes for every app, toolchain pin, proof sources, binding scripts and
 the frozen requirements. This is a comparison to a trusted record. It does
 not authenticate a record edited together with its sources. New builds have
@@ -69,7 +70,7 @@ replaced by a fresh build in the original-pair evaluation.
 | EM-CHANNEL | [Three registered sensors, arbitrary binary32 forwarding](EmonChannel.lean) and an integer conversion boundary | UART chunking, JSON key selection, unique publication, runtime numerical conversion over the complete domain |
 | EM-RESTART | [Unsigned counter decision and linked restart trace](EmonEvidence.md) through timer and UART calls | All accepted prefixes, arbitrary counter parsing, task initialization, scheduler and UART contracts |
 
-### How the two FIFO proofs fit together
+### How the FIFO proofs fit together
 
 - [GatewayExecution.compiledQueue](GatewayExecution.lean) handles arbitrary
   finite prefixes on a stable deque map. From actual iterator words, the
@@ -81,6 +82,25 @@ replaced by a fresh build in the original-pair evaluation.
   must preserve both iterators and provide the correct call returns, map
   entries, stack and memory permissions. This projection checks cursor
   events. It does not classify dispatch outcomes.
+  [GatewayPrefixWitness.compiledFourArms](GatewayPrefixWitness.lean)
+  constructs a nonempty execution from an actual board fixture. It executes
+  both arms of each branch across the four operations, the constructor, inline
+  disposal and all four cursor commits. The map points to a lower-address
+  block. Allocation and deletion use explicit return models and the parser
+  call is skipped after checking its arguments.
+- [GatewayOrderedDispatch.ordered](GatewayOrderedDispatch.lean) combines
+  the stable-map queue steps with a single serialized consumer. Producers
+  may push while the consumer owns a removal. Each completion takes its
+  label from the parser return register and, on the dispatch path, an
+  execution of the [linked body](GatewayPublishImage.lean) through return
+  and the caller's counter branch. Lean proves that the counter update
+  preserves all eight iterator words. For every represented prefix,
+  classified IDs followed by the optional active ID equal the removals.
+  The removal list followed by the residents equals the admissions.
+  This requires the correct parser handoff for the active record, both
+  iterator frames during omitted calls, and the stated single-consumer
+  discipline. It does not prove that every real execution has that shape.
+  The four-operation witness above tests the cursor projection only.
 - [GatewayPayload.bytes_fifo](GatewayPayload.lean) connects admission bytes to
   the compiled reader stack range on a single non-reusing block. It requires
   protected live strings and correct reader metadata. The [concrete proof](GatewayJSONHistory.lean)

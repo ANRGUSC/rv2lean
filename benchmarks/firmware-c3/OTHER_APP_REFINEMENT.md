@@ -1,5 +1,9 @@
 # Source-to-binary plan for the two other frozen C3 applications
 
+The corresponding linked-image experiments are documented in
+[Tasmota development replay](Tasmota.md) and [ESPHome development evidence](EmonEvidence.md).
+See the [evidence matrix](README.md#what-is-checked) for the remaining obligations.
+
 These are reviewed source-level obligations for the **same** frozen development
 and held-out cases in FIRST_TOUCH.md. Working on these specifications does not
 validate the linked RV32 implementation or change any verdict.

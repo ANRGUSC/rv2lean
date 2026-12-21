@@ -10,7 +10,7 @@ From the repository root with the pinned Lean toolchain and the Python
 requirements installed, run
 
 ```sh
-lake build GatewayPublishFIFO GatewayPublishWitness GatewayPublishJoined
+lake build GatewayPublishFIFO GatewayPublishWitness GatewayPublishJoined GatewayOrderedDispatch
 python tools/firmware_gateway_publish.py firmware.elf firmware.bin --require-original
 python tools/firmware_gateway_replay.py firmware.elf firmware.bin
 ```
@@ -46,6 +46,16 @@ successful parse. The proof derives preservation of both cursors across the
 counter store from disjoint addresses. The event label comes from the ABI
 registers. Coverage of the history premises and of the supplied callee
 continuation remains open.
+
+[GatewayOrderedDispatch.ordered](GatewayOrderedDispatch.lean) allows both
+ordinary advances and switches between blocks on a stable deque map.
+The occurrence is the map entry and slot index. A second removal requires
+completion of the first. Producers can commit between removal and completion.
+The proof fixes the dispatch image to the linked windows in this directory.
+It obtains the label from the ABI and proves preservation of all eight
+iterator words through the caller branch and any counter store. The
+single-consumer rule and correspondence of parser state to the active
+record still need justification at the application level.
 
 ## Concrete runs
 
