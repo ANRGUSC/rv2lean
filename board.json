@@ -23,15 +23,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "coordination",
-      "lease": {
-        "branch": "multi-agent",
-        "expires": 1797887102,
-        "owner": "live-probe-b",
-        "scopes": [
-          "area/coordination/smoke-test"
-        ],
-        "token": "1fc33411a0734650ae25ff0faf1a3663"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886462,
@@ -42,12 +34,18 @@
           "at": 1797886502,
           "author": "live-probe-b",
           "text": "Testing remote atomic acquisition."
+        },
+        {
+          "at": 1797886546,
+          "author": "live-probe-b",
+          "checkpoint": "3e73935e4ee7c95eef67cff36dd3fc4e4b37fe18",
+          "text": "Live GitHub CAS race passed: two sibling commits proposed, one accepted; the loser was rejected and the fresh-state retry refused the active scope. Local independent-clone race and transition tests also passed."
         }
       ],
       "scopes": [
         "area/coordination/smoke-test"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Verify competing remote claims"
     },
     "em-channel": {
@@ -283,5 +281,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886502
+  "updated": 1797886546
 }

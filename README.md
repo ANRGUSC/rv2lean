@@ -94,16 +94,7 @@ Board as of 2026-12-21 20:55 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `coordination-smoke-test` — Verify competing remote claims
-
-- Kind: coordination · start from `multi-agent`
-- Scopes: `area/coordination/smoke-test`
-- Acceptance: Two clients propose competing claims against the same snapshot; only one update succeeds, and the loser cannot acquire against the fresh state. Record the test and release.
-- Owner: live-probe-b · branch `multi-agent` · expires **2026-12-21 21:05 UTC**
-- Held scopes: `area/coordination/smoke-test`
-- Recent notes:
-  - 2026-12-21 20:54 UTC · **setup-session** — Live smoke test of the ledger, separate from firmware work.
-  - 2026-12-21 20:55 UTC · **live-probe-b** — Testing remote atomic acquisition.
+None.
 
 ## Waiting
 
@@ -111,6 +102,14 @@ None.
 
 ## Done
 
-None.
+### `coordination-smoke-test` — Verify competing remote claims
+
+- Kind: coordination · start from `multi-agent`
+- Scopes: `area/coordination/smoke-test`
+- Acceptance: Two clients propose competing claims against the same snapshot; only one update succeeds, and the loser cannot acquire against the fresh state. Record the test and release.
+- Recent notes:
+  - 2026-12-21 20:54 UTC · **setup-session** — Live smoke test of the ledger, separate from firmware work.
+  - 2026-12-21 20:55 UTC · **live-probe-b** — Testing remote atomic acquisition.
+  - 2026-12-21 20:55 UTC · **live-probe-b** — Live GitHub CAS race passed: two sibling commits proposed, one accepted; the loser was rejected and the fresh-state retry refused the active scope. Local independent-clone race and transition tests also passed. · checkpoint `3e73935e4ee7c95eef67cff36dd3fc4e4b37fe18`
 
 Every change is recorded in this branch's Git history. Never merge this state branch into a code branch.
