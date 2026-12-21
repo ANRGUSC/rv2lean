@@ -13,6 +13,7 @@ python tools/firmware_emon.py path/to/firmware.elf path/to/firmware.bin
 RV2LEAN_EMON_PAIR=path/to python -m unittest discover -s tests -p test_firmware_emon.py
 python tools/firmware_stream.py path/to/firmware.elf path/to/firmware.bin
 lake build EmonEntry EmonStartup EmonHistory FirmwareObservation
+lake build EmonContinuity
 lake build EmonStreamRoute
 lake build EmonStreamLoop EmonBinary32 EmonAvailability
 ```
@@ -114,6 +115,59 @@ and the two BSS boundary symbols. These checks establish that the mode
 and device assumptions match the selected build. They do not prove
 task initialization or that earlier handling of a JSON line preserves the
 input. The timer and device contracts still need runtime validation.
+
+### Consecutive observations on one machine state
+
+[EmonContinuity.consecutive](EmonContinuity.lean) joins the receive loop and
+the handler. It starts at the availability call `0x42011254` with an empty
+line and no outstanding retry. For any admitted partition of the first line,
+the linked code assembles the line, dispatches it and stores an increasing
+count. For any later state satisfying `Resumes`, and any admitted partition
+of a second line with a positive count no larger than the first, the linked
+code reaches the restart branch. The version request is registered, and any
+service of it enters the UART method with `v` and then LF.
+
+The second counter is not an input and no board is rebuilt at dispatch.
+Unlike `EmonHistory.serialized` and `FirmwareObservation.pair`, this result
+proves that the counter survives reception.
+
+- [EmonReceive.reportsKept](EmonReceiveFrame.lean) shows that polls, reads,
+  byte appends and line completion change no load outside the line, its
+  cursor and the 64-byte read array. The polling window contains no store.
+- [EmonDispatch.restart and increasing](EmonDispatch.lean) run dispatch, the
+  prologue, both prefix comparisons, the parse and the branch on any board
+  with the stated loads and any loop stack above the UART object. At the
+  store's successor the return address `0x42011334`, the object, the line
+  length and the read cursor are still in the handler's frame.
+- [EmonOracle.steps_sound](EmonOracle.lean) justifies the symbolic runs. A
+  run that uses only listed loads is a fetched path on every board where
+  those loads hold. Stores and unlisted loads are rejected.
+
+**`Resumes` is an open premise.** It covers the interval from `0x4201105e` to
+the next availability call. It requires the component words from offset 8
+through 31, a zero cursor, the UART vtable pointer and the DROM constants to
+be unchanged, with the loop's stack and object registers restored. The old
+line bytes, the stack contents and all other memory are unconstrained. The
+code in this interval is not bound yet. The missing ranges are the halfword
+at `0x4201105e`, the bytes from `0x42011066` up to `0x42011072` (the target
+of the parser's failure branch, expected to be the epilogue), the bytes from
+`0x42011334` up to `0x4201133e` after the handler's return address, and the
+outer loop outside the current windows. The first three are needed to follow
+a second line within the same report without a scheduler premise. Separate
+reports also need the outer loop and a scheduler contract.
+
+The [environment](EmonContinuity.lean) also assumes that the line logger and
+the JSON handler return under the calling convention and leave the component,
+the line and the listed constants unchanged. They may change caller-save
+registers and other memory. The JSON handler assumption is used only for the
+JSON prefix. The read model still writes exactly the requested stack bytes.
+
+`EmonContinuity.Checked.serviced` satisfies every premise together, for all
+supported pairs of single-report lines, and reaches the serviced command.
+EM-RESTART remains conditional. These modules use existing code windows, so
+the byte bindings are unchanged. The recorded
+[development report](development-evidence.json) predates them and must be
+regenerated from the original pair before it can be replayed.
 
 ### Concrete trace and progress assumptions
 
