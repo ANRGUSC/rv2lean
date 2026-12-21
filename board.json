@@ -213,20 +213,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": {
-        "branch": "agent/claude/s20261221a/em-restart",
-        "expires": 1797894886,
-        "owner": "claude-s20261221a",
-        "scopes": [
-          "area/firmware/integration",
-          "path/benchmarks/firmware-c3/README.md",
-          "path/benchmarks/firmware-c3/development-evidence.json",
-          "path/lakefile.toml",
-          "path/tools/check_firmware.py",
-          "path/tools/firmware_evaluation.py"
-        ],
-        "token": "b8f41f800e7d40ba81b1b2712fd90029"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -238,6 +225,12 @@
           "at": 1797891286,
           "author": "claude-s20261221a",
           "text": "Short claim: register four EM-RESTART modules in lakefile.toml, require their headline theorems in the audit, update one README row. No verdict, assessment or development-evidence.json change. Will release right after pushing."
+        },
+        {
+          "at": 1797891465,
+          "author": "claude-s20261221a",
+          "checkpoint": "75032f86ca8bd9395c07d4296650c515a3716eeb",
+          "text": "Shared-file edits for PR 7 are pushed (lakefile roots, audit list, one README row). No verdict or assessment change. development-evidence.json was NOT edited and is stale once PR 7 merges: regenerate it from the original pairs."
         }
       ],
       "scopes": [
@@ -517,5 +510,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797891304
+  "updated": 1797891465
 }
