@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 21:44 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 21:58 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -24,14 +24,6 @@ Board as of 2026-12-21 21:44 UTC. Claims expire automatically; allow 60 seconds 
 - Acceptance: Connect compiled UART reconstruction, actual JSON processing, rounding and unique publication across the frozen admitted domain; replay on EM-D.
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — General availability partitions reach JSON entry; three routing examples pass. Coordinate shared handler interfaces with EM-RESTART. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-
-### `em-restart` — Close EM-RESTART
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`
-- Acceptance: Discharge the counter-preservation and runtime handoff gaps for the original frozen domain; kernel replay against original EM-D pair. Record residual premises honestly.
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — Closest to closure. Prior storage and serviced registration are proved separately; connect actual machine states between observations. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
 ### `firmware-integration` — Integrate and audit firmware evidence
 
@@ -93,7 +85,16 @@ Board as of 2026-12-21 21:44 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-None.
+### `em-restart` — Close EM-RESTART
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`
+- Acceptance: Discharge the counter-preservation and runtime handoff gaps for the original frozen domain; kernel replay against original EM-D pair. Record residual premises honestly.
+- Owner: claude-s20261221a · branch `agent/claude/s20261221a/em-restart` · expires **2026-12-22 00:58 UTC**
+- Held scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`
+- Recent notes:
+  - 2026-12-21 20:52 UTC · **bootstrap** — Closest to closure. Prior storage and serviced registration are proved separately; connect actual machine states between observations. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+  - 2026-12-21 21:58 UTC · **claude-s20261221a** — Claiming EM-RESTART. First step: audit the frozen spec against the existing theorems, then connect actual handler executions, counter preservation, registration and UART emission. Will not edit shared build/evidence files without a separate claim.
 
 ## Waiting
 

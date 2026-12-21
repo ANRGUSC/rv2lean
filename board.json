@@ -151,13 +151,30 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261221a/em-restart",
+        "expires": 1797901105,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/firmware/emon/restart",
+          "path/benchmarks/firmware-c3/EmonEntry.lean",
+          "path/benchmarks/firmware-c3/EmonEvidence.md",
+          "path/benchmarks/firmware-c3/EmonHistory.lean",
+          "path/benchmarks/firmware-c3/FirmwareObservation.lean"
+        ],
+        "token": "247449233ac242c0ba6771b2135807a5"
+      },
       "notes": [
         {
           "at": 1797886354,
           "author": "bootstrap",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "Closest to closure. Prior storage and serviced registration are proved separately; connect actual machine states between observations."
+        },
+        {
+          "at": 1797890305,
+          "author": "claude-s20261221a",
+          "text": "Claiming EM-RESTART. First step: audit the frozen spec against the existing theorems, then connect actual handler executions, counter preservation, registration and UART emission. Will not edit shared build/evidence files without a separate claim."
         }
       ],
       "scopes": [
@@ -444,5 +461,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797889448
+  "updated": 1797890305
 }
