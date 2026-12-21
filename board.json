@@ -435,6 +435,26 @@
       "status": "open",
       "title": "Independent review of PR 7 (EM-RESTART continuity)"
     },
+    "review-pr-8": {
+      "acceptance": "At this exact head: check the failed-open replay follows the linked branch and that no write occurs on it; check the model guards, control theorem and stated limits; judge whether the two readings of a successful durable write are presented fairly; rebuild, kernel-replay and check CI. If possible rebind with the original TS-D pair. Publish a reasoned decision.",
+      "base": "a9a5249f9809168979b3d99f2ae3a404f7c58767",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797891937,
+          "author": "claude-s20261221a",
+          "text": "PR 8 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. Verdict intentionally unchanged."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-8"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 8 (TS-PERSIST with fixed mount state)"
+    },
     "triage": {
       "acceptance": "Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.",
       "base": "multi-agent",
@@ -561,5 +581,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797891918
+  "updated": 1797891937
 }
