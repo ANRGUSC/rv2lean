@@ -346,20 +346,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "agent/claude/s20261221a/gw-order",
-        "expires": 1797903851,
-        "owner": "claude-s20261221a",
-        "scopes": [
-          "area/firmware/gateway/order",
-          "path/benchmarks/firmware-c3/GatewayContentBytes.lean",
-          "path/benchmarks/firmware-c3/GatewayScheduleDispatch.lean",
-          "path/benchmarks/firmware-c3/GatewayScheduleWitness.lean",
-          "path/benchmarks/firmware-c3/GatewayTwoRecords.lean",
-          "path/tools/firmware_gateway_replay.py"
-        ],
-        "token": "b7b04b1f283844c8b62a556d95cc0441"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -371,6 +358,12 @@
           "at": 1797894851,
           "author": "claude-s20261221a",
           "text": "Building a guarded schedule witness from an empty queue with two distinct records, so the FIFO conclusion is exercised (finding 3 of review-firmware-draft). New module only; existing gateway files are read-only for me."
+        },
+        {
+          "at": 1797895289,
+          "author": "claude-s20261221a",
+          "checkpoint": "c731b9122861bf7713c9657f96aebaceaf318adb",
+          "text": "PR 10 open: two distinct records through the guarded schedule from an empty queue, removed in admission order, and no step can remove the second first. GW-ORDER stays conditional. NEXT for this task: the same run with a dispatch attempt, a block crossing, then real serializer, parser and scheduler correspondence. Releasing so others can continue."
         }
       ],
       "scopes": [
@@ -726,5 +719,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797895286
+  "updated": 1797895289
 }
