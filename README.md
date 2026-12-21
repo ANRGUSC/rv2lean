@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 22:18 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 22:23 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -105,11 +105,12 @@ Board as of 2026-12-21 22:18 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: development · start from `multi-agent`
 - Scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
 - Acceptance: Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.
-- Owner: claude-s20261221a · branch `agent/claude/s20261221a/ts-persist` · expires **2026-12-22 01:18 UTC**
-- Held scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
+- Owner: claude-s20261221a · branch `agent/claude/s20261221a/ts-persist` · expires **2026-12-22 01:23 UTC**
+- Held scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/Tasmota.md`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaOpenFailure.lean`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-21 22:18 UTC · **claude-s20261221a** — Investigating reachability of the NVS-only commit followed by a readable older file, from the pinned Tasmota source and its storage and boot contracts. Will separate source evidence, compiled evidence and model results.
+  - 2026-12-21 22:23 UTC · **claude-s20261221a** — Reserving the new module and Tasmota.md for one TS-PERSIST section.
 
 ## Waiting
 

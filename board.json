@@ -508,11 +508,13 @@
       "kind": "development",
       "lease": {
         "branch": "agent/claude/s20261221a/ts-persist",
-        "expires": 1797902297,
+        "expires": 1797902627,
         "owner": "claude-s20261221a",
         "scopes": [
           "area/firmware/tasmota/persist",
+          "path/benchmarks/firmware-c3/Tasmota.md",
           "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
+          "path/benchmarks/firmware-c3/TasmotaOpenFailure.lean",
           "path/benchmarks/firmware-c3/TasmotaPersist.lean",
           "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
           "path/tools/firmware_persist.py"
@@ -530,6 +532,11 @@
           "at": 1797891497,
           "author": "claude-s20261221a",
           "text": "Investigating reachability of the NVS-only commit followed by a readable older file, from the pinned Tasmota source and its storage and boot contracts. Will separate source evidence, compiled evidence and model results."
+        },
+        {
+          "at": 1797891827,
+          "author": "claude-s20261221a",
+          "text": "Reserving the new module and Tasmota.md for one TS-PERSIST section."
         }
       ],
       "scopes": [
@@ -543,5 +550,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797891497
+  "updated": 1797891827
 }
