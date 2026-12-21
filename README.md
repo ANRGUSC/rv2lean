@@ -4,15 +4,9 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 21:05 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 21:41 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
-
-### `controller` — Temporary integration controller
-
-- Kind: integration · start from `multi-agent`
-- Scopes: `role/controller`
-- Acceptance: Record current integration decisions and release the role between batches.
 
 ### `em-channel` — Close EM-CHANNEL
 
@@ -90,7 +84,15 @@ Board as of 2026-12-21 21:05 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-None.
+### `controller` — Temporary integration controller
+
+- Kind: integration · start from `multi-agent`
+- Scopes: `role/controller`
+- Acceptance: Record current integration decisions and release the role between batches.
+- Owner: integrator-session-20261221 · branch `multi-agent` · expires **2026-12-21 22:11 UTC**
+- Held scopes: `role/controller`
+- Recent notes:
+  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Short authorized integration batch for PR 5 only. I will independently recheck exact head, independent review, CI and mergeability, then sync the ledger bundle.
 
 ## Waiting
 

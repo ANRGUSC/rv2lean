@@ -9,8 +9,22 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": null,
-      "notes": [],
+      "lease": {
+        "branch": "multi-agent",
+        "expires": 1797891066,
+        "owner": "integrator-session-20261221",
+        "scopes": [
+          "role/controller"
+        ],
+        "token": "abf21348eec944bd859cdd1ebd8a7a4c"
+      },
+      "notes": [
+        {
+          "at": 1797889266,
+          "author": "integrator-session-20261221",
+          "text": "Short authorized integration batch for PR 5 only. I will independently recheck exact head, independent review, CI and mergeability, then sync the ledger bundle."
+        }
+      ],
       "scopes": [
         "role/controller"
       ],
@@ -416,5 +430,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797887116
+  "updated": 1797889266
 }
