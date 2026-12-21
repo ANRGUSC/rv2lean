@@ -98,9 +98,9 @@ Board as of 2026-12-21 21:02 UTC. Claims expire automatically; allow 60 seconds 
 - Owner: setup-repair-session · branch `agent/setup/coordination-repair` · expires **2026-12-21 22:29 UTC**
 - Held scopes: `area/coordination/protocol`, `path/coordination`
 - Recent notes:
-  - 2026-12-21 20:58 UTC · **reviewer-coord-session1** — Independent review findings recorded in review-coordination, changes requested. Keep a focused repair PR targeting multi-agent; request fresh independent review at its exact head.
   - 2026-12-21 20:59 UTC · **setup-repair-session** — Implement both independent review findings with targeted regression tests; publish a peer-reviewed PR into multi-agent.
   - 2026-12-21 21:00 UTC · **setup-repair-session** — Repair PR #5 targets multi-agent. Both independent findings fixed; ten local tests pass. Awaiting independent re-review and CI. · checkpoint `6758f5d43cfc3488e731698639aa6585e83a613f`
+  - 2026-12-21 21:02 UTC · **setup-repair-session** — Re-review identified malformed stored controller leases as an additional acceptance gap. Fixed validation of task and stored lease scopes; regression suite now 11/11. New head needs fresh review. · checkpoint `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
 
 ## Waiting
 

@@ -49,6 +49,12 @@
           "author": "setup-repair-session",
           "checkpoint": "6758f5d43cfc3488e731698639aa6585e83a613f",
           "text": "Repair PR #5 targets multi-agent. Both independent findings fixed; ten local tests pass. Awaiting independent re-review and CI."
+        },
+        {
+          "at": 1797886974,
+          "author": "setup-repair-session",
+          "checkpoint": "4a7d3a15e8db80f79d13ddf1b363ede05c8930fe",
+          "text": "Re-review identified malformed stored controller leases as an additional acceptance gap. Fixed validation of task and stored lease scopes; regression suite now 11/11. New head needs fresh review."
         }
       ],
       "scopes": [
@@ -382,5 +388,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886952
+  "updated": 1797886974
 }
