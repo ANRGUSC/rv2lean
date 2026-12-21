@@ -1,6 +1,7 @@
 """Build, audit and independently kernel-replay every C3 evaluation module."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import tempfile
@@ -12,6 +13,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Shared by the kernel audit and the evidence index.
 REQUIRED = (
+    "FixturePlacement.gateway",
+    "FixturePlacement.emonwifi",
+    "FixturePlacement.uartMethods",
+    "EmonStartup.frame",
+    "FixturePlacement.tasmota",
+    "EmonTimer.Checked.allocations",
+    "EmonStreamRoute.fixtureRanges",
+    "EmonStream.batchFixtureToJSON",
+    "GatewayFixtureLayout.boardsDisjoint",
+    "GatewayFixtureLayout.stackAlignment",
+    "GatewayFixtureLayout.rejectedCollision",
+    "GatewayPublish.Returned.onlyRun",
+    "GatewayOrderedDispatch.Completion.noExternalInputs",
+    "TasmotaOff.dynamicLayout",
     "GatewayQueueScenario.twoDrainsFIFOAndAccounting",
     "GatewayQueueScenario.staleSecondCopyRejected",
     "GatewayFIFO.compiled_fifo",
@@ -33,6 +48,8 @@ REQUIRED = (
     "GatewayAdmission.Rejected.sound",
     "GatewayAdmissionWitness.compiledGuardedService",
     "GatewayAdmissionSchedule.everyPrefix",
+    "GatewayAdmissionSchedule.everyPrefixFrom",
+    "GatewayAdmissionSchedule.firstOperations",
     "GatewayAdmissionRace.staleFull",
     "GatewayContent.readerWindow",
     "GatewayContent.atReader",
@@ -80,6 +97,7 @@ REQUIRED = (
     "EmonRestartReading.compiledReading",
     "EmonTimer.compiledRefresh",
     "EmonEntry.compiledFromCaller",
+    "EmonEntry.supportedObservation",
     "EmonEntry.Examples.serviced",
     "EmonTimer.Checked.nonvacuous",
     "EmonBinary.restartDecision",
@@ -137,8 +155,20 @@ run_meta do
 """
 
 
+def replay_batches(names: list[str]) -> list[list[str]]:
+    """Bound peak memory per process and make long kernel checks visible in CI."""
+    large = {"TasmotaMatrix", "TasmotaOffCheckpoints", "EmonStreamRoute"}
+    batches = [[name] for name in names if name in large]
+    rest = [name for name in names if name not in large]
+    batches.extend(rest[i:i+8] for i in range(0, len(rest), 8))
+    return batches
+
+
 def main() -> None:
     names = modules()
+    jobs = int(os.environ.get("RV2LEAN_REPLAY_JOBS", "1"))
+    if jobs not in (1, 2, 3):
+        raise ValueError("RV2LEAN_REPLAY_JOBS must be 1, 2 or 3")
     env = {**os.environ, "LEAN_NUM_THREADS": "1"}
 
     def run(*args: str) -> None:
@@ -152,7 +182,15 @@ def main() -> None:
         file = Path(tmp) / "FirmwareAudit.lean"
         file.write_text(audit(names))
         run("env", "lean", "-DwarningAsError=true", str(file))
-    run("env", "leanchecker", "--verbose", *names)
+
+    def replay(batch: list[str]) -> None:
+        print("Kernel replay:", ", ".join(batch), flush=True)
+        run("env", "leanchecker", "--verbose", *batch)
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        # Consume all results so subprocess failures propagate to the caller.
+        for _ in pool.map(replay, replay_batches(names)):
+            pass
 
 
 if __name__ == "__main__":

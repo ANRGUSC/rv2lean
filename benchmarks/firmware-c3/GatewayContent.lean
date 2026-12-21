@@ -501,10 +501,10 @@ theorem atReader {b : C3.Board} {sp slot ptr len : Nat}
 
 /-- A string too long to fit inline. The reader consumes the recorded
 length without reading the byte at the one-past-last address. -/
-private def external : C3.Board :=
+def external : C3.Board :=
   {cpu := {pc := parserCaller.entry, regs := fun r => if r = 2 then stack else 0, memory := []},
-   regions := [⟨⟨q+8,4,true⟩, "0030c83f"⟩, ⟨⟨stack,200,true⟩, ""⟩,
-     ⟨⟨front,24,true⟩, "0032c83f1100000011000000"⟩,
+   regions := [⟨⟨q+8,4,true⟩, "0060ca3f"⟩, ⟨⟨stack,200,true⟩, ""⟩,
+     ⟨⟨front,24,true⟩, "0066ca3f1100000011000000"⟩,
      ⟨⟨srcBytes,17,false⟩, "7b2276223a31323334353637383930317d"⟩]}
 
 theorem externalBuffer :

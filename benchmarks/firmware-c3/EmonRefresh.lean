@@ -168,12 +168,25 @@ theorem restarts (env : ABI) :
 /-- A distinct callback stack and capture location. The registering
 frame may be completely gone by the time of invocation. -/
 def callbackBase := bottom + 0x200
+def capture := 0x3fca6000
+
+/-- The two scratch frames and the copied capture are modeled allocations
+above the linked BSS end. The component, line (including its terminator),
+line length and UART all fit in their linked storage slots. -/
+theorem allocations :
+    0x3fc92110 ≤ EmonBinary.obj ∧ EmonBinary.obj+28+4 = EmonBinary.line ∧
+    EmonBinary.line+1025 ≤ EmonBinary.obj+0x422 ∧
+    EmonBinary.obj+0x422+2 ≤ EmonBinary.obj+1088 ∧
+    EmonBinary.obj+1088 = EmonBinary.uart ∧ EmonBinary.uart+72 ≤ 0x3fc9a180 ∧
+    0x3fc9a180 ≤ 0x3fca0000 ∧ 0x3fca0000 ≤ bottom ∧ bottom%16 = 0 ∧ bottom+96 ≤ callbackBase ∧
+    callbackBase%16 = 0 ∧ callbackBase+96 ≤ capture ∧
+    capture%4 = 0 ∧ capture+8 ≤ 0x3fcc0000 := by decide +kernel
 
 def later : C3.Board :=
   {shortInput with
     cpu := {initial with pc := 0x42011522, regs := fun i =>
-      if i = 2 then callbackBase+32 else if i = 10 then 0x3fc86000 else 0}
-    regions := ⟨⟨callbackBase,96,true⟩,""⟩ :: ⟨⟨0x3fc86000,8,false⟩,"22150142984ec93f"⟩ :: shortInput.regions}
+      if i = 2 then callbackBase+32 else if i = 10 then capture else 0}
+    regions := ⟨⟨callbackBase,96,true⟩,""⟩ :: ⟨⟨capture,8,false⟩,"22150142984ec93f"⟩ :: shortInput.regions}
 
 theorem serviced {t} (scheduled : Scheduled t EmonBinary.obj) :
     Service t later callbackBase EmonBinary.obj EmonBinary.uart := by

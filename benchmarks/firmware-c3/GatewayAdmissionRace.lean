@@ -16,7 +16,7 @@ open GatewayAdmissionSchedule GatewayAdmission
 set_option maxRecDepth 32768
 set_option maxHeartbeats 10000000
 
-def pos (n : Nat) : Pos := ⟨0x3fc85008,n⟩
+def pos (n : Nat) : Pos := ⟨0x3fca8008,n⟩
 def positions := (List.range 18).map pos
 def recs : List Record :=
   (List.range 18).map fun i => ⟨i,(pos i).slot blocks,json.payload⟩
@@ -26,12 +26,12 @@ def busy : Counters := {issued := 18,retired := 1,active := some entry}
 
 -- Inline pointers in little-endian order, one per distinct 24-byte string.
 def pointers : List String :=
-  ["0830c83f","2030c83f","3830c83f","5030c83f","6830c83f","8030c83f",
-   "9830c83f","b030c83f","c830c83f","e030c83f","f830c83f","1031c83f",
-   "2831c83f","4031c83f","5831c83f","7031c83f","8831c83f","a031c83f"]
+  ["0860ca3f","2060ca3f","3860ca3f","5060ca3f","6860ca3f","8060ca3f",
+   "9860ca3f","b060ca3f","c860ca3f","e060ca3f","f860ca3f","1061ca3f",
+   "2861ca3f","4061ca3f","5861ca3f","7061ca3f","8861ca3f","a061ca3f"]
 
 def fixture : C3.Board :=
-  let b := board true true "11000000" "b031c83f"
+  let b := board true true "11000000" "b061ca3f"
   let cells := pointers.zipIdx.map fun (hex,i) =>
     (⟨⟨front+24*i,24,true⟩,hex ++ "070000007b2276223a317d"⟩ : DataSegment)
   let memory := {b with regions := [⟨⟨stack-512,288,true⟩,""⟩] ++ b.regions ++ cells}

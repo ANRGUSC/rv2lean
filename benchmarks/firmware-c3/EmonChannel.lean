@@ -123,8 +123,10 @@ theorem registeredForwarding :
 #print axioms forward
 #print axioms registeredForwarding
 
-def parser : Nat := 0x3fc86000
-def variant : Nat := 0x3fc86100
+/-- Fixture allocations above the linked end of static DRAM. The sensor
+addresses and registration base above are linked data, not scratch RAM. -/
+def parser : Nat := 0x3fca6100
+def variant : Nat := 0x3fca6200
 
 /-- The contiguous numeric token is already in the JSON deserializer's
 buffer. The compiled code supplies the terminator. The last input byte

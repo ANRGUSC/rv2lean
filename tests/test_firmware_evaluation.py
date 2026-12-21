@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from check_firmware import modules, replay_batches
 from firmware_evaluation import ASSESSMENTS, CASES, compare, evaluate, manifest, reviewed_claims
 
 
@@ -16,6 +17,15 @@ class DevelopmentEvaluation(unittest.TestCase):
                      "tests/test_firmware_stream.py", "tools/TasmotaOffProposer.lean"):
             self.assertIn(path, files)
         self.assertEqual(6, len({k for keys in CASES.values() for k in keys}))
+
+    def test_kernel_batches_cover_each_source_exactly_once(self):
+        names = modules()
+        batches = replay_batches(names)
+        self.assertEqual(sorted(n for batch in batches for n in batch), names)
+        self.assertEqual(len(names), len(set(names)))
+        self.assertIn(["TasmotaMatrix"], batches)
+        self.assertIn(["TasmotaOffCheckpoints"], batches)
+        self.assertIn(["EmonStreamRoute"], batches)
 
     def test_changed_specification_rejected_before_execution(self):
         prior = manifest()

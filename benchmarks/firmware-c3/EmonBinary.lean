@@ -32,7 +32,7 @@ theorem restartDecision (b : C3.Board) (previous count : Nat)
 
 def obj : Nat := 0x3fc94e98
 def uart : Nat := 0x3fc952d8
-def sp : Nat := 0x3fc85000
+def sp : Nat := 0x3fca5000
 def line : Nat := obj + 32
 
 /-- Post-assembly state, line MSG:42 with the previous observation supplied

@@ -11,6 +11,7 @@ import sys
 
 from check_firmware import REQUIRED, ROOT, modules
 from firmware_preflight import preflight
+import firmware_layout
 
 DIRECTORY = ROOT / "benchmarks" / "firmware-c3"
 CASES = {
@@ -30,13 +31,14 @@ CHECKS = {
 # A new verdict needs a new review and an explicit change to this allowlist.
 ASSESSMENTS = {
     "GW-ORDER": (
-        "conditional", ["GatewayAdmissionSchedule.everyPrefix", "GatewayContent.readerWindow",
+        "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayContent.readerWindow",
                         "GatewayContentHeap.throughReader", "GatewayContentBytes.loopToReader",
                         "GatewayRecenter.serviceStep"],
         "Ordered removals and classified attempts for represented schedules. "
         "Complete serializer, allocation, copy, parser and caller correspondence remains open."),
     "GW-ACCOUNT": (
-        "conditional", ["GatewayAdmissionSchedule.everyPrefix", "GatewayAdmission.Rejected.sound",
+        "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayAdmission.Rejected.sound",
+                        "GatewayAdmissionSchedule.firstOperations",
                         "GatewayAdmissionWitness.compiledGuardedService", "GatewayAdmissionRace.staleFull"],
         "Prefix conservation assumes coherent sampling, mutex and task correspondence, "
         "live storage frames and coverage of every intervening runtime path."),
@@ -51,7 +53,7 @@ ASSESSMENTS = {
         "Refuted in the storage model when a filesystem unavailable at the successful NVS "
         "save is readable after reset. Runtime reachability and omitted setup code remain open."),
     "EM-CHANNEL": (
-        "path-restricted", ["EmonStream.batchToJSON", "EmonStreamRoute.voltage",
+        "path-restricted", ["EmonStream.batchFixtureToJSON", "EmonStream.batchToJSON", "EmonStreamRoute.voltage",
                             "EmonStreamRoute.power", "EmonStreamRoute.energy",
                             "EmonStreamScalar.unsignedToPublication", "EmonBinary32.publish"],
         "Line and unsigned publication results use driver and ROM contracts. "
@@ -59,7 +61,7 @@ ASSESSMENTS = {
     "EM-RESTART": (
         "conditional", ["EmonStartup.configured", "EmonTimer.compiledRefresh",
                         "EmonTimer.Checked.nonvacuous", "EmonEntry.compiledFromCaller",
-                        "EmonEntry.Examples.serviced"],
+                        "EmonEntry.supportedObservation", "EmonEntry.Examples.serviced"],
         "Both MSG prefixes through timer registration and serviced UART emission. "
         "Requires active input, initialized memory, logger ABI and scheduler capture contracts. "
         "Earlier JSON effects and linked runtime correspondence remain open."),
@@ -104,7 +106,10 @@ def inputs(directory: Path, name: str) -> tuple[Path, Path]:
 
 def bind(directory: Path, name: str) -> dict:
     elf, app = inputs(directory, name)
-    result = preflight(elf.read_bytes(), app.read_bytes())
+    raw = elf.read_bytes()
+    binary = app.read_bytes()
+    result = preflight(raw, binary)
+    start = firmware_layout.heap_start(raw)
     identity = (result["elf_sha256"], result["app_sha256"])
     evidence = {}
     for check in CHECKS[name]:
@@ -116,7 +121,11 @@ def bind(directory: Path, name: str) -> dict:
         if (report["elf_sha256"], report["app_sha256"]) != identity:
             raise ValueError(f"{name} changed during {check}")
         evidence[check] = report
-    return {"preflight": result, "checks": evidence}
+    record = {"preflight": result, "checks": evidence, "heap_start": hex(start)}
+    if name in firmware_layout.OBJECTS:
+        record["linked_storage"] = firmware_layout.linked_storage(
+            name, raw, binary, int(result["entry"], 16))
+    return record
 
 
 def compare(actual: dict, prior: dict) -> None:
@@ -150,6 +159,9 @@ def evaluate(directory: Path, prior: dict | None) -> dict:
               "specification": "benchmarks/firmware-c3/FIRST_TOUCH.md",
               "sources": files, "modules": names,
               "images": {name: bind(directory, name) for name in CASES}}
+    firmware_layout.check(
+        {name: int(image["heap_start"], 16) for name, image in result["images"].items()},
+        (DIRECTORY / "FirmwareHeap.lean").read_bytes())
     if manifest() != files:
         raise ValueError("proof or evaluation sources changed during replay")
     if prior is not None:

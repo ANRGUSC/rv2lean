@@ -63,12 +63,13 @@ private def pushCommit (v : C3.Board) (i : Pos) :
     | some _, some _, some _ =>
       if h : GatewayFIFO.ready c ∧ c.cpu.pc = 0x4205278a ∧ read c.cpu 8 = q ∧
           C3.load c (i.link+4) 4 = some (blocks (i.link+4)) ∧ Mutable c (q+24) ∧
-          i.link+4 < modulus ∧ blocks (i.link+4)+504 < modulus ∧ addr c.cpu 2 16+4 ≤ q+24 then
+          i.link+4 < modulus ∧ blocks (i.link+4)+504 < modulus ∧
+          (addr c.cpu 2 16+4 ≤ q+24 ∨ q+40 ≤ addr c.cpu 2 16) then
         match run : C3.run pushAux c (List.replicate 11 .run) with
         | some out => return ⟨(c,out), by
             obtain ⟨r,pc,base,link,w,n,m,away⟩ := h
             simp only [choice]
-            exact ⟨r,.boundary pc base link w n m ra s1 s2 (.inl away) run⟩⟩
+            exact ⟨r,.boundary pc base link w n m ra s1 s2 away run⟩⟩
         | none => none
       else none
     | _, _, _ => none
@@ -122,12 +123,13 @@ private def popCommit (v : C3.Board) (i : Pos) :
     | some _ =>
       if h : GatewayFIFO.ready c ∧ c.cpu.pc = 0x42051e88 ∧ read c.cpu 8 = q ∧
           C3.load c (i.link+4) 4 = some (blocks (i.link+4)) ∧ Mutable c (q+8) ∧
-          i.link+4 < modulus ∧ blocks (i.link+4)+504 < modulus ∧ addr c.cpu 2 12+4 ≤ q+8 then
+          i.link+4 < modulus ∧ blocks (i.link+4)+504 < modulus ∧
+          (addr c.cpu 2 12+4 ≤ q+8 ∨ q+24 ≤ addr c.cpu 2 12) then
         match run : C3.run popFull c (List.replicate 10 .run) with
         | some out => return ⟨(c,out), by
             obtain ⟨r,pc,base,link,w,n,m,away⟩ := h
             simp only [choice]
-            exact ⟨r,.boundary pc base link w n m ra (.inl away) run⟩⟩
+            exact ⟨r,.boundary pc base link w n m ra away run⟩⟩
         | none => none
       else none
   else

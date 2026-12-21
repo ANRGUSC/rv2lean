@@ -6,7 +6,7 @@ TS-D. Local ExecuteCommand("Power1 OFF", 0) through return. The RV32IMC
 instructions parse the command, split the index, consume the leading
 space in the payload, execute strtol, scan both token tables with real
 strcasecmp, populate the mailbox, then run the same relay path as
-TasmotaReplay. This file specifies exactly the remaining ABI contracts.
+TasmotaReplay. Service replies below are assumptions about this path.
 -/
 namespace TasmotaOff
 open RV2Lean Machine.RiscV Tasmota
@@ -14,8 +14,15 @@ open RV2Lean Machine.RiscV Tasmota
 set_option maxRecDepth 65536
 set_option maxHeartbeats 20000000
 
-def request := 0x3fc85000
-def heap := 0x3fc86000
+-- Dynamic DRAM after the TS-D linker allocation. The request is read-only
+-- to the replay. The malloc model owns a separate 64-byte allocation.
+def request := 0x3fca0000
+def heap := 0x3fca1000
+
+theorem dynamicLayout :
+    0x3fc9c3a0 ≤ request ∧ request % 16 = 0 ∧ request + 12 ≤ heap ∧
+    heap % 16 = 0 ∧ heap + 64 ≤ settings ∧ settings + 4096 ≤ sp - 1024 ∧
+    sp ≤ 0x3fce0000 := by decide +kernel
 
 /-- The old mailbox is poisoned. A default-initialized POWER_OFF payload
 would make it too easy to skip proving that the command actually sets it. -/

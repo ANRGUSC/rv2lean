@@ -32,18 +32,18 @@ def errorConversion : C.Image := ⟨0x4205118e, 0x4205118e,
    .full (0x13, 0x05, 0x65, 0x78), .half 0x81 0x45, .half 0x41 0x01,
    .half 0x82 0x80, .half 0x01 0x45, .half 0xe5 0xbf]⟩
 
-def pool : Nat := 0x3fc85000
+def pool : Nat := 0x3fcad000
 def slot : Nat := pool + 1024 - 16
 def stateAddr : Nat := 0x3fca1c88
-def mutex : Nat := 0x3fc86000
+def mutex : Nat := 0x3fca9000
 
 def fixture : Fixture :=
-  let b := queueWith "0032c83f0b000000" "7b22746f706963223a317d" 11
+  let b := queueWith "0066ca3f0b000000" "7b22746f706963223a317d" 11
   ⟨{ b with regions := b.regions ++ [
       ⟨⟨pool, 1024, true⟩, ""⟩,
       GatewayPublishImage.originKey, GatewayPublishImage.topicKey,
       ⟨⟨0x3fc9acc8, 4, false⟩, "00000000"⟩,
-      ⟨⟨0x3fca1c64, 4, true⟩, "0060c83f"⟩,
+      ⟨⟨0x3fca1c64, 4, true⟩, "0090ca3f"⟩,
       ⟨⟨stateAddr, 4, true⟩, "03000000"⟩,
       ⟨⟨GatewayDispatchReturn.counterAddr, 4, true⟩, "07000000"⟩] },
    [123,34,116,111,112,105,99,34,58,49,125], [GatewayJSON.copyWords, GatewayJSON.copyTail], 72⟩

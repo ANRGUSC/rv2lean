@@ -11,7 +11,8 @@ finish in any order. The distance read itself must be a coherent sample.
 This is an explicit environment relation. It does not establish task
 eligibility, mutex linearizability, coherence of a racing multiword read,
 or preservation of live strings and the cached word by omitted code.
-The cache starts at zero. Only the linked drainer refresh can change it.
+The cache may start with the ELF initializer (signed -1) or a previously
+refreshed zero. Only the linked drainer refresh can change it.
 -/
 namespace GatewayAdmissionSchedule
 open RV2Lean Machine.RiscV GatewayQueueLocal GatewayDeque GatewayLedger
@@ -141,7 +142,7 @@ structure State where
 length. After a removal the cache may exceed that length by one. There
 is no converse bound on how many records a producer can add. -/
 structure Bounds (w : Waiting) (s : Ledger Record) (k : Nat) : Prop where
-  upper : k ≤ s.pending.length + 1
+  upper : k = 0xffffffff ∨ k ≤ s.pending.length + 1
   suspended : ∀ n, w.drainer = some n → n = k ∧ 0 < n ∧ n ≤ s.pending.length
 
 structure Valid (a : State) (s : Ledger Record) : Prop where
@@ -222,7 +223,7 @@ private theorem Resume.advance {w e v s t k b} (r : Resume w e v) (old : Bounds 
       simp only [GatewayLedger.step,pend] at step
       split at step
       · obtain rfl := Option.some.inj step
-        simpa [pend] using le
+        exact Or.inr (by simpa [pend] using le)
       · contradiction
   | takeTimeout waiting =>
     obtain ⟨_,pos,le⟩ := old.suspended _ waiting
@@ -242,6 +243,8 @@ private theorem Resume.advance {w e v s t k b} (r : Resume w e v) (old : Bounds 
     change 17 ≤ s.pending.length
     change 17 < (if u % 4294967296 < 2147483648 then ((u % 4294967296 : Nat) : Int)
       else ((u % 4294967296 : Nat) : Int) - 4294967296) at full
+    rcases upper with h | upper
+    · subst u; exact False.elim ((by decide : ¬ 17 < signed32 0xffffffff) full)
     have := Nat.mod_le u 4294967296
     split at full <;> omega
   | classify =>
@@ -355,6 +358,25 @@ def initial (m : Blocks) (b : C3.Board) : State := {blocks := m,board := b}
 
 /-- Prefixes may end even in the middle of one or many paused calls.
 The ledger projection erases only these explicitly silent reads. -/
+theorem everyPrefixFrom {m b os z i seed} (lo : At m b (q+8) i) (hi : At m b (q+24) i)
+    (cache : C3.load b cached 4 = some seed) (initWord : seed = 0 ∨ seed = 0xffffffff)
+    (path : Schedule (initial m b) os z) (k : Nat) :
+    ∃ a t, Certified (initial m b) {} (os.take k) a t ∧ Schedule a (os.drop k) z ∧
+      GatewayLedger.run {} ((os.take k).filterMap id) = some t ∧ Valid a t ∧
+      (t.pushed.map Record.id).Nodup ∧ t.removed ++ t.pending = t.pushed ∧
+      t.classified.map Prod.fst ++ a.counters.active.toList = t.removed ∧
+      t.rejections = ((os.take k).filterMap id).filterMap GatewayService.reason := by
+  have init : Valid (initial m b) {} :=
+    ⟨⟨⟨_,_,_,lo,hi,.nil _,rfl⟩,by simp,rfl,rfl,rfl,rfl,rfl⟩,seed,cache,
+      by simp; omega,fun _ h => by contradiction⟩
+  obtain ⟨a,left,right⟩ := path.cut k
+  obtain ⟨t,run,post,cert⟩ := left.run init
+  obtain ⟨order,classified⟩ := order_and_accounting _ _ run
+  exact ⟨a,t,cert,right,run,post,by rw [post.core.issued]; exact List.nodup_range,
+    order,by rwa [← post.core.active], GatewayService.rejections run⟩
+
+/-- Prefixes may end even in the middle of one or many paused calls.
+The ledger projection erases only these explicitly silent reads. -/
 theorem everyPrefix {m b os z i} (lo : At m b (q+8) i) (hi : At m b (q+24) i)
     (cache : C3.load b cached 4 = some 0) (path : Schedule (initial m b) os z) (k : Nat) :
     ∃ a t, Certified (initial m b) {} (os.take k) a t ∧ Schedule a (os.drop k) z ∧
@@ -362,14 +384,21 @@ theorem everyPrefix {m b os z i} (lo : At m b (q+8) i) (hi : At m b (q+24) i)
       (t.pushed.map Record.id).Nodup ∧ t.removed ++ t.pending = t.pushed ∧
       t.classified.map Prod.fst ++ a.counters.active.toList = t.removed ∧
       t.rejections = ((os.take k).filterMap id).filterMap GatewayService.reason := by
-  have init : Valid (initial m b) {} :=
-    ⟨⟨⟨_,_,_,lo,hi,.nil _,rfl⟩,by simp,rfl,rfl,rfl,rfl,rfl⟩,0,cache,by decide,fun _ h => by contradiction⟩
-  obtain ⟨a,left,right⟩ := path.cut k
-  obtain ⟨t,run,post,cert⟩ := left.run init
-  obtain ⟨order,classified⟩ := order_and_accounting _ _ run
-  exact ⟨a,t,cert,right,run,post,by rw [post.core.issued]; exact List.nodup_range,
-    order,by rwa [← post.core.active], GatewayService.rejections run⟩
+  exact everyPrefixFrom lo hi cache (.inl rfl) path k
 
+/-- GW-D initializes the cache to all ones. Both examples start with
+equal deque cursors and a cache that has not been refreshed. -/
+def bootBoard (isProducer : Bool) := board isProducer true "ffffffff" "0060ca3f"
+
+theorem firstOperations :
+    (producer (bootBoard true) 1).map summary =
+      some (.pushEntry, 0x42055544, 1, some 0xffffffff, some 1, some 0, some 0, true) ∧
+    (consumer (bootBoard false) 1).map summary =
+      some (.rejected .emptyDrain, caller, 0, some 0, some 0, some 0, some 0, true) := by
+  constructor <;> rfl
+
+#print axioms firstOperations
+#print axioms everyPrefixFrom
 #print axioms Permit.sound
 #print axioms Observation.sound
 #print axioms Tick.advance

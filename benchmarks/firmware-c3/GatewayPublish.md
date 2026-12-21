@@ -33,10 +33,11 @@ are independent of these extraction checks.
 completion. It needs a unique active ID matching the observed one and a
 matching independently sampled resident queue. `GatewayPublish.classify`
 connects that observation to the linked parser-result and dispatch-return
-gates. It requires a real run from the entry to the return on the successful
-parse arm. No dispatch, counter mapping or successful return is assumed on
-the parse-error arm. Success requires a readable and writable counter,
-with increment modulo 2^32.
+gates. On the successful parse arm, both `GatewayPublish.Returned` and
+the resulting `execution` require an uninterrupted sequence of `.run`
+steps from dispatch entry through return. No dispatch, counter mapping or
+successful return is assumed on the parse-error arm. Success requires a
+readable and writable counter, with increment modulo 2^32.
 
 `GatewayPublishFIFO.compiled_classification` derives the new coherent ledger
 and machine representation from a same-block physical history ending in an
@@ -56,6 +57,14 @@ It obtains the label from the ABI and proves preservation of all eight
 iterator words through the caller branch and any counter store. The
 single-consumer rule and correspondence of parser state to the active
 record still need justification at the application level.
+
+`GatewayOrderedDispatch.Completion.noExternalInputs` excludes interrupt
+entry, interrupt return and ROM UART results anywhere in a completed
+dispatch attempt. Matching the caller PC alone would allow an interrupt
+return to restore an unrelated saved CPU or an interrupt to enter the
+epilogue directly. The board model still supports these inputs for other
+proofs. Extending this dispatch proof to interrupted runs would require
+showing how handlers preserve the state used by the callee.
 
 ## Concrete runs
 

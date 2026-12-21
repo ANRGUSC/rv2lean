@@ -42,6 +42,14 @@ An [extension lemma](TasmotaOffFrame.lean) permits arbitrary additional
 memory regions when the original state, mappings and defined bytes are
 preserved. The proof does not require the rest of RAM to be empty.
 
+The command buffer at `0x3fca0000` and the modeled 64-byte allocation at
+`0x3fca1000` are both 16-byte aligned. The TS-D ELF reserves the low
+DRAM range for `.dram0.dummy` and its static data. Its `.dram0.heap_start`
+section ends at `0x3fc9c3a0`. [`dynamicLayout`](TasmotaOffCommand.lean)
+checks that both buffers lie above this boundary, separate from each
+other, settings and the modeled stack. Their availability at runtime is
+an assumption about the allocator and caller.
+
 There are 2,402 modeled steps starting on and 2,391 starting off, including
 service transitions. Each of the 22 [checkpoint proofs](TasmotaOffCheckpoints.lean)
 compares the complete machine state and logs. The kernel checks each segment
@@ -54,12 +62,24 @@ lake env lean --run tools/TasmotaOffProposer.lean > build/off.lean
 cmp build/off.lean benchmarks/firmware-c3/TasmotaOffCheckpoints.lean
 ```
 
-[Service contracts](TasmotaOffCommand.lean) cover ROM helpers, formatting,
-settings, allocation, callbacks and GPIO. A linked `strcmp` word load at
-`0x4038ae74` reads four bytes at `0x3fcc0fb1`. The normal C3 model rejects
-this misaligned read. This replay uses an explicit little-endian byte
-assembly rule at that PC and proves that it is the only unaligned access
-in either trace. Actual handling on the board is outside the proof.
+[Service contracts](TasmotaOffCommand.lean) specify the replies of ROM
+helpers, formatting, settings, allocation, callbacks and GPIO. Each call
+preserves unmentioned memory and registers other than `a0` and `pc`.
+For example, the model returns zero from `XdrvXsnsCall(27)` and
+`XdrvCall(207)` without executing their driver tables. At `0x4200e82c`
+the caller overwrites the first result. At `0x4200e83c` it branches
+on the second, so reaching the direct relay path requires that the
+driver decline to handle the request. The GPIO log records calls at
+Arduino `digitalWrite`. The proof assumes that other services make no
+GPIO writes. It cannot rule out writes inside those callbacks on a board.
+
+After skipping the space before `OFF`, the linked `strcmp` at `0x4038ae74`
+loads a word at `0x3fcc0fb1`. The normal C3 model rejects this misaligned
+read. The replay assumes that the load succeeds and assembles four
+readable RAM bytes in little-endian order at this instruction. Lean
+checks that this is the only unaligned access in each modeled CPU event
+log. The logs exclude service internals. Actual board support for the
+load remains unverified.
 
 ### Relay configuration and inversion
 
@@ -77,8 +97,8 @@ changes that call to `digitalWrite(5, 1)`.
 The witness assumes the non-inverted Athom Relay1 role at GPIO5, one device,
 POWER_ALL_SAVED, an initialized pin, no lock, blink, interlock, driver
 interception, bistable mode or zero-cross delay. RAM, stack and registers
-are concrete fixtures. The listed callback targets have explicit model
-returns that leave RAM unchanged, issue no other GPIO calls and return zero.
+are concrete fixtures. In this shorter relay replay, the listed
+callbacks leave RAM unchanged, issue no other GPIO calls and return zero.
 Those assumptions cover driver, notification, pulse timer and response
 operations. The GPIO boundary is the Arduino call, before hardware effects.
 Other spellings, alternative RAM states, provisioning and effects of the

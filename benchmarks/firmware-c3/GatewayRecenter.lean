@@ -10,8 +10,8 @@ open GatewayDeque GatewayRelocation GatewayMobile GatewayEdgeCommit GatewayExecu
 set_option maxRecDepth 32768
 set_option maxHeartbeats 12000000
 
-def srcNode := 0x3fc8501c
-def dstNode := 0x3fc8500c
+def srcNode := 0x3fca801c
+def dstNode := 0x3fca800c
 def first : Pos := ⟨srcNode,19⟩
 def second : Pos := ⟨srcNode,20⟩
 def before : Blocks := fun _ => oldBlock
@@ -20,10 +20,10 @@ def after : Blocks := fun p => if p = dstNode then oldBlock else newBlock
 -- Both iterators start at slot 19 of the last map entry.
 def initial : C3.Board :=
   {edgeBoard with regions := [
-    ⟨⟨q,8,true⟩,"0050c83f08000000"⟩,
-    ⟨⟨q+8,16,true⟩,"e82fc83f202ec83f1830c83f1c50c83f"⟩,
-    ⟨⟨q+24,16,true⟩,"e82fc83f202ec83f1830c83f1c50c83f"⟩,
-    ⟨⟨0x3fc85000,28,true⟩,""⟩, ⟨⟨srcNode,4,true⟩,"202ec83f"⟩] ++ edgeBoard.regions.drop 4 }
+    ⟨⟨q,8,true⟩,"0080ca3f08000000"⟩,
+    ⟨⟨q+8,16,true⟩,"e85fca3f205eca3f1860ca3f1c80ca3f"⟩,
+    ⟨⟨q+24,16,true⟩,"e85fca3f205eca3f1860ca3f1c80ca3f"⟩,
+    ⟨⟨0x3fca8000,28,true⟩,""⟩, ⟨⟨srcNode,4,true⟩,"205eca3f"⟩] ++ edgeBoard.regions.drop 4 }
 
 def entry : Option C3.Board := do
   let (one,slot) ← admit initial
@@ -84,7 +84,7 @@ private def valid (x : Stages) : Prop :=
   C3.load r (addr r.cpu 2 28) 4 = some 0x42055580 ∧
   C3.load r (addr r.cpu 2 20) 4 = some 0 ∧
   C3.load r (addr r.cpu 2 16) 4 = some src ∧
-  addr r.cpu 2 16 + 4 ≤ q+24 ∧
+  (addr r.cpu 2 16 + 4 ≤ q+24 ∨ q+40 ≤ addr r.cpu 2 16) ∧
   GatewayPayload.payload b (front-24) = some [49] ∧
   GatewayPayload.payload out (front-24) = some [49] ∧
   GatewayPayload.payload out front = some [49]
@@ -134,7 +134,7 @@ theorem movingPush :
   have growStep : Grow before after b out first second dstNode v c u r := by
     refine ⟨pc,live,base,test,branch,reb,iterators f',iterators g',ready',?_⟩
     rw [branch]
-    exact .boundary site queue' link w3 (by decide) (by decide) ra s1 s2 (.inl bound) commit
+    exact .boundary site queue' link w3 (by decide) (by decide) ra s1 s2 bound commit
   have init : Resident before b [front-24] := ⟨_,_,[first],lo,hi,.cons (.nil _),rfl⟩
   exact ⟨_,_,_,_,_,_,run,growStep,(grow growStep init).2,stored⟩
 

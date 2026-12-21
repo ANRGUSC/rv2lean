@@ -9,8 +9,8 @@ unchanged.
 [EmonStream.batchCorrect and batchToJSON](EmonStreamLoop.lean) run from
 the positive availability check through every byte and chunk on one
 board. Start with a pending count equal to the supplied bytes including
-one final LF, an initialized device, a writable stack array below that
-device and a mapped line buffer. The count must fit in a machine word.
+one final LF, an initialized device, a writable stack array disjoint from the
+component and UART device and a mapped line buffer. The count must fit in a machine word.
 Before LF, allow arbitrary bytes other than LF with at most 1024 non-CR
 bytes. Each request uses the compiled argument registers and link. The
 successful `read_array` model writes that chunk to successive stack
@@ -29,6 +29,14 @@ The availability report, successful device reads, logger
 return and scheduling are assumptions. This batch result covers a line
 ending at the end of a single availability report. It does not cover
 arbitrary stalls, failures or a second line in that report.
+
+The [concrete board theorem](EmonStreamLoop.lean) instantiates this proof
+with a stack at `0x3fca5000`, above the component and UART. It proves the
+initial state preconditions for every word-sized pending count. For every
+eligible line starting with an opening brace after CR removal, it reaches
+the JSON parser with the exact line. The receive method pointer at
+`0x3c0c3418` is checked against the linked `read_array` symbol and both
+artifacts. The read result and its writes to the stack are still modeled.
 
 ## Linked read request and success path
 

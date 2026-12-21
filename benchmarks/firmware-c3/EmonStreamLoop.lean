@@ -52,12 +52,36 @@ abbrev reg (b : C3.Board) (i : Reg) : Nat := read b.cpu i
 def loaded (b : C3.Board) (p : Nat) (xs : List Nat) :=
   ∀ i (h : i < xs.length), C3.load b (p+i) 1 = some xs[i]
 
+/-- The caller's 64-byte UART destination must be separate from the
+tracked static fields and the virtual method. Either address ordering
+relative to the object is supported. The cursor arithmetic below uses
+signed addresses in the low half of the 32-bit address space. -/
+structure StackLayout (p : Nat) : Prop where
+  disjoint : p+64 ≤ obj ∨ uart+4 ≤ p
+  tableBelow : uartDispatch+12 ≤ p
+  low : p+64 < 2147483648
+
+/-- The selected EM-D stack is above the linked static DRAM range. -/
+theorem fixtureStack : 0x3fc9a180 ≤ sp ∧ sp+64 ≤ 0x3fce0000 ∧ StackLayout sp := by
+  refine ⟨?_,?_,⟨?_,?_,?_⟩⟩ <;> decide +kernel
+
+private theorem StackLayout.preserve {p q : Nat} (layout : StackLayout p)
+    (lo : obj ≤ q) (hi : q < uart+4) : q < p ∨ p+64 ≤ q := by
+  have h := layout.disjoint
+  omega
+
+private theorem StackLayout.scratch {p q : Nat} (layout : StackLayout p)
+    (lo : p ≤ q) (hi : q < p+64) : q < line ∨ count+2 ≤ q := by
+  have h := layout.disjoint
+  unfold line count obj uart at *
+  omega
+
 structure Ready (b : C3.Board) (prev : List Nat) (pending : Nat) : Prop where
   ok : live b
   base : read b.cpu 8 = obj
   left : reg b 20 = pending
-  objAbove : reg b 2 + 64 ≤ obj
-  tableBelow : uartDispatch+12 ≤ reg b 2
+  layout : StackLayout (reg b 2)
+  bounded : prev.length ≤ 1024
   stack : ∀ i, i < 64 → C3.mapped b (reg b 2+i) 1 true = true
   device : Device b
   buf : Buffer b prev
@@ -67,6 +91,7 @@ def bytePC (xs : List Nat) := if xs = [] then 0x42011272 else 0x4201129c
 structure Current (b : C3.Board) (prev : List Nat) (pending : Nat) (xs : List Nat) : Prop
     extends Ready b prev pending where
   site : b.cpu.pc = bytePC xs
+  start : reg b 2 ≤ reg b 18
   cursor : reg b 18 + xs.length = reg b 21
   stop : reg b 21 ≤ reg b 2+64
   array : loaded b (reg b 18) xs
@@ -76,8 +101,7 @@ theorem Current.sample {b prev pending x xs} (h : Current b prev pending (x::xs)
   have low : reg b 18 < 2147483648 := by
     have c := h.cursor
     have s := h.stop
-    have r := h.objAbove
-    unfold obj at r
+    have r := h.layout.low
     simp only [List.length_cons] at c
     omega
   have limit : reg b 18 < 4294967296 := by omega
@@ -99,8 +123,8 @@ private theorem Current.next {b prev pending x xs} (h : Current b prev pending (
   have c := h.cursor
   simp only [List.length_cons] at c
   have s := h.stop
-  have r := h.objAbove
-  unfold obj at r
+  have r := h.layout.low
+  have start := h.start
   obtain ⟨v,done,atNext,ok,base,first,last,left,stack,regions,writes⟩ :=
     loopTailCorrect (p:=reg b 18) (stop:=reg b 21) site keep.ok keep.base buf.len bound keep.first keep.stop (by omega) (by omega)
   have region := regions.trans keep.regions
@@ -114,17 +138,18 @@ private theorem Current.next {b prev pending x xs} (h : Current b prev pending (
   have raw : rawCallback v = rawCallback b :=
     readWord region (fun i hi => same _ (by unfold line; omega))
   refine ⟨v, by rw [run]; exact done, raw, ⟨ok,base,left.trans (keep.pending.trans h.left),
-    by rw [spEq]; exact h.objAbove,by rw [spEq]; exact h.tableBelow,?_,
-    moveDevice h.device region same,moveBuffer buf regions writes⟩,?_,?_,?_,?_⟩
+    by rw [spEq]; exact h.layout,bound,?_,
+    moveDevice h.device region same,moveBuffer buf regions writes⟩,?_,?_,?_,?_,?_⟩
   · intro i hi
     unfold C3.mapped; rw [region,spEq]; exact h.stack i hi
   · rw [atNext,bytePC]
     have test : reg b 18+1 = reg b 21 ↔ xs = [] := by rw [← List.length_eq_zero_iff]; omega
     simp only [test]
+  · rw [first,spEq]; omega
   · rw [first,last]; omega
   · rw [last,spEq]; exact h.stop
   · intro i hi
-    rw [first,readByte region (same _ (by unfold line obj; omega))]
+    rw [first,readByte region (same _ (h.layout.scratch (by omega) (by omega)))]
     have fromArray := h.array (i+1) (by simp; omega)
     rw [show reg b 18+1+i = reg b 18+(i+1) by omega]
     exact fromArray
@@ -185,23 +210,30 @@ private theorem afterUpload {b v : C3.Board} {xs prev : List Nat} {n : Nat}
     (valid : ∀ x ∈ xs, x < 256)
     (r : v.regions = b.regions) (w : v.writes = upload (reg b 2) xs ++ b.writes) :
     rawCallback v = rawCallback b ∧ Device v ∧ Buffer v prev ∧ loaded v (reg b 2) xs := by
-  have high := h.objAbove
-  have low := h.tableBelow
+  have low := h.layout.tableBelow
   have same (q : Nat) (outside : q < reg b 2 ∨ reg b 2+xs.length ≤ q) :
       C3.byteAt v q = C3.byteAt b q := by
     simp only [C3.byteAt,w,r,uploadOut outside]
-  refine ⟨readWord r (fun i _ => same _ (by omega)),⟨(readWord r ?_).trans h.device.receiver,(readWord r ?_).trans h.device.table,
+  have fields (q : Nat) (lo : obj ≤ q) (hi : q < uart+4) :
+      C3.byteAt v q = C3.byteAt b q := by
+    have d := h.layout.preserve lo hi
+    exact same _ (by omega)
+  have span : obj+0x424 ≤ uart := by decide
+  refine ⟨readWord r (fun i hi => fields _ (by omega) (by omega)),
+    ⟨(readWord r ?_).trans h.device.receiver,(readWord r ?_).trans h.device.table,
     (readWord r ?_).trans h.device.method⟩,⟨?_,?_,?_⟩,?_⟩
-  · intro i hi; exact same _ (by omega)
-  · intro i hi; exact same _ (by unfold obj uart at *; omega)
+  · intro i hi; exact fields _ (by omega) (by omega)
+  · intro i hi; exact fields _ (by omega) (by omega)
   · intro i hi; exact same _ (by omega)
   · unfold permits C3.mapped; rw [r]; exact h.buf.room
   · have countEq : C3.load v count 2 = C3.load b count 2 := by
       simp only [C3.load,C3.mapped,r,show List.range 2 = [0,1] from rfl,List.mapM_cons,
-        same (count+0) (by unfold count; omega),same (count+1) (by unfold count; omega)]
+        fields (count+0) (by decide) (by decide),fields (count+1) (by decide) (by decide)]
       rfl
     exact countEq.trans h.buf.len
-  · intro i hi; exact (same _ (by unfold line; omega)).trans (h.buf.data _ hi)
+  · intro i hi
+    have bound := h.bounded
+    exact (fields _ (by unfold line; omega) (by unfold line; omega)).trans (h.buf.data _ hi)
   · intro i hi
     have map : C3.mapped v (reg b 2+i) 1 false = true := by
       have m := h.stack i (by omega)
@@ -236,8 +268,7 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
   let back := {put call 0x4201128e 10 1 with writes := upload (reg b 2) xs ++ call.writes}
   have reply : arrayModel call xs = some back := by
     simp [arrayModel,reg,recv,size,←len,dest,resume,target,link,guard,put,back]
-  have high := h.objAbove
-  unfold obj at high
+  have high := h.layout.low
   obtain ⟨v,done,first,liveV,baseV,stackV,ptr,stop,remaining,r,w⟩ :=
     readArrayReturn back n (reg b 2) (by unfold modulus; omega) rfl ok baseReg spReg old
       chosen pos word (by change (1:Nat) ≠ 0; decide)
@@ -249,8 +280,8 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
     exact stackV
   change reg v 18 = reg b 2 at ptr
   change reg v 21 = reg b 2 + min n 64 at stop
-  refine ⟨v,?_,raw,⟨liveV,baseV,remaining,by rw [stack]; exact h.objAbove,
-    by rw [stack]; exact h.tableBelow,?_,dev,buf⟩,?_,?_,?_,?_⟩
+  refine ⟨v,?_,raw,⟨liveV,baseV,remaining,by rw [stack]; exact h.layout,
+    h.bounded,?_,dev,buf⟩,?_,?_,?_,?_,?_⟩
   · have nEq : reg b 20 = n := h.left
     unfold requestArray; rw [nEq,run]
     simp only [Option.bind_eq_bind,Option.bind_some,reply]
@@ -258,6 +289,7 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
   · intro i hi; unfold C3.mapped; rw [regions,stack]; exact h.stack i hi
   · have ne : xs ≠ [] := by rw [← List.length_pos_iff]; omega
     simpa [bytePC,ne] using first
+  · rw [ptr,stack]; exact Nat.le_refl _
   · rw [ptr,stop,len]
   · rw [stop,stack]; omega
   · rw [ptr]; exact arr
@@ -355,6 +387,53 @@ theorem batchToJSON {b} {xs tail : List Nat}
   rw [List.nil_append,json] at complete
   exact ⟨final,done,complete,jsonEntry complete (raw.trans noneRegistered)⟩
 
+/-- A model at the availability check, with dynamic stack, static fields
+and three explicit device bindings. The table entry is a fixture for the
+virtual read_array method. This model makes no boot or allocation claim. -/
+def batchFixture (pending : Nat) : C3.Board :=
+  { cpu := {pc := 0x42011272, memory := [], regs := fun r =>
+      if r = 2 then sp else if r = 8 then obj else if r = 20 then pending else 0}
+    regions := [⟨⟨sp,64,true⟩,""⟩, ⟨⟨line,1025,true⟩,""⟩, ⟨⟨count,2,true⟩,""⟩,
+      ⟨⟨obj+8,4,true⟩,"d852c93f"⟩, ⟨⟨obj+16,4,true⟩,""⟩,
+      ⟨⟨uart,4,true⟩,"10340c3c"⟩, ⟨⟨uartDispatch+8,4,false⟩,"ba810142"⟩] }
+
+private theorem mappedCell {b : C3.Board} {p n i : Nat}
+    (region : (⟨⟨p,n,true⟩,""⟩ : DataSegment) ∈ b.regions)
+    (bound : p+n ≤ modulus) (hi : i < n) : C3.mapped b (p+i) 1 true = true := by
+  simp only [C3.mapped,Bool.and_eq_true,List.any_eq_true]
+  refine ⟨by simp; omega,_,region,?_⟩
+  simp [bound,show p+i+1 ≤ p+n by omega]
+
+/-- Nonvacuity for all word-sized counts. The concrete stack lies above
+the UART, the static line storage and the heap start, and satisfies every
+precondition for receiveBatch and its JSON-entry corollary. -/
+theorem batchFixtureReady {n : Nat} (word : n < modulus) :
+    Ready (batchFixture n) [] n ∧ (batchFixture n).cpu.pc = 0x42011272 ∧
+      rawCallback (batchFixture n) = some 0 ∧ uart+4 ≤ reg (batchFixture n) 2 := by
+  refine ⟨⟨rfl,rfl,?_,fixtureStack.2.2,by decide,?_,⟨rfl,rfl,rfl⟩,
+      ⟨⟨rfl,?_⟩,rfl,?_⟩⟩,rfl,rfl,?_⟩
+  · change mask n = n; exact Nat.mod_eq_of_lt word
+  · intro i hi
+    change C3.mapped (batchFixture n) (sp+i) 1 true = true
+    exact mappedCell (p:=sp) (n:=64) (by simp [batchFixture]) (by decide) hi
+  · intro i hi
+    exact mappedCell (p:=line) (n:=1025) (by simp [batchFixture]) (by decide) (by omega)
+  · intro i hi; simp at hi
+  · change uart+4 ≤ sp; decide
+
+/-- Instantiate the complete path without an implicit board hypothesis. -/
+theorem batchFixtureToJSON {xs tail : List Nat}
+    (word : xs.length+1 < modulus) (valid : Eligible xs) (json : payload xs = 123::tail) :
+    ∃ final, receiveBatch (batchFixture (xs.length+1)) xs = some final ∧
+      Complete final (123::tail) ∧
+      ∃ v, toJSON final = some v ∧ v.cpu.pc = 0x42010ef0 ∧ read v.cpu 1 = 0x42011320 ∧
+        read v.cpu 10 = obj ∧ read v.cpu 11 = line ∧ read v.cpu 12 = (123::tail).length ∧
+        bytes v (123::tail) ∧ C3.byteAt v (line+(123::tail).length) = some (C3.tx 0) := by
+  obtain ⟨ready,site,raw,_⟩ := batchFixtureReady word
+  exact batchToJSON ready site word valid json raw
+
+#print axioms batchFixtureToJSON
+#print axioms batchFixtureReady
 #print axioms batchCorrect
 #print axioms batchToJSON
 end EmonStream

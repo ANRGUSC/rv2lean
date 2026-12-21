@@ -18,7 +18,7 @@ def epilogue : C.Image := ⟨0x42053ffc, 0x42053ffc,
 def callerResume : C.Image := ⟨0x42054188, 0x42054188, [.half 0x15 0xd9]⟩
 def image := [flagCode, epilogue, callerResume]
 
-def ramStack : Nat := 0x3fc82000
+def ramStack : Nat := 0x3fca4000
 def stateAddr : Nat := 0x3fca1c88
 
 def init (flags linkLowBytes : String) : C3.Board :=

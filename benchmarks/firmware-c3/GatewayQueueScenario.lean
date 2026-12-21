@@ -31,8 +31,8 @@ def parserEntry : Nat := 0x42053552
 def queueWith (header payload : String) (size : Nat) : C3.Board :=
   { cpu := { pc := 0, regs := fun _ => 0, memory := [] },
     regions := [
-      ⟨⟨q+8, 4, true⟩, "0030c83f"⟩, ⟨⟨q+16, 4, false⟩, "6030c83f"⟩,
-      ⟨⟨q+24, 4, true⟩, "0030c83f"⟩, ⟨⟨q+32, 4, false⟩, "6030c83f"⟩,
+      ⟨⟨q+8, 4, true⟩, "0060ca3f"⟩, ⟨⟨q+16, 4, false⟩, "6060ca3f"⟩,
+      ⟨⟨q+24, 4, true⟩, "0060ca3f"⟩, ⟨⟨q+32, 4, false⟩, "6060ca3f"⟩,
       ⟨⟨front, 48, true⟩, ""⟩, ⟨⟨stack-48, 256, true⟩, ""⟩,
       ⟨⟨src, 8, false⟩, header⟩, ⟨⟨srcBytes, size, false⟩, payload⟩] }
 
@@ -42,7 +42,7 @@ structure Fixture where
   extraCode : List C.Image
   copySteps : Nat
 
-def initialQueue := queueWith "0032c83f01000000" "31" 1
+def initialQueue := queueWith "0066ca3f01000000" "31" 1
 
 def single : Fixture := ⟨initialQueue, [49], [], 34⟩
 

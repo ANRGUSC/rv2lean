@@ -73,7 +73,14 @@ particular ELF and BIN.
 | Push | Start at `0x42055544` with an already serialized string. Read the actual constructor destination from `a0`, execute the copy, and check the slot, length, terminator and committed finish cursor. |
 | Reader | Execute the caller through parser entry. Read the byte range from `sp+104` and `sp+108`. The address distinguishes two identical strings. |
 | Pop | Resume at `0x42054132`. Read the slot from `a0` at the linked destructor and execute the cursor update. Reuse the resulting memory for the next reader. |
-| Classification | Execute the compiled branches with supplied ABI values. The first dispatch returns false. The second parser reports an error. Both cursors finish at `0x3fc83030`. |
+| Classification | Execute the compiled branches with supplied ABI values. The first dispatch returns false. The second parser reports an error. Both cursors finish at `0x3fca6030`. |
+
+[GatewayFixtureLayout.lean](GatewayFixtureLayout.lean) checks that the
+initial board regions in these replays are disjoint. Stack and buffer
+addresses lie in the reserved fixture range `[0x3fca3000, 0x3fcc0000)`,
+above the GW-D ELF heap marker at `0x3fca2440`. The linked queue stays at
+`0x3fc9b638`. These addresses model storage available to each replay.
+They do not establish allocation success or heap availability at runtime.
 
 [GatewayQueueScenario.lean](GatewayQueueScenario.lean) checks the one-byte
 case and rejects a stale second occurrence ID or a second removal
@@ -144,6 +151,8 @@ justify an atomic capacity reservation.
 
 | Observed branch | Tested behavior |
 |---|---|
+| One member, initialized −1, take succeeds | Reaches the push entry with cache still −1 |
+| Equal deque cursors, initialized −1 | Refreshes to zero and returns without removal |
 | Empty object, cached 18 | True return with no push, before the capacity check |
 | One member, cached 18 | False return, blocked count increments |
 | One member, cached 17, take fails | False return after inline string disposal, blocked count increments |
@@ -151,6 +160,9 @@ justify an atomic capacity reservation.
 | One resident, cached zero, take fails | Cache becomes one, return without removal |
 | Successful takes | Producer reaches the push caller, consumer reaches the front reader |
 
+The first two checks are [alternative first operations](GatewayAdmissionSchedule.lean)
+from the signed initializer in the loaded image. Neither assumes an order
+between tasks. The other cases are [entry witnesses](GatewayGuard.lean).
 The cases check for writes across the entire 40-byte deque object.
 The caller entry, linked slot traversal, distance, guard branches, stack
 restoration and observed counters are exercised under explicit handoffs

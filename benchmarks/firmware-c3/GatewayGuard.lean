@@ -90,8 +90,8 @@ def highWater := 0x3fca1c74
 def received := 0x3fca1c78
 def blocked := 0x3fca1c7c
 def stateWord := 0x3fca1c88
-def handle := 0x3fc82a00
-def doc := 0x3fc83800
+def handle := 0x3fca5a00
+def doc := 0x3fca6800
 def caller := 0x42000040
 
 -- The two lengths need not agree. The producer inspects the cached word
@@ -105,12 +105,12 @@ def board (producer hasSlot : Bool) (cache : String) (finish : String) : C3.Boar
       ⟨⟨stack-224, 224, true⟩, ""⟩,
       ⟨⟨0x3fca1d28, 4, false⟩, "12345678"⟩,
       ⟨⟨highWater, 24, true⟩, ""⟩, ⟨⟨cached, 4, true⟩, cache⟩,
-      ⟨⟨0x3fca1c64, 4, false⟩, "002ac83f"⟩,
-      ⟨⟨doc+24, 4, false⟩, if hasSlot then "4038c83f" else "00000000"⟩,
+      ⟨⟨0x3fca1c64, 4, false⟩, "005aca3f"⟩,
+      ⟨⟨doc+24, 4, false⟩, if hasSlot then "4068ca3f" else "00000000"⟩,
       ⟨⟨doc+32, 1, false⟩, "40"⟩,
       ⟨⟨doc+64, 16, false⟩, ""⟩,
-      ⟨⟨q+8, 16, true⟩, "0030c83f0030c83ff831c83f0850c83f"⟩,
-      ⟨⟨q+24, 16, true⟩, finish ++ "0030c83ff831c83f0850c83f"⟩] }
+      ⟨⟨q+8, 16, true⟩, "0060ca3f0060ca3ff861ca3f0880ca3f"⟩,
+      ⟨⟨q+24, 16, true⟩, finish ++ "0060ca3ff861ca3f0880ca3f"⟩] }
 
 -- External return: keep memory and all other registers. The call PC and
 -- the link register are obtained by running the caller instructions.
@@ -213,11 +213,11 @@ def summary (x : Observation) :=
     C3.load b blocked 4, C3.load b stateWord 4,
     b.writes.all (fun w => w.1 < q || q + 40 ≤ w.1))
 
-def noSlot := board true false "12000000" "b031c83f"
-def fullQueue := board true true "12000000" "b031c83f"
-def hasRoom := board true true "11000000" "9831c83f"
-def noItems := board false false "11000000" "0030c83f"
-def oneItem := board false false "00000000" "1830c83f"
+def noSlot := board true false "12000000" "b061ca3f"
+def fullQueue := board true true "12000000" "b061ca3f"
+def hasRoom := board true true "11000000" "9861ca3f"
+def noItems := board false false "11000000" "0060ca3f"
+def oneItem := board false false "00000000" "1860ca3f"
 
 /-- The no-op precedes the capacity check even when the cache says full.
 The last bit certifies that no written byte lies in the deque object. -/

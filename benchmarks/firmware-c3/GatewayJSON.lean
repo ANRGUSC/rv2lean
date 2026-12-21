@@ -28,7 +28,7 @@ def copyTail : C.Image := ⟨0x40391f32, 0x40391f32,
 
 -- {"v":1}. The header contains the little-endian data pointer and length.
 def json : Fixture :=
-  ⟨queueWith "0032c83f07000000" "7b2276223a317d" 7,
+  ⟨queueWith "0066ca3f07000000" "7b2276223a317d" 7,
    [123,34,118,34,58,49,125], [copyWords, copyTail], 67⟩
 
 /-- Each admission and each reader range is checked against all seven
@@ -43,7 +43,7 @@ theorem twoObjectsFIFOAndAccounting :
   exact twoDrainsFIFOAndAccounting
 
 -- The sixth byte changes from '1' to '2', after the aligned word copy.
-def changedInput := queueWith "0032c83f07000000" "7b2276223a327d" 7
+def changedInput := queueWith "0066ca3f07000000" "7b2276223a327d" 7
 
 theorem alteredTailCannotReuseWitness : admitWith json changedInput = none := by rfl
 

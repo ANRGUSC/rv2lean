@@ -12,20 +12,20 @@ open Machine.RiscV RV2Lean GatewayPublish GatewayPublishImage
 set_option maxRecDepth 16384
 set_option maxHeartbeats 8000000
 
-def sp : Nat := 0x3fc82080
+def sp : Nat := 0x3fcac080
 def stateAddr : Nat := 0x3fca1c88
 
-/-- A collection at sp+64 contains one slot at 0x3fc83000. Its key
+/-- A collection at sp+64 contains one slot at 0x3fcac200. Its key
 pointer refers to a separate "topic" buffer, so both comparisons actually
 execute the linked strcmp. The disabled path never inspects the value. -/
 def start (flags : String) : C3.Board :=
   { cpu := { pc := 0x42054156, regs := fun r => if r = 2 then sp else 0, memory := [] },
     regions := [
       ⟨⟨sp-48, 48, true⟩, ""⟩,
-      ⟨⟨sp+8, 8, true⟩, "c020c83f00000000"⟩,
-      ⟨⟨sp+64, 8, true⟩, "0030c83f0030c83f"⟩,
-      ⟨⟨0x3fc83000, 16, true⟩, "0000000000000000000000000031c83f"⟩,
-      ⟨⟨0x3fc83100, 8, true⟩, "746f706963000000"⟩,
+      ⟨⟨sp+8, 8, true⟩, "c0c0ca3f00000000"⟩,
+      ⟨⟨sp+64, 8, true⟩, "00c2ca3f00c2ca3f"⟩,
+      ⟨⟨0x3fcac200, 16, true⟩, "00000000000000000000000000c3ca3f"⟩,
+      ⟨⟨0x3fcac300, 8, true⟩, "746f706963000000"⟩,
       originKey, topicKey, ⟨⟨0x3fc9acc8, 4, false⟩, flags⟩,
       ⟨⟨stateAddr, 4, true⟩, "03000000"⟩] }
 
@@ -72,7 +72,7 @@ theorem failed_attempt_classified [DecidableEq R] (p : GatewayTraceBridge.Projec
     simp only [report, expected, Prod.mk.injEq] at h
     obtain ⟨pc, live, _, zero, _, _⟩ := h
     have ret : Returned (start flags) r body (List.replicate n .run) :=
-      ⟨path, pc, live⟩
+      ⟨path, pc, live, by rw [List.length_replicate]⟩
     have hw : counterReady r 0 := fun ne => False.elim (ne zero)
     have proof := classify p s id resident consistent active snapshot (start flags) r body
       (List.replicate n .run) 0 rfl rfl (fun _ => ⟨ret, hw⟩)

@@ -17,11 +17,11 @@ set_option maxRecDepth 32768
 set_option maxHeartbeats 10000000
 
 def init : C3.Board :=
-  let b := board true true "00000000" "0030c83f"
+  let b := board true true "00000000" "0060ca3f"
   {b with regions := [⟨⟨front,504,true⟩,""⟩, ⟨⟨stack-512,288,true⟩,""⟩] ++ b.regions}
 
 def blocks (_ : Nat) := front
-def first : Pos := ⟨0x3fc85008,0⟩
+def first : Pos := ⟨0x3fca8008,0⟩
 def second : Pos := first.succ
 def entry : Record := ⟨0,front,json.payload⟩
 def sp := stack-224

@@ -63,6 +63,8 @@ DATA = (
 # The app descriptor binds this ELF, including its symbol table. The two
 # storage slots are zero-initialized at boot. Their addresses and capacities
 # can be checked here, but the runtime contents are board preconditions.
+BSS_START = 0x3FC92110
+BSS_END = 0x3FC9A180
 STORAGE = {
     "_ZL34emontx__emontx_emontx_id__pstorage": (0x3FC94E98, 1088),
     "_ZL28uart__monitor_uart__pstorage": (0x3FC952D8, 72),
@@ -73,6 +75,18 @@ def check_storage(elf):
     symbols = elf.get_section_by_name(".symtab")
     require(symbols is not None and symbols["sh_type"] == "SHT_SYMTAB",
             "missing static storage symbol table")
+    # Startup maps this exact zero-fill range, so checking only the object
+    # slots would allow a relocated or extended BSS on a fresh rebuild.
+    sections = [(i, s) for i, s in enumerate(elf.iter_sections()) if s.name == ".dram0.bss"]
+    require(len(sections) == 1, "missing or ambiguous .dram0.bss")
+    index, section = sections[0]
+    require(section["sh_type"] == "SHT_NOBITS" and section["sh_flags"] & 7 == 3
+            and section["sh_addr"] == BSS_START and section["sh_size"] == BSS_END - BSS_START,
+            "unexpected .dram0.bss layout")
+    for name, value in (("_bss_start", BSS_START), ("_bss_end", BSS_END)):
+        bounds = symbols.get_symbol_by_name(name) or []
+        require(len(bounds) == 1 and bounds[0]["st_shndx"] == "SHN_ABS"
+                and bounds[0]["st_value"] == value, f"unexpected BSS boundary {name}")
     for name, (base, size) in STORAGE.items():
         matches = symbols.get_symbol_by_name(name) or []
         require(len(matches) == 1, f"missing or ambiguous storage for {name}")
@@ -80,15 +94,27 @@ def check_storage(elf):
         require(symbol["st_info"]["type"] == "STT_OBJECT"
                 and symbol["st_value"] == base and symbol["st_size"] == size,
                 f"unexpected storage layout for {name}")
-        index = symbol["st_shndx"]
-        require(isinstance(index, int) and 0 < index < elf.num_sections(),
-                f"missing storage section for {name}")
-        section = elf.get_section(index)
-        require(section.name == ".dram0.bss" and section["sh_type"] == "SHT_NOBITS"
-                and section["sh_flags"] & 7 == 3
-                and section["sh_addr"] <= base
-                and base + size <= section["sh_addr"] + section["sh_size"],
+        require(symbol["st_shndx"] == index and BSS_START <= base and base + size <= BSS_END,
                 f"unmapped storage for {name}")
+
+
+# The two UART observations use distinct entries of the linked virtual table.
+UART_METHODS = (
+    ("_ZN7esphome4uart16IDFUARTComponent11write_arrayEPKhj", 0x3c0c3410, 0x42018044),
+    ("_ZN7esphome4uart16IDFUARTComponent10read_arrayEPhj", 0x3c0c3418, 0x420181ba),
+)
+
+
+def check_uart(elf, elf_data, app_data):
+    symbols = elf.get_section_by_name(".symtab")
+    require(symbols is not None, "missing UART symbol table")
+    for name, address, target in UART_METHODS:
+        matches = symbols.get_symbol_by_name(name) or []
+        require(len(matches) == 1 and matches[0]["st_info"]["type"] == "STT_FUNC"
+                and matches[0]["st_value"] == target, f"unexpected UART target {name}")
+        for label, data in (("ELF", elf_data), ("app", app_data)):
+            require(window(data, address, address + 4) == target.to_bytes(4, "little"),
+                    f"unexpected {label} UART method at {address:#x}")
 
 
 def packets(code):
@@ -139,6 +165,7 @@ def generate(raw, app, *, compare_build=False):
     check_storage(elf)
     elf_drom = [(s["sh_addr"], s.data()) for s in elf.iter_sections()
                 if s["sh_flags"] & 7 == 2 and s["sh_type"] == "SHT_PROGBITS"]
+    check_uart(elf, elf_drom, drom)
     for _, start, expected in DATA:
         require(window(elf_drom, start, start+len(expected)) == expected,
                 f"unexpected ELF data at {start:#x}")
@@ -164,7 +191,7 @@ def main():
                       "reference_elf_sha256": ELF_SHA, "reference_app_sha256": APP_SHA,
                       "exact_pair": (actual_elf, actual_app) == (ELF_SHA, APP_SHA),
                       "reference_lean_input_sha256": digest(generated),
-                      "storage_objects": len(STORAGE),
+                      "storage_objects": len(STORAGE), "uart_methods": len(UART_METHODS),
                       "code_windows": len(CODE), "data_windows": len(DATA),
                       "application_guarantees_closed": 0}, indent=2))
 

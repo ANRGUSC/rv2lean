@@ -28,6 +28,9 @@ The first command after installation builds the separate `Firmware` Lake target
 with warnings treated as errors, checks that every evaluation module is listed,
 audits transitive axiom dependencies by source module and replays them with
 `leanchecker`. The large Tasmota and ESPHome replays run in sequence to limit peak memory.
+The kernel replay defaults to one worker. On a machine with ample free
+memory, set `RV2LEAN_REPLAY_JOBS=2` or `3` to replay independent batches
+concurrently. Every batch must pass. Use the default if memory is tight.
 The only allowed axioms are `propext`, `Classical.choice` and
 `Quot.sound`. The count includes Lean-generated declarations. It does not
 measure application coverage. Tests needing the original images skip when the
@@ -71,6 +74,27 @@ not authenticate a record edited together with its sources. New builds have
 separate window comparison commands. A failed or expired download cannot be
 replaced by a fresh build in the original-pair evaluation.
 
+## How the example memory maps are checked
+
+For each original ELF the evaluator checks that the linker symbol
+`_heap_start` agrees with the end of `.dram0.heap_start` and that no
+allocated DRAM section extends beyond it. This includes the IRAM alias
+reservation and uninitialized data, neither of which can be inferred from
+the initialized app bytes alone. The host regenerates
+[the three limits](FirmwareHeap.lean) and compares them byte for byte.
+
+[Lean checks](FixturePlacement.lean) place selected stacks, buffers and
+heap objects at or above those limits and below the C3 DRAM ceiling.
+[Fourteen gateway boards](GatewayFixtureLayout.lean) also check pairwise
+separation in each initial map. The ESPHome binding checks both the
+read and write virtual method addresses against the original ELF symbols
+and the table bytes in both files. The evaluator checks symbol types,
+locations and sizes for eleven gateway objects and eight Tasmota objects,
+including the queue and the relay command mailbox. It separately checks
+the initial queue-length word in the ELF and app.
+These are checks on modeled allocations.
+They leave allocator success, stack ownership and task initialization open.
+
 ## What is checked
 
 | Claim | Checked evidence | Key obligations still open |
@@ -85,8 +109,15 @@ replaced by a fresh build in the original-pair evaluation.
 ## Gateway schedules and observable order
 
 The strongest current [schedule theorem](GatewayAdmissionSchedule.lean)
-accepts an initially empty queue with zero cached length. Producers may
-pause after the compiled slot and capacity checks. A producer can resume
+accepts an initially empty queue with the linked cache initializer or a
+refreshed zero. Both the ELF and the app store `ff ff ff ff` at
+`queueLength` (`0x3fc94d0c`). The signed comparison sees −1. In the
+two first-operation examples the producer reaches the push entry after
+a successful acquisition, and an empty drain rewrites the word to zero.
+These are alternative first operations. Which one runs first depends on
+the scheduler. Earlier application code can also change the initializer.
+
+Producers may pause after the compiled slot and capacity checks. A producer can resume
 once with that observation after other operations have occurred. A single
 consumer may also pause after measuring a nonempty queue. The occurrence
 number is assigned by the linked push commit. Waiting order and the
@@ -107,7 +138,8 @@ For every finite prefix Lean proves the following equalities of lists.
 The [iterator distance](GatewayAdmissionDistance.lean) and [cache
 checks](GatewayAdmission.lean) operate on the linked instructions. The
 drainer refreshes the cached word before removal. In the schedule model,
-the cached length can exceed the current resident count by at most one.
+the cache is either the initial all-ones word or a sampled length
+at most one greater than the current resident count.
 A full rejection implies at least 17 residents. Neither the check nor a
 successful pre-lock read reserves space.
 
@@ -165,9 +197,11 @@ RTOS enforces the required atomicity.
 - [GatewayOrderedDispatch.ordered](GatewayOrderedDispatch.lean) combines
   the stable-map queue steps with a single serialized consumer. Producers
   may push while the consumer owns a removal. Each completion takes its
-  label from the parser return register and, on the dispatch path, an
-  execution of the [linked body](GatewayPublishImage.lean) through return
-  and the caller's counter branch. Lean proves that the counter update
+  label from the parser return register and, on the dispatch path, a
+  sequence of instruction steps through the [linked body](GatewayPublishImage.lean),
+  its return and the caller's counter branch. Interrupt and ROM inputs
+  cannot stand in for a dispatch return. Interrupted dispatches remain
+  outside the proof. Lean proves that the counter update
   preserves all eight iterator words. For every represented prefix,
   classified IDs followed by the optional active ID equal the removals.
   The removal list followed by the residents equals the admissions.

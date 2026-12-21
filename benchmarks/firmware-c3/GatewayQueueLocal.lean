@@ -22,34 +22,37 @@ def dispose : C.Image := ⟨0x4201c568, 0x4201c568,
    .full (0x17, 0x73, 0x11, 0x00), .full (0x67, 0x00, 0x43, 0xe1), .half 0x82 0x80]⟩
 
 def q : Nat := 0x3fc9b638
-def front : Nat := 0x3fc83000
-def stack : Nat := 0x3fc84010
+-- q is linked. The replay objects and stacks use separate aligned DRAM
+-- above the gateway image end (0x3fca2440). The edge scenario uses
+-- front as the last slot of a 504-byte block rather than the first.
+def front : Nat := 0x3fca6000
+def stack : Nat := 0x3fca7010
 
 def initial (pc : Nat) (last : String) : C3.Board :=
   { cpu := {pc, memory := [], regs := fun r => if r = 1 then 0x4205413a else
                                    if r = 2 then stack else if r = 10 || r = 8 then q else 0},
     regions :=
-    [⟨⟨q + 8, 4, true⟩, "0030c83f"⟩,
+    [⟨⟨q + 8, 4, true⟩, "0060ca3f"⟩,
      ⟨⟨q + 16, 4, false⟩, last⟩,
-     ⟨⟨q + 24, 4, true⟩, "1830c83f"⟩,
-     ⟨⟨front, 4, false⟩, "0830c83f"⟩,
+     ⟨⟨q + 24, 4, true⟩, "1860ca3f"⟩,
+     ⟨⟨front, 4, false⟩, "0860ca3f"⟩,
      ⟨⟨stack - 16, 16, true⟩, "00000000000000000000000000000000"⟩] }
 
 def result (b : C3.Board) :=
   (b.cpu.pc, C3.load b (q+8) 4, C3.load b (q+24) 4, b.cpu.events)
 
 theorem pushSuffixAdvancesFinish :
-    (C3Segments.run [pushPostCopy] (initial 0x4205555c "6030c83f") (List.replicate 3 .run)).map
+    (C3Segments.run [pushPostCopy] (initial 0x4205555c "6060ca3f") (List.replicate 3 .run)).map
       (fun b => (C3.load b (q+8) 4, C3.load b (q+24) 4)) =
       some (some front, some (front + 48)) := by decide +kernel
 
 theorem ssoSameBlockPopAdvancesActualFront :
-    (C3Segments.run [pop, dispose] (initial 0x42051e56 "6030c83f") (List.replicate 21 .run)).map
+    (C3Segments.run [pop, dispose] (initial 0x42051e56 "6060ca3f") (List.replicate 21 .run)).map
       (fun b => (b.cpu.pc, C3.load b (q+8) 4, C3.load b (q+24) 4)) =
       some (0x4205413a, some (front+24), some (front+24)) := by decide +kernel
 
 theorem blockEdgeDoesNotReuseWitness :
-    (C3Segments.run [pop, dispose] (initial 0x42051e56 "1830c83f") (List.replicate 21 .run)).isNone = true := by
+    (C3Segments.run [pop, dispose] (initial 0x42051e56 "1860ca3f") (List.replicate 21 .run)).isNone = true := by
   decide +kernel
 
 def readFront : C.Image := ⟨0x420540d6, 0x420540d6,
@@ -59,7 +62,7 @@ def readFront : C.Image := ⟨0x420540d6, 0x420540d6,
    .half 0x52 0x56, .half 0x36 0x97]⟩
 
 def beforeRead : C3.Board :=
-  let b := initial 0x420540d6 "6030c83f"
+  let b := initial 0x420540d6 "6060ca3f"
   {b with regions := b.regions ++
     [⟨⟨front + 4, 4, false⟩, "03000000"⟩,
      ⟨⟨stack + 40, 16, true⟩, "00000000000000000000000000000000"⟩]}
@@ -172,10 +175,10 @@ theorem postCopyCommit (b : C3.Board) (atStart : b.cpu.pc = 0x4205555c)
 def copyCtor : C.Image := ⟨0x420371cc, 0x420371cc, [.half 0xd0 0x41, .half 0x79 0x71, .half 0x22 0xd4, .half 0x26 0xd2, .half 0x4a 0xd0, .half 0x2a 0x84, .half 0x06 0xd6, .half 0x21 0x05, .half 0x08 0xc0, .half 0x32 0xce, .half 0xbd 0x47, .full (0x03, 0xa9, 0x05, 0x00), .half 0xb2 0x84, .full (0x63, 0xfb, 0xc7, 0x00), .half 0x81 0x45, .half 0x68 0x08, .half 0x32 0xc6, .full (0xef, 0xf0, 0x6f, 0xd9), .half 0xf2 0x44, .half 0x32 0x46, .half 0x08 0xc0, .half 0x04 0xc4, .half 0xca 0x85, .full (0xef, 0x40, 0x9e, 0xe1), .half 0x1c 0x40, .half 0x44 0xc0, .half 0xa6 0x97, .full (0x23, 0x80, 0x07, 0x00), .half 0xb2 0x50, .half 0x22 0x54, .half 0x92 0x54, .half 0x02 0x59, .half 0x45 0x61, .half 0x82 0x80]⟩
 def copyOne : C.Image := ⟨0x4201c018, 0x4201c018, [.half 0x05 0x48, .full (0x63, 0x17, 0x06, 0x01), .full (0x83, 0xc7, 0x05, 0x00), .full (0x23, 0x00, 0xf5, 0x00), .half 0x82 0x80, .half 0x09 0xc6, .full (0x17, 0x63, 0x37, 0xfe), .full (0x67, 0x00, 0xe3, 0xe4), .half 0x82 0x80]⟩
 def dst : Nat := front+24
-def src : Nat := 0x3fc83100
-def srcBytes : Nat := 0x3fc83200
+def src : Nat := 0x3fca6500
+def srcBytes : Nat := 0x3fca6600
 def beforeCopy (byteHex : String) : C3.Board :=
-  let b := initial 0x420371cc "6030c83f"
+  let b := initial 0x420371cc "6060ca3f"
   { b with
     cpu := {b.cpu with regs := fun r =>
       if r = 1 then 0x4205555c else if r = 2 then stack else
@@ -183,7 +186,7 @@ def beforeCopy (byteHex : String) : C3.Board :=
     regions := b.regions ++
       [⟨⟨stack-48, 32, true⟩, "0000000000000000000000000000000000000000000000000000000000000000"⟩,
        ⟨⟨dst, 24, true⟩, "000000000000000000000000000000000000000000000000"⟩,
-       ⟨⟨src, 8, false⟩, "0032c83f01000000"⟩,
+       ⟨⟨src, 8, false⟩, "0066ca3f01000000"⟩,
        ⟨⟨srcBytes, 1, false⟩, byteHex⟩] }
 def copied (byteHex : String) :=
   (C3Segments.run [copyCtor, copyOne, pushPostCopy] (beforeCopy byteHex)

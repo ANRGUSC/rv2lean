@@ -10,6 +10,7 @@ from elftools.elf.elffile import ELFFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from firmware_edge import changed_pair
 from firmware_emon import (CODE, DATA, PROOF_INPUT, STORAGE, check_storage, generate,
+                           UART_METHODS, check_uart,
                            packets, render, window)
 from firmware_preflight import preflight
 
@@ -67,6 +68,42 @@ class RealEmonPair(unittest.TestCase):
                     modified[table["sh_offset"] + i * table["sh_entsize"] + offset] ^= 1
                     with self.assertRaisesRegex(ValueError, "unexpected storage layout"):
                         check_storage(ELFFile(BytesIO(modified)))
+
+    def test_bss_layout_matches_startup_fixture(self):
+        raw = (Path(os.environ["RV2LEAN_EMON_PAIR"]) / "firmware.elf").read_bytes()
+        elf = ELFFile(BytesIO(raw))
+        self.assertEqual(elf.elfclass, 32)
+        section_number = elf.get_section_index(".dram0.bss")
+        header = elf["e_shoff"] + section_number * elf["e_shentsize"]
+        # Both mutations still leave the two object slots inside BSS.
+        for field, offset in (("sh_addr", 12), ("sh_size", 20)):
+            with self.subTest(field=field):
+                modified = bytearray(raw)
+                modified[header + offset] ^= 16
+                with self.assertRaisesRegex(ValueError, "unexpected .dram0.bss layout"):
+                    check_storage(ELFFile(BytesIO(modified)))
+        symbols = elf.get_section_by_name(".symtab")
+        for name in ("_bss_start", "_bss_end"):
+            with self.subTest(symbol=name):
+                i, = (i for i, s in enumerate(symbols.iter_symbols()) if s.name == name)
+                modified = bytearray(raw)
+                modified[symbols["sh_offset"] + i * symbols["sh_entsize"] + 4] ^= 16
+                with self.assertRaisesRegex(ValueError, "unexpected BSS boundary " + name):
+                    check_storage(ELFFile(BytesIO(modified)))
+
+    def test_uart_slots_are_bound_in_both_images(self):
+        raw = (Path(os.environ["RV2LEAN_EMON_PAIR"]) / "firmware.elf").read_bytes()
+        elf = ELFFile(BytesIO(raw))
+        slots = [(addr, pc.to_bytes(4, "little")) for _, addr, pc in UART_METHODS]
+        check_uart(elf, slots, slots)
+        for index, (addr, _) in enumerate(slots):
+            wrong = slots.copy()
+            wrong[index] = (addr, slots[1 - index][1])
+            for side in range(2):
+                args = [slots, slots]
+                args[side] = wrong
+                with self.subTest(slot=index, side=side), self.assertRaisesRegex(ValueError, "UART method"):
+                    check_uart(elf, *args)
 
     def test_rebound_counter_branch_changes_proof_input(self):
         pair = Path(os.environ["RV2LEAN_EMON_PAIR"])

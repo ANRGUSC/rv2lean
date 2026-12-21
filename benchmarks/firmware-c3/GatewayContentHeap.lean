@@ -40,10 +40,10 @@ def bulk : C.Image := ⟨0x40391eb2, 0x40391eb2,
    .full (0x33, 0x08, 0xf7, 0x40), .full (0xe3, 0x46, 0x06, 0xfb),
    .half 0x41 0xbf]⟩
 
-def heap : Nat := 0x3fc88000
+def heap : Nat := 0x3fcab000
 def record : List Nat := [123, 34, 115, 101, 114, 105, 101, 115, 34, 58, 34, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 49, 50, 34, 125]
-private def fixture : C3.Board :=
-  let b := queueWith "0032c83f29000000" "7b22736572696573223a226162636465666768696a6b6c6d6e6f707172737475767778797a3132227d" 41
+def fixture : C3.Board :=
+  let b := queueWith "0066ca3f29000000" "7b22736572696573223a226162636465666768696a6b6c6d6e6f707172737475767778797a3132227d" 41
   { b with regions := b.regions ++ [⟨⟨stack-64,16,true⟩,""⟩,⟨⟨heap,42,true⟩,""⟩] }
 
 def request : Option C3.Board := do

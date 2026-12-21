@@ -67,9 +67,9 @@ def pushAux : C.Image := ⟨0x420526ce, 0x420526ce,
 def edgeCaller : C.Image := ⟨0x42055578, 0x42055578,
   [.full (0x13, 0x05, 0x87, 0x63), .full (0xef, 0xd0, 0x2f, 0x95), .half 0xcd 0xb7]⟩
 
-def oldBlock := 0x3fc82e20
-def newBlock := 0x3fc82000
-def node := 0x3fc85008
+def oldBlock := 0x3fca5e20
+def newBlock := 0x3fca5000
+def node := 0x3fca8008
 
 -- Both empty-queue cursors start at the last slot of a 21-object block.
 -- The second block is at a *lower* address, so an address sort is incorrect.
@@ -77,13 +77,13 @@ def edgeBoard : C3.Board :=
   { cpu := { pc := pushCaller.entry, memory := [],
              regs := fun r => if r = 2 then stack else if r = 18 then src else 0 },
     regions := [
-      ⟨⟨q, 8, false⟩, "0050c83f08000000"⟩,
-      ⟨⟨q+8, 16, true⟩, "0030c83f202ec83f1830c83f0850c83f"⟩,
-      ⟨⟨q+24, 16, true⟩, "0030c83f202ec83f1830c83f0850c83f"⟩,
-      ⟨⟨node-8, 32, true⟩, "0000000000000000202ec83f"⟩,
+      ⟨⟨q, 8, false⟩, "0080ca3f08000000"⟩,
+      ⟨⟨q+8, 16, true⟩, "0060ca3f205eca3f1860ca3f0880ca3f"⟩,
+      ⟨⟨q+24, 16, true⟩, "0060ca3f205eca3f1860ca3f0880ca3f"⟩,
+      ⟨⟨node-8, 32, true⟩, "0000000000000000205eca3f"⟩,
       ⟨⟨oldBlock, 504, true⟩, ""⟩, ⟨⟨newBlock, 504, true⟩, ""⟩,
       ⟨⟨stack-80, 320, true⟩, ""⟩,
-      ⟨⟨src, 8, false⟩, "0032c83f01000000"⟩, ⟨⟨srcBytes, 1, false⟩, "31"⟩] }
+      ⟨⟨src, 8, false⟩, "0066ca3f01000000"⟩, ⟨⟨srcBytes, 1, false⟩, "31"⟩] }
 
 def throughAllocatorCall : Option C3.Board := do
   let edge ← C3.run pushCaller edgeBoard (List.replicate 7 .run)

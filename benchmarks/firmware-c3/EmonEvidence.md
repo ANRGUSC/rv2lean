@@ -30,6 +30,21 @@ No command bypasses RV2Lean's TLS restriction on whole-image proofs.
 
 ## Restart
 
+[EmonEntry.supportedObservation](EmonEntry.lean) constructs the parser
+layout for either prefix and any suffix within the 1024-byte line limit.
+It derives the unsigned bound on the previous counter from its digit
+sequence. The caller supplies a previous word equal to that value. The
+theorem does not execute the earlier observation that stored it.
+
+The [allocation checks](EmonRefresh.lean) place the 1025-byte buffer,
+including room for its NUL, at component offset 32. The 16-bit line cursor
+at offset `0x422` is distinct from the 32-bit MSG counter at offset 28.
+The linked component occupies 1088 bytes ending exactly where the UART
+object starts. Both are in BSS, which ends at `0x3fc9a180`. The proof
+fixtures use aligned stack frames around `0x3fca5000` and a copied
+capture at `0x3fca6000`, above BSS and outside the shared IRAM reservation.
+Their actual allocation by the runtime is an assumption.
+
 [EmonEntry.compiledFromCaller](EmonEntry.lean) checks the AUTO test,
 handler call and four register saves before following the handler through
 the request and serviced callback. It uses the linked object, UART and a
@@ -72,9 +87,11 @@ exhibits a serviced callback with fresh stack and capture addresses.
 global setup. It decodes through the stores of the UART pointer and AUTO
 mode 2, and runs the EmonTx setup branch on this memory. It uses an
 initial RAM fixture, models 47 returning calls and implements two packed
-halfword stores as byte pairs. The exact ELF binding checks both static
-object symbols, sizes and BSS locations. These checks establish that the
-mode and device assumptions match the selected build. They do not prove
+halfword stores as byte pairs. It checks the UART vtable
+and write method, initial zero MSG counter and zero line length. The ELF
+binding checks both static object symbols and sizes, the exact BSS span
+and the two BSS boundary symbols. These checks establish that the mode
+and device assumptions match the selected build. They do not prove
 task initialization or that earlier handling of a JSON line preserves the
 input. The timer and device contracts still need runtime validation.
 

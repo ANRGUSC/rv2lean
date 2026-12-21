@@ -6,7 +6,7 @@ import GatewayPublishImage
 One serialized consumer, any interleaved producers, and a stable deque map.
 The consumer owns a removal until the compiled caller classifies it. The
 parser result is an ABI observation. On the dispatch arm this relation uses
-the linked body, not an arbitrary list of C3 images. The handoff across
+only instruction steps in the linked body. The handoff across
 omitted code must preserve the two iterators relative to the *most recent*
 queue event, which need not be the removal. No assumption is made about
 the final counter store. This establishes order, not progress or payload
@@ -45,6 +45,16 @@ structure Completion (last b r out : C3.Board) (inputs : List C3.Input) (v : Nat
   front : Frame last (if read b.cpu 10 = 0 then r else b) (q+8)
   back : Frame last (if read b.cpu 10 = 0 then r else b) (q+24)
   exit : GatewayPublishFIFO.endAt b r out v
+
+/-- No external control transfer can contribute to a classified dispatch
+attempt, even if it happens to land at the caller's return PC. This
+restriction applies throughout the body, including its first step. -/
+theorem Completion.noExternalInputs {last b r out inputs v}
+    (h : Completion last b r out inputs v) (ok : read b.cpu 10 = 0) :
+    .iret ∉ inputs ∧ (∀ pc, .irq pc ∉ inputs) ∧ (∀ val, .uartResult val ∉ inputs) := by
+  have ret := (h.dispatch ok).1
+  rw [ret.instructions]
+  simp
 
 theorem Completion.preserve {last b r out inputs v p}
     (h : Completion last b r out inputs v) (away : p+16 ≤ counterAddr)
@@ -135,5 +145,6 @@ theorem ordered {m start b es out final}
   have ⟨_,_,_,_,admissions,_⟩ := hl
   exact ⟨t,hr,hl,admissions.fresh,hp,by rwa [← hb],hb⟩
 
+#print axioms Completion.noExternalInputs
 #print axioms ordered
 end GatewayOrderedDispatch

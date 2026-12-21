@@ -14,10 +14,21 @@ open RV2Lean Machine.RiscV EmonStartupWindows
 set_option maxRecDepth 65536
 set_option maxHeartbeats 10000000
 
+/-- Setup's live callee-save values at 0x42010492 are fixture inputs.
+The linked BSS and the 144-byte setup frame are disjoint. Neither maps
+the shared IRAM reservation at the bottom of DRAM. -/
 def entry : C3.Board :=
   {cpu := {pc := configure.base, memory := [], regs := fun i =>
-      if i = 2 then EmonBinary.sp else if i = 9 then 0x3fc96000 else 0}
-   regions := [⟨⟨0x3fc80000,0x60000,true⟩,""⟩]}
+      if i = 2 then EmonBinary.sp else if i = 8 then 0x3fc94d04 else
+      if i = 9 then 0x3fc96000 else if i = 18 then 0x3c0be73c else
+      if i = 19 then 1 else if i = 24 then 4 else if i = 25 then 0x3c0b4bdc else 0}
+   regions := [⟨⟨0x3fc92110,0x8070,true⟩,""⟩,⟨⟨EmonBinary.sp,144,true⟩,""⟩,
+     EmonWindows.uartVtable]}
+
+theorem frame :
+    0x3fc92110 + 0x8070 = 0x3fc9a180 ∧ 0x3fc9a180 ≤ 0x3fca0000 ∧
+    0x3fca0000 ≤ EmonBinary.sp ∧
+    EmonBinary.sp % 16 = 0 ∧ EmonBinary.sp+144 ≤ 0x3fcc0000 := by decide +kernel
 
 /-- The two packed fields are written via checked byte stores. The default
 C3 execution model supports only naturally aligned halfwords. -/
@@ -52,6 +63,9 @@ def active := do
   let m ← C3.load b (EmonBinary.obj+22) 1
   let u ← C3.load b (EmonBinary.obj+8) 4
   let z ← C3.load b (EmonBinary.obj+20) 1
+  let vtable ← C3.load b u 4
+  guard (vtable == 0x3c0c3410 && (← C3.load b vtable 4) == 0x42018044)
+  guard ((← C3.load b (EmonBinary.obj+28) 4) == 0 && (← C3.load b (EmonBinary.obj+0x422) 2) == 0)
   let start := {b with cpu := {write b.cpu 10 EmonBinary.obj with pc := enterSetup.base}}
   let called ← C3.run enterSetup start (List.replicate 6 .run)
   return (m,u,z,called.cpu.pc,read called.cpu 10)

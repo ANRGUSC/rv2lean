@@ -13,12 +13,22 @@ open RV2Lean Machine.RiscV EmonBinary EmonChannel EmonWindows EmonStreamWindows
 set_option maxRecDepth 65536
 set_option maxHeartbeats 8000000
 
-def pool := 0x3fc86200
-def manager := 0x3fc86220
-def doc := 0x3fc86260
-def objectArg := 0x3fc86280
-def closure := 0x3fc86290
+def pool := 0x3fca6300
+def manager := 0x3fca6320
+def doc := 0x3fca6360
+def objectArg := 0x3fca6380
+def closure := 0x3fca6390
 def key := variant-8
+
+/-- These are fixture addresses in EM-D's dynamic DRAM range. The
+inequalities cover the whole callback stack and the actual sizes mapped
+below. They do not assert that a runtime allocator chose these addresses. -/
+theorem fixtureRanges :
+    0x3fc9a180 ≤ sp-320 ∧ sp+80 ≤ parser ∧ parser+48 ≤ key ∧
+    key+16 ≤ pool ∧ pool+16 ≤ manager ∧ manager+48 ≤ doc ∧
+    doc+8 ≤ objectArg ∧ objectArg+8 ≤ closure ∧ closure+12 ≤ pool+160 ∧
+    pool+160 ≤ 0x3fce0000 := by
+  decide +kernel
 
 def region (p n : Nat) : DataSegment :=
   ⟨⟨p,n,true⟩,String.ofList (List.replicate (2*n) '0')⟩

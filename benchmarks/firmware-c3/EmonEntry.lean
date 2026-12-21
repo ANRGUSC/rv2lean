@@ -180,11 +180,12 @@ theorem preserved {b c : C3.Board} {n other}
 
 private theorem preservedBytes {b c : C3.Board} {n other a bs}
     (r : c.regions = b.regions) (w : c.writes = (saves b n other).writes)
-    (higher : sp+32 ≤ a) (h : Bytes b a bs) : Bytes c a bs := by
+    (sep : a + bs.length ≤ sp+16 ∨ sp+32 ≤ a) (h : Bytes b a bs) : Bytes c a bs := by
   induction bs generalizing a with
   | nil => exact trivial
   | cons x xs ih =>
-    exact ⟨h.1,(preserved r w _ _ (.inr higher)).trans h.2.1,ih (by omega) h.2.2⟩
+    rw [List.length_cons] at sep
+    exact ⟨h.1,(preserved r w _ _ (by omega)).trans h.2.1,ih (by omega) h.2.2⟩
 
 private theorem preservedMemory {b c : C3.Board} {n other}
     (r : c.regions = b.regions) (w : c.writes = (saves b n other).writes)
@@ -236,22 +237,53 @@ theorem compiledFromCaller {m : Layout} {json : Bool} {n old : Nat} {ram other}
   have prev : C3.load b (m.obj+28) 4 = some old := by
     rw [device]
     exact (preserved r w _ _ (by decide +kernel)).trans previous
-  have high : sp+32 ≤ m.src := by
-    rw [← source]
-    exact Nat.le_trans (show sp+32 ≤ line by decide +kernel) (Nat.le_add_right _ _)
-  have reached := compiledRestart bs entry (preservedBytes r w high input) extent
+  have low : m.src + bs.length ≤ sp+16 := by
+    have apart := m.unmixed
+    rw [stack] at apart
+    have start : line + width json < sp+16 := by cases json <;> decide +kernel
+    omega
+  have reached := compiledRestart bs entry (preservedBytes r w (.inl low) input) extent
     prev bound positive restart
   have layout : Space Checked.bottom m.obj uart := device.symm ▸ Checked.space
   have memory : Memory b Checked.bottom m.obj uart := device.symm ▸ m'
   obtain ⟨req,t,a,out⟩ := continueRequest env layout stack memory reached
   exact ⟨req,t,.seq (enter json n ram other) (.seq p a),out⟩
 
+/-- Every complete, supported observation fits in the linked line buffer
+with space for the NUL byte. Its parser scratch is in the stack above BSS. -/
+def lineLayout (json : Bool) (bs : List Nat) (fits : width json + bs.length ≤ 1024) : Layout :=
+  ⟨sp,obj,line + width json,line + width json + bs.length,by decide +kernel,
+    by have : line + 1024 < 2147483648 := by decide +kernel
+       omega,
+    by decide +kernel,
+    by have : line + 1024 ≤ sp+8 := by decide +kernel
+       exact .inl (by omega),
+    by decide +kernel⟩
+
+/-- Given the stored value of the previous reading and a supported new
+line, the address and unsigned-counter bounds follow automatically. -/
+theorem supportedObservation {json : Bool} {ram other} (env : ABI) (prior bs : List Nat)
+    (fits : width json + bs.length ≤ 1024)
+    (input : Bytes (caller json (width json + bs.length) ram other) (line + width json) bs)
+    (previous : C3.load (caller json (width json + bs.length) ram other) (obj+28) 4 =
+      some (decimal (digits prior)))
+    (positive : 0 < decimal (digits bs)) (restart : decimal (digits bs) ≤ decimal (digits prior))
+    (mem : Memory (caller json (width json + bs.length) ram other) Checked.bottom obj uart) :
+    Refresh env (lineLayout json bs fits) (caller json (width json + bs.length) ram other)
+      uart (decimal (digits bs)) :=
+  compiledFromCaller (m:=lineLayout json bs fits) (json:=json) (n:=width json + bs.length)
+    (old:=decimal (digits prior)) (ram:=ram) (other:=other) env bs rfl rfl rfl rfl rfl
+    input previous (parsed_counter_fits_u32 prior) positive restart mem
+
 #print axioms compiledFromCaller
+#print axioms supportedObservation
+
 namespace Examples
 open EmonRestartReading.Examples
 
 def memory : List DataSegment :=
-  [⟨⟨line+4,2,true⟩,"3432"⟩, ⟨⟨obj+28,4,true⟩,"2b000000"⟩,
+  [⟨⟨line+4,1021,true⟩,"343200"⟩, ⟨⟨obj+0x422,2,true⟩,"0000"⟩,
+   ⟨⟨obj+28,4,true⟩,"2b000000"⟩,
    ⟨⟨obj+20,1,false⟩,"00"⟩, ⟨⟨obj+23,3,true⟩,"010000"⟩,
    ⟨⟨obj+8,4,false⟩,"d852c93f"⟩, ⟨⟨uart,4,false⟩,"10340c3c"⟩,
    uartVtable,versionString,⟨⟨Checked.bottom,64,true⟩,String.ofList (List.replicate 128 '0')⟩]
@@ -265,10 +297,9 @@ theorem serviced (env : ABI) :
     ∃ req timer, Path observation req ∧ Registered env req timer obj uart ∧
       Service timer Checked.later Checked.callbackBase obj uart ∧ Command env Checked.later uart := by
   have result : Refresh env shortLayout observation uart 42 :=
-    compiledFromCaller (m:=shortLayout) (json:=false) (n:=6) (old:=43)
-      (ram:=memory) (other:=initial) env [52,50]
-      rfl rfl rfl rfl rfl ⟨by decide,by decide +kernel,by decide,by decide +kernel,trivial⟩
-      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) available
+    supportedObservation (json:=false) (ram:=memory) (other:=initial) env [52,51] [52,50]
+      (by decide +kernel) ⟨by decide,by decide +kernel,by decide,by decide +kernel,trivial⟩
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) available
   obtain ⟨req,t,a,_,s,r⟩ := result
   have sched : Scheduled t obj := by obtain ⟨_,_,_,_,h⟩ := s; exact h
   exact ⟨req,t,a,s,Checked.serviced sched,r _ _ (Checked.serviced sched)⟩

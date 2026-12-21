@@ -5,8 +5,8 @@ import GatewayDispatchReturn
 /-!
 Classify the outstanding removal from the two compiled caller boundaries.
 No dispatch result is inferred from a queue count. On a successful parse, the
-body supplied by the caller must run from the actual call target to the actual
-return site. It remains the caller's obligation to bind that body to the ELF,
+body supplied by the caller must run uninterrupted from the actual call
+target to the actual return site. It remains the caller's obligation to bind that body to the ELF,
 connect the parser's ABI result and the active occurrence, account for changes
 during that interval, and prove every admitted run reaches these boundaries.
 -/
@@ -20,12 +20,19 @@ def ready (b : C3.Board) := (!b.cpu.halted && b.cpu.trap.isNone) = true
 def enter (b : C3.Board) :=
   C3Segments.run GatewayParseDispatch.image b [.run, .run, .run, .run]
 
-/-- A continuation is required on the dispatch arm only. Code and steps
-are explicit: no return value, program counter or register is patched in. -/
+/-- A continuation is required on the dispatch arm only. A matching
+return PC alone cannot distinguish a callee return from an interrupt
+redirect or a restored CPU. Require instruction steps throughout. -/
 structure Returned (b r : C3.Board) (body : List C.Image) (inputs : List C3.Input) : Prop where
   reaches : (enter b >>= fun entry => C3Segments.run body entry inputs) = some r
   site : r.cpu.pc = 0x42054188
   live : ready r
+  instructions : inputs = List.replicate inputs.length .run
+
+theorem Returned.onlyRun {b r body inputs} (h : Returned b r body inputs)
+    {i : C3.Input} (member : i ∈ inputs) : i = .run := by
+  rw [h.instructions] at member
+  exact List.eq_of_mem_replicate member
 
 def result (b r : C3.Board) : GatewayLedger.Outcome :=
   if read b.cpu 10 = 0 then .attempted (decide (read r.cpu 10 ≠ 0)) else .parseFailed
@@ -97,6 +104,7 @@ def execution (b r : C3.Board) (body : List C.Image) (inputs : List C3.Input)
     ∃ entry out, enter b = some entry ∧ entry.cpu.pc = 0x42053f7c ∧
       read entry.cpu 1 = 0x42054188 ∧ read entry.cpu 10 = mask (GatewayParseDispatch.arg b) ∧
       read entry.cpu 2 = mask (GatewayParseDispatch.newSP b) ∧
+      inputs = List.replicate inputs.length .run ∧
       C3Segments.run body entry inputs = some r ∧ r.cpu.pc = read entry.cpu 1 ∧
       counterEffect r out v ok
 
@@ -124,7 +132,8 @@ theorem classify [DecidableEq R] (p : Projection R) (s : Ledger R)
     have path := returned.reaches
     rw [edge] at path
     rw [result, ite_eq_left hz]
-    exact ⟨entry, out, edge, hp, hl, ha, hs, path, returned.site.trans hl.symm, hc⟩
+    exact ⟨entry, out, edge, hp, hl, ha, hs, returned.instructions, path,
+      returned.site.trans hl.symm, hc⟩
   · rw [result, ite_eq_right hz]
     exact GatewayParseDispatch.parser_error_gates_away_from_dispatch b site live hz
 
