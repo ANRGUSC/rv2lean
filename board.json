@@ -179,13 +179,26 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "agent/reviewer-coord-session1/review-coordination",
+        "expires": 1797888370,
+        "owner": "reviewer-coord-session1",
+        "scopes": [
+          "area/review/coordination-bootstrap"
+        ],
+        "token": "583a9bfe2b424906871bc5bacbfdfe74"
+      },
       "notes": [
         {
           "at": 1797886354,
           "author": "bootstrap",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "First independent-clone race test and all transition tests passed. Review the client and guide from the multi-agent branch."
+        },
+        {
+          "at": 1797886570,
+          "author": "reviewer-coord-session1",
+          "text": "Independent read-only review and test of coordination tooling."
         }
       ],
       "scopes": [
@@ -281,5 +294,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886546
+  "updated": 1797886570
 }

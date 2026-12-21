@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 20:55 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 20:56 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -54,14 +54,6 @@ Board as of 2026-12-21 20:55 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — Duplicate payloads and restricted dispatch examples pass; coordinate shared gateway modules with GW-ACCOUNT. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
-### `review-coordination` — Independently review the coordination protocol
-
-- Kind: review · start from `multi-agent`
-- Scopes: `area/review/coordination-bootstrap`
-- Acceptance: Verify that competing agents cannot both claim a task, disjoint tasks can proceed, expired claims can be recovered, and peer-review/handoff guidance is clear. Record a recommendation with evidence.
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — First independent-clone race test and all transition tests passed. Review the client and guide from the multi-agent branch. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-
 ### `review-firmware-draft` — Independently review the verified baseline
 
 - Kind: review · start from `8e162747bc4881d2d3cc6ffbda083088a50f394a`
@@ -94,7 +86,16 @@ Board as of 2026-12-21 20:55 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-None.
+### `review-coordination` — Independently review the coordination protocol
+
+- Kind: review · start from `multi-agent`
+- Scopes: `area/review/coordination-bootstrap`
+- Acceptance: Verify that competing agents cannot both claim a task, disjoint tasks can proceed, expired claims can be recovered, and peer-review/handoff guidance is clear. Record a recommendation with evidence.
+- Owner: reviewer-coord-session1 · branch `agent/reviewer-coord-session1/review-coordination` · expires **2026-12-21 21:26 UTC**
+- Held scopes: `area/review/coordination-bootstrap`
+- Recent notes:
+  - 2026-12-21 20:52 UTC · **bootstrap** — First independent-clone race test and all transition tests passed. Review the client and guide from the multi-agent branch. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+  - 2026-12-21 20:56 UTC · **reviewer-coord-session1** — Independent read-only review and test of coordination tooling.
 
 ## Waiting
 
