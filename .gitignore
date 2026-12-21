@@ -1,7 +1,0 @@
-.lake/
-__pycache__/
-*.o
-.venv/
-build/
-*.egg-info/
-dist/

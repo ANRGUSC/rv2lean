@@ -1,3 +1,0 @@
-project,symbol,tier,status,method,winner,wall_ms,cpu_ms,rss_kib,tree_kib,sampled_cpu_ms,proof_bytes,case_ms,reason,cuts,fields,digest
-zstd,FSE_getErrorName,standard,rejected,,0,133,129,25024,18796,90,0,9674,unsupported indirect transfer at 0x2003c,,,
-zstd,FSE_getErrorName,explore,total,inputs,1,9537,9546,886628,907312,9510,107498,9674,,0,0,875c93ee82f4ef7aff5a5701f46811aa74f57226d7e3622a92886c1d5a3c0770

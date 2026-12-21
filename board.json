@@ -1,0 +1,254 @@
+{
+  "integration_branch": "multi-agent",
+  "project": "RV2Lean",
+  "schema": 1,
+  "tasks": {
+    "controller": {
+      "acceptance": "Record current integration decisions and release the role between batches.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "integration",
+      "lease": null,
+      "notes": [],
+      "scopes": [
+        "role/controller"
+      ],
+      "status": "open",
+      "title": "Temporary integration controller"
+    },
+    "em-channel": {
+      "acceptance": "Connect compiled UART reconstruction, actual JSON processing, rounding and unique publication across the frozen admitted domain; replay on EM-D.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "General availability partitions reach JSON entry; three routing examples pass. Coordinate shared handler interfaces with EM-RESTART."
+        }
+      ],
+      "scopes": [
+        "area/firmware/emon/channel",
+        "path/benchmarks/firmware-c3/EmonAvailability.lean",
+        "path/benchmarks/firmware-c3/EmonStreamRoute.lean",
+        "path/benchmarks/firmware-c3/EmonStreamLoop.lean",
+        "path/benchmarks/firmware-c3/EmonStream.md"
+      ],
+      "status": "open",
+      "title": "Close EM-CHANNEL"
+    },
+    "em-restart": {
+      "acceptance": "Discharge the counter-preservation and runtime handoff gaps for the original frozen domain; kernel replay against original EM-D pair. Record residual premises honestly.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "Closest to closure. Prior storage and serviced registration are proved separately; connect actual machine states between observations."
+        }
+      ],
+      "scopes": [
+        "area/firmware/emon/restart",
+        "path/benchmarks/firmware-c3/EmonHistory.lean",
+        "path/benchmarks/firmware-c3/FirmwareObservation.lean",
+        "path/benchmarks/firmware-c3/EmonEntry.lean",
+        "path/benchmarks/firmware-c3/EmonEvidence.md"
+      ],
+      "status": "open",
+      "title": "Close EM-RESTART"
+    },
+    "firmware-integration": {
+      "acceptance": "Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "integration",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "At the starting baseline all CI passed: 99 modules, 4,064 audited declarations and 61 tests. Reserve shared build/evaluation files before editing."
+        }
+      ],
+      "scopes": [
+        "area/firmware/integration",
+        "path/lakefile.toml",
+        "path/tools/check_firmware.py",
+        "path/tools/firmware_evaluation.py",
+        "path/benchmarks/firmware-c3/development-evidence.json",
+        "path/benchmarks/firmware-c3/README.md"
+      ],
+      "status": "open",
+      "title": "Integrate and audit firmware evidence"
+    },
+    "gw-account": {
+      "acceptance": "Establish prefix conservation and correspondence for compiled permitted producer/consumer runs across the frozen scheduler/mutex scope.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "Linked interleaving and schedule witnesses are available; prove the general transition correspondence."
+        }
+      ],
+      "scopes": [
+        "area/firmware/gateway/account",
+        "path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean",
+        "path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean",
+        "path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean"
+      ],
+      "status": "open",
+      "title": "Close GW-ACCOUNT"
+    },
+    "gw-order": {
+      "acceptance": "Prove FIFO ordering by successful admission identity, including parse and dispatch outcomes, across the original build and frozen scope.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "Duplicate payloads and restricted dispatch examples pass; coordinate shared gateway modules with GW-ACCOUNT."
+        }
+      ],
+      "scopes": [
+        "area/firmware/gateway/order",
+        "path/benchmarks/firmware-c3/GatewayScheduleDispatch.lean",
+        "path/benchmarks/firmware-c3/GatewayScheduleWitness.lean",
+        "path/benchmarks/firmware-c3/GatewayContentBytes.lean",
+        "path/tools/firmware_gateway_replay.py"
+      ],
+      "status": "open",
+      "title": "Close GW-ORDER"
+    },
+    "review-coordination": {
+      "acceptance": "Verify that competing agents cannot both claim a task, disjoint tasks can proceed, expired claims can be recovered, and peer-review/handoff guidance is clear. Record a recommendation with evidence.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "First independent-clone race test and all transition tests passed. Review the client and guide from the multi-agent branch."
+        }
+      ],
+      "scopes": [
+        "area/review/coordination-bootstrap"
+      ],
+      "status": "open",
+      "title": "Independently review the coordination protocol"
+    },
+    "review-firmware-draft": {
+      "acceptance": "Review the frozen scope, evidence manifest, remaining premises and CI at the pinned PR #2 head. Record a recommendation and reasons; leave PR #2 and main untouched.",
+      "base": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "All three PR workflows green; all six full development guarantees remain open. The original PR is a draft."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-2"
+      ],
+      "status": "open",
+      "title": "Independently review the verified baseline"
+    },
+    "triage": {
+      "acceptance": "Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "coordination",
+      "lease": null,
+      "notes": [],
+      "scopes": [
+        "area/triage"
+      ],
+      "status": "open",
+      "title": "Identify useful focused tasks and review needs"
+    },
+    "ts-off": {
+      "acceptance": "Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "Canonical command and both driver scans replayed. Other accepted forms, provisioning and individual driver semantics remain open."
+        }
+      ],
+      "scopes": [
+        "area/firmware/tasmota/off",
+        "path/benchmarks/firmware-c3/TasmotaOffWitness.lean",
+        "path/benchmarks/firmware-c3/TasmotaOffCommand.lean",
+        "path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean",
+        "path/benchmarks/firmware-c3/TasmotaOffImage.lean",
+        "path/tools/firmware_off.py"
+      ],
+      "status": "open",
+      "title": "Close TS-OFF"
+    },
+    "ts-persist": {
+      "acceptance": "Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886354,
+          "author": "bootstrap",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding."
+        }
+      ],
+      "scopes": [
+        "area/firmware/tasmota/persist",
+        "path/benchmarks/firmware-c3/TasmotaPersist.lean",
+        "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
+        "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
+        "path/tools/firmware_persist.py"
+      ],
+      "status": "open",
+      "title": "Resolve TS-PERSIST"
+    }
+  },
+  "updated": 1797886354
+}
