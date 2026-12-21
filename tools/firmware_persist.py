@@ -19,12 +19,12 @@ WINDOWS = {
     "__riscv_save_12": [(0x40387760, 0x40387792)],
     "__riscv_save_0": [(0x40387794, 0x403877a0)],
     "__riscv_restore_12": [(0x403877a0, 0x403877c8)],
-    "_Z16CmndPowerOnStatev": [(0x42010092, 0x420100a8), (0x420100be, 0x420100ca)],
+    "_Z16CmndPowerOnStatev": [(0x4201008a, 0x420100f2)],
     "_Z11TfsSaveFilePKcPKhj": [(0x4203d5ce, 0x4203d648)],
     "_Z7NvmSavePKcS0_PKvj": [(0x4200c2a2, 0x4200c2f0)],
     "_Z11TfsLoadFilePKcPhj": [(0x4203dd48, 0x4203ddd4)],
     "_Z7NvmLoadPKcS0_Pvj": [(0x4200c252, 0x4200c2a2)],
-    "_Z12SettingsSaveh": [(0x42002bb2, 0x42002bbc), (0x42002c14, 0x42002c64), (0x42002cb4, 0x42002d2c)],
+    "_Z12SettingsSaveh": [(0x42002bb2, 0x42002d2c)],
     "_Z5setupv": [(0x42004d6a, 0x42004dd0), (0x42004e08, 0x42004e7c), (0x42004ebe, 0x42004eca),
                   (0x42004f66, 0x42004fce), (0x42006782, 0x4200679a)],
     "_Z16GetSettingsCrc32v": [(0x420005cc, 0x420005da)],
@@ -36,6 +36,9 @@ WINDOWS = {
     "esp_littlefs_free": [(0x421089b4, 0x421089c0), (0x421089fc, 0x42108a04)],
 }
 BOUNDARIES = {
+    "_Z18ResponseCmndNumberi": 0x420033be, "_Z19ExecuteCommandPowerjjj": 0x4200fcfa,
+    "_Z12XsnsXdrvCallj": 0x4200df8e, "strlcpy": 0x400003f0,
+    "_Z12SettingsTextj": 0x4200068a,
     "free": 0x4038aaaa, "strdup": 0x4214d208, "calloc": 0x4038aaae,
     "esp_partition_find_first": 0x420c52c8, "_Z7UfsInfojj": 0x42039e2e,
     "vPortEnterCritical": 0x40386ef4, "vPortExitCritical": 0x40386f20,
@@ -104,6 +107,14 @@ def render(chunks):
     return "\n".join(lines + ["", "end TasmotaPersist", ""])
 
 
+def locations(regions):
+    # Both initialized words are consulted on the ordinary dirty-save path.
+    addr = 0x3fc8cc04
+    words = [buf[addr-base:addr-base+8] for base, size, writable, buf in regions
+             if writable and base <= addr and addr+8 <= base+size]
+    require(words == [bytes.fromhex("00800c00" * 2)], "changed settings locations")
+
+
 def extract(raw, binary, *, compare_build=False):
     hashes = (None, None) if compare_build else (ELF_SHA256, APP_SHA256)
     identity = preflight(raw, binary, *hashes)
@@ -111,6 +122,8 @@ def extract(raw, binary, *, compare_build=False):
     symbols = Symbols(elf)
     literals([(s["sh_addr"], s["sh_size"], False, s.data()) for s in elf.iter_sections()
               if s["sh_type"] == "SHT_PROGBITS" and s["sh_flags"] & 7 == 2])
+    locations([(s["sh_addr"], s["sh_size"], True, s.data()) for s in elf.iter_sections()
+               if s["sh_type"] == "SHT_PROGBITS" and s["sh_flags"] & 7 == 3])
     entry = int(identity["entry"], 16)
 
     def offset(base, size):
@@ -122,11 +135,14 @@ def extract(raw, binary, *, compare_build=False):
         return matches[0]
 
     pos = offset(entry, 2)
-    literals(inspect(binary, raw, entry, (entry, None, None, raw[pos:pos+2]), {}))
+    regions = inspect(binary, raw, entry, (entry, None, None, raw[pos:pos+2]), {})
+    literals(regions)
+    locations(regions)
     for name, addr in BOUNDARIES.items():
         start, size = symbols.select(name)
         require(start == addr and size > 0, f"changed boundary {name}")
-        offset(start, size)
+        if name != "strlcpy":  # absolute ROM symbol
+            offset(start, size)
     chunks = []
     for name, ranges in WINDOWS.items():
         base, size = symbols.select(name)

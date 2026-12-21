@@ -11,6 +11,37 @@ set_option Elab.async false
 
 set_option maxRecDepth 65536
 set_option maxHeartbeats 12000000
+open RV2Lean Machine.RiscV
+
+/-- Isolate the linked branch after the initial change-detection CRC.
+The non-forced unchanged case bypasses both persistent storage calls and
+goes straight to RtcSettingsSave. A cache hit alone is insufficient to
+skip when the caller requests rotation mode 1. -/
+def decision (old next : Nat) (force : Bool) : Option Nat := do
+  let prior := crc 1 old
+  let computed := beforeSaveCRC 2 prior (old ^^^ next)
+  let b ← C3.store (blank true) 0x3fc9ba1c 4 prior
+  let cpu := write (write b.cpu 8 (if force then 1 else 0)) 10 computed
+  let start : C3.Board := {b with cpu := {cpu with pc := 0x42002be6}}
+  -- Execute lui, lw, bne and the conditional skip when CRCs match.
+  let b ← tick (← tick (← tick start))
+  let b ← if b.cpu.pc == 0x42002bf2 then tick b else pure b
+  return b.cpu.pc
+
+private theorem decisions :
+    (List.range 6).all (fun p => (List.range 6).all fun q =>
+      decision p q false == some (if p == q then 0x42002d1a else 0x42002bf6) &&
+      decision p q true == some 0x42002bf6) = true := by decide +kernel
+
+theorem saveDecision {p q : Nat} (hp : p < 6) (hq : q < 6) :
+    decision p q false = some (if p == q then 0x42002d1a else 0x42002bf6) ∧
+    decision p q true = some 0x42002bf6 := by
+  have rowOk := List.all_eq_true.mp decisions p (List.mem_range.mpr hp)
+  have h := List.all_eq_true.mp rowOk q (List.mem_range.mpr hq)
+  exact ⟨eq_of_beq (Bool.and_eq_true_iff.mp h).1, eq_of_beq (Bool.and_eq_true_iff.mp h).2⟩
+
+#print axioms saveDecision
+
 def committed (fs : Bool) (p : Nat) : Media :=
   let r := updated 2 p older
   ⟨some (if fs then r else older),some r⟩

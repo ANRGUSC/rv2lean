@@ -18,6 +18,7 @@ namespace TasmotaPersist
 open RV2Lean Machine.RiscV
 open Tasmota (settings globalBase sp wordBytes returned)
 
+set_option Elab.async false
 set_option maxRecDepth 65536
 set_option maxHeartbeats 16000000
 
@@ -43,7 +44,8 @@ def blank (mounted : Bool) : C3.Board :=
       wordBytes 0x3fc8f950, wordBytes 0x3fc9ba48 "0000cb3f", wordBytes 0x3fc8fa40,
       wordBytes 0x3fc9ba18 (if mounted then "03000000" else ""),
       wordBytes 0x3fc9ba2c (if mounted then "f4fbc83f" else ""), wordBytes 0x3fc9ba1c,
-      wordBytes 0x3fc8cc08, ⟨⟨globalBase+0x199,1,true⟩,""⟩] }
+      wordBytes 0x3fc8cc08 "00800c00", wordBytes 0x3fc8cc04 "00800c00",
+      ⟨⟨globalBase+0x186,1,true⟩,""⟩, ⟨⟨globalBase+0x1b1,1,true⟩,"01"⟩, ⟨⟨globalBase+0x199,1,true⟩,""⟩] }
 
 -- Only known packets in the paired TS-D table execute.
 def tick (b : C3.Board) : Option C3.Board := do
@@ -61,6 +63,14 @@ def call (pc ra : Nat) (b : C3.Board) : Option C3.Board := do
   guard (read c.cpu 1 == ra)
   return c
 
+-- CRC helper contract at the change-detection call, before updating the
+-- generation, checksum and timestamp. The seeded record has no checksum.
+-- For a previously saved record use the linear delta of replacing one byte.
+def beforeSaveCRC (generation prior p : Nat) : Nat :=
+  let seeded := [0xdd886f63, 0x2d57911a, 0xe74695d0, 0x17996ba9, 0xa8159a05, 0x58ca647c]
+  let delta := [0x0, 0xf0dffe79, 0x3acefab3, 0xca1104ca, 0x759df566, 0x85420b1f, 0x4f530fd5, 0xbf8cf1ac]
+  if generation == 1 then seeded[p]?.getD 0 else prior ^^^ (delta[p]?.getD 0)
+
 -- The checksum loop and the CRC primitive are not executed here. These
 -- reference values cover the sparse two-generation fixture, with a reflected
 -- CRC loop initialized to zero and complemented at the end.
@@ -76,15 +86,37 @@ def prepare (b : C3.Board) (generation p : Nat) : Option C3.Board := do
   guard (C3.load b settings 2 == some 0x1209 && C3.load b (settings+4) 4 == some (generation-1) &&
     C3.load b (settings+8) 4 == some 0x0f060000 &&
     C3.load b (settings+4088) 4 == some (0x65000000+generation-1))
+  let old ← C3.load b (settings+0x398) 1
+  let prior ← C3.load b 0x3fc9ba1c 4
+  guard (old < 6)
   let b ← C3.store b 0x3fc8fa40 4 p
-  let b ← untilPC 0x420100ca 12 {b with cpu := {b.cpu with pc := 0x42010092}}
+  let b ← untilPC 0x420100ca 32 {b with cpu := {write (write b.cpu 2 sp) 1 0 with pc := 0x4201008a}}
   guard (b.writes.head? == some (settings+0x398,C3.tx p))
-  -- Omit the interval between the setter and SettingsSave. All memory is
-  -- retained. Execute the actual save prologue, header and sequence update.
-  let saveStart : C3.Board := {b with cpu := {write (write b.cpu 2 sp) 1 0 with pc := 0x42002bb2}}
-  let entered ← untilPC 0x42002bbc 24 saveStart
-  let header : C3.Board := {entered with cpu :=
-    {write (write entered.cpu 18 0x3fc9c000) 19 0x3fc9c000 with pc := 0x42002c14}}
+  let b ← if p == 4 then do
+    let on ← call 0x4200fcfa 0x420100e4 b
+    guard (read on.cpu 10 == 1 && read on.cpu 11 == 1 && read on.cpu 12 == 0)
+    pure (returned on 0)
+  else pure b
+  let reply ← call 0x420033be 0x420100b4 b
+  guard (read reply.cpu 10 == p)
+  let b ← untilPC 0 24 (returned reply 0)
+  guard (read b.cpu 2 == sp)
+  -- A later save is scheduled externally. Force a save when the command
+  -- leaves policy unchanged. Changed values take the ordinary dirty path.
+  let saveStart : C3.Board := {b with cpu := {write b.cpu 10 (if old == p then 1 else 0) with pc := 0x42002bb2}}
+  let notify ← call 0x4200df8e 0x42002bc6 saveStart
+  guard (read notify.cpu 10 == 16)
+  let text ← call 0x4200068a 0x42002bd2 (returned notify 0)
+  guard (read text.cpu 10 == 71)
+  -- The sparse fixture has only empty text fields. Copying the empty
+  -- string to an already empty destination leaves its byte unchanged.
+  let copy ← call 0x400003f0 0x42002be2 (returned text (settings+0x5e))
+  guard (read copy.cpu 10 == settings+0x720 && read copy.cpu 11 == settings+0x5e &&
+    read copy.cpu 12 == 15 && C3.load copy (settings+0x5e) 1 == some 0 &&
+    C3.load copy (settings+0x720) 1 == some 0)
+  let check ← call 0x42000596 0x42002be6 (returned copy 0)
+  guard (read check.cpu 10 == settings && read check.cpu 11 == 4092)
+  let header ← untilPC 0x42002c14 48 (returned check (beforeSaveCRC generation prior (old ^^^ p)))
   let sum ← untilPC 0x42002c64 32 header
   guard (read sum.cpu 15 == 3584 && C3.load sum (settings+4) 4 == some generation &&
     C3.load sum (settings+4088) 4 == some (0x65000000+generation))

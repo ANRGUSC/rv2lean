@@ -8,7 +8,7 @@ import unittest
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from firmware_persist import DATA, TABLE, WINDOWS, check, literals, packets, render
+from firmware_persist import DATA, TABLE, WINDOWS, check, literals, locations, packets, render
 
 
 class PersistTest(unittest.TestCase):
@@ -42,6 +42,32 @@ class PersistTest(unittest.TestCase):
             with self.subTest(pc=hex(lo)):
                 self.assertNotEqual(render(chunks), source)
             seq[0] = pc, original
+
+    def test_location_and_dirty_check(self):
+        loc = bytes.fromhex("00800c00" * 2)
+        locations([(0x3fc8cc04, 8, True, loc)])
+        for i in range(8):
+            with self.assertRaisesRegex(ValueError, "settings locations"):
+                locations([(0x3fc8cc04, 8, True, loc[:i] + bytes([loc[i] ^ 1]) + loc[i+1:])])
+        src = TABLE.with_name("TasmotaPersist.lean").read_text()
+        block = src.split("def beforeSaveCRC ", 1)[1].split("def crc ", 1)[0]
+        table = [int(v, 16) for v in re.findall(r"0x[0-9a-f]+", block)]
+        self.assertEqual(len(table), 14)
+        buf = bytearray(4092)
+        struct.pack_into("<HHII", buf, 0, 0x1209, 4096, 0, 0x0f060000)
+        struct.pack_into("<I", buf, 4088, 0x65000000)
+        for policy in range(6):
+            buf[0x398] = policy
+            self.assertEqual(zlib.crc32(buf, 0xffffffff), table[policy])
+        struct.pack_into("<I", buf, 4, 1)
+        struct.pack_into("<I", buf, 4088, 0x65000001)
+        for old in range(6):
+            buf[0x398] = old
+            struct.pack_into("<H", buf, 14, 0x168 + 0x399*old)
+            prior = zlib.crc32(buf, 0xffffffff)
+            for policy in range(6):
+                buf[0x398] = policy
+                self.assertEqual(zlib.crc32(buf, 0xffffffff), prior ^ table[6 + (old ^ policy)])
 
     def test_crc_fixture_table(self):
         # Independent check for both generations and all policy values.
