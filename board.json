@@ -506,13 +506,30 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261221a/ts-persist",
+        "expires": 1797902297,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/firmware/tasmota/persist",
+          "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
+          "path/benchmarks/firmware-c3/TasmotaPersist.lean",
+          "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
+          "path/tools/firmware_persist.py"
+        ],
+        "token": "20b8811b2b4249aba50d4e2a82cfc9e6"
+      },
       "notes": [
         {
           "at": 1797886354,
           "author": "bootstrap",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding."
+        },
+        {
+          "at": 1797891497,
+          "author": "claude-s20261221a",
+          "text": "Investigating reachability of the NVS-only commit followed by a readable older file, from the pinned Tasmota source and its storage and boot contracts. Will separate source evidence, compiled evidence and model results."
         }
       ],
       "scopes": [
@@ -526,5 +543,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797891494
+  "updated": 1797891497
 }
