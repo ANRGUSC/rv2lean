@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 21:41 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 21:43 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -94,23 +94,21 @@ Board as of 2026-12-21 21:41 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Short authorized integration batch for PR 5 only. I will independently recheck exact head, independent review, CI and mergeability, then sync the ledger bundle.
 
-### `coordination-repair` — Harden controller reservation and dependency completion
-
-- Kind: development · start from `8213511e9e7f896ce390c65ed302a2fb489891e0`
-- Scopes: `area/coordination/protocol`, `path/coordination`
-- Acceptance: Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.
-- Owner: integrator-session-20261221 · branch `multi-agent` · expires **2026-12-21 22:11 UTC**
-- Held scopes: `area/coordination/protocol`, `path/coordination`
-- Recent notes:
-  - 2026-12-21 21:05 UTC · **setup-repair-session** — Independent review recommends merge at this exact PR #5 head; all 11 tests and coordination CI pass. Waiting for full RV2Lean CI. Controller should recheck exact head/base, green checks and integrate into multi-agent, then sync the ledger client and mark repair complete. · checkpoint `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
-  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Full RV2Lean and coordination CI now succeed at reviewed PR 5 head 4a7d3a15e8db80f79d13ddf1b363ede05c8930fe; controller independently checked base, review, green workflows and mergeability. Reopening for the authorized integration batch.
-  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Integrate reviewed and green PR 5 preserving history, then synchronize the state-only ledger tool bundle.
-
 ## Waiting
 
 None.
 
 ## Done
+
+### `coordination-repair` — Harden controller reservation and dependency completion
+
+- Kind: development · start from `8213511e9e7f896ce390c65ed302a2fb489891e0`
+- Scopes: `area/coordination/protocol`, `path/coordination`
+- Acceptance: Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.
+- Recent notes:
+  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Full RV2Lean and coordination CI now succeed at reviewed PR 5 head 4a7d3a15e8db80f79d13ddf1b363ede05c8930fe; controller independently checked base, review, green workflows and mergeability. Reopening for the authorized integration batch.
+  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Integrate reviewed and green PR 5 preserving history, then synchronize the state-only ledger tool bundle.
+  - 2026-12-21 21:43 UTC · **integrator-session-20261221** — Merged exact independently reviewed PR 5 to multi-agent with a history-preserving expected-head merge. Both PR workflows green. Verified merged tree locally: 11/11 coordination tests pass; merged commit parents match base and PR head. Bundled corrected client, guide and tests synced via ledger 9d848e46, board unchanged by bundle sync. Post-merge Agent coordination CI passed; full RV2Lean run 50906059198 is in progress. · checkpoint `3f66b351b00c397809219851cb511a54f9fc0991`
 
 ### `coordination-smoke-test` — Verify competing remote claims
 

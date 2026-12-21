@@ -37,16 +37,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "multi-agent",
-        "expires": 1797891116,
-        "owner": "integrator-session-20261221",
-        "scopes": [
-          "area/coordination/protocol",
-          "path/coordination"
-        ],
-        "token": "54b1029d81444c71b562f4f9ec60e18d"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886708,
@@ -85,13 +76,19 @@
           "at": 1797889316,
           "author": "integrator-session-20261221",
           "text": "Integrate reviewed and green PR 5 preserving history, then synchronize the state-only ledger tool bundle."
+        },
+        {
+          "at": 1797889429,
+          "author": "integrator-session-20261221",
+          "checkpoint": "3f66b351b00c397809219851cb511a54f9fc0991",
+          "text": "Merged exact independently reviewed PR 5 to multi-agent with a history-preserving expected-head merge. Both PR workflows green. Verified merged tree locally: 11/11 coordination tests pass; merged commit parents match base and PR head. Bundled corrected client, guide and tests synced via ledger 9d848e46, board unchanged by bundle sync. Post-merge Agent coordination CI passed; full RV2Lean run 50906059198 is in progress."
         }
       ],
       "scopes": [
         "area/coordination/protocol",
         "path/coordination"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Harden controller reservation and dependency completion"
     },
     "coordination-smoke-test": {
@@ -449,5 +446,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797889316
+  "updated": 1797889429
 }
