@@ -199,7 +199,17 @@ theorem roundTrip (p : Fin 6) (fileVisible : Bool) :
 -- Negative controls. The first has only an NVS update and a stale but
 -- readable file, outside the successful coherent commit contract.
 theorem staleFileWins : restore (some 0) 3 = some (2, 0) := by decide +kernel
-theorem invalidCommandSkipsStore : setter 6 = none := by decide +kernel
+-- Check where the reject arm actually lands, so an unsupported packet,
+-- unmapped load or exhausted fuel cannot make this control pass.
+def rejection (p : Nat) : Option (Nat × Bool) := do
+  let before ← C3.store (configure 0x42010092) 0x3fc8fa40 4 p
+  let after ← advance 7 before
+  return (after.cpu.pc, after.writes == before.writes)
+
+theorem invalidCommandSkipsStore :
+    rejection 6 = some (0x420100a8, true) ∧
+    rejection 0xffffffff = some (0x420100a8, true) := by
+  decide +kernel
 
 #print axioms roundTrip
 #print axioms staleFileWins

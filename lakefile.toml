@@ -34,12 +34,15 @@ name = "Firmware"
 srcDir = "benchmarks/firmware-c3"
 roots = [
   "EmonBinary",
+  "EmonChannel",
   "EmonRestartLedger",
   "EmonWindows",
   "GatewayCleanupWitness",
   "GatewayDispatchReturn",
   "GatewayEdge",
   "GatewayFIFO",
+  "GatewayGuard",
+  "GatewayGuardLedger",
   "GatewayJSON",
   "GatewayJSONHistory",
   "GatewayLedger",
@@ -50,6 +53,7 @@ roots = [
   "GatewayPublish",
   "GatewayPublishFIFO",
   "GatewayPublishImage",
+  "GatewayPublishJoined",
   "GatewayPublishWitness",
   "GatewayQueueLocal",
   "GatewayQueueScenario",

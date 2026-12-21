@@ -1,6 +1,6 @@
 # Gateway queue binary observation boundaries
 
-Evidence: [pinned earlier intake artifact](https://github.com/ANRGUSC/rv2lean/actions/runs/50650005454/artifacts/17376439496),
+The [earlier intake artifact](https://github.com/ANRGUSC/rv2lean/actions/runs/50650005454/artifacts/17376439496) uses
 source `1b28de93a4853020e4ad39c4a25562c23218d818`, profile
 `airm2m_core_esp32c3`. The report records executable-section agreement,
 ELF SHA-256 `c6ad2ba064bf5b1e65f0d37943a8c5f5e516f297da7e394cdcd900dc34e12283`,
@@ -10,7 +10,7 @@ the timed producer's body.
 
 | PC | Consumer observation in that disassembly |
 |---|---|
-| `0x42054098` / `0x4205409c` | Call semaphore take with handle loaded from `xQueueMutex`; branch only on nonzero return. |
+| `0x42054098` / `0x4205409c` | Call semaphore take with handle loaded from `xQueueMutex`. Branch only on nonzero return. |
 | `0x420540de` / `0x420540e4` / `0x420540e6` | Load front string object pointer from `jsonQueue+8`, then the string data pointer and length. |
 | `0x420540f6` / `0x420540f8` / `0x42054110` | Pass the data-start and computed endpoint to the compiled reader before the parser call. |
 | `0x42054132` / `0x42054136` | Load the same queue base and call its deque `pop_front`. |
@@ -24,15 +24,13 @@ window must fail the binding. There is no success result without the paired
 files. The digest does not identify the producer's commit point, and neither
 the report nor these checks prove anything about a callee's effects.
 
-For GW-ORDER, attach a *ghost occurrence ID* to the successful producer push,
-not the string contents or boolean return: identical JSON can occur twice, and
-empty JSON returns true without pushing. Then show the held-mutex consumer reads
-that occurrence and pops it even on parse failure. The guard reads queue length
-before taking the mutex; a mutex-contract proof and a single ordinary drainer
-must connect that observation to a nonempty front at acquisition. Exclude the
-separate administrative restart loop that clears the queue. The linked
-producer/consumer callees, resource/lifecycle conditions, and concrete-to-ledger
-relation remain open; no application verdict changes.
+For GW-ORDER, the proof assigns a fresh occurrence ID on each successful
+push. Two identical strings can have different IDs. The producer can also
+return true without pushing anything. The guard reads queue length before taking the mutex.
+The full claim still needs a single eligible drainer, a mutex contract and
+a proof linking the earlier observation to a nonempty queue on acquisition.
+The administrative restart loop that clears the queue lies outside the
+ordinary operating interval.
 
 ## Fresh paired-byte validation
 
@@ -40,26 +38,58 @@ relation remain open; no application verdict changes.
 validated locally: ELF `1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b`,
 BIN `7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d`. These files differ
 from the earlier pair but both complete executable section hashes agree with the earlier report
-(1,489,452 bytes); all 110 original consumer-window bytes match.
+(1,489,452 bytes). All 110 original consumer-window bytes match.
 
-The binder also checks these exact linked windows:
+The same-block binder checks the following linked windows.
 
-- Same-block push: the queue at `0x3fc9b638` supplies finish.cur at +0x18 and
+- On a same-block push, the queue at `0x3fc9b638` supplies finish.cur at +0x18 and
   finish.last at +0x20. If cur differs from last−24, `0x42055558` calls
   the string copy constructor at `0x420371cc` with destination cur and source
   the serialized string. `0x42055560` stores the incremented cursor. The
   block-edge auxiliary path at `0x42055578` is not covered by this window.
-- Same-block pop: `0x42051e56` reads start.cur at +8 and start.last at +0x10;
-  the non-edge arm passes the original start.cur to `_M_dispose` at
+- On a same-block pop, `0x42051e56` reads start.cur at +8 and start.last at +0x10.
+  The non-edge arm passes the original start.cur to `_M_dispose` at
   `0x4201c568`, then increments start.cur by 24 at `0x42051e72`.
   The edge arm at `0x42051e7a` is not covered by this window.
 - In the linked dispose body, the inline string case data pointer = cur+8
-  returns at `0x4201c580`; the other arm passes to the deallocator.
+  returns at `0x4201c580`. The other arm passes to the deallocator.
 
-These are byte-bound observations, not a semantic proof. Missing: concrete
-copy and parser footprints for the same occurrence, a no-interference/mutex
-model, both deque block edges, and runtime evidence distinguishing duplicate
-payloads and reused storage. Do not generate those observations from the ledger.
+[GatewayEdge.lean](GatewayEdge.lean) separately replays a concrete block
+transition with a lower-address second block. It assumes an allocation
+result and a return from deallocation. Numeric slot order alone cannot
+establish FIFO across blocks.
+
+## Two admissions and two removals
+
+Run `lake build Firmware` to check the same-block proofs from
+source. Use the paired-image check below to bind the Lean images to a
+particular ELF and BIN.
+
+| Observation | What the replay checks |
+|---|---|
+| Push | Start at `0x42055544` with an already serialized string. Read the actual constructor destination from `a0`, execute the copy, and check the slot, length, terminator and committed finish cursor. |
+| Reader | Execute the caller through parser entry. Read the byte range from `sp+104` and `sp+108`. The address distinguishes two identical strings. |
+| Pop | Resume at `0x42054132`. Read the slot from `a0` at the linked destructor and execute the cursor update. Reuse the resulting memory for the next reader. |
+| Classification | Execute the compiled branches with supplied ABI values. The first dispatch returns false. The second parser reports an error. Both cursors finish at `0x3fc83030`. |
+
+[GatewayQueueScenario.lean](GatewayQueueScenario.lean) checks the one-byte
+case and rejects a stale second occurrence ID or a second removal
+without the first classification. [GatewayJSON.lean](GatewayJSON.lean)
+repeats the run for two copies of `{"v":1}`. The linked IRAM `memcpy` at
+`0x40391e78` copies one word and three trailing bytes. Changing the last
+digit exercises the tail, and missing tail code stops the replay.
+
+[GatewayJSONHistory.lean](GatewayJSONHistory.lean) constructs a machine
+history using the cursor stores and invokes `GatewayFIFO.compiled_fifo`.
+The companion theorem [GatewayPayload.bytes_fifo](GatewayPayload.lean)
+relates parser ranges to admission bytes for histories with checked
+reader calls and preservation of each live slot.
+
+The replay supplies the serialized input, caller state, parser and dispatch
+results, and memory-preserving handoffs. It does not establish that these
+particular results arise from parsing the same JSON twice. Scheduling,
+mutex ownership, reset, heap-backed strings and slot reuse still require
+separate evidence for a full application guarantee.
 
 ## Replay the actual proof images
 
@@ -95,3 +125,31 @@ To run the integration control after a successful build, set
 It changes the copy constructor in both files and regenerates the container
 checksums. The changed pair passes preflight but fails both stale-report
 reuse and fresh Lean image equality.
+
+## Entry guards and rejected operations
+
+`GatewayGuard.lean` starts at the timed producer entry `0x42055426` and
+ordinary consumer entry `0x42054026` with concrete C3 boards. In the
+linked producer the capacity guard loads a **cached** signed word at
+`gp − 0x2f4` (`queueLength` at `0x3fc94d0c`). It branches to serialization
+at 17, rejects at 18, and does not measure the current deque size there.
+The consumer calls the actual iterator subtraction routine and refreshes
+that cache **before** attempting the mutex. These observations cannot
+justify an atomic capacity reservation.
+
+| Observed branch | Tested behavior |
+|---|---|
+| Empty object, cached 18 | True return with no push, before the capacity check |
+| One member, cached 18 | False return, blocked count increments |
+| One member, cached 17, take fails | False return after inline string disposal, blocked count increments |
+| Equal deque cursors, cached 17 | Cache becomes zero, return without removal |
+| One resident, cached zero, take fails | Cache becomes one, return without removal |
+| Successful takes | Producer reaches the push caller, consumer reaches the front reader |
+
+The cases check for writes across the entire 40-byte deque object.
+The caller entry, linked slot traversal, distance, guard branches, stack
+restoration and observed counters are exercised under explicit handoffs
+for logging, JSON operations and synchronization. The fixtures supply only
+the document and iterator fields read at these boundaries. They do not
+establish callee completeness, scheduler behavior, or consistency of every
+concrete record with a serialized payload.

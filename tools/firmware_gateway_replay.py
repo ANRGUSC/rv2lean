@@ -35,6 +35,20 @@ PUBLICATION = {
 # Symbol, start PC, reviewed byte count. The bytes themselves come only from the
 # supplied artifact. Even identical or overlapping images are checked separately.
 IMAGES = {
+    "GatewayGuard.producerGuard": (PRODUCER, 0x42055426, 62),
+    "GatewayGuard.producerLog": (PRODUCER, 0x42055464, 46),
+    "GatewayGuard.producerCount": (PRODUCER, 0x4205549a, 58),
+    "GatewayGuard.producerTake": (PRODUCER, 0x420554d4, 112),
+    "GatewayGuard.producerExit": (PRODUCER, 0x42055582, 16),
+    "GatewayGuard.consumerGuard": (SYMBOL, 0x42054026, 70),
+    "GatewayGuard.consumerTake": (SYMBOL, 0x4205406c, 86),
+    "GatewayGuard.consumerCheck": (SYMBOL, 0x420540c2, 12),
+    "GatewayGuard.consumerExit": (SYMBOL, 0x4205419a, 16),
+    "GatewayPublishJoined.afterParser": (SYMBOL, 0x42054114, 30),
+    "GatewayPublishJoined.give": (SYMBOL, 0x4205413a, 18),
+    "GatewayPublishJoined.afterGive": (SYMBOL, 0x4205414c, 10),
+    "GatewayPublishJoined.errorConversion": (
+        "_ZNK18ArduinoJson6185_D120DeserializationErrorcvMS0_KFvvEEv.isra.0", 0x4205118e, 22),
     "GatewayQueueScenario.pushCaller": (PRODUCER, 0x42055544, 24),
     "GatewayQueueLocal.copyCtor": (SYMBOLS["copy_constructor"], 0x420371cc, 78),
     "GatewayQueueLocal.copyOne": (SYMBOLS["copy_one"], 0x4201c018, 28),
