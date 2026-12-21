@@ -35,6 +35,8 @@ run_meta do
     ``GatewayQueueScenario.staleSecondCopyRejected, ``GatewayFIFO.compiled_fifo,
     ``GatewayPayload.bytes_fifo, ``GatewayJSONHistory.compiledJSONFIFO,
     ``GatewayJSONHistory.compiledJSONPayload, ``GatewayDequeWitness.compiledCrossing,
+    ``GatewayPrefixWitness.compiledFourArms,
+    ``GatewayOrderedDispatch.ordered,
     ``GatewayExecution.compiledQueue, ``GatewayPublishFIFO.compiled_classification,
     ``GatewayPublishJoined.admitted_removed_and_failed, ``GatewayGuard.fiveRejectionsAreDistinct,
     ``Tasmota.relayOff, ``Tasmota.invertedControl, ``Tasmota.roundTrip, ``Tasmota.staleFileWins,
