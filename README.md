@@ -99,15 +99,18 @@ Board as of 2026-12-21 23:13 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
   - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
+## Reserved
+
 ### `binary32-ci` — Run the binary32 host comparison without firmware images
 
 - Kind: development · start from `multi-agent`
 - Scopes: `area/firmware/tests/binary32`, `path/tests/test_firmware_stream.py`
 - Acceptance: The test runs in CI wherever Lean is available, still skips without Lean, and pair-dependent tests keep their gate.
+- Owner: claude-s20261221a · branch `agent/claude/s20261221a/binary32-ci` · expires **2026-12-22 00:43 UTC**
+- Held scopes: `area/firmware/tests/binary32`, `path/tests/test_firmware_stream.py`
 - Recent notes:
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — Finding 2 of review-firmware-draft.
-
-## Reserved
+  - 2026-12-21 23:13 UTC · **claude-s20261221a** — One-line gate change.
 
 ### `review-firmware-draft` — Independently review the verified baseline
 

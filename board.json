@@ -9,12 +9,26 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261221a/binary32-ci",
+        "expires": 1797900188,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/firmware/tests/binary32",
+          "path/tests/test_firmware_stream.py"
+        ],
+        "token": "11a8173e6a804788a543d4bba967059b"
+      },
       "notes": [
         {
           "at": 1797894785,
           "author": "claude-s20261221a",
           "text": "Finding 2 of review-firmware-draft."
+        },
+        {
+          "at": 1797894788,
+          "author": "claude-s20261221a",
+          "text": "One-line gate change."
         }
       ],
       "scopes": [
@@ -662,5 +676,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894785
+  "updated": 1797894788
 }
