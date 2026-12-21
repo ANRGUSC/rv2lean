@@ -21,34 +21,13 @@ jobs:
           lake build
           lake env lean -DwarningAsError=true Audit.lean
           lake env lean -DwarningAsError=true tests/C3FixtureCall.lean
-          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayLedger.lean
-          lake env lean -DwarningAsError=true benchmarks/firmware-c3/EmonRestartLedger.lean
           LEAN_NUM_THREADS=2 lake env leanchecker --verbose Logic Machine RV2Lean Spec Generated Examples Advanced
-      - name: Replay the exact gateway queue witnesses and print axioms
-        shell: bash
+      - name: Build all firmware proofs, audit dependencies and replay in the kernel
+        run: python3 tools/check_firmware.py
+      - name: Exercise firmware evidence checks and mutation controls
         run: |
-          file=$(mktemp --suffix=.lean)
-          report=$(mktemp)
-          trap 'rm -f "$file" "$report"' EXIT
-          cp benchmarks/firmware-c3/GatewayQueueLocal.lean "$file"
-          printf '\n%s\n' '#print axioms GatewayQueueLocal.pushSuffixAdvancesFinish' '#print axioms GatewayQueueLocal.ssoSameBlockPopAdvancesActualFront' '#print axioms GatewayQueueLocal.readerSelectsFrontSlotAndInlineRange' '#print axioms GatewayQueueLocal.blockEdgeDoesNotReuseWitness' >> "$file"
-          lake env lean -DwarningAsError=true "$file" | tee "$report"
-          if grep -q sorryAx "$report"; then exit 1; fi
-      - name: Replay the composed same-payload gateway observation
-        shell: bash
-        run: |
-          out=$(mktemp -d)
-          trap 'rm -rf "$out"' EXIT
-          lake env bash -euo pipefail -c '
-            out="$1"
-            d=benchmarks/firmware-c3
-            export LEAN_PATH="$out:${LEAN_PATH:-}"
-            for mod in GatewayLedger GatewayTraceBridge GatewayQueueLocal; do
-              lean -DwarningAsError=true -o "$out/$mod.olean" "$d/$mod.lean"
-            done
-            lean -DwarningAsError=true "$d/GatewayQueueScenario.lean" | tee "$out/axioms.txt"
-            if grep -q sorryAx "$out/axioms.txt"; then exit 1; fi
-          ' bash "$out"
+          python3 -m pip install -r requirements.txt
+          python3 -m unittest discover -s tests -p 'test_firmware_*.py'
   reproduce:
     runs-on: ubuntu-24.04
     container: debian:13

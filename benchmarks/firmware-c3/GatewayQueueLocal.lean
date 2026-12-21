@@ -92,13 +92,13 @@ private theorem resolve (b : C3.Board) (pc : Nat) (w : Nat) (i : Instr)
     ((congrArg (fun n => C3.fetch pushPostCopy.text (n - pushPostCopy.base)) same).trans decoded)
 
 
-theorem postCopyCommit (b : C3.Board) (atStart : b.cpu.pc = 0x4205555c)
+theorem postCopyCommitWithRegions (b : C3.Board) (atStart : b.cpu.pc = 0x4205555c)
     (ready : (!b.cpu.halted && b.cpu.trap.isNone) = true)
     (base : addr b.cpu 8 24 = q + 24) (v : Nat)
     (readable : C3.load b (q+24) 4 = some v)
     (writable : C3.mapped b (q+24) 4 true = true) (bounded : v < modulus) :
     ∃ out, C3.run pushPostCopy b [.run,.run,.run] = some out ∧
-      out.cpu.pc = 0x42055562 ∧ out.io = b.io ∧ out.cpu.memory = b.cpu.memory ∧
+      out.cpu.pc = 0x42055562 ∧ out.regions = b.regions ∧ out.io = b.io ∧ out.cpu.memory = b.cpu.memory ∧
       out.writes = ((List.range 4).map fun i => (q+24+i, C3.tx (incValue v / 256^i))) ++ b.writes := by
   let b2 := b
   let b3 : C3.Board := { b with cpu := {write b.cpu 15 v with
@@ -150,10 +150,22 @@ theorem postCopyCommit (b : C3.Board) (atStart : b.cpu.pc = 0x4205555c)
       rfl
     rw [stored]
     rfl
-  refine ⟨out, ?_, rfl, rfl, rfl, rfl⟩
+  refine ⟨out, ?_, rfl, rfl, rfl, rfl, rfl⟩
   change C3.run pushPostCopy b2 [.run,.run,.run] = some out
   simp [C3.run, List.foldlM, s3, s4, s5]
 
+
+theorem postCopyCommit (b : C3.Board) (atStart : b.cpu.pc = 0x4205555c)
+    (ready : (!b.cpu.halted && b.cpu.trap.isNone) = true)
+    (base : addr b.cpu 8 24 = q + 24) (v : Nat)
+    (readable : C3.load b (q+24) 4 = some v)
+    (writable : C3.mapped b (q+24) 4 true = true) (bounded : v < modulus) :
+    ∃ out, C3.run pushPostCopy b [.run,.run,.run] = some out ∧
+      out.cpu.pc = 0x42055562 ∧ out.io = b.io ∧ out.cpu.memory = b.cpu.memory ∧
+      out.writes = ((List.range 4).map fun i => (q+24+i, C3.tx (incValue v / 256^i))) ++ b.writes := by
+  obtain ⟨out, hr, hp, _, hi, hm, hw⟩ :=
+    postCopyCommitWithRegions b atStart ready base v readable writable bounded
+  exact ⟨out, hr, hp, hi, hm, hw⟩
 
 -- One-byte SSO path: the exact copy routine takes its single-byte load/store path.
 -- These bytes were read from the pinned pair's executable sections.

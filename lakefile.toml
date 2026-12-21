@@ -28,3 +28,25 @@ name = "Examples"
 
 [[lean_lib]]
 name = "Advanced"
+
+[[lean_lib]]
+name = "Firmware"
+srcDir = "benchmarks/firmware-c3"
+roots = [
+  "EmonRestartLedger",
+  "GatewayCleanupWitness",
+  "GatewayDispatchReturn",
+  "GatewayFIFO",
+  "GatewayLedger",
+  "GatewayMQTTGate",
+  "GatewayParseDispatch",
+  "GatewayPopCommit",
+  "GatewayPublish",
+  "GatewayPublishImage",
+  "GatewayPublishWitness",
+  "GatewayQueueLocal",
+  "GatewayQueueScenario",
+  "GatewayTraceBridge",
+]
+leanOptions = { warningAsError = true }
+moreLeanArgs = ["-s65536"]
