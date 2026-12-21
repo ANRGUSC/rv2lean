@@ -37,6 +37,7 @@ roots = [
   "EmonBinary32",
   "EmonChannel",
   "EmonEntry",
+  "EmonAvailability",
   "EmonHistory",
   "EmonRefresh",
   "EmonRestartBridge",

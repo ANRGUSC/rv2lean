@@ -98,7 +98,7 @@ class RealEmonPair(unittest.TestCase):
         check_uart(elf, slots, slots)
         for index, (addr, _) in enumerate(slots):
             wrong = slots.copy()
-            wrong[index] = (addr, slots[1 - index][1])
+            wrong[index] = (addr, slots[(index + 1) % len(slots)][1])
             for side in range(2):
                 args = [slots, slots]
                 args[side] = wrong

@@ -12,9 +12,9 @@ From the repository root, with the pinned Lean and Python dependencies installed
 python tools/firmware_emon.py path/to/firmware.elf path/to/firmware.bin
 RV2LEAN_EMON_PAIR=path/to python -m unittest discover -s tests -p test_firmware_emon.py
 python tools/firmware_stream.py path/to/firmware.elf path/to/firmware.bin
-lake build EmonEntry EmonStartup
+lake build EmonEntry EmonStartup EmonHistory FirmwareObservation
 lake build EmonStreamRoute
-lake build EmonStreamLoop EmonBinary32
+lake build EmonStreamLoop EmonBinary32 EmonAvailability
 ```
 
 The first command checks both full-file identities, compares executable
@@ -33,8 +33,28 @@ No command bypasses RV2Lean's TLS restriction on whole-image proofs.
 [EmonEntry.supportedObservation](EmonEntry.lean) constructs the parser
 layout for either prefix and any suffix within the 1024-byte line limit.
 It derives the unsigned bound on the previous counter from its digit
-sequence. The caller supplies a previous word equal to that value. The
-theorem does not execute the earlier observation that stored it.
+sequence. The single-observation theorem takes the previous word as an input.
+
+[EmonHistory.serialized](EmonHistory.lean) executes two observations.
+The first starts at the dispatch site with a zero counter, no retries
+outstanding and an arbitrary supported positive MSG reading. After
+the linked parser returns, the unsigned branch takes the increasing
+path. The byte load and branch at `0x42011072` skip retries. The store at
+`0x4201105c` commits the parsed word at object offset 28. The second
+observation requires that this word survives until dispatch. Its value
+follows from the first execution. Each observation independently allows
+either supported prefix. The first trace stops at `0x4201105e`, before
+the epilogue. The interval through the next dispatch, including assembly
+of the new line, is a frame assumption. This history excludes outstanding
+retries during the first reading.
+
+[FirmwareObservation.servicedPair](FirmwareObservation.lean) constructs both
+dispatch boards from byte lists and arbitrary register tails. The second
+board reloads the value proved stored on the first path. For a positive
+second count no larger than the first, the proof supplies a concrete service
+state on a different stack and derives the UART command under the ABI.
+Reconstructing the second board does not prove that intervening runtime
+code preserves the counter or that the scheduler eventually runs the callback.
 
 The [allocation checks](EmonRefresh.lean) place the 1025-byte buffer,
 including room for its NUL, at component offset 32. The 16-bit line cursor
@@ -148,9 +168,10 @@ At `0x420117ce` the linked branch skips conversion and publication for
 a null lookup. At the conversion return, for **every 32-bit pattern**,
 the three instructions starting at `0x420117d6` pass the selected slot's
 sensor and those same bits to `Sensor::publish_state` at `0x42017e3e`.
-Selection of the correct slot is a premise. UART byte consumption, chunk
-boundaries, JSON parsing, lookup, unique iteration and conversion over the
-full numeric domain remain open.
+Selection of the correct slot is a premise of this forwarding lemma.
+The receive proof now covers arbitrary finite availability partitions up to
+JSON entry. General JSON parsing, lookup, unique iteration and conversion
+over the full numeric domain remain open.
 
 ### Rounding-sensitive integer
 

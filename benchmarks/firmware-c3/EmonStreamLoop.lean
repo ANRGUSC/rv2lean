@@ -116,9 +116,13 @@ theorem Current.sample {b prev pending x xs} (h : Current b prev pending (x::xs)
 
 def rawCallback (b : C3.Board) := C3.load b (obj+16) 4
 
+/-- The next virtual slot is needed only for multiple availability reports. -/
+def PollSlot (b : C3.Board) :=
+  uartDispatch+16 ≤ reg b 2 ∧ C3.load b (uartDispatch+12) 4 = some 0x4201808c
+
 private theorem Current.next {b prev pending x xs} (h : Current b prev pending (x::xs))
     (allowed : x < 256 ∧ x ≠ 10) (bound : (prev ++ payload [x]).length ≤ 1024) :
-    ∃ v, (consume b x >>= loopTail) = some v ∧ rawCallback v = rawCallback b ∧ Current v (prev ++ payload [x]) pending xs := by
+    ∃ v, (consume b x >>= loopTail) = some v ∧ rawCallback v = rawCallback b ∧ (PollSlot b → PollSlot v) ∧ Current v (prev ++ payload [x]) pending xs := by
   obtain ⟨a,run,site,buf,_,keep⟩ := consumeWithFrame h.buf h.sample allowed bound
   have c := h.cursor
   simp only [List.length_cons] at c
@@ -137,7 +141,10 @@ private theorem Current.next {b prev pending x xs} (h : Current b prev pending (
     exact keep.outside _ hp
   have raw : rawCallback v = rawCallback b :=
     readWord region (fun i hi => same _ (by unfold line; omega))
-  refine ⟨v, by rw [run]; exact done, raw, ⟨ok,base,left.trans (keep.pending.trans h.left),
+  have poll : PollSlot b → PollSlot v := fun slot =>
+    ⟨spEq.symm ▸ slot.1, (readWord region (fun i hi => same _
+      (by unfold line obj uartDispatch; omega))).trans slot.2⟩
+  refine ⟨v, by rw [run]; exact done, raw, poll, ⟨ok,base,left.trans (keep.pending.trans h.left),
     by rw [spEq]; exact h.layout,bound,?_,
     moveDevice h.device region same,moveBuffer buf regions writes⟩,?_,?_,?_,?_,?_⟩
   · intro i hi
@@ -160,21 +167,29 @@ def walk (b : C3.Board) : List Nat → Option C3.Board
     let v ← consume b x >>= loopTail
     walk v xs
 
-theorem walkCorrect {b prev pending xs rest}
+theorem walkFramed {b prev pending xs rest}
     (h : Current b prev pending (xs ++ rest))
     (valid : ∀ x ∈ xs, x < 256 ∧ x ≠ 10)
     (bound : (prev ++ payload xs).length ≤ 1024) :
-    ∃ v, walk b xs = some v ∧ rawCallback v = rawCallback b ∧ Current v (prev ++ payload xs) pending rest := by
+    ∃ v, walk b xs = some v ∧ rawCallback v = rawCallback b ∧ (PollSlot b → PollSlot v) ∧ Current v (prev ++ payload xs) pending rest := by
   induction xs generalizing b prev with
-  | nil => exact ⟨b,rfl,rfl,by simpa [payload] using h⟩
+  | nil => exact ⟨b,rfl,rfl,id,by simpa [payload] using h⟩
   | cons x xs ih =>
     have eq : prev ++ payload (x::xs) = (prev ++ payload [x]) ++ payload xs := by
       rw [List.append_assoc]
       exact congrArg (prev ++ ·) (List.filter_append (l₁ := [x]) (l₂ := xs))
     rw [eq] at bound ⊢
-    obtain ⟨a,step,raw,more⟩ := h.next (valid x (by simp)) (by rw [List.length_append] at bound; omega)
-    obtain ⟨v,done,callback,out⟩ := ih more (fun y hy => valid y (by simp [hy])) bound
-    exact ⟨v,by rw [walk,step]; exact done,callback.trans raw,out⟩
+    obtain ⟨a,step,raw,poll,more⟩ := h.next (valid x (by simp)) (by rw [List.length_append] at bound; omega)
+    obtain ⟨v,done,callback,slot,out⟩ := ih more (fun y hy => valid y (by simp [hy])) bound
+    exact ⟨v,by rw [walk,step]; exact done,callback.trans raw,slot ∘ poll,out⟩
+
+theorem walkCorrect {b prev pending xs rest}
+    (h : Current b prev pending (xs ++ rest))
+    (valid : ∀ x ∈ xs, x < 256 ∧ x ≠ 10)
+    (bound : (prev ++ payload xs).length ≤ 1024) :
+    ∃ v, walk b xs = some v ∧ rawCallback v = rawCallback b ∧ Current v (prev ++ payload xs) pending rest := by
+  obtain ⟨v,run,raw,_,out⟩ := walkFramed h valid bound
+  exact ⟨v,run,raw,out⟩
 
 private def upload (p : Nat) : List Nat → List (Nat × Byte)
   | [] => []
@@ -258,11 +273,11 @@ def requestArray (b : C3.Board) (xs : List Nat) : Option C3.Board := do
   C3.run EmonStreamWindows.receive back [.run,.run] >>= fun d =>
     C3.run EmonStreamWindows.receive d [.run,.run,.run]
 
-theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
+theorem requestArrayFramed {b prev n} {xs : List Nat} (h : Ready b prev n)
     (site : b.cpu.pc = 0x42011272)
     (pos : 0 < n) (word : n < modulus)
     (len : xs.length = min n 64) (valid : ∀ x ∈ xs, x < 256) :
-    ∃ v, requestArray b xs = some v ∧ rawCallback v = rawCallback b ∧ Current v prev (n-min n 64) xs := by
+    ∃ v, requestArray b xs = some v ∧ rawCallback v = rawCallback b ∧ (PollSlot b → PollSlot v) ∧ Current v prev (n-min n 64) xs := by
   obtain ⟨call,run,target,link,recv,dest,spReg,baseReg,size,old,chosen,ok,regC,wC⟩ :=
     readArrayRequest b n site h.ok h.left (by omega) h.base h.device
   let back := {put call 0x4201128e 10 1 with writes := upload (reg b 2) xs ++ call.writes}
@@ -280,7 +295,14 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
     exact stackV
   change reg v 18 = reg b 2 at ptr
   change reg v 21 = reg b 2 + min n 64 at stop
-  refine ⟨v,?_,raw,⟨liveV,baseV,remaining,by rw [stack]; exact h.layout,
+  have poll : PollSlot b → PollSlot v := by
+    intro slot
+    refine ⟨by rw [stack]; exact slot.1,(readWord regions ?_).trans slot.2⟩
+    intro i hi
+    have low := slot.1
+    have away : uartDispatch+12+i < reg b 2 ∨ reg b 2+xs.length ≤ uartDispatch+12+i := by omega
+    simp only [C3.byteAt,writes,regions,uploadOut away]
+  refine ⟨v,?_,raw,poll,⟨liveV,baseV,remaining,by rw [stack]; exact h.layout,
     h.bounded,?_,dev,buf⟩,?_,?_,?_,?_,?_⟩
   · have nEq : reg b 20 = n := h.left
     unfold requestArray; rw [nEq,run]
@@ -293,6 +315,14 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
   · rw [ptr,stop,len]
   · rw [stop,stack]; omega
   · rw [ptr]; exact arr
+
+theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
+    (site : b.cpu.pc = 0x42011272)
+    (pos : 0 < n) (word : n < modulus)
+    (len : xs.length = min n 64) (valid : ∀ x ∈ xs, x < 256) :
+    ∃ v, requestArray b xs = some v ∧ rawCallback v = rawCallback b ∧ Current v prev (n-min n 64) xs := by
+  obtain ⟨v,run,raw,_,out⟩ := requestArrayFramed h site pos word len valid
+  exact ⟨v,run,raw,out⟩
 
 private theorem finishRaw {b v prev pending} (h : Current b prev pending [10])
     (bound : prev.length ≤ 1024) (path : finish b = some v) :
@@ -395,7 +425,7 @@ def batchFixture (pending : Nat) : C3.Board :=
       if r = 2 then sp else if r = 8 then obj else if r = 20 then pending else 0}
     regions := [⟨⟨sp,64,true⟩,""⟩, ⟨⟨line,1025,true⟩,""⟩, ⟨⟨count,2,true⟩,""⟩,
       ⟨⟨obj+8,4,true⟩,"d852c93f"⟩, ⟨⟨obj+16,4,true⟩,""⟩,
-      ⟨⟨uart,4,true⟩,"10340c3c"⟩, ⟨⟨uartDispatch+8,4,false⟩,"ba810142"⟩] }
+      ⟨⟨uart,4,true⟩,"10340c3c"⟩, ⟨⟨uartDispatch+8,8,false⟩,"ba8101428c800142"⟩] }
 
 private theorem mappedCell {b : C3.Board} {p n i : Nat}
     (region : (⟨⟨p,n,true⟩,""⟩ : DataSegment) ∈ b.regions)

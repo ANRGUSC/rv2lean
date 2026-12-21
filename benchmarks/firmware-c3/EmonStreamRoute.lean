@@ -1,5 +1,6 @@
 import EmonChannel
-import EmonStreamParser
+import EmonAvailability
+import EmonBinary32
 
 /-!
 EM-D callback and linked key selection. The incoming parsed object uses
@@ -37,24 +38,86 @@ def initial : Option C3.Board := do
   let registeredBoard ← registered
   return {registeredBoard with regions := registeredBoard.regions ++
     [region line 1025,region EmonStream.count 2,region (obj+12) 8,
-     region (sp-320) 400,region parser 48,region key 16,region pool 160]}
+     region (sp-320) 400,region parser 48,region key 16,region pool 160,
+     ⟨⟨obj+8,4,true⟩,"d852c93f"⟩,⟨⟨uart,4,true⟩,"10340c3c"⟩,
+     ⟨⟨EmonStream.uartDispatch+8,8,false⟩,"ba8101428c800142"⟩]}
 
 def digits : List Nat := [49,54,55,55,55,50,49,55]
 def raw (a b : Nat) : List Nat := [123,34,a,b,34,58] ++ digits ++ [125]
 
+/-- Specialize the general loop to reports of fewer than 64 bytes.
+Explicit unfolding avoids reducing well-founded recursion on full boards. -/
+def part (b : C3.Board) (xs : List Nat) : Option C3.Board := do
+  let a ← EmonStream.poll b xs.length
+  let out ← if xs = [] then C3.step EmonStreamWindows.receive a .run else do
+    let t ← EmonStream.requestArray a xs
+    let v ← EmonStream.walk t xs
+    C3.step EmonStreamWindows.receive v .run
+  guard (out.cpu.pc == 0x420111e2)
+  return EmonStream.pc out 0x42011254
+
+def shortLineRun (b : C3.Board) (xs : List Nat) : Option C3.Board := do
+  let x ← part b (xs.take 3)
+  let y ← part x []
+  let z ← part y ((xs.drop 3).take 6)
+  let last := xs.drop 9 ++ [13]
+  let a ← EmonStream.poll z (last.length+1)
+  let t ← EmonStream.requestArray a (last ++ [10])
+  let v ← EmonStream.walk t last
+  EmonStream.finish v
+
+section
+open EmonStream
+private theorem drainSmall (b : C3.Board) (xs : List Nat) (small : xs.length < 64) :
+    drain b xs = (if xs = [] then C3.step EmonStreamWindows.receive b .run else do
+      let t ← requestArray b xs
+      let v ← EmonStream.walk t xs
+      C3.step EmonStreamWindows.receive v .run) := by
+  rw [drain]
+  split
+  · rfl
+  · simp only [List.take_of_length_le (Nat.le_of_lt small),List.drop_eq_nil_of_le (Nat.le_of_lt small)]
+    have zero (v : C3.Board) : drain v [] = C3.step EmonStreamWindows.receive v .run := by
+      rw [drain,ite_eq_left rfl]
+    simp only [zero]
+
+private theorem reportStep (b : C3.Board) (xs last : List Nat) (rest : List (List Nat))
+    (small : xs.length < 64) :
+    reports b last (xs::rest) = (part b xs >>= fun v => reports v last rest) := by
+  rw [reports]; simp only [drainSmall _ _ small]; by_cases h : xs = [] <;> simp [part,h,Option.bind_assoc]
+
+theorem shortCorrect (b : C3.Board) (a c : Nat) :
+    let xs := raw a c
+    shortLineRun b xs = reports b (xs.drop 9 ++ [13]) [xs.take 3, [], (xs.drop 3).take 6] := by
+  intro xs
+  have small : xs.length = 15 := rfl
+  have last (v : C3.Board) : receiveBatch v (xs.drop 9 ++ [13]) = (do
+      let t ← requestArray v ((xs.drop 9 ++ [13]) ++ [10])
+      let w ← EmonStream.walk t (xs.drop 9 ++ [13])
+      EmonStream.finish w) := by
+    rw [receiveBatch,ite_eq_left (by simp [small])]
+  simp only [reportStep (xs:=xs.take 3) _ _ _ (by simp [small]),reportStep (xs:=[]) _ _ _ (by simp),
+    reportStep (xs:=(xs.drop 3).take 6) _ _ _ (by simp [small])]
+  simp only [shortLineRun,reports,last]
+
+#print axioms shortCorrect
+end
+
 def assembled (a b : Nat) : Option C3.Board := do
   let start ← initial
-  let body ← (raw a b).foldlM (fun s x => EmonStream.consume (EmonStream.prepare s x) x) start
-  EmonStream.finish (EmonStream.prepare body 10)
+  let armed := {start with cpu := {start.cpu with pc := 0x42011254, regs := fun r =>
+    if r = 2 then sp else if r = 8 then obj else start.cpu.regs r}}
+  let xs := raw a b
+  shortLineRun armed xs
 
-/-- Restore the stack register at the sample boundary and run the
-logger call, null raw-callback test and JSON entry sequence. -/
+/-- The same board reaches logging, the null raw-callback test and JSON
+entry with a key split across polls, an empty poll and a split number. -/
 def launched (a b : Nat) : Option C3.Board := do
   let armed ← assembled a b
   guard (armed.cpu.pc == 0x420112da && read armed.cpu 9 == 15 &&
     read armed.cpu 19 == line && C3.load armed EmonStream.count 2 == some 0)
-  let s := {armed with cpu := write armed.cpu 2 sp}
-  let start ← EmonStream.toJSON s
+  guard (read armed.cpu 2 == sp)
+  let start ← EmonStream.toJSON armed
   guard (start.cpu.pc == callbackLaunch.base)
   let alloc ← C3.run callbackLaunch start (List.replicate 10 .run)
   guard (read alloc.cpu 10 == 12)
@@ -138,7 +201,9 @@ def one (b : C3.Board) (bits : Nat) : Option (C3.Board × List (Nat × Nat)) := 
   let convert ← C3.run iterator gate [.run,.run]
   let rom ← run [asFloat,unsignedToFloat] convert 22
   guard (read rom.cpu 10 == 16777217)
-  let resumed ← resume 0x40000810 bits rom
+  let result := EmonBinary32.encode (read rom.cpu 10)
+  guard (result == bits)
+  let resumed ← resume 0x40000810 result rom
   let converted ← C3.run unsignedToFloat resumed (List.replicate 5 .run)
   guard (converted.cpu.pc == 0x420117d6)
   let published ← C3.run iterator converted [.run,.run,.run]

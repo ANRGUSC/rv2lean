@@ -98,10 +98,11 @@ def check_storage(elf):
                 f"unmapped storage for {name}")
 
 
-# The two UART observations use distinct entries of the linked virtual table.
+# The UART observations use distinct entries of the linked virtual table.
 UART_METHODS = (
     ("_ZN7esphome4uart16IDFUARTComponent11write_arrayEPKhj", 0x3c0c3410, 0x42018044),
     ("_ZN7esphome4uart16IDFUARTComponent10read_arrayEPhj", 0x3c0c3418, 0x420181ba),
+    ("_ZN7esphome4uart16IDFUARTComponent9availableEv", 0x3c0c341c, 0x4201808c),
 )
 
 

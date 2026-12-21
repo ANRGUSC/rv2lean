@@ -4,6 +4,28 @@
 input loop and the callback. The frozen [evaluation](FIRST_TOUCH.md) is
 unchanged.
 
+## Multiple availability reports
+
+[EmonStream.reportsToJSON](EmonAvailability.lean) proves the receive path
+for any finite sequence of word-sized availability reports, including
+empty polls, with LF at the end of the last report. For each report the
+linked instructions at `0x42011254` load the UART device and virtual
+method at `0x3c0c341c`, then enter `available()` at `0x4201808c`. The
+artifact check verifies the ELF method symbol and the table entry in both images.
+The device model supplies that report's count. The return instructions
+move the count to s4. The read loop below consumes that many bytes using
+the compiled 64-byte cap. When a report before the last is exhausted,
+the linked zero test branches to `0x420111e2`. The scheduler model resumes
+at the next poll with memory and stack intact. No intermediate line data,
+cursor or callback pointer is supplied by the model.
+
+The proof starts with a concrete initialized fixture. For all admitted
+partitions it reaches the JSON handler with the same input after deleting
+CR and LF and appending NUL. This requires a leading opening brace, no
+earlier LF and at most 1024 non-CR bytes before LF. It assumes successful
+device reads, serialized re-entry, and the logger contract. It does not
+cover a second line in the final report or the outer loop between polls.
+
 ## Complete receive batch
 
 [EmonStream.batchCorrect and batchToJSON](EmonStreamLoop.lean) run from
@@ -96,7 +118,7 @@ paths are outside this result.
 [EmonStreamRoute](EmonStreamRoute.lean) checks three complete scans of the
 registered table. For each line the resulting call list is a singleton.
 
-| Input before LF | Sensor address | Binary32 bits |
+| Assembled line | Sensor address | Binary32 bits |
 |---|---|---|
 | `{"V1":16777217}` | `0x3fc94e78` | `0x4b800000` |
 | `{"P1":16777217}` | `0x3fc94e2c` | `0x4b800000` |
@@ -104,9 +126,13 @@ registered table. For each line the resulting call list is a singleton.
 
 A separate evaluator regression changes V1 to V2 and observes no calls.
 The three positive results are kernel-checked theorems. Each scan carries
-memory forward through the linked registration calls, per-byte stores,
-JSON entry, closure construction, numeric token parser and all three
-lookups. The lookup code resolves the pool slot, compares the key bytes
+memory forward through the linked registration calls, UART polls and
+reads, per-byte stores, JSON entry, closure construction, numeric token
+parser and all three lookups. The first report ends after the first key
+byte. An empty report follows. The third report ends after the first
+three digits. The last report includes CR and LF. The proof
+`shortCorrect` identifies this specialized execution with `reports`.
+The stack pointer is checked before the JSON call. The lookup code resolves the pool slot, compares the key bytes
 and returns the next slot or null. The compiled iterator decides whether
 to convert and publish, advances to the next entry, and exits with the
 cursor at the end of the table. Calls are recorded from registers on entry
@@ -117,8 +143,9 @@ in `objectModel`. The handoff checks the assembled syntax, extracts the
 two input key bytes and copies eight digits to the numeric buffer. It
 constructs a single inline-key object with an adjacent value slot. The
 linked number parser stores 16,777,217 in that slot. The conversion
-reaches ROM `__floatunsisf` with this value. Supplying the round-to-nearest,
-ties-to-even result gives 16,777,216. These proofs still require the ROM
+reaches ROM `__floatunsisf` with this value. The ROM model computes the result
+from the actual argument using `EmonBinary32.encode`. Round-to-nearest,
+ties-to-even gives 16,777,216. These proofs still require the ROM
 conversion contract, the two-byte `strlen` contract and a modeled
 publication return. General JSON parsing, object representations, numeric
 types and runtime environment correspondence remain open. The
@@ -158,13 +185,13 @@ repository root.
 
 ```sh
 lake build EmonStreamRoute
-lake build EmonStreamLoop EmonBinary32
+lake build EmonStreamLoop EmonBinary32 EmonAvailability
 python tools/firmware_stream.py build/pairs/emonwifi/firmware.elf build/pairs/emonwifi/firmware.bin
 RV2LEAN_EMON_PAIR=build/pairs/emonwifi python -m unittest discover -s tests -p 'test_firmware_stream.py'
 ```
 
 The stream checker compares the generated Lean packets for eight stream
-windows and two startup windows to the original ELF and app. This includes the outer receive and
+windows, the restart retry test and two startup windows to the original ELF and app. This includes the outer receive and
 advance windows, whose byte identity alone says nothing about conformance
 to `Sample`. The mutation test changes each window separately in both
 images and recomputes the enclosing image checksums. The original pair
