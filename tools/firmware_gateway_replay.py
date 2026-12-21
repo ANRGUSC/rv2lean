@@ -226,7 +226,7 @@ def main(argv=None):
             work = Path(directory)
             source, report = derive(args.elf.read_bytes(), args.app.read_bytes(), work, prior,
                                     args.require_original)
-            subprocess.run(["lake", "build", "Firmware"], cwd=ROOT, check=True,
+            subprocess.run(["lake", "build", *sorted({key.split(".")[0] for key in IMAGES})], cwd=ROOT, check=True,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             check(source, work)
     except (OSError, ValueError, ELFError, subprocess.CalledProcessError) as exc:

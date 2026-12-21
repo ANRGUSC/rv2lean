@@ -20,8 +20,8 @@ CASES = {
 }
 CHECKS = {
     "gateway": ("firmware_gateway_replay", "firmware_gateway_publish"),
-    "tasmota": ("firmware_tasmota",),
-    "emonwifi": ("firmware_emon",),
+    "tasmota": ("firmware_tasmota", "firmware_off", "firmware_persist"),
+    "emonwifi": ("firmware_emon", "firmware_stream"),
 }
 
 
@@ -78,6 +78,7 @@ def evaluate(directory: Path, prior: dict | None) -> dict:
                 raise ValueError(f"missing paired input {path}")
     environment = {**os.environ, "LEAN_NUM_THREADS": "2",
                    "RV2LEAN_GATEWAY_PAIR": str(directory / "gateway"),
+                   "RV2LEAN_TASMOTA_PAIR": str(directory / "tasmota"),
                    "RV2LEAN_EMON_PAIR": str(directory / "emonwifi")}
     for cmd in (["tools/check_firmware.py"],
                 ["-m", "unittest", "discover", "-s", "tests", "-p", "test_firmware_*.py"]):

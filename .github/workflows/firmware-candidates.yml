@@ -142,6 +142,7 @@ jobs:
           elf="${elfs[0]}"
           python tools/firmware_preflight.py "$elf" "${elf%.elf}.bin" > intake/preflight.json
           python tools/firmware_emon.py --compare-build "$elf" "${elf%.elf}.bin" > intake/emon-binding.json
+          python tools/firmware_stream.py --compare-build "$elf" "${elf%.elf}.bin" > intake/stream-binding.json
           mkdir -p paired
           cp "$elf" paired/firmware.elf
           cp "${elf%.elf}.bin" paired/firmware.bin
@@ -188,6 +189,7 @@ jobs:
           bin="$PLATFORMIO_BUILD_DIR/$TASMOTA_PROFILE"
           python tools/firmware_preflight.py "$bin/firmware.elf" "$bin/firmware.bin" > intake/preflight.json
           python tools/firmware_tasmota.py --compare-build "$bin/firmware.elf" "$bin/firmware.bin" > intake/tasmota-binding.json
+          python tools/firmware_persist.py --compare-build "$bin/firmware.elf" "$bin/firmware.bin" > intake/persistence-binding.json
           mkdir -p paired
           cp "$bin/firmware.elf" "$bin/firmware.bin" paired/
       - uses: actions/upload-artifact@v4
