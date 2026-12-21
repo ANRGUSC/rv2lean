@@ -88,6 +88,14 @@ Board as of 2026-12-21 21:00 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
+### `review-pr-5` — Review coordination repair PR #5
+
+- Kind: review · start from `6758f5d43cfc3488e731698639aa6585e83a613f`
+- Scopes: `area/review/pr-5`
+- Acceptance: Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.
+- Recent notes:
+  - 2026-12-21 21:00 UTC · **setup-repair-session** — PR #5 into multi-agent; author setup-repair-session. Independent reviewer requested.
+
 ## Reserved
 
 ### `coordination-repair` — Harden controller reservation and dependency completion
