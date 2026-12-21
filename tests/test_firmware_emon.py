@@ -1,0 +1,42 @@
+"""Binding mutation controls. No firmware download or system cross tools required."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from firmware_emon import CODE, DATA, generate, packets, render, window
+
+
+class EmonBindingTest(unittest.TestCase):
+    def test_exact_pair_required_before_elf_inspection(self):
+        with self.assertRaisesRegex(ValueError, "ELF SHA-256"):
+            generate(b"unrelated ELF", b"unrelated app")
+
+    def test_every_code_and_data_window_is_consumed(self):
+        code = [(start, bytes(end-start)) for _, start, end in CODE]
+        data = [(start, expected) for _, start, expected in DATA]
+        baseline = render(code, data)
+        for i, (name, _, _) in enumerate(CODE):
+            with self.subTest(name=name):
+                start, raw = code[i]
+                altered = (start, raw[:-1] + b"\x01")
+                self.assertNotEqual(render(code[:i]+[altered]+code[i+1:], data), baseline)
+        for i, (name, start, expected) in enumerate(DATA):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, name):
+                altered = (start, expected[:-1] + b"\x01")
+                render(code, data[:i]+[altered]+data[i+1:])
+
+    def test_windows_are_contained_and_unique(self):
+        sections = [(16, b"abcd")]
+        self.assertEqual(window(sections, 16, 20), b"abcd")
+        for options, start, end in [(sections*2, 16, 20), (sections, 15, 20),
+                                    (sections, 16, 21), (sections, 17, 17)]:
+            with self.assertRaisesRegex(ValueError, "missing or ambiguous"):
+                window(options, start, end)
+
+    def test_widths_and_truncation(self):
+        self.assertEqual(packets(bytes.fromhex("014763e09702")),
+                         ".half 0x01 0x47,\n   .full (0x63, 0xe0, 0x97, 0x02)")
+        for code in (b"\x00", b"\x03\x00", b"\x01\x00\x03\x00\x00"):
+            with self.assertRaisesRegex(ValueError, "incomplete instruction"):
+                packets(code)

@@ -69,12 +69,12 @@ private theorem resolve (b : C3.Board) (pc : Nat) (w : Nat) (i : Instr)
     ((congrArg (fun n => (block.base ≤ n && n < modulus && n % 2 == 0)) same).trans inRange)
     ((congrArg (fun n => C3.fetch block.text (n - block.base)) same).trans decoded)
 
-theorem successCounter (b : C3.Board) (atStart : b.cpu.pc = 0x42054188)
+theorem successCounterWithRegions (b : C3.Board) (atStart : b.cpu.pc = 0x42054188)
     (ready : (!b.cpu.halted && b.cpu.trap.isNone) = true) (ok : read b.cpu 10 ≠ 0)
     (v : Nat) (readable : C3.load b counterAddr 4 = some v)
     (writable : C3.mapped b counterAddr 4 true = true) (bounded : v < modulus) :
     ∃ out, C3.run block b [.run, .run, .run, .run, .run] = some out ∧
-      out.cpu.pc = 0x42054198 ∧ out.io = b.io ∧ out.cpu.memory = b.cpu.memory ∧
+      out.cpu.pc = 0x42054198 ∧ out.regions = b.regions ∧ out.io = b.io ∧ out.cpu.memory = b.cpu.memory ∧
       out.writes = ((List.range 4).map fun i => (counterAddr+i, C3.tx (incValue v / 256^i))) ++ b.writes := by
   let b1 := setPC b 0x4205418a
   let b2 := installedBase b1
@@ -133,7 +133,18 @@ theorem successCounter (b : C3.Board) (atStart : b.cpu.pc = 0x42054188)
       rfl
     rw [stored]
     rfl
-  refine ⟨out, ?_, rfl, rfl, rfl, rfl⟩
+  refine ⟨out, ?_, rfl, rfl, rfl, rfl, rfl⟩
   simp [C3.run, List.foldlM, s1, s2, s3, s4, s5]
+
+theorem successCounter (b : C3.Board) (atStart : b.cpu.pc = 0x42054188)
+    (ready : (!b.cpu.halted && b.cpu.trap.isNone) = true) (ok : read b.cpu 10 ≠ 0)
+    (v : Nat) (readable : C3.load b counterAddr 4 = some v)
+    (writable : C3.mapped b counterAddr 4 true = true) (bounded : v < modulus) :
+    ∃ out, C3.run block b [.run, .run, .run, .run, .run] = some out ∧
+      out.cpu.pc = 0x42054198 ∧ out.io = b.io ∧ out.cpu.memory = b.cpu.memory ∧
+      out.writes = ((List.range 4).map fun i => (counterAddr+i, C3.tx (incValue v / 256^i))) ++ b.writes := by
+  obtain ⟨out, hr, hp, _, hi, hm, hw⟩ :=
+    successCounterWithRegions b atStart ready ok v readable writable bounded
+  exact ⟨out, hr, hp, hi, hm, hw⟩
 
 end GatewayDispatchReturn

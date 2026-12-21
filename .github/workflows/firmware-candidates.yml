@@ -5,16 +5,12 @@ on:
     paths:
       - .github/workflows/firmware-candidates.yml
       - benchmarks/firmware-c3/**
-      - tools/firmware_preflight.py
+      - tools/firmware_*.py
+      - tests/test_firmware_*.py
+      - tools/check_firmware.py
+      - lakefile.toml
       - tools/idf.py
-      - tests/test_firmware_preflight.py
-      - tools/firmware_probe.py
-      - tools/firmware_edge.py
-      - tools/firmware_gateway_queue.py
-      - tests/test_firmware_gateway_queue.py
-      - tools/firmware_handoff.py
       - RV2Lean/C3Segments.lean
-      - tests/test_firmware_probe.py
 permissions:
   contents: read
 concurrency:
@@ -71,15 +67,14 @@ jobs:
           producer=_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi
           "$objdump" -d --disassemble="$producer" "$build/firmware.elf" > intake/queue-producer-disassembly.txt
           python tools/firmware_gateway_queue.py "$build/firmware.elf" "$build/firmware.bin" > intake/gateway-queue-binding.json
-      - name: Check successful-dispatch counter slice against the paired build
+      - name: Replay queue and dispatch proofs against the complete paired functions
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
           build="$PLATFORMIO_BUILD_DIR/$GATEWAY_PROFILE"
           python tools/firmware_gateway_counter.py "$build/firmware.elf" "$build/firmware.bin" > intake/gateway-counter-binding.json
-          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayDispatchReturn.lean
-          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayParseDispatch.lean
-          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayMQTTGate.lean
-          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayCleanupWitness.lean
+          python tools/firmware_gateway_publish.py "$build/firmware.elf" "$build/firmware.bin" > intake/gateway-publish-binding.json
+          python tools/firmware_gateway_replay.py "$build/firmware.elf" "$build/firmware.bin" > intake/gateway-replay.json
+          RV2LEAN_GATEWAY_PAIR="$build" python -m unittest discover -s tests -p 'test_firmware_gateway_replay.py'
       - name: Check the exact first blocked direct transfers independently
         run: |
           export PATH="$HOME/.elan/bin:$PATH"
@@ -146,6 +141,7 @@ jobs:
           test "${#elfs[@]}" -eq 1
           elf="${elfs[0]}"
           python tools/firmware_preflight.py "$elf" "${elf%.elf}.bin" > intake/preflight.json
+          python tools/firmware_emon.py --compare-build "$elf" "${elf%.elf}.bin" > intake/emon-binding.json
           mkdir -p paired
           cp "$elf" paired/firmware.elf
           cp "${elf%.elf}.bin" paired/firmware.bin
@@ -191,6 +187,7 @@ jobs:
           (cd "$RUNNER_TEMP/tasmota" && pio pkg list -e "$TASMOTA_PROFILE") > intake/packages.txt
           bin="$PLATFORMIO_BUILD_DIR/$TASMOTA_PROFILE"
           python tools/firmware_preflight.py "$bin/firmware.elf" "$bin/firmware.bin" > intake/preflight.json
+          python tools/firmware_tasmota.py --compare-build "$bin/firmware.elf" "$bin/firmware.bin" > intake/tasmota-binding.json
           mkdir -p paired
           cp "$bin/firmware.elf" "$bin/firmware.bin" paired/
       - uses: actions/upload-artifact@v4

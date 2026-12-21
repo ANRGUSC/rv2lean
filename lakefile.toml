@@ -33,20 +33,29 @@ name = "Advanced"
 name = "Firmware"
 srcDir = "benchmarks/firmware-c3"
 roots = [
+  "EmonBinary",
   "EmonRestartLedger",
+  "EmonWindows",
   "GatewayCleanupWitness",
   "GatewayDispatchReturn",
+  "GatewayEdge",
   "GatewayFIFO",
+  "GatewayJSON",
+  "GatewayJSONHistory",
   "GatewayLedger",
   "GatewayMQTTGate",
   "GatewayParseDispatch",
+  "GatewayPayload",
   "GatewayPopCommit",
   "GatewayPublish",
+  "GatewayPublishFIFO",
   "GatewayPublishImage",
   "GatewayPublishWitness",
   "GatewayQueueLocal",
   "GatewayQueueScenario",
   "GatewayTraceBridge",
+  "TasmotaImage",
+  "TasmotaReplay",
 ]
 leanOptions = { warningAsError = true }
 moreLeanArgs = ["-s65536"]

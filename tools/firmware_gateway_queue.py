@@ -1,4 +1,4 @@
-"""Bind reviewed dequeue windows to a paired OpenMQTTGateway ELF and BIN."""
+"""Bind reviewed gateway push, copy and pop windows to a paired OpenMQTTGateway ELF and BIN."""
 import argparse
 import json
 from pathlib import Path
@@ -23,6 +23,13 @@ PRODUCER = "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1
 NORMAL = (
     ("push_copy_and_increment", PRODUCER, 0x42055544, bytes.fromhex(
         "37b7c93f130487631c50084cca85a1176302f502ef105ec71c4ce1071ccc")),
+    ("copy_constructor", "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEC1ERKS4_",
+     0x420371cc, bytes.fromhex(
+        "d041797122d426d24ad02a8406d6210508c032cebd4703a90500b28463fbc700"
+        "8145680832c6eff06fd9f244324608c004c4ca85ef409ee11c4044c0a6972380"
+        "0700b25022549254025945618280")),
+    ("copy_one", "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE7_S_copyEPcPKcj",
+     0x4201c018, bytes.fromhex("05486317060183c705002300f500828009c6176337fe6700e3e48280")),
     ("pop_same_block", "_ZNSt5dequeINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESaIS5_EE9pop_frontEv",
      0x42051e56, bytes.fromhex("411122c42a841c48084506c6a117630bf500efa00cf01c44e107b2401cc4224441018280")),
     ("string_dispose", "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE10_M_disposeEv",

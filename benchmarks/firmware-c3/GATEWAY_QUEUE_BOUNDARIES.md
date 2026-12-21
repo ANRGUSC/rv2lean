@@ -60,3 +60,38 @@ These are byte-bound observations, not a semantic proof. Missing: concrete
 copy and parser footprints for the same occurrence, a no-interference/mutex
 model, both deque block edges, and runtime evidence distinguishing duplicate
 payloads and reused storage. Do not generate those observations from the ledger.
+
+## Replay the actual proof images
+
+From a source checkout, install the pinned Lean toolchain and Python dependencies
+in `requirements.txt`. With the GW-D ELF and app-only BIN from the artifact
+above, use the following commands.
+
+```sh
+python tools/firmware_gateway_replay.py firmware.elf firmware.bin --require-original > gateway.json
+python tools/firmware_gateway_replay.py firmware.elf firmware.bin --replay gateway.json
+```
+
+The first command builds the firmware proofs and generates a temporary Lean
+module from **entire selected function bodies**. The host preflights the paired
+files, selects the unique symbol extent covering each requested range, and
+records both file digests. This resolves the four identically named `getSlot`
+clones by address. Lean walks instruction widths from each symbol start,
+rejects partial packets, and checks that each slice equals the actual
+`C.Image` used in the proofs, including its base, entry, widths and bytes.
+Every slice has a negative control that flips a bit in its first byte.
+The dispatch data literals are checked separately by the host.
+
+For a fresh build, omit `--require-original` to generate a **new** report.
+The second command requires the same pair, generated module digest, toolchain,
+gateway proof sources and observation records. It recomputes the checks.
+Keep the prior report as a trusted input. A matching report does not
+authenticate the build or establish that the modeled paths cover all inputs.
+
+To run the integration control after a successful build, set
+`RV2LEAN_GATEWAY_PAIR` to a directory containing `firmware.elf` and
+`firmware.bin` and run
+`python -m unittest discover -s tests -p 'test_firmware_gateway_replay.py'`.
+It changes the copy constructor in both files and regenerates the container
+checksums. The changed pair passes preflight but fails both stale-report
+reuse and fresh Lean image equality.
