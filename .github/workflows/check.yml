@@ -34,6 +34,21 @@ jobs:
           printf '\n%s\n' '#print axioms GatewayQueueLocal.pushSuffixAdvancesFinish' '#print axioms GatewayQueueLocal.ssoSameBlockPopAdvancesActualFront' '#print axioms GatewayQueueLocal.readerSelectsFrontSlotAndInlineRange' '#print axioms GatewayQueueLocal.blockEdgeDoesNotReuseWitness' >> "$file"
           lake env lean -DwarningAsError=true "$file" | tee "$report"
           if grep -q sorryAx "$report"; then exit 1; fi
+      - name: Replay the composed same-payload gateway observation
+        shell: bash
+        run: |
+          out=$(mktemp -d)
+          trap 'rm -rf "$out"' EXIT
+          lake env bash -euo pipefail -c '
+            out="$1"
+            d=benchmarks/firmware-c3
+            export LEAN_PATH="$out:${LEAN_PATH:-}"
+            for mod in GatewayLedger GatewayTraceBridge GatewayQueueLocal; do
+              lean -DwarningAsError=true -o "$out/$mod.olean" "$d/$mod.lean"
+            done
+            lean -DwarningAsError=true "$d/GatewayQueueScenario.lean" | tee "$out/axioms.txt"
+            if grep -q sorryAx "$out/axioms.txt"; then exit 1; fi
+          ' bash "$out"
   reproduce:
     runs-on: ubuntu-24.04
     container: debian:13
