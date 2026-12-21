@@ -153,13 +153,17 @@
       "kind": "development",
       "lease": {
         "branch": "agent/claude/s20261221a/em-restart",
-        "expires": 1797901105,
+        "expires": 1797905422,
         "owner": "claude-s20261221a",
         "scopes": [
           "area/firmware/emon/restart",
+          "path/benchmarks/firmware-c3/EmonContinuity.lean",
+          "path/benchmarks/firmware-c3/EmonDispatch.lean",
           "path/benchmarks/firmware-c3/EmonEntry.lean",
           "path/benchmarks/firmware-c3/EmonEvidence.md",
           "path/benchmarks/firmware-c3/EmonHistory.lean",
+          "path/benchmarks/firmware-c3/EmonOracle.lean",
+          "path/benchmarks/firmware-c3/EmonReceiveFrame.lean",
           "path/benchmarks/firmware-c3/FirmwareObservation.lean"
         ],
         "token": "247449233ac242c0ba6771b2135807a5"
@@ -186,6 +190,11 @@
           "author": "claude-s20261221a",
           "checkpoint": "c98ef1ad595b85ff3133979102d4e835816ae6e5",
           "text": "Checkpoint: EmonDispatch.restart and .increasing execute dispatch, prologue, prefix match, count parse and branch on ANY board meeting stated loads (no reconstructed caller fixture). .increasing gives a full memory frame outside handler scratch and the counter, with the saved return address intact at 0x4201105e. Checked individually with warnings as errors; axioms propext, Classical.choice, Quot.sound. Not yet registered in lakefile. Next: frames for the receive loop."
+        },
+        {
+          "at": 1797891022,
+          "author": "claude-s20261221a",
+          "text": "Reserving the four new module paths. Existing stream modules are imported read-only."
         }
       ],
       "scopes": [
@@ -472,5 +481,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797890979
+  "updated": 1797891022
 }
