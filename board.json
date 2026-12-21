@@ -452,12 +452,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "none/author-evidence-only",
+        "expires": 1797894319,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/review/pr-8"
+        ],
+        "token": "1c6b854f30dd4471be1e96049fcab257"
+      },
       "notes": [
         {
           "at": 1797891937,
           "author": "claude-s20261221a",
           "text": "PR 8 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. Verdict intentionally unchanged."
+        },
+        {
+          "at": 1797894019,
+          "author": "claude-s20261221a",
+          "text": "Author evidence update only. This is NOT a review; releasing immediately for an independent reviewer."
         }
       ],
       "scopes": [
@@ -595,5 +608,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894016
+  "updated": 1797894019
 }
