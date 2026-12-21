@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import random
+import shutil
 import struct
 import subprocess
 import sys
@@ -48,7 +49,8 @@ class StreamBinding(unittest.TestCase):
                     generate(*mutated, startup=startup)
                 self.assertNotEqual(generate(*mutated, compare_build=True, startup=startup), source)
 
-    @unittest.skipUnless(os.getenv("RV2LEAN_EMON_PAIR"), "requires the EM-D proof build")
+    # This compares Lean and host arithmetic only. It uses no firmware bytes.
+    @unittest.skipUnless(shutil.which("lake"), "requires the pinned Lean toolchain")
     def test_binary32_contract_against_host_encoding(self):
         # A uint32 is exactly representable as a host binary64 input.
         # Probe both sides of every binade, including both tie directions.
