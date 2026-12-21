@@ -131,7 +131,7 @@ private theorem contents {b j slots}
     subst ys
     rfl
 
-private theorem emptyKeep {b out i}
+theorem emptyKeep {b out i}
     (l : At blocks b (q+8) i) (r : At blocks b (q+24) i) : Keep blocks b out 0 := by
   intro slots res p member
   obtain ⟨a,c,xs,lo,hi,seg,rfl⟩ := res
@@ -142,7 +142,7 @@ private theorem emptyKeep {b out i}
   have h : xs.length = 0 := by omega
   simp [List.length_eq_zero_iff.mp h] at member
 
-private theorem hold {b out}
+theorem hold {b out}
     (l : At blocks b (q+8) first) (r : At blocks b (q+24) second)
     (payload : GatewayPayload.payload out front = GatewayPayload.payload b front) :
     Keep blocks b out 0 := by
@@ -161,8 +161,8 @@ def fresh : Counters := {}
 def added : Counters := {issued := 1}
 def drained : Counters := {issued := 1, retired := 1, active := some entry}
 
-private theorem initLo : At blocks init (q+8) first := ⟨by decide,rfl,rfl,rfl,rfl⟩
-private theorem initHi : At blocks init (q+24) first := ⟨by decide,rfl,rfl,rfl,rfl⟩
+theorem initLo : At blocks init (q+8) first := ⟨by decide,rfl,rfl,rfl,rfl⟩
+theorem initHi : At blocks init (q+24) first := ⟨by decide,rfl,rfl,rfl,rfl⟩
 
 def push : Option { result : C3.Board × C3.Board //
     Handoff blocks init result.1 ∧ Checked blocks result.1 fresh (.push entry) blocks result.2 added } := do
@@ -273,7 +273,7 @@ def remove (pushed : C3.Board) : Option { result : C3.Board × C3.Board //
 
 def finished : Counters := {issued := 1, retired := 1}
 
-private def classify (last : C3.Board) : Option { out : C3.Board //
+def classify (last : C3.Board) : Option { out : C3.Board //
     Checked blocks last drained (.outcome entry .parseFailed) blocks out finished } := do
   let lo ← position last (q+8) second
   let hi ← position last (q+24) second
