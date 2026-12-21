@@ -304,6 +304,26 @@
       "status": "done",
       "title": "Review coordination repair PR #5"
     },
+    "review-pr-5-v2": {
+      "acceptance": "Check the two original findings and stored malformed task/lease snapshot validation, run regression tests, verify exact head and record recommendation and CI conditions.",
+      "base": "4a7d3a15e8db80f79d13ddf1b363ede05c8930fe",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886993,
+          "author": "setup-repair-session",
+          "text": "PR #5 updated after reviewer finding. Review the new head independently."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-5"
+      ],
+      "status": "open",
+      "title": "Re-review updated PR #5"
+    },
     "triage": {
       "acceptance": "Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.",
       "base": "multi-agent",
@@ -388,5 +408,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886974
+  "updated": 1797886993
 }

@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 21:02 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 21:03 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -87,6 +87,14 @@ Board as of 2026-12-21 21:02 UTC. Claims expire automatically; allow 60 seconds 
 - Acceptance: Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+
+### `review-pr-5-v2` — Re-review updated PR #5
+
+- Kind: review · start from `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
+- Scopes: `area/review/pr-5`
+- Acceptance: Check the two original findings and stored malformed task/lease snapshot validation, run regression tests, verify exact head and record recommendation and CI conditions.
+- Recent notes:
+  - 2026-12-21 21:03 UTC · **setup-repair-session** — PR #5 updated after reviewer finding. Review the new head independently.
 
 ## Reserved
 
