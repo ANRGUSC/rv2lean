@@ -160,7 +160,10 @@ serializes short metadata updates only; substantive work runs in parallel.
 Tokens are public lease-generation identifiers, never credentials. Renewals and
 notes require a current unexpired generation; an atomic handoff generates a
 new token. All requested scopes are acquired together. Reserve the controller
-role only through the dedicated controller task. If a prerequisite is reopened,
+role only through the dedicated controller task. Stored tasks or leases that
+violate this rule are rejected during validation; inspect the ledger history
+and coordinate a reviewed repair if malformed state is ever encountered.
+If a prerequisite is reopened,
 a dependent task cannot be marked done until the prerequisite is satisfied again. Expiry uses the local
 UTC clock with a 60-second takeover grace period. Keep clocks synchronized and
 renew well before expiry. No other agent needs to run to recover a stale claim.

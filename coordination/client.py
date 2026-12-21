@@ -89,7 +89,7 @@ def validate(board):
         require(task.get("decision") in {None, "recommend-merge", "changes-requested", "hold"}, "invalid review decision")
         if task["kind"] == "review" and task["status"] == "done":
             require(task["decision"] is not None, "done review needs a decision")
-        scopes(task["scopes"])
+        claim_scopes(ident, task["scopes"])
         require(isinstance(task["depends_on"], list)
                 and all(d in board["tasks"] and d != ident for d in task["depends_on"]),
                 f"invalid dependencies for {ident}")
@@ -108,7 +108,7 @@ def validate(board):
             require(re.fullmatch(r"[0-9a-f]{32}", lease["token"]) and
                     isinstance(lease["expires"], int) and lease["expires"] >= 0,
                     "invalid lease")
-            scopes(lease["scopes"])
+            claim_scopes(ident, lease["scopes"])
             require(set(task["scopes"]) <= set(lease["scopes"]), "lease omits task scopes")
     # Check cycles even on input from another client.
     def visit(task, trail):

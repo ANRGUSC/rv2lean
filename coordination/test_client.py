@@ -111,6 +111,18 @@ class Transitions(unittest.TestCase):
         result = self.claim("controller", scope=["path/manifest.json"])
         self.assertIn("role/controller", result["tasks"]["controller"]["lease"]["scopes"])
 
+    def test_malformed_snapshot_cannot_bypass_controller(self):
+        bad_task = copy.deepcopy(self.board)
+        bad_task["tasks"]["a"]["scopes"].append("role/controller")
+        with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+            client.validate(bad_task)
+        bad_lease = self.claim()
+        bad_lease["tasks"]["a"]["lease"]["scopes"].append("role/controller")
+        with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+            client.validate(bad_lease)
+        with self.assertRaisesRegex(client.Conflict, "dedicated controller"):
+            client.change(bad_lease, "note", args("a"), NOW+1)
+
     def test_reopened_dependency_prevents_completion(self):
         result = add(self.board, "dependent", "path/docs", ["a"])
         result = self.claim("a", board=result)
