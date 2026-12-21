@@ -24,6 +24,15 @@ jobs:
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayLedger.lean
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/EmonRestartLedger.lean
           LEAN_NUM_THREADS=2 lake env leanchecker --verbose Logic Machine RV2Lean Spec Generated Examples Advanced
+      - name: Replay the exact gateway queue witnesses and print axioms
+        run: |
+          file=$(mktemp --suffix=.lean)
+          report=$(mktemp)
+          trap 'rm -f "$file" "$report"' EXIT
+          cp benchmarks/firmware-c3/GatewayQueueLocal.lean "$file"
+          printf '\n%s\n' '#print axioms GatewayQueueLocal.pushSuffixAdvancesFinish' '#print axioms GatewayQueueLocal.ssoSameBlockPopAdvancesActualFront' '#print axioms GatewayQueueLocal.readerSelectsFrontSlotAndInlineRange' '#print axioms GatewayQueueLocal.blockEdgeDoesNotReuseWitness' >> "$file"
+          lake env lean -DwarningAsError=true "$file" | tee "$report"
+          if grep -q sorryAx "$report"; then exit 1; fi
   reproduce:
     runs-on: ubuntu-24.04
     container: debian:13
