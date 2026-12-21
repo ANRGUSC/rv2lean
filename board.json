@@ -267,6 +267,12 @@
           "at": 1797886675,
           "author": "triage-session-20261221",
           "text": "Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits."
+        },
+        {
+          "at": 1797886729,
+          "author": "triage-session-20261221",
+          "checkpoint": "8213511e9e7f896ce390c65ed302a2fb489891e0",
+          "text": "Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short."
         }
       ],
       "scopes": [
@@ -327,5 +333,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886708
+  "updated": 1797886729
 }

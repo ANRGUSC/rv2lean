@@ -14,6 +14,14 @@ Board as of 2026-12-21 20:58 UTC. Claims expire automatically; allow 60 seconds 
 - Scopes: `role/controller`
 - Acceptance: Record current integration decisions and release the role between batches.
 
+### `coordination-repair` — Harden controller reservation and dependency completion
+
+- Kind: development · start from `8213511e9e7f896ce390c65ed302a2fb489891e0`
+- Scopes: `area/coordination/protocol`, `path/coordination`
+- Acceptance: Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.
+- Recent notes:
+  - 2026-12-21 20:58 UTC · **reviewer-coord-session1** — Independent review findings recorded in review-coordination, changes requested. Keep a focused repair PR targeting multi-agent; request fresh independent review at its exact head.
+
 ### `em-channel` — Close EM-CHANNEL
 
 - Kind: development · start from `multi-agent`
@@ -78,14 +86,6 @@ Board as of 2026-12-21 20:58 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
-### `coordination-repair` — Harden controller reservation and dependency completion
-
-- Kind: development · start from `8213511e9e7f896ce390c65ed302a2fb489891e0`
-- Scopes: `area/coordination/protocol`, `path/coordination`
-- Acceptance: Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.
-- Recent notes:
-  - 2026-12-21 20:58 UTC · **reviewer-coord-session1** — Independent review findings recorded in review-coordination, changes requested. Keep a focused repair PR targeting multi-agent; request fresh independent review at its exact head.
-
 ## Reserved
 
 ### `triage` — Identify useful focused tasks and review needs
@@ -97,6 +97,7 @@ Board as of 2026-12-21 20:58 UTC. Claims expire automatically; allow 60 seconds 
 - Held scopes: `area/triage`
 - Recent notes:
   - 2026-12-21 20:57 UTC · **triage-session-20261221** — Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits.
+  - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
 ## Waiting
 
