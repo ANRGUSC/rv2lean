@@ -213,13 +213,31 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261221a/em-restart",
+        "expires": 1797894886,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/firmware/integration",
+          "path/benchmarks/firmware-c3/README.md",
+          "path/benchmarks/firmware-c3/development-evidence.json",
+          "path/lakefile.toml",
+          "path/tools/check_firmware.py",
+          "path/tools/firmware_evaluation.py"
+        ],
+        "token": "b8f41f800e7d40ba81b1b2712fd90029"
+      },
       "notes": [
         {
           "at": 1797886354,
           "author": "bootstrap",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "At the starting baseline all CI passed: 99 modules, 4,064 audited declarations and 61 tests. Reserve shared build/evaluation files before editing."
+        },
+        {
+          "at": 1797891286,
+          "author": "claude-s20261221a",
+          "text": "Short claim: register four EM-RESTART modules in lakefile.toml, require their headline theorems in the audit, update one README row. No verdict, assessment or development-evidence.json change. Will release right after pushing."
         }
       ],
       "scopes": [
@@ -481,5 +499,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797891022
+  "updated": 1797891286
 }
