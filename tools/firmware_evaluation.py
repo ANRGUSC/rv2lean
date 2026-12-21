@@ -33,12 +33,14 @@ ASSESSMENTS = {
     "GW-ORDER": (
         "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayContent.readerWindow",
                         "GatewayContentHeap.throughReader", "GatewayContentBytes.loopToReader",
-                        "GatewayRecenter.serviceStep"],
+                        "GatewayRecenter.serviceStep", "GatewayScheduleWitness.compiledSchedule",
+                        "GatewayScheduleDispatch.compiledDispatch"],
         "Ordered removals and classified attempts for represented schedules. "
         "Complete serializer, allocation, copy, parser and caller correspondence remains open."),
     "GW-ACCOUNT": (
         "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayAdmission.Rejected.sound",
-                        "GatewayAdmissionSchedule.firstOperations",
+                        "GatewayAdmissionSchedule.firstOperations", "GatewayAdmissionInterleave.resume",
+                        "GatewayScheduleDispatch.compiledDispatch",
                         "GatewayAdmissionWitness.compiledGuardedService", "GatewayAdmissionRace.staleFull"],
         "Prefix conservation assumes coherent sampling, mutex and task correspondence, "
         "live storage frames and coverage of every intervening runtime path."),
@@ -61,8 +63,10 @@ ASSESSMENTS = {
     "EM-RESTART": (
         "conditional", ["EmonStartup.configured", "EmonTimer.compiledRefresh",
                         "EmonTimer.Checked.nonvacuous", "EmonEntry.compiledFromCaller",
-                        "EmonEntry.supportedObservation", "EmonEntry.Examples.serviced"],
-        "Both MSG prefixes through timer registration and serviced UART emission. "
+                        "EmonEntry.supportedObservation", "EmonEntry.Examples.serviced",
+                        "EmonHistory.serialized", "FirmwareObservation.pair",
+                        "FirmwareObservation.servicedPair"],
+        "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. "
         "Requires active input, initialized memory, logger ABI and scheduler capture contracts. "
         "Earlier JSON effects and linked runtime correspondence remain open."),
 }

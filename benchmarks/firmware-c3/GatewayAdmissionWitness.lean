@@ -164,9 +164,12 @@ def drained : Counters := {issued := 1, retired := 1, active := some entry}
 theorem initLo : At blocks init (q+8) first := ⟨by decide,rfl,rfl,rfl,rfl⟩
 theorem initHi : At blocks init (q+24) first := ⟨by decide,rfl,rfl,rfl,rfl⟩
 
-def push : Option { result : C3.Board × C3.Board //
-    Handoff blocks init result.1 ∧ Checked blocks result.1 fresh (.push entry) blocks result.2 added } := do
-  let locked ← producerLocked
+def pushWith (b0 : C3.Board)
+    (atLo : At blocks b0 (q+8) first) (atHi : At blocks b0 (q+24) first)
+    (bytes : List Nat) (nonempty : bytes ≠ [])
+    (take : Option C3.Board) (copy : C3.Board → Option C3.Board) : Option { result : C3.Board × C3.Board //
+    Handoff blocks b0 result.1 ∧ Checked blocks result.1 fresh (.push ⟨0,front,bytes⟩) blocks result.2 added } := do
+  let locked ← take
   match branch : C3.step producerTake locked .run with
   | none => none
   | some chosen =>
@@ -178,7 +181,7 @@ def push : Option { result : C3.Board × C3.Board //
       match test : runN pushCaller b 5 with
       | none => none
       | some selected =>
-        let post ← copied selected
+        let post ← copy selected
         let postLo ← position post (q+8) first
         let postHi ← position post (q+24) first
         match commit : C3.run pushPostCopy post [.run,.run,.run] with
@@ -188,7 +191,7 @@ def push : Option { result : C3.Board × C3.Board //
               b.cpu.pc = 0x4205554c ∧ GatewayFIFO.ready b ∧ read b.cpu 8 = q ∧
               selected.cpu.pc = 0x42055558 ∧ GatewayFIFO.ready post ∧ post.cpu.pc = 0x4205555c ∧
               addr post.cpu 8 24 = q+24 ∧ C3.mapped post (q+24) 4 true = true ∧
-              GatewayPayload.payload out front = some json.payload then
+              GatewayPayload.payload out front = some bytes then
             return ⟨(b,out),by
               obtain ⟨pc,ready,success,site,live,base,arm,resume,after,r,w,bytes⟩ := h
               have ret : GatewayExecution.PushReturn blocks first post out selected.cpu.pc := by
@@ -197,46 +200,52 @@ def push : Option { result : C3.Board × C3.Board //
               have path : GatewayExecution.Prefix blocks b [.push first] out :=
                 .put hi.down site live base (by decide) test (same lo.down postLo.down)
                   (same hi.down postHi.down) resume ret .stop
-              exact ⟨⟨same initLo lo.down,same initHi hi.down,emptyKeep initLo initHi⟩,
+              exact ⟨⟨same atLo lo.down,same atHi hi.down,emptyKeep atLo atHi⟩,
                 .push pc ready branch success setup
-                  (.put (.regular path) bytes (by decide) (emptyKeep lo.down hi.down))⟩⟩
+                  (.put (.regular path) bytes nonempty (emptyKeep lo.down hi.down))⟩⟩
           else none
 
-def readerEvidence (b : C3.Board) :
-    Option { parsed : C3.Board // GatewayPayload.ReaderAt b parsed front sp (front+8) 7 ∧
-      GatewayPayload.reader parsed sp = some json.payload } :=
+def push := pushWith init initLo initHi json.payload (by decide) producerLocked copied
+
+def readerEvidenceWith (bytes : List Nat) (b : C3.Board) :
+    Option { parsed : C3.Board // GatewayPayload.ReaderAt b parsed front sp (front+8) bytes.length ∧
+      GatewayPayload.reader parsed sp = some bytes } :=
   match norm : C3Segments.run [parserCaller]
       (setRegs b 0x420540d6 fun r => if r = 2 then sp else 0)
       (List.replicate 24 .run) with
   | none => none
   | some parser =>
-    if h : parser.cpu.pc = parserEntry ∧ C3.load b front 4 = some (front+8) ∧
-        C3.load b (front+4) 4 = some 7 ∧ C3.load parser (sp+104) 4 = some (front+8) ∧
-        C3.load parser (sp+108) 4 = some (front+8+7) ∧
-        GatewayPayload.readBytes parser (front+8) 7 = GatewayPayload.readBytes b (front+8) 7 ∧
-        GatewayPayload.reader parser sp = some json.payload then
+    if h : 0 < bytes.length ∧ parser.cpu.pc = parserEntry ∧ C3.load b front 4 = some (front+8) ∧
+        C3.load b (front+4) 4 = some bytes.length ∧ C3.load parser (sp+104) 4 = some (front+8) ∧
+        C3.load parser (sp+108) 4 = some (front+8+bytes.length) ∧
+        GatewayPayload.readBytes parser (front+8) bytes.length = GatewayPayload.readBytes b (front+8) bytes.length ∧
+        GatewayPayload.reader parser sp = some bytes then
       some ⟨parser,by
-        obtain ⟨pc,pointer,size,start,limit,bytes,sample⟩ := h
-        exact ⟨⟨norm,pc,pointer,size,by decide,start,limit,bytes⟩,sample⟩⟩
+        obtain ⟨positive,pc,pointer,size,start,limit,bytes,sample⟩ := h
+        exact ⟨⟨norm,pc,pointer,size,positive,start,limit,bytes⟩,sample⟩⟩
     else none
 
-def remove (pushed : C3.Board) : Option { result : C3.Board × C3.Board //
-    Handoff blocks pushed result.1 ∧ Checked blocks result.1 added (.pop entry) blocks result.2 drained } := do
+def readerEvidence := readerEvidenceWith json.payload
+
+def removeWith (bytes : List Nat) (pushed : C3.Board)
+    (lock : Option C3.Board) (parse : C3.Board → Option C3.Board) : Option { result : C3.Board × C3.Board //
+    Handoff blocks pushed result.1 ∧ Checked blocks result.1 added (.pop ⟨0,front,bytes⟩) blocks
+      result.2 ⟨1,1,some ⟨0,front,bytes⟩⟩ } := do
   let beforeLo ← position pushed (q+8) first
   let beforeHi ← position pushed (q+24) second
-  let held ← consumerLocked pushed
+  let held ← lock
   match branch : C3.step consumerTake held .run with
   | none => none
   | some b =>
     let lo ← position b (q+8) first
     let hi ← position b (q+24) second
-    let evidence ← readerEvidence b
+    let evidence ← readerEvidenceWith bytes b
     -- Also run the reader with the real caller register file. Use that
     -- path for the pop and compare its range with the normalized proof.
     let actual ← C3Segments.run [parserCaller] b (List.replicate 24 .run)
     guard (C3.load actual (sp+104) 4 == some (front+8) &&
-      C3.load actual (sp+108) 4 == some (front+8+7))
-    let start ← enterPop actual
+      C3.load actual (sp+108) 4 == some (front+8+bytes.length))
+    let start ← parse actual
     let startLo ← position start (q+8) first
     let startHi ← position start (q+24) second
     match test : runN GatewayEdge.popFull start 5 with
@@ -270,6 +279,9 @@ def remove (pushed : C3.Board) : Option { result : C3.Board × C3.Board //
               .pop pc ready branch success (.take (c := added) rfl path evidence.property.1
                 evidence.property.2 (dropped lo.down hi.down))⟩⟩
         else none
+
+def remove (pushed : C3.Board) :=
+  removeWith json.payload pushed (consumerLocked pushed) enterPop
 
 def finished : Counters := {issued := 1, retired := 1}
 

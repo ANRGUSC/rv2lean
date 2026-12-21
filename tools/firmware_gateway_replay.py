@@ -67,6 +67,7 @@ IMAGES = {
         "_ZStmiRKSt15_Deque_iteratorINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERS5_PS5_ESA_",
         0x420523b0, 60),
     "GatewayQueueLocal.pushPostCopy": (PRODUCER, 0x4205555c, 6),
+    "GatewayScheduleWitness.giveProducer": (PRODUCER, 0x42055562, 22),
     "GatewayQueueLocal.readFront": (SYMBOL, 0x420540d6, 24),
     "GatewayQueueScenario.parserCaller": (SYMBOL, 0x420540d6, 62),
     "GatewayQueueScenario.popCaller": (SYMBOL, 0x42054132, 8),

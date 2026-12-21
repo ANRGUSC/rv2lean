@@ -170,3 +170,47 @@ for logging, JSON operations and synchronization. The fixtures supply only
 the document and iterator fields read at these boundaries. They do not
 establish callee completeness, scheduler behavior, or consistency of every
 concrete record with a serialized payload.
+
+## Interrupted measurement and complete schedule examples
+
+[GatewayAdmissionInterleave.resume](GatewayAdmissionInterleave.lean)
+allows the consumer to pause after instruction nine of the 23-instruction
+deque subtraction, at `0x420523c8`. It has loaded the two map links and
+the back block base. It has yet to read the back cursor. A sequence of
+compiled pushes may now change the queue, provided the back cursor stays
+in its current block. Lean derives the unchanged links from the cursor
+commits and available space. Resuming the saved CPU on the new memory
+for 14 instructions gives exactly the board obtained by measuring afresh
+on that memory. The subsequent linked refresh stores the post-push count
+and updates the high-water word. Separation of live strings from the two
+globals supplies the payload frame for the schedule observation.
+
+This establishes coherence at one interruption point under a stable map.
+It does not cover moving the back cursor across a block boundary during
+that pause, recentering, arbitrary instruction interleavings or processor
+context save and restore. A compiled push history alone does not prove
+RTOS eligibility.
+
+The following two five-step schedules start with equal cursors and
+a refreshed zero cache. Each checks the producer's slot and signed
+capacity tests, the push after acquisition, the consumer's count refresh,
+the removal after acquisition and the classification. Each assigns ID
+zero to the first successful push. Both carry the queue memory across
+the change of task. The compiled producer continues from the cursor
+store at `0x42055560` into the mutex give at `0x42055562`. Both runs
+check the handle, three zero arguments, callee and link. After the
+modeled successful give, the producer destroys the inline temporary,
+checks the stack canary and returns to its caller with a restored stack
+and return value one. Only then does the consumer start.
+
+| Schedule | Last observation |
+|---|---|
+| [GatewayScheduleWitness.compiledSchedule](GatewayScheduleWitness.lean) | The parser model reports failure for `{"v":1}`. Both compiled error conversions run. The branch skips dispatch. Lean checks the schedule certificate and accounting at each prefix. |
+| [GatewayScheduleDispatch.compiledDispatch](GatewayScheduleDispatch.lean) | The restricted parser model reads `{"topic":1}` from the actual reader range. The linked dispatch runs 201 body instructions with publishing disabled. It returns false and reaches `0x420540bc` without incrementing the counter. The classified removal is a failed attempt. |
+
+The second board also passes the linked-region and pairwise separation
+checks. These are alternative executions using explicit serializer,
+document construction, parser and semaphore contracts. The serialized
+bytes are modeled. These examples do not
+establish the allowed schedules from boot, general JSON behavior,
+successful publication or broker delivery.

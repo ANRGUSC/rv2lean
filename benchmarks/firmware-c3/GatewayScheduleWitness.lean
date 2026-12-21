@@ -16,8 +16,8 @@ local instance (b : C3.Board) : Decidable (GatewayFIFO.ready b) := by
   unfold GatewayFIFO.ready
   infer_instance
 
-def prepare : Option Permit := do
-  let count ← runN producerGuard init 22
+def prepareAt (b0 : C3.Board) : Option Permit := do
+  let count ← runN producerGuard b0 22
   let slot ← runN producerCount count 2
   let next ← runN GatewayPublishImage.nextSlot slot 4
   let back ← runN producerCount next 1
@@ -35,12 +35,37 @@ def prepare : Option Permit := do
           by decide,run,h.2.2.2.2.2⟩
       else none
 
+def prepare := prepareAt init
+
+/-- Producer continuation after the actual cursor store. Run the give
+caller, validate the handle and all arguments, return via the link, then
+run the temporary inline-string destructor and canary check. -/
+def giveProducer : C.Image := ⟨0x42055562,0x42055562,
+  [.full (0x03,0xa5,0x44,0xc6),.half 0x81 0x46,.half 0x01 0x46,.half 0x81 0x45,
+   .full (0x97,0x60,0x33,0xfe),.full (0xe7,0x80,0x00,0xf1),.half 0x05 0x44,.half 0xd9 0xb7]⟩
+
+def unlock (pushed : C3.Board) : Option C3.Board := do
+  let give ← runN giveProducer pushed 6
+  guard (read give.cpu 10 == handle && read give.cpu 11 == 0 && read give.cpu 12 == 0 &&
+    read give.cpu 13 == 0 && read give.cpu 1 == 0x42055574)
+  let returned ← abi give 0x4038b47c 1
+  let drop ← runN giveProducer returned 2
+  let call ← runN producerTake drop 2
+  guard (call.cpu.pc == dispose.entry && read call.cpu 10 == stack-80+20)
+  let disposed ← runN dispose call 5
+  let done ← runN producerTake disposed 1
+  let canary ← runN producerLog done 5
+  let out ← runN producerExit canary 8
+  guard (out.cpu.pc == caller && read out.cpu 2 == stack && read out.cpu 10 == 1)
+  return out
+
 def measure (pushed : C3.Board) : Option { out : C3.Board //
     ∃ b, Handoff blocks pushed b ∧ GatewayAdmissionSchedule.Observation blocks b out 1 ∧
       out.cpu.pc = 0x4205406c } := do
   let lo ← position pushed (q+8) first
   let hi ← position pushed (q+24) second
-  let start := GatewayQueueScenario.setRegs pushed consumerGuard.entry fun r =>
+  let returned ← unlock pushed
+  let start := GatewayQueueScenario.setRegs returned consumerGuard.entry fun r =>
     if r = 1 then caller else if r = 2 then stack else if r = 3 then 0x3fc95000 else 0
   let b ← runN consumerGuard start 16
   let l ← position b (q+8) first
@@ -72,23 +97,38 @@ def beats : List Beat :=
 def finalState (b : C3.Board) : GatewayAdmissionSchedule.State :=
   { blocks, board := b, counters := finished, waiting := (({} : Waiting).set 0 none) }
 
-def schedule : Option { out : C3.Board // Schedule (initial blocks init) beats (finalState out) } := do
-  let p ← prepare
+def itinerary (item : Record) (result : GatewayLedger.Outcome) : List Beat :=
+  [none,some (.push item),none,some (.pop item),some (.outcome item result)]
+
+/-- Both consumer outcomes use precisely the same checks on the permit,
+measurement, memory handoffs, cache, and physical push and pop paths.
+The continuation functions receive the corresponding gate's output. -/
+def scheduleWith (b0 : C3.Board) (lo : At blocks b0 (q+8) first) (hi : At blocks b0 (q+24) first)
+    (bytes : List Nat) (positive : bytes ≠ []) (result : GatewayLedger.Outcome)
+    (producerLock copy : C3.Board → Option C3.Board)
+    (consumerLock : C3.Board → C3.Board → Option C3.Board)
+    (parse : C3.Board → Option C3.Board)
+    (complete : (b : C3.Board) → Option { out : C3.Board //
+      Checked blocks b ⟨1,1,some ⟨0,front,bytes⟩⟩
+        (.outcome ⟨0,front,bytes⟩ result) blocks out finished }) :
+    Option { out : C3.Board // Schedule (initial blocks b0)
+      (itinerary ⟨0,front,bytes⟩ result) (finalState out) } := do
+  let p ← prepareAt b0
   let sLo ← position p.start (q+8) first
   let sHi ← position p.start (q+24) first
   let eLo ← position p.finish (q+8) first
   let eHi ← position p.finish (q+24) first
-  let a ← push
+  let a ← pushWith b0 lo hi bytes positive (producerLock p.finish) copy
   let pLo ← position a.val.1 (q+8) first
   let pHi ← position a.val.1 (q+24) first
   let m ← measure a.val.2
   let mLo ← position m.val (q+8) first
   let mHi ← position m.val (q+24) second
-  let r ← remove a.val.2
+  let r ← removeWith bytes a.val.2 (consumerLock a.val.2 m.val) parse
   let rLo ← position r.val.1 (q+8) first
   let rHi ← position r.val.1 (q+24) second
-  let c ← classify r.val.2
-  if h : C3.load p.start cached 4 = C3.load init cached 4 ∧
+  let c ← complete r.val.2
+  if h : C3.load p.start cached 4 = C3.load b0 cached 4 ∧
       C3.load a.val.1 cached 4 = C3.load p.finish cached 4 ∧
       C3.load a.val.2 cached 4 = C3.load p.finish cached 4 ∧
       C3.load r.val.1 cached 4 = C3.load m.val cached 4 ∧
@@ -101,9 +141,9 @@ def schedule : Option { out : C3.Board // Schedule (initial blocks init) beats (
       let w := ({} : Waiting).set 0 (some p)
       let cleared := w.set 0 none
       let addedState : GatewayAdmissionSchedule.State := ⟨blocks,a.val.2,added,cleared⟩
-      let removedState : GatewayAdmissionSchedule.State := ⟨blocks,r.val.2,drained,cleared⟩
-      have firstGap : Handoff blocks init p.start :=
-        ⟨same initLo sLo.down,same initHi sHi.down,emptyKeep initLo initHi⟩
+      let removedState : GatewayAdmissionSchedule.State := ⟨blocks,r.val.2,⟨1,1,some ⟨0,front,bytes⟩⟩,cleared⟩
+      have firstGap : Handoff blocks b0 p.start :=
+        ⟨same lo sLo.down,same hi sHi.down,emptyKeep lo hi⟩
       have pushGap : Handoff blocks p.finish a.val.1 :=
         ⟨same eLo.down pLo.down,same eHi.down pHi.down,emptyKeep eLo.down eHi.down⟩
       have popGap : Handoff blocks m.val r.val.1 :=
@@ -114,7 +154,7 @@ def schedule : Option { out : C3.Board // Schedule (initial blocks init) beats (
         unfold cleared w Waiting.set
         simp
         funext k; by_cases hk : k = 0 <;> simp [hk]
-      unfold beats
+      unfold itinerary
       refine .more (.prepare 0 p rfl firstGap start) ?_
       refine .more (b := addedState) (.visible (.put (id := 0) (p := p) rfl)
         pushGap a.property.2 before after) ?_
@@ -125,6 +165,10 @@ def schedule : Option { out : C3.Board // Schedule (initial blocks init) beats (
       rw [endEq]
       exact .more (.visible (z := ⟨blocks,c.val,finished,cleared⟩) .classify self c.property rfl done) .stop⟩
   else none
+
+def schedule : Option { out : C3.Board // Schedule (initial blocks init) beats (finalState out) } :=
+  scheduleWith init initLo initHi GatewayJSON.json.payload (by decide) .parseFailed
+    (fun _ => producerLocked) copied (fun pushed _ => consumerLocked pushed) enterPop classify
 
 theorem nonempty : schedule.isSome = true := by rfl
 
