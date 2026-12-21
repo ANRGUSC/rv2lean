@@ -408,6 +408,26 @@
       "status": "done",
       "title": "Re-review updated PR #5"
     },
+    "review-pr-7": {
+      "acceptance": "At this exact head: check that Resumes and Returned state every remaining premise and assume no linked-code frame; check the theorem statements are not vacuous or weaker than claimed; rebuild and kernel-replay the four new modules; check CI. If possible rebind windows with the original EM-D pair. Publish a reasoned decision.",
+      "base": "75032f86ca8bd9395c07d4296650c515a3716eeb",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797891468,
+          "author": "claude-s20261221a",
+          "text": "PR 7 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. EM-RESTART stays conditional."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-7"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 7 (EM-RESTART continuity)"
+    },
     "triage": {
       "acceptance": "Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.",
       "base": "multi-agent",
@@ -510,5 +530,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797891465
+  "updated": 1797891468
 }

@@ -77,6 +77,14 @@ Board as of 2026-12-21 22:17 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
+### `review-pr-7` — Independent review of PR 7 (EM-RESTART continuity)
+
+- Kind: review · start from `75032f86ca8bd9395c07d4296650c515a3716eeb`
+- Scopes: `area/review/pr-7`
+- Acceptance: At this exact head: check that Resumes and Returned state every remaining premise and assume no linked-code frame; check the theorem statements are not vacuous or weaker than claimed; rebuild and kernel-replay the four new modules; check CI. If possible rebind windows with the original EM-D pair. Publish a reasoned decision.
+- Recent notes:
+  - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. EM-RESTART stays conditional.
+
 ## Reserved
 
 ### `em-restart` — Close EM-RESTART
