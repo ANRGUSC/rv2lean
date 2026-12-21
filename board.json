@@ -175,6 +175,11 @@
           "at": 1797890305,
           "author": "claude-s20261221a",
           "text": "Claiming EM-RESTART. First step: audit the frozen spec against the existing theorems, then connect actual handler executions, counter preservation, registration and UART emission. Will not edit shared build/evidence files without a separate claim."
+        },
+        {
+          "at": 1797890566,
+          "author": "claude-s20261221a",
+          "text": "Audit: the pair theorem reconstructs a second board and assumes the counter survives. Bound windows already cover poll 0x42011254 through dispatch and handler, so I am proving counter/component preservation through the linked receive, assembly and logging path, then running the handler on that same board. Still unbound: 0x4201105e-60, 0x42011066-72, 0x42011334-3e and the outer loop. My sandbox cannot fetch the EM-D artifact (storage host blocked), so original-pair rebinding is NOT done here; whoever holds the pair can help by extracting those windows."
         }
       ],
       "scopes": [
@@ -461,5 +466,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797890305
+  "updated": 1797890566
 }
