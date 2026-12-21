@@ -122,6 +122,7 @@ Board as of 2026-12-21 23:13 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All three PR workflows green; all six full development guarantees remain open. The original PR is a draft. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-21 23:11 UTC · **claude-s20261221a** — Independent read-only review of the pinned baseline 8e162747. Disclosure: I authored PRs 7 and 8, which build on it, but none of the baseline. PR 2 and main stay untouched.
+  - 2026-12-21 23:13 UTC · **claude-s20261221a** — Evidence for the review of 8e162747. CHECKED: frozen protocol has one commit (a90d6da) and no later edit; 216 recorded source hashes, 99 module names and all assessments match; no axiom, sorry, native\_decide, unsafe or extern in the proof sources; CI green at this head; all 99 modules kernel-replayed in my local run of the PR 7 tree, where these Lean files are unchanged; the main gateway schedule and Tasmota OFF statements read against the evidence table, with assumptions stated as premises or disclosed. NOT CHECKED: original-pair rebinding (artifact host unreachable for me), and gateway parser, content and deque internals. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
 ### `ts-off` — Close TS-OFF
 
