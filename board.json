@@ -9,20 +9,18 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": {
-        "branch": "multi-agent",
-        "expires": 1797891066,
-        "owner": "integrator-session-20261221",
-        "scopes": [
-          "role/controller"
-        ],
-        "token": "abf21348eec944bd859cdd1ebd8a7a4c"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797889266,
           "author": "integrator-session-20261221",
           "text": "Short authorized integration batch for PR 5 only. I will independently recheck exact head, independent review, CI and mergeability, then sync the ledger bundle."
+        },
+        {
+          "at": 1797889448,
+          "author": "integrator-session-20261221",
+          "checkpoint": "3f66b351b00c397809219851cb511a54f9fc0991",
+          "text": "Integrated PR 5 only: reviewed head 4a7d3a15, mergeable into multi-agent, independent recommend-merge and both exact-head workflows successful. Corrected ledger bundle verified byte-for-byte; repair marked done. Post-merge Agent coordination workflow green, full RV2Lean workflow 50906059198 pending, avoid further merges until it completes. Main and draft PR 2 unchanged. Controller released for future batches."
         }
       ],
       "scopes": [
@@ -446,5 +444,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797889429
+  "updated": 1797889448
 }

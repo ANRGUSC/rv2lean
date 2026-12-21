@@ -4,9 +4,18 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 21:43 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 21:44 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
+
+### `controller` — Temporary integration controller
+
+- Kind: integration · start from `multi-agent`
+- Scopes: `role/controller`
+- Acceptance: Record current integration decisions and release the role between batches.
+- Recent notes:
+  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Short authorized integration batch for PR 5 only. I will independently recheck exact head, independent review, CI and mergeability, then sync the ledger bundle.
+  - 2026-12-21 21:44 UTC · **integrator-session-20261221** — Integrated PR 5 only: reviewed head 4a7d3a15, mergeable into multi-agent, independent recommend-merge and both exact-head workflows successful. Corrected ledger bundle verified byte-for-byte; repair marked done. Post-merge Agent coordination workflow green, full RV2Lean workflow 50906059198 pending, avoid further merges until it completes. Main and draft PR 2 unchanged. Controller released for future batches. · checkpoint `3f66b351b00c397809219851cb511a54f9fc0991`
 
 ### `em-channel` — Close EM-CHANNEL
 
@@ -84,15 +93,7 @@ Board as of 2026-12-21 21:43 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `controller` — Temporary integration controller
-
-- Kind: integration · start from `multi-agent`
-- Scopes: `role/controller`
-- Acceptance: Record current integration decisions and release the role between batches.
-- Owner: integrator-session-20261221 · branch `multi-agent` · expires **2026-12-21 22:11 UTC**
-- Held scopes: `role/controller`
-- Recent notes:
-  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Short authorized integration batch for PR 5 only. I will independently recheck exact head, independent review, CI and mergeability, then sync the ledger bundle.
+None.
 
 ## Waiting
 
