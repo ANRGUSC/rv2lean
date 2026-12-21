@@ -180,12 +180,17 @@ def replay_batches(names: list[str]) -> list[list[str]]:
     return batches
 
 
+def lean_environment() -> dict[str, str]:
+    """Limit glibc heap fragmentation on large proofs and preserve caller overrides."""
+    return {"MALLOC_ARENA_MAX": "1", **os.environ, "LEAN_NUM_THREADS": "1"}
+
+
 def main() -> None:
     names = modules()
     jobs = int(os.environ.get("RV2LEAN_REPLAY_JOBS", "1"))
     if jobs not in (1, 2, 3):
         raise ValueError("RV2LEAN_REPLAY_JOBS must be 1, 2 or 3")
-    env = {**os.environ, "LEAN_NUM_THREADS": "1"}
+    env = lean_environment()
 
     def run(*args: str) -> None:
         subprocess.run(["lake", *args], cwd=ROOT, env=env, check=True)

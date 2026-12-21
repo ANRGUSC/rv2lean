@@ -28,7 +28,11 @@ The first command after installation builds the separate `Firmware` Lake target
 with warnings treated as errors, checks that every evaluation module is listed,
 audits transitive axiom dependencies by source module and replays them with
 `leanchecker`. The large Tasmota and ESPHome replays run in sequence to limit peak memory.
-The kernel replay defaults to one worker. On a machine with ample free
+The kernel replay defaults to one worker. The checker runs each Lean process
+with one thread and defaults to a single glibc allocation arena
+(`MALLOC_ARENA_MAX=1`) to limit heap fragmentation. This setting preserves
+an explicit caller override and has no effect on systems without glibc.
+It does not impose a hard memory limit. On a machine with ample free
 memory, set `RV2LEAN_REPLAY_JOBS=2` or `3` to replay independent batches
 concurrently. Every batch must pass. Use the default if memory is tight.
 The only allowed axioms are `propext`, `Classical.choice` and

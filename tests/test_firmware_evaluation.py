@@ -1,3 +1,4 @@
+import os
 import sys
 import tempfile
 import unittest
@@ -5,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_firmware import modules, replay_batches
+from check_firmware import lean_environment, modules, replay_batches
 from firmware_evaluation import ASSESSMENTS, CASES, compare, evaluate, manifest, reviewed_claims
 
 
@@ -17,6 +18,15 @@ class DevelopmentEvaluation(unittest.TestCase):
                      "tests/test_firmware_stream.py", "tools/TasmotaOffProposer.lean"):
             self.assertIn(path, files)
         self.assertEqual(6, len({k for keys in CASES.values() for k in keys}))
+
+    def test_lean_memory_defaults(self):
+        with patch.dict(os.environ, {"LEAN_NUM_THREADS": "8"}, clear=True):
+            env = lean_environment()
+            self.assertEqual(env["MALLOC_ARENA_MAX"], "1")
+            self.assertEqual(env["LEAN_NUM_THREADS"], "1")
+            self.assertNotIn("MALLOC_ARENA_MAX", os.environ)
+            os.environ["MALLOC_ARENA_MAX"] = "2"
+            self.assertEqual(lean_environment()["MALLOC_ARENA_MAX"], "2")
 
     def test_kernel_batches_cover_each_source_exactly_once(self):
         names = modules()
