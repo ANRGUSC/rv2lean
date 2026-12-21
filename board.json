@@ -263,20 +263,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": {
-        "branch": "agent/claude/s20261221a/gw-order",
-        "expires": 1797897798,
-        "owner": "claude-s20261221a",
-        "scopes": [
-          "area/firmware/integration",
-          "path/benchmarks/firmware-c3/README.md",
-          "path/benchmarks/firmware-c3/development-evidence.json",
-          "path/lakefile.toml",
-          "path/tools/check_firmware.py",
-          "path/tools/firmware_evaluation.py"
-        ],
-        "token": "175092535bdf4041941b0994c2bbd1ad"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -310,6 +297,12 @@
           "at": 1797895098,
           "author": "claude-s20261221a",
           "text": "Short claim: register GatewayTwoRecords in lakefile and the audit list, one README row. No verdict or evidence change."
+        },
+        {
+          "at": 1797895286,
+          "author": "claude-s20261221a",
+          "checkpoint": "c731b9122861bf7713c9657f96aebaceaf318adb",
+          "text": "Registration edits for PR 10 are pushed. No verdict or evidence change. PRs 7, 8, 9 and 10 should share one evidence regeneration from the original pairs."
         }
       ],
       "scopes": [
@@ -733,5 +726,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797895098
+  "updated": 1797895286
 }
