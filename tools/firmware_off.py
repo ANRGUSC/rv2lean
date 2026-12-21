@@ -1,8 +1,8 @@
 """Regenerate the TS-D local OFF command image from the pinned ELF/app pair.
 
 By default verify both tables and print a JSON report. With --emit-lean,
-write the reconstructed command table to standard output. Only the original
-pair is admitted. The kernel checks the checkpoint equalities separately.
+write the reconstructed command table to standard output. Only --compare-build
+allows a different pair with matching windows and literals. The kernel checks the checkpoint equalities separately.
 """
 import argparse
 from io import BytesIO
@@ -62,8 +62,9 @@ def literals(regions):
         require(matches == [data], f"OFF literal mismatch at {addr:#x}")
 
 
-def extract(raw, binary):
-    identity = preflight(raw, binary, ELF_SHA256, APP_SHA256)
+def extract(raw, binary, *, compare_build=False):
+    hashes = (None, None) if compare_build else (ELF_SHA256, APP_SHA256)
+    identity = preflight(raw, binary, *hashes)
     elf = ELFFile(BytesIO(raw))
     symbols = Symbols(elf)
     literals([(s["sh_addr"], s["sh_size"], False, s.data()) for s in elf.iter_sections()
@@ -123,12 +124,13 @@ def render(chunks):
     return "\n".join(lines+["", "end TasmotaOff", ""])
 
 
-def check(raw, app, image, relay):
-    original = check_relay(raw, app, relay)
-    chunks = extract(raw, app)
+def check(raw, app, image, relay, *, compare_build=False):
+    original = check_relay(raw, app, relay, compare_build=compare_build)
+    chunks = extract(raw, app, compare_build=compare_build)
     require(render(chunks).encode() == image, "OFF command image differs from TS-D")
     return {"elf_sha256": original["elf_sha256"], "app_sha256": original["app_sha256"],
-            "gate": "TS-D-command-windows-and-literals", "application_guarantees_closed": 0,
+            "gate": "TS-D-command-window-comparison" if compare_build else "TS-D-command-windows-and-literals",
+            "same_pair": original["same_pair"], "application_guarantees_closed": 0,
             "table_sha256": digest(image), "relay_sha256": original["table_sha256"],
             "packets": sum(len(c[3]) for c in chunks), "literals": len(DROM), "calls": len(CALLS)}
 
@@ -137,7 +139,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("elf", type=Path)
     parser.add_argument("app", type=Path)
-    parser.add_argument("--emit-lean", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--compare-build", action="store_true",
+                      help="compare windows and literals without requiring the original hashes")
+    mode.add_argument("--emit-lean", action="store_true",
                         help="emit the regenerated command table instead of comparing it")
     args = parser.parse_args()
     try:
@@ -147,7 +152,8 @@ if __name__ == "__main__":
             check_relay(raw, binary, RELAY.read_bytes())
             print(render(extract(raw, binary)), end="")
         else:
-            report = check(raw, binary, IMAGE.read_bytes(), RELAY.read_bytes())
+            report = check(raw, binary, IMAGE.read_bytes(), RELAY.read_bytes(),
+                           compare_build=args.compare_build)
             print(json.dumps(report, indent=2))
     except (OSError, ELFError, ValueError) as exc:
         parser.exit(2, f"OFF binding rejected: {exc}\n")

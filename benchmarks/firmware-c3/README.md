@@ -111,6 +111,14 @@ the cached length can exceed the current resident count by at most one.
 A full rejection implies at least 17 residents. Neither the check nor a
 successful pre-lock read reserves space.
 
+[A concrete interleaving](GatewayAdmissionRace.lean) starts with 18
+resident occurrences and cached count 17. A producer passes its check.
+The drainer refreshes the cache to 18 and removes one, leaving 17
+resident. A new producer sees the cached 18 and takes the full-rejection
+branch. The earlier producer retains its permission. This checks a suffix
+from a preloaded state with register handoffs. It does not establish
+that the RTOS reaches that initial state from boot.
+
 [GatewayService](GatewayService.lean) associates each admission with its
 string bytes and a fresh ID. Reused slots and equal records remain distinct.
 [Relocation](GatewayRelocation.lean) preserves the live sequence for
@@ -136,7 +144,7 @@ runtime paths. The examples use selected ABI returns. They do not cover
 every allocator, serialization, parse and dispatch path or show that the
 RTOS enforces the required atomicity.
 
-### How the FIFO proofs fit together
+### Supporting fixed-map proofs
 
 - [GatewayExecution.compiledQueue](GatewayExecution.lean) handles arbitrary
   finite prefixes on a stable deque map. From actual iterator words, the

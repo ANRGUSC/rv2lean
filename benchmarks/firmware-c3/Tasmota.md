@@ -16,7 +16,7 @@ python -m unittest discover -s tests -p 'test_firmware_tasmota.py'
 python tools/firmware_off.py /path/to/firmware.elf /path/to/firmware.bin
 python tools/firmware_persist.py /path/to/firmware.elf /path/to/firmware.bin
 lake build TasmotaOffWitness
-lake build TasmotaLatest
+lake build TasmotaMatrix
 ```
 
 The original relay checker checks the paired image, sized symbols and executable sections. It
@@ -96,6 +96,18 @@ record. The filesystem contract uses a complete write followed by close.
 A separate [fixture test](../../tests/test_firmware_persist.py) reconstructs
 the checksums and CRCs for both generations and all six policy values.
 
+### Scope of the storage contract
+
+The pinned [ESP32 settings helpers](https://github.com/arendst/Tasmota/blob/db3ae7e0276fdc38b7aeb241a2a8e33d8ffd6892/tasmota/tasmota_support/support_esp32.ino#L181-L198)
+try a file read before NVS. The save path calls the file helper, ignores
+its Boolean result and calls NVS. With no filesystem mounted,
+[the file helper](https://github.com/arendst/Tasmota/blob/db3ae7e0276fdc38b7aeb241a2a8e33d8ffd6892/tasmota/tasmota_xdrv_driver/xdrv_50_filesystem.ino#L429-L441)
+returns false before opening the file. This distinction affects the
+frozen claim. The example is in scope for a contract based on a successful
+durable NVS commit. It would fall outside a contract that treats a
+skipped file save returning false as a failed write. The release verdict
+stays conditional pending that interpretation and a reachability check.
+
 ### Why a newer NVS policy can be missed in this model
 
 Start with generation 1, policy 0 committed to both `/.settings` and
@@ -111,6 +123,7 @@ reset after that commit.
 | unavailable | available | file | 1 | 0 |
 | unavailable | unavailable | NVS | 2 | 3 |
 | available | available | file | 2 | 3 |
+| available | unavailable | NVS | 2 | 3 |
 
 [The first two rows](TasmotaLatest.lean) share exactly the same durable
 records. `filePriority` proves that once file reading succeeds, even the
@@ -118,6 +131,16 @@ presence of a newer NVS record cannot change this modeled boot. The
 `latestRefuted` theorem rules out the latest-policy specification **in this
 model** if it permits the first row. Stable-backend examples are controls.
 The older [six-value replay](TasmotaReplay.lean) checks the policy byte only.
+
+[The 24-case matrix](TasmotaMatrix.lean) generalizes the table to all
+six values of the second policy. In this two-generation fixture the
+selected policy equals the last committed policy exactly when the file
+was available during the save, remains unavailable at boot, or the new
+value is also 0. In the last case a correct value can conceal a stale
+generation. Five of the 24 combinations return a different value. These
+are logical combinations. They do not estimate device failure frequency.
+The replay begins at a save, including for policy 0. It does not establish
+that an unchanged policy by itself triggers a save.
 
 This result is conditional. The modeled allocation outcome, available
 partitions, API durability, checksum helper, preserved memory across omitted

@@ -55,6 +55,12 @@ class CommandTest(unittest.TestCase):
         report = off.check(elf, app, code, relay)
         self.assertEqual(report["application_guarantees_closed"], 0)
         self.assertEqual(report["packets"], 867)
+        self.assertTrue(report["same_pair"])
+        comparison = off.check(elf, app, code, relay, compare_build=True)
+        self.assertNotEqual(comparison["gate"], report["gate"])
+        self.assertTrue(comparison["same_pair"])
+        with self.assertRaisesRegex(ValueError, "OFF command image"):
+            off.check(elf, app, code.replace(b".half 0x", b".half 0y", 1), relay, compare_build=True)
         for i, data in enumerate([elf, app, code, relay]):
             bad = [elf, app, code, relay]
             pos = data.index(b".half 0x") + 8 if i >= 2 else len(data) // 2

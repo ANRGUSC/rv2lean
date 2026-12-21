@@ -1,6 +1,9 @@
 """EM-D line and lookup proof input controls."""
 import os
 from pathlib import Path
+import random
+import struct
+import subprocess
 import sys
 import unittest
 
@@ -44,3 +47,28 @@ class StreamBinding(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "differs from the recorded build"):
                     generate(*mutated, startup=startup)
                 self.assertNotEqual(generate(*mutated, compare_build=True, startup=startup), source)
+
+    @unittest.skipUnless(os.getenv("RV2LEAN_EMON_PAIR"), "requires the EM-D proof build")
+    def test_binary32_contract_against_host_encoding(self):
+        # A uint32 is exactly representable as a host binary64 input.
+        # Probe both sides of every binade, including both tie directions.
+        rng = random.Random(251221)
+        samples = {0, 1, 2**32 - 1}
+        for exponent in range(32):
+            for delta in range(-260, 261):
+                n = (1 << exponent) + delta
+                if 0 <= n < 1 << 32:
+                    samples.add(n)
+        samples.update(rng.getrandbits(32) for _ in range(100_000))
+        values = sorted(samples)
+        root = Path(__file__).resolve().parents[1]
+        subprocess.run(["lake", "build", "EmonBinary32"], cwd=root, check=True,
+                       stdout=subprocess.DEVNULL)
+        output = subprocess.check_output(
+            ["lake", "env", "lean", "--run", "tests/EmonBinary32Probe.lean"],
+            cwd=root, input="".join(f"{n}\n" for n in values), text=True)
+        bits = [int(b) for b in output.splitlines()]
+        self.assertEqual(len(bits), len(values))
+        for n, actual in zip(values, bits):
+            expected, = struct.unpack(">I", struct.pack(">f", n))
+            self.assertEqual(expected, actual, f"binary32 mismatch at {n}")

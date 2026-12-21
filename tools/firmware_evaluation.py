@@ -25,7 +25,7 @@ CHECKS = {
 }
 
 
-# Human-reviewed scope decisions, independent of a successful build. Each
+# Explicit scope decisions, independent of a successful build. Each
 # claim must cite declarations required by the transitive dependency audit.
 # A new verdict needs a new review and an explicit change to this allowlist.
 ASSESSMENTS = {
@@ -37,7 +37,7 @@ ASSESSMENTS = {
         "Complete serializer, allocation, copy, parser and caller correspondence remains open."),
     "GW-ACCOUNT": (
         "conditional", ["GatewayAdmissionSchedule.everyPrefix", "GatewayAdmission.Rejected.sound",
-                        "GatewayAdmissionWitness.compiledGuardedService"],
+                        "GatewayAdmissionWitness.compiledGuardedService", "GatewayAdmissionRace.staleFull"],
         "Prefix conservation assumes coherent sampling, mutex and task correspondence, "
         "live storage frames and coverage of every intervening runtime path."),
     "TS-OFF": (
@@ -46,21 +46,23 @@ ASSESSMENTS = {
         "an unaligned load and additional command spellings require review."),
     "TS-PERSIST": (
         "conditional", ["TasmotaPersist.latestRefuted", "TasmotaPersist.sameCommittedBytes",
-                        "TasmotaPersist.failedCommit", "TasmotaPersist.completeRecord"],
+                        "TasmotaPersist.failedCommit", "TasmotaPersist.completeRecord",
+                        "TasmotaPersist.Matrix.latestPolicyIff"],
         "Refuted in the storage model when a filesystem unavailable at the successful NVS "
         "save is readable after reset. Runtime reachability and omitted setup code remain open."),
     "EM-CHANNEL": (
         "path-restricted", ["EmonStream.batchToJSON", "EmonStreamRoute.voltage",
                             "EmonStreamRoute.power", "EmonStreamRoute.energy",
-                            "EmonStreamScalar.unsignedToPublication"],
+                            "EmonStreamScalar.unsignedToPublication", "EmonBinary32.publish"],
         "Line and unsigned publication results use driver and ROM contracts. "
         "General JSON parsing, all numeric forms and unique routing remain open."),
     "EM-RESTART": (
         "conditional", ["EmonStartup.configured", "EmonTimer.compiledRefresh",
-                        "EmonTimer.Checked.nonvacuous"],
+                        "EmonTimer.Checked.nonvacuous", "EmonEntry.compiledFromCaller",
+                        "EmonEntry.Examples.serviced"],
         "Both MSG prefixes through timer registration and serviced UART emission. "
         "Requires active input, initialized memory, logger ABI and scheduler capture contracts. "
-        "Full caller and linked runtime correspondence remains open."),
+        "Earlier JSON effects and linked runtime correspondence remain open."),
 }
 
 
@@ -84,6 +86,7 @@ def manifest() -> dict[str, str]:
     inputs = [ROOT / name for name in (
         "lean-toolchain", "lakefile.toml", "lake-manifest.json", "requirements.txt",
         "vendor/SHA256SUMS", "RV2Lean.lean", "tools/TasmotaOffProposer.lean",
+        "tests/EmonBinary32Probe.lean",
     )]
     for folder, ext in (("RV2Lean", "lean"), ("vendor", "lean"), ("tools", "py"),
                         ("benchmarks/firmware-c3", "lean")):
@@ -132,7 +135,7 @@ def evaluate(directory: Path, prior: dict | None) -> dict:
         for path in inputs(directory, name):
             if not path.is_file():
                 raise ValueError(f"missing paired input {path}")
-    environment = {**os.environ, "LEAN_NUM_THREADS": "2",
+    environment = {**os.environ, "LEAN_NUM_THREADS": "1",
                    "RV2LEAN_GATEWAY_PAIR": str(directory / "gateway"),
                    "RV2LEAN_TASMOTA_PAIR": str(directory / "tasmota"),
                    "RV2LEAN_EMON_PAIR": str(directory / "emonwifi")}

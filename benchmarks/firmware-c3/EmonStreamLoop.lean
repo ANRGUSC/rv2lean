@@ -90,9 +90,11 @@ theorem Current.sample {b prev pending x xs} (h : Current b prev pending (x::xs)
   exact ⟨by simpa [bytePC] using h.site,h.ok,h.base,
     by rw [addrEq]; exact h.array 0 (by simp),fun _ _ => rfl,rfl,rfl⟩
 
+def rawCallback (b : C3.Board) := C3.load b (obj+16) 4
+
 private theorem Current.next {b prev pending x xs} (h : Current b prev pending (x::xs))
     (allowed : x < 256 ∧ x ≠ 10) (bound : (prev ++ payload [x]).length ≤ 1024) :
-    ∃ v, (consume b x >>= loopTail) = some v ∧ Current v (prev ++ payload [x]) pending xs := by
+    ∃ v, (consume b x >>= loopTail) = some v ∧ rawCallback v = rawCallback b ∧ Current v (prev ++ payload [x]) pending xs := by
   obtain ⟨a,run,site,buf,_,keep⟩ := consumeWithFrame h.buf h.sample allowed bound
   have c := h.cursor
   simp only [List.length_cons] at c
@@ -109,7 +111,9 @@ private theorem Current.next {b prev pending x xs} (h : Current b prev pending (
   have same (p : Nat) (hp : p < line ∨ count+2 ≤ p) : C3.byteAt v p = C3.byteAt b p := by
     simp only [C3.byteAt,writes,regions]
     exact keep.outside _ hp
-  refine ⟨v, by rw [run]; exact done, ⟨ok,base,left.trans (keep.pending.trans h.left),
+  have raw : rawCallback v = rawCallback b :=
+    readWord region (fun i hi => same _ (by unfold line; omega))
+  refine ⟨v, by rw [run]; exact done, raw, ⟨ok,base,left.trans (keep.pending.trans h.left),
     by rw [spEq]; exact h.objAbove,by rw [spEq]; exact h.tableBelow,?_,
     moveDevice h.device region same,moveBuffer buf regions writes⟩,?_,?_,?_,?_⟩
   · intro i hi
@@ -135,17 +139,17 @@ theorem walkCorrect {b prev pending xs rest}
     (h : Current b prev pending (xs ++ rest))
     (valid : ∀ x ∈ xs, x < 256 ∧ x ≠ 10)
     (bound : (prev ++ payload xs).length ≤ 1024) :
-    ∃ v, walk b xs = some v ∧ Current v (prev ++ payload xs) pending rest := by
+    ∃ v, walk b xs = some v ∧ rawCallback v = rawCallback b ∧ Current v (prev ++ payload xs) pending rest := by
   induction xs generalizing b prev with
-  | nil => exact ⟨b,rfl,by simpa [payload] using h⟩
+  | nil => exact ⟨b,rfl,rfl,by simpa [payload] using h⟩
   | cons x xs ih =>
     have eq : prev ++ payload (x::xs) = (prev ++ payload [x]) ++ payload xs := by
       rw [List.append_assoc]
       exact congrArg (prev ++ ·) (List.filter_append (l₁ := [x]) (l₂ := xs))
     rw [eq] at bound ⊢
-    obtain ⟨a,step,more⟩ := h.next (valid x (by simp)) (by rw [List.length_append] at bound; omega)
-    obtain ⟨v,done,out⟩ := ih more (fun y hy => valid y (by simp [hy])) bound
-    exact ⟨v,by rw [walk,step]; exact done,out⟩
+    obtain ⟨a,step,raw,more⟩ := h.next (valid x (by simp)) (by rw [List.length_append] at bound; omega)
+    obtain ⟨v,done,callback,out⟩ := ih more (fun y hy => valid y (by simp [hy])) bound
+    exact ⟨v,by rw [walk,step]; exact done,callback.trans raw,out⟩
 
 private def upload (p : Nat) : List Nat → List (Nat × Byte)
   | [] => []
@@ -180,13 +184,13 @@ private theorem afterUpload {b v : C3.Board} {xs prev : List Nat} {n : Nat}
     (h : Ready b prev n) (size : xs.length ≤ 64)
     (valid : ∀ x ∈ xs, x < 256)
     (r : v.regions = b.regions) (w : v.writes = upload (reg b 2) xs ++ b.writes) :
-    Device v ∧ Buffer v prev ∧ loaded v (reg b 2) xs := by
+    rawCallback v = rawCallback b ∧ Device v ∧ Buffer v prev ∧ loaded v (reg b 2) xs := by
   have high := h.objAbove
   have low := h.tableBelow
   have same (q : Nat) (outside : q < reg b 2 ∨ reg b 2+xs.length ≤ q) :
       C3.byteAt v q = C3.byteAt b q := by
     simp only [C3.byteAt,w,r,uploadOut outside]
-  refine ⟨⟨(readWord r ?_).trans h.device.receiver,(readWord r ?_).trans h.device.table,
+  refine ⟨readWord r (fun i _ => same _ (by omega)),⟨(readWord r ?_).trans h.device.receiver,(readWord r ?_).trans h.device.table,
     (readWord r ?_).trans h.device.method⟩,⟨?_,?_,?_⟩,?_⟩
   · intro i hi; exact same _ (by omega)
   · intro i hi; exact same _ (by unfold obj uart at *; omega)
@@ -226,7 +230,7 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
     (site : b.cpu.pc = 0x42011272)
     (pos : 0 < n) (word : n < modulus)
     (len : xs.length = min n 64) (valid : ∀ x ∈ xs, x < 256) :
-    ∃ v, requestArray b xs = some v ∧ Current v prev (n-min n 64) xs := by
+    ∃ v, requestArray b xs = some v ∧ rawCallback v = rawCallback b ∧ Current v prev (n-min n 64) xs := by
   obtain ⟨call,run,target,link,recv,dest,spReg,baseReg,size,old,chosen,ok,regC,wC⟩ :=
     readArrayRequest b n site h.ok h.left (by omega) h.base h.device
   let back := {put call 0x4201128e 10 1 with writes := upload (reg b 2) xs ++ call.writes}
@@ -240,12 +244,12 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
   have regions := r.trans regC
   have writes : v.writes = upload (reg b 2) xs ++ b.writes := by
     rw [w]; change upload (reg b 2) xs ++ call.writes = _; rw [wC]
-  obtain ⟨dev,buf,arr⟩ := afterUpload h (by rw [len]; omega) valid regions writes
+  obtain ⟨raw,dev,buf,arr⟩ := afterUpload h (by rw [len]; omega) valid regions writes
   have stack : reg v 2 = reg b 2 := by
     exact stackV
   change reg v 18 = reg b 2 at ptr
   change reg v 21 = reg b 2 + min n 64 at stop
-  refine ⟨v,?_,⟨liveV,baseV,remaining,by rw [stack]; exact h.objAbove,
+  refine ⟨v,?_,raw,⟨liveV,baseV,remaining,by rw [stack]; exact h.objAbove,
     by rw [stack]; exact h.tableBelow,?_,dev,buf⟩,?_,?_,?_,?_⟩
   · have nEq : reg b 20 = n := h.left
     unfold requestArray; rw [nEq,run]
@@ -257,6 +261,29 @@ theorem requestArrayCorrect {b prev n} {xs : List Nat} (h : Ready b prev n)
   · rw [ptr,stop,len]
   · rw [stop,stack]; omega
   · rw [ptr]; exact arr
+
+private theorem finishRaw {b v prev pending} (h : Current b prev pending [10])
+    (bound : prev.length ≤ 1024) (path : finish b = some v) :
+    rawCallback v = rawCallback b := by
+  obtain ⟨mid,run,site,ok,base,rn,_,writes,regions,_⟩ :=
+    select b prev.length 10 h.site h.ok h.base h.buf.len h.sample.stack bound (by decide)
+  have buf := moveBuffer h.buf regions writes
+  obtain ⟨out,hr,_,_,_,_,_,frame,w⟩ := endLine mid prev.length site ok base rn bound
+    (buf.room.2 _ bound) buf.room.1
+  have done : finish b = some out := by
+    change C3.run EmonStreamWindows.ingest b (List.replicate 8 .run) = some mid at run
+    unfold finish; rw [run]; exact hr
+  obtain rfl := Option.some.inj (path.symm.trans done)
+  apply readWord (frame.trans regions)
+  intro i hi
+  have ne : (obj+16+i == line+prev.length) = false := by
+    rw [beq_eq_false_iff_ne]; unfold line; omega
+  have lo : (obj+16+i == count) = false := by
+    rw [beq_eq_false_iff_ne]; unfold count; omega
+  have high : (obj+16+i == count+1) = false := by
+    rw [beq_eq_false_iff_ne]; unfold count; omega
+  simp [C3.byteAt,w,writes,frame,regions,newWrites,show List.range 1 = [0] from rfl,
+    show List.range 2 = [0,1] from rfl,List.lookup_cons,ne,lo,high]
 
 /-- A single reported availability of xs.length + 1 bytes, ending with
 LF. The request lengths and number of iterations follow from the code.
@@ -277,7 +304,8 @@ theorem batchCorrect {b prev} {xs : List Nat}
     (h : Ready b prev (xs.length+1)) (site : b.cpu.pc = 0x42011272)
     (word : xs.length+1 < modulus) (valid : ∀ x ∈ xs, x < 256 ∧ x ≠ 10)
     (bound : (prev ++ payload xs).length ≤ 1024) :
-    ∃ v, receiveBatch b xs = some v ∧ Complete v (prev ++ payload xs) := by
+    ∃ v, receiveBatch b xs = some v ∧ Complete v (prev ++ payload xs) ∧
+      rawCallback v = rawCallback b := by
   rw [receiveBatch]
   split
   · rename_i small
@@ -287,11 +315,12 @@ theorem batchCorrect {b prev} {xs : List Nat}
       rcases member with hx|rfl
       · exact (valid x hx).1
       · decide
-    obtain ⟨a,first,now⟩ := requestArrayCorrect h site (by omega) word
+    obtain ⟨a,first,callRaw,now⟩ := requestArrayCorrect h site (by omega) word
       (by simp only [List.length_append,List.length_cons,List.length_nil]; omega) legal
-    obtain ⟨v,run,lf⟩ := walkCorrect now valid bound
+    obtain ⟨v,run,walkRaw,lf⟩ := walkCorrect now valid bound
     obtain ⟨final,done,post⟩ := finishCorrect lf.buf lf.sample bound
-    exact ⟨final,by simp [first,run,done],post⟩
+    exact ⟨final,by simp [first,run,done],post,
+      (finishRaw lf bound done).trans (walkRaw.trans callRaw)⟩
   · rename_i large
     have allowed : ∀ x ∈ xs.take 64, x < 256 ∧ x ≠ 10 :=
       fun x hx => valid x (List.mem_of_mem_take hx)
@@ -300,31 +329,31 @@ theorem batchCorrect {b prev} {xs : List Nat}
       unfold payload
       rw [← List.filter_append,List.take_append_drop]
     rw [shape] at bound ⊢
-    obtain ⟨a,first,now⟩ := requestArrayCorrect h site (by omega) word
+    obtain ⟨a,first,callRaw,now⟩ := requestArrayCorrect h site (by omega) word
       (show (xs.take 64).length = _ by rw [List.length_take]; omega)
       (fun x hx => (allowed x hx).1)
-    obtain ⟨v,run,more⟩ := walkCorrect (b:=a) (prev:=prev) (pending:=xs.length+1-min (xs.length+1) 64) (rest:=[]) (by rw [List.append_nil]; exact now) allowed
+    obtain ⟨v,run,walkRaw,more⟩ := walkCorrect (b:=a) (prev:=prev) (pending:=xs.length+1-min (xs.length+1) 64) (rest:=[]) (by rw [List.append_nil]; exact now) allowed
       (by rw [List.length_append] at bound; omega)
     have remaining : xs.length+1-min (xs.length+1) 64 = (xs.drop 64).length+1 := by
       rw [List.length_drop]; omega
     rw [remaining] at more
-    obtain ⟨final,done,post⟩ := batchCorrect (xs:=xs.drop 64) more.toReady more.site
+    obtain ⟨final,done,post,raw⟩ := batchCorrect (xs:=xs.drop 64) more.toReady more.site
       (by rw [List.length_drop]; omega) (fun y hy => valid y (List.mem_of_mem_drop hy)) bound
-    exact ⟨final,by simp [first,run,done],post⟩
+    exact ⟨final,by simp [first,run,done],post,raw.trans (walkRaw.trans callRaw)⟩
 termination_by xs.length
 decreasing_by rw [List.length_drop]; omega
 
 theorem batchToJSON {b} {xs tail : List Nat}
     (h : Ready b [] (xs.length+1)) (site : b.cpu.pc = 0x42011272)
-    (word : xs.length+1 < modulus) (valid : Eligible xs) (json : payload xs = 123::tail) :
+    (word : xs.length+1 < modulus) (valid : Eligible xs) (json : payload xs = 123::tail)
+    (noneRegistered : C3.load b (obj+16) 4 = some 0) :
     ∃ final, receiveBatch b xs = some final ∧ Complete final (123::tail) ∧
-      (C3.load final (obj+16) 4 = some 0 →
-        ∃ v, toJSON final = some v ∧ v.cpu.pc = 0x42010ef0 ∧ read v.cpu 1 = 0x42011320 ∧
+      ∃ v, toJSON final = some v ∧ v.cpu.pc = 0x42010ef0 ∧ read v.cpu 1 = 0x42011320 ∧
           read v.cpu 10 = obj ∧ read v.cpu 11 = line ∧ read v.cpu 12 = (123::tail).length ∧
-          bytes v (123::tail) ∧ C3.byteAt v (line+(123::tail).length) = some (C3.tx 0)) := by
-  obtain ⟨final,done,complete⟩ := batchCorrect h site word valid.regular (by simpa using valid.bounded)
+          bytes v (123::tail) ∧ C3.byteAt v (line+(123::tail).length) = some (C3.tx 0) := by
+  obtain ⟨final,done,complete,raw⟩ := batchCorrect h site word valid.regular (by simpa using valid.bounded)
   rw [List.nil_append,json] at complete
-  exact ⟨final,done,complete,jsonEntry complete⟩
+  exact ⟨final,done,complete,jsonEntry complete (raw.trans noneRegistered)⟩
 
 #print axioms batchCorrect
 #print axioms batchToJSON

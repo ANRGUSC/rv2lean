@@ -27,8 +27,11 @@ the report nor these checks prove anything about a callee's effects.
 For GW-ORDER, the proof assigns a fresh occurrence ID on each successful
 push. Two identical strings can have different IDs. The producer can also
 return true without pushing anything. The guard reads queue length before taking the mutex.
-The full claim still needs a single eligible drainer, a mutex contract and
-a proof linking the earlier observation to a nonempty queue on acquisition.
+[The schedule invariant](GatewayAdmissionSchedule.lean) links a positive
+sample to nonemptiness when the single drainer resumes, even after other
+producers finish. Its preconditions include a coherent distance read, the
+mutex handoff, and preservation of the queue by omitted code. Proving
+these preconditions for all tasks in the linked firmware remains open.
 The administrative restart loop that clears the queue lies outside the
 ordinary operating interval.
 

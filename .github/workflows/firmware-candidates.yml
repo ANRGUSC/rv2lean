@@ -189,6 +189,7 @@ jobs:
           bin="$PLATFORMIO_BUILD_DIR/$TASMOTA_PROFILE"
           python tools/firmware_preflight.py "$bin/firmware.elf" "$bin/firmware.bin" > intake/preflight.json
           python tools/firmware_tasmota.py --compare-build "$bin/firmware.elf" "$bin/firmware.bin" > intake/tasmota-binding.json
+          python tools/firmware_off.py --compare-build "$bin/firmware.elf" "$bin/firmware.bin" > intake/off-binding.json
           python tools/firmware_persist.py --compare-build "$bin/firmware.elf" "$bin/firmware.bin" > intake/persistence-binding.json
           mkdir -p paired
           cp "$bin/firmware.elf" "$bin/firmware.bin" paired/

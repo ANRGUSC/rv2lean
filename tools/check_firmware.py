@@ -33,6 +33,7 @@ REQUIRED = (
     "GatewayAdmission.Rejected.sound",
     "GatewayAdmissionWitness.compiledGuardedService",
     "GatewayAdmissionSchedule.everyPrefix",
+    "GatewayAdmissionRace.staleFull",
     "GatewayContent.readerWindow",
     "GatewayContent.atReader",
     "GatewayContentHeap.throughReader",
@@ -57,6 +58,8 @@ REQUIRED = (
     "TasmotaPersist.stableFallback",
     "TasmotaPersist.stableFile",
     "TasmotaPersist.latestRefuted",
+    "TasmotaPersist.Matrix.policyMatrix",
+    "TasmotaPersist.Matrix.latestPolicyIff",
     "TasmotaPersist.sameCommittedBytes",
     "EmonStream.readArrayRequest",
     "EmonStream.readArrayReturn",
@@ -71,8 +74,13 @@ REQUIRED = (
     "EmonStreamRoute.power",
     "EmonStreamRoute.energy",
     "EmonStreamScalar.unsignedToPublication",
+    "EmonBinary32.normalized",
+    "EmonBinary32.publish",
+    "EmonBinary32.boundaries",
     "EmonRestartReading.compiledReading",
     "EmonTimer.compiledRefresh",
+    "EmonEntry.compiledFromCaller",
+    "EmonEntry.Examples.serviced",
     "EmonTimer.Checked.nonvacuous",
     "EmonBinary.restartDecision",
     "EmonBinary.requestAndCallback",
@@ -99,7 +107,7 @@ open Lean
 
 -- Scope by source module so private declarations and unexpected namespaces
 -- cannot evade the allowlist. Inspect every theorem's transitive dependencies.
-set_option maxHeartbeats 16000000 in
+set_option maxHeartbeats 48000000 in
 run_meta do
   let sources : List Name := [""" + roots + """]
   let required := [""" + ", ".join("``" + name for name in REQUIRED) + """]
@@ -131,13 +139,13 @@ run_meta do
 
 def main() -> None:
     names = modules()
-    env = {**os.environ, "LEAN_NUM_THREADS": "2"}
+    env = {**os.environ, "LEAN_NUM_THREADS": "1"}
 
     def run(*args: str) -> None:
         subprocess.run(["lake", *args], cwd=ROOT, env=env, check=True)
 
     # Keep the large instruction replays out of each other's peak memory.
-    for target in ("TasmotaOffWitness", "EmonStreamRoute", "TasmotaPersist"):
+    for target in ("TasmotaOffWitness", "EmonStreamRoute", "TasmotaMatrix"):
         run("build", target)
     run("build", "Firmware")
     with tempfile.TemporaryDirectory() as tmp:

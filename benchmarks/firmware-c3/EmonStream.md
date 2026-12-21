@@ -22,9 +22,10 @@ This theorem constructs the execution from the input. No per-byte or
 between-chunk register reset, line state, sampled length, branch result
 or intermediate board is an input. The completed bytes are exactly the
 input with CRs and the final LF removed, followed by NUL, with a cleared
-length. A leading opening brace and a null raw callback at completion give
-the same JSON entry and argument guarantees as the general partition
-theorem below. The availability report, successful device reads, logger
+length. Every iteration preserves the raw callback pointer. A leading
+opening brace and a null raw callback in the initial state give the same
+JSON entry and argument guarantees as the general partition theorem below.
+The availability report, successful device reads, logger
 return and scheduling are assumptions. This batch result covers a line
 ending at the end of a single availability report. It does not cover
 arbitrary stalls, failures or a second line in that report.
@@ -128,19 +129,34 @@ the returned 32 bits. The frame assumption identifies the saved link, slot,
 saved register and sensor field. This result does not prove ROM rounding,
 the origin of the tag or the selection of that slot for arbitrary JSON.
 
+[EmonBinary32.publish](EmonBinary32.lean) instantiates that interface
+with an integer-only model of binary32 conversion. For nonzero unsigned
+input, scale by 2²³ and divide by the largest power of two no greater
+than the input. The normalized significand differs from this quotient by
+at most half a unit, with an even result at ties. A carry rolls into the
+next exponent. The proof covers zero separately and checks both tie
+directions at 16,777,217 and 16,777,219 as well as the carry for
+4,294,967,295. The ROM implementing this function remains a contract.
+The ROM is outside the paired application images. The paired test
+also runs [the Lean encoder](../../tests/EmonBinary32Probe.lean) against
+Python's binary32 packing for values near each power of two and a
+deterministic sample of unsigned integers. This host comparison checks
+the specified encoding independently of the ROM.
+
 ## Reproduce
 
 With the [development inputs](README.md) and pinned tools, run from the
 repository root.
 
 ```sh
-lake build EmonStreamRoute EmonStreamLoop EmonStreamScalar
+lake build EmonStreamRoute
+lake build EmonStreamLoop EmonBinary32
 python tools/firmware_stream.py build/pairs/emonwifi/firmware.elf build/pairs/emonwifi/firmware.bin
 RV2LEAN_EMON_PAIR=build/pairs/emonwifi python -m unittest discover -s tests -p 'test_firmware_stream.py'
 ```
 
-The stream checker compares the generated Lean packets for eight code
-windows to the original ELF and app. This includes the outer receive and
+The stream checker compares the generated Lean packets for eight stream
+windows and two startup windows to the original ELF and app. This includes the outer receive and
 advance windows, whose byte identity alone says nothing about conformance
 to `Sample`. The mutation test changes each window separately in both
 images and recomputes the enclosing image checksums. The original pair

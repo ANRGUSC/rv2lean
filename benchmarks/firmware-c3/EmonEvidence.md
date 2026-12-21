@@ -1,6 +1,6 @@
 # ESPHome emonWiFi development evidence
 
-These are **path-restricted** machine proofs for EM-D. Both frozen claims in
+These are conditional and path-restricted machine proofs for EM-D. Both frozen claims in
 [FIRST_TOUCH.md](FIRST_TOUCH.md) remain open. No EM-H data was used.
 
 ## Replay
@@ -11,7 +11,10 @@ From the repository root, with the pinned Lean and Python dependencies installed
 ```sh
 python tools/firmware_emon.py path/to/firmware.elf path/to/firmware.bin
 RV2LEAN_EMON_PAIR=path/to python -m unittest discover -s tests -p test_firmware_emon.py
-lake build EmonChannel
+python tools/firmware_stream.py path/to/firmware.elf path/to/firmware.bin
+lake build EmonEntry EmonStartup
+lake build EmonStreamRoute
+lake build EmonStreamLoop EmonBinary32
 ```
 
 The first command checks both full-file identities, compares executable
@@ -26,6 +29,56 @@ and recomputing the file identities still changes the required proof input.
 No command bypasses RV2Lean's TLS restriction on whole-image proofs.
 
 ## Restart
+
+[EmonEntry.compiledFromCaller](EmonEntry.lean) checks the AUTO test,
+handler call and four register saves before following the handler through
+the request and serviced callback. It uses the linked object, UART and a
+fixed caller stack. Text starts at the opening-brace test at `0x4201130a`.
+JSON starts at `0x42011320` after the separate JSON handler returns.
+The [earlier JSON handler](https://github.com/esphome/esphome/blob/96ac1ea5ace2297abaa705608b70e30861b324ae/esphome/components/emontx/emontx.cpp#L129-L168)
+must return with the line and previous count
+intact. A separate handler theorem below allows different stack addresses.
+
+[EmonTimer.compiledRefresh](EmonRefresh.lean) covers the handler at
+`0x42011008` after the stack prologue. The caller supplies a complete
+observation and the previous nonzero counter. The two prefixes are exactly
+`MSG:` and `{"MSG":`. The [prefix proof](EmonRestartPrefix.lean) includes
+short text and long text falling back from the JSON test. The
+[linked decimal loop](EmonRestartScan.lean) consumes up to nine leading
+digits from an arbitrary suffix and stops at a nondigit or the end. The
+bound makes overflow impossible. The theorem requires a positive result
+no larger than the previous unsigned word at component offset 28.
+
+The [request instructions](EmonTimerRequest.lean) check the pause flag,
+issue LF at the UART interface and enter the timeout API at `0x4200e8f4`
+with the component, ID 1, delay 250 ms and a pair containing callback
+`0x42011522` and the same component. Registration is an observation at
+the API. Servicing that timer is a separate premise. The
+[callback](EmonTimerCallback.lean) can run at a different time on an
+independent stack with a copied capture. For any such service with the
+same active component and device, the trace enters the UART method
+first with a single byte 118 (`v`) and then with a single byte 10 (LF).
+
+The [ABI](EmonRefresh.lean) allows the logger, UART and ROM calls to change
+unrelated memory and caller-save registers. It requires returns through
+the actual link, preserved live registers and local words, a readable
+`v` followed by NUL and ROM `strlen` returning one. The final UART call
+does not have to return. The proof makes no physical transmission claim.
+The [checked examples](EmonRestartReading.lean) include 43 to 42, equality
+at 42 in JSON, and ten digits truncated to nine. `Checked.nonvacuous`
+exhibits a serviced callback with fresh stack and capture addresses.
+
+[The startup replay](EmonStartup.lean) begins at `0x42010492` in compiled
+global setup. It decodes through the stores of the UART pointer and AUTO
+mode 2, and runs the EmonTx setup branch on this memory. It uses an
+initial RAM fixture, models 47 returning calls and implements two packed
+halfword stores as byte pairs. The exact ELF binding checks both static
+object symbols, sizes and BSS locations. These checks establish that the
+mode and device assumptions match the selected build. They do not prove
+task initialization or that earlier handling of a JSON line preserves the
+input. The timer and device contracts still need runtime validation.
+
+### Concrete trace and progress assumptions
 
 [EmonBinary.lean](EmonBinary.lean) checks the unsigned branch at
 `0x42011052` for all loaded counter pairs. Its concrete run begins in the
@@ -51,15 +104,17 @@ cancels an existing timeout with the same owner and numeric ID when
 installing a replacement. Two restarts within 250 ms need not produce two
 version commands. A pause at first
 request suppresses scheduling. A later pause may suppress the callback's
-command even if the callback runs. Do not transfer this result to arbitrary
-pause transitions, timer replacement, boot requests, increasing-counter
-retries, or other prefixes and counter lengths. The
+command even if the callback runs. The active-observation contract excludes pause transitions, timer replacement,
+boot requests and increasing-counter retries. The
 [UART implementation](https://github.com/esphome/esphome/blob/96ac1ea5ace2297abaa705608b70e30861b324ae/esphome/components/uart/uart_component_esp_idf.cpp)
 marks a short write as a component failure. That failure is downstream of
-the observed call boundary. A general proof needs a
-line-reader invariant and full parser, scheduler, ABI and lifecycle contracts.
+the observed call boundary.
 
 ## Channel
+
+See [the line, routing and publication proofs](EmonStream.md) for the
+driver contract, contiguous read loop, chunk-independent assembly and
+the three one-field JSON routing examples.
 
 [EmonChannel.lean](EmonChannel.lean) runs the three setup calls into the
 linked registration routine with one initially empty slot table. The

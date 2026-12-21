@@ -34,7 +34,9 @@ name = "Firmware"
 srcDir = "benchmarks/firmware-c3"
 roots = [
   "EmonBinary",
+  "EmonBinary32",
   "EmonChannel",
+  "EmonEntry",
   "EmonRefresh",
   "EmonRestartBridge",
   "EmonRestartCPU",
@@ -64,6 +66,7 @@ roots = [
   "GatewayAdmission",
   "GatewayAdmissionCore",
   "GatewayAdmissionDistance",
+  "GatewayAdmissionRace",
   "GatewayAdmissionSchedule",
   "GatewayAdmissionWitness",
   "GatewayCleanupWitness",
@@ -109,6 +112,7 @@ roots = [
   "GatewayTraceBridge",
   "TasmotaImage",
   "TasmotaLatest",
+  "TasmotaMatrix",
   "TasmotaOffCheckpoints",
   "TasmotaOffCommand",
   "TasmotaOffFrame",
