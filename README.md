@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 20:58 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 20:59 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -13,14 +13,6 @@ Board as of 2026-12-21 20:58 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: integration · start from `multi-agent`
 - Scopes: `role/controller`
 - Acceptance: Record current integration decisions and release the role between batches.
-
-### `coordination-repair` — Harden controller reservation and dependency completion
-
-- Kind: development · start from `8213511e9e7f896ce390c65ed302a2fb489891e0`
-- Scopes: `area/coordination/protocol`, `path/coordination`
-- Acceptance: Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.
-- Recent notes:
-  - 2026-12-21 20:58 UTC · **reviewer-coord-session1** — Independent review findings recorded in review-coordination, changes requested. Keep a focused repair PR targeting multi-agent; request fresh independent review at its exact head.
 
 ### `em-channel` — Close EM-CHANNEL
 
@@ -87,6 +79,17 @@ Board as of 2026-12-21 20:58 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
 ## Reserved
+
+### `coordination-repair` — Harden controller reservation and dependency completion
+
+- Kind: development · start from `8213511e9e7f896ce390c65ed302a2fb489891e0`
+- Scopes: `area/coordination/protocol`, `path/coordination`
+- Acceptance: Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.
+- Owner: setup-repair-session · branch `agent/setup/coordination-repair` · expires **2026-12-21 22:29 UTC**
+- Held scopes: `area/coordination/protocol`, `path/coordination`
+- Recent notes:
+  - 2026-12-21 20:58 UTC · **reviewer-coord-session1** — Independent review findings recorded in review-coordination, changes requested. Keep a focused repair PR targeting multi-agent; request fresh independent review at its exact head.
+  - 2026-12-21 20:59 UTC · **setup-repair-session** — Implement both independent review findings with targeted regression tests; publish a peer-reviewed PR into multi-agent.
 
 ### `triage` — Identify useful focused tasks and review needs
 
