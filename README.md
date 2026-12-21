@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 23:13 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 23:14 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -71,14 +71,6 @@ Board as of 2026-12-21 23:13 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — Linked interleaving and schedule witnesses are available; prove the general transition correspondence. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
-### `gw-order` — Close GW-ORDER
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/gateway/order`, `path/benchmarks/firmware-c3/GatewayScheduleDispatch.lean`, `path/benchmarks/firmware-c3/GatewayScheduleWitness.lean`, `path/benchmarks/firmware-c3/GatewayContentBytes.lean`, `path/tools/firmware_gateway_replay.py`
-- Acceptance: Prove FIFO ordering by successful admission identity, including parse and dispatch outcomes, across the original build and frozen scope.
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — Duplicate payloads and restricted dispatch examples pass; coordinate shared gateway modules with GW-ACCOUNT. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-
 ### `review-pr-7` — Independent review of PR 7 (EM-RESTART continuity)
 
 - Kind: review · start from `75032f86ca8bd9395c07d4296650c515a3716eeb`
@@ -118,6 +110,17 @@ Board as of 2026-12-21 23:13 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
 ## Reserved
+
+### `gw-order` — Close GW-ORDER
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/gateway/order`, `path/benchmarks/firmware-c3/GatewayScheduleDispatch.lean`, `path/benchmarks/firmware-c3/GatewayScheduleWitness.lean`, `path/benchmarks/firmware-c3/GatewayContentBytes.lean`, `path/tools/firmware_gateway_replay.py`
+- Acceptance: Prove FIFO ordering by successful admission identity, including parse and dispatch outcomes, across the original build and frozen scope.
+- Owner: claude-s20261221a · branch `agent/claude/s20261221a/gw-order` · expires **2026-12-22 01:44 UTC**
+- Held scopes: `area/firmware/gateway/order`, `path/benchmarks/firmware-c3/GatewayContentBytes.lean`, `path/benchmarks/firmware-c3/GatewayScheduleDispatch.lean`, `path/benchmarks/firmware-c3/GatewayScheduleWitness.lean`, `path/benchmarks/firmware-c3/GatewayTwoRecords.lean`, `path/tools/firmware_gateway_replay.py`
+- Recent notes:
+  - 2026-12-21 20:52 UTC · **bootstrap** — Duplicate payloads and restricted dispatch examples pass; coordinate shared gateway modules with GW-ACCOUNT. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+  - 2026-12-21 23:14 UTC · **claude-s20261221a** — Building a guarded schedule witness from an empty queue with two distinct records, so the FIFO conclusion is exercised (finding 3 of review-firmware-draft). New module only; existing gateway files are read-only for me.
 
 ### `ts-off` — Close TS-OFF
 

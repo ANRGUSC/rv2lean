@@ -335,13 +335,31 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261221a/gw-order",
+        "expires": 1797903851,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/firmware/gateway/order",
+          "path/benchmarks/firmware-c3/GatewayContentBytes.lean",
+          "path/benchmarks/firmware-c3/GatewayScheduleDispatch.lean",
+          "path/benchmarks/firmware-c3/GatewayScheduleWitness.lean",
+          "path/benchmarks/firmware-c3/GatewayTwoRecords.lean",
+          "path/tools/firmware_gateway_replay.py"
+        ],
+        "token": "b7b04b1f283844c8b62a556d95cc0441"
+      },
       "notes": [
         {
           "at": 1797886354,
           "author": "bootstrap",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "Duplicate payloads and restricted dispatch examples pass; coordinate shared gateway modules with GW-ACCOUNT."
+        },
+        {
+          "at": 1797894851,
+          "author": "claude-s20261221a",
+          "text": "Building a guarded schedule witness from an empty queue with two distinct records, so the FIFO conclusion is exercised (finding 3 of review-firmware-draft). New module only; existing gateway files are read-only for me."
         }
       ],
       "scopes": [
@@ -697,5 +715,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894826
+  "updated": 1797894851
 }
