@@ -392,18 +392,10 @@
     "review-firmware-draft": {
       "acceptance": "Review the frozen scope, evidence manifest, remaining premises and CI at the pinned PR #2 head. Record a recommendation and reasons; leave PR #2 and main untouched.",
       "base": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
-      "decision": null,
+      "decision": "hold",
       "depends_on": [],
       "kind": "review",
-      "lease": {
-        "branch": "none/read-only-review",
-        "expires": 1797901873,
-        "owner": "claude-s20261221a",
-        "scopes": [
-          "area/review/pr-2"
-        ],
-        "token": "3495afedbeb34dd9b962fbbef02f79f5"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -421,12 +413,18 @@
           "author": "claude-s20261221a",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "Evidence for the review of 8e162747. CHECKED: frozen protocol has one commit (a90d6da) and no later edit; 216 recorded source hashes, 99 module names and all assessments match; no axiom, sorry, native_decide, unsafe or extern in the proof sources; CI green at this head; all 99 modules kernel-replayed in my local run of the PR 7 tree, where these Lean files are unchanged; the main gateway schedule and Tasmota OFF statements read against the evidence table, with assumptions stated as premises or disclosed. NOT CHECKED: original-pair rebinding (artifact host unreachable for me), and gateway parser, content and deque internals."
+        },
+        {
+          "at": 1797894815,
+          "author": "claude-s20261221a",
+          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
+          "text": "Found no false or overstated evidence; 0/6 closed is stated correctly. FINDINGS: (1) TIME-CRITICAL: the three original pairs expire from Actions run 50679508275 on 2027-01-04, 01:24 to 01:31 UTC, and no release holds a copy. The protocol rejects rebuilt substitutes, so losing them ends original-pair replay. (2) CI skips 11 firmware tests, so the 61-pass figure needs the pairs. The binary32 host comparison needs no pair; fix under task binary32-ci. (3) Non-blocking for GW-ORDER: both guarded schedule witnesses starting from an empty queue carry one record, so they do not exercise ordering. A two-record witness would. RECOMMENDATION: hold as a draft until the maintainer archives the pairs. PR 2 and main untouched."
         }
       ],
       "scopes": [
         "area/review/pr-2"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Independently review the verified baseline"
     },
     "review-pr-5": {
@@ -682,5 +680,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894812
+  "updated": 1797894815
 }
