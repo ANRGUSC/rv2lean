@@ -25,6 +25,7 @@ jobs:
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/EmonRestartLedger.lean
           LEAN_NUM_THREADS=2 lake env leanchecker --verbose Logic Machine RV2Lean Spec Generated Examples Advanced
       - name: Replay the exact gateway queue witnesses and print axioms
+        shell: bash
         run: |
           file=$(mktemp --suffix=.lean)
           report=$(mktemp)
