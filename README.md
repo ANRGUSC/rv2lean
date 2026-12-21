@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 22:14 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 22:15 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -59,14 +59,6 @@ Board as of 2026-12-21 22:14 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
   - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
-### `ts-off` — Close TS-OFF
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
-- Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — Canonical command and both driver scans replayed. Other accepted forms, provisioning and individual driver semantics remain open. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-
 ### `ts-persist` — Resolve TS-PERSIST
 
 - Kind: development · start from `multi-agent`
@@ -99,6 +91,17 @@ Board as of 2026-12-21 22:14 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — At the starting baseline all CI passed: 99 modules, 4,064 audited declarations and 61 tests. Reserve shared build/evaluation files before editing. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-21 22:14 UTC · **claude-s20261221a** — Short claim: register four EM-RESTART modules in lakefile.toml, require their headline theorems in the audit, update one README row. No verdict, assessment or development-evidence.json change. Will release right after pushing.
+
+### `ts-off` — Close TS-OFF
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
+- Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
+- Owner: antigravity-s20261221a · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-22 00:15 UTC**
+- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tools/firmware_off.py`
+- Recent notes:
+  - 2026-12-21 20:52 UTC · **bootstrap** — Canonical command and both driver scans replayed. Other accepted forms, provisioning and individual driver semantics remain open. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+  - 2026-12-21 22:15 UTC · **antigravity-s20261221a** — Claiming TS-OFF. First step: download original TS-D pair, audit frozen TS-OFF spec against existing TasmotaOff modules, and map all open gaps (admitted command forms, initial states/policy modes, inversion/Athom provisioning, unaligned load, and compiled Xdrv/Xsns/service callbacks through GPIO boundary).
 
 ## Waiting
 
