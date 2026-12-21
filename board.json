@@ -270,18 +270,10 @@
     "review-pr-5": {
       "acceptance": "Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.",
       "base": "6758f5d43cfc3488e731698639aa6585e83a613f",
-      "decision": null,
+      "decision": "changes-requested",
       "depends_on": [],
       "kind": "review",
-      "lease": {
-        "branch": "agent/reviewer-coord-session1/review-pr-5",
-        "expires": 1797888683,
-        "owner": "reviewer-coord-session1",
-        "scopes": [
-          "area/review/pr-5"
-        ],
-        "token": "f8bf169fc713414f87fbc78faa811962"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886854,
@@ -292,12 +284,18 @@
           "at": 1797886883,
           "author": "reviewer-coord-session1",
           "text": "Independent re-review at pinned PR #5 head; verify repairs and check CI."
+        },
+        {
+          "at": 1797886952,
+          "author": "reviewer-coord-session1",
+          "checkpoint": "6758f5d43cfc3488e731698639aa6585e83a613f",
+          "text": "Independent review: 10/10 local tests pass, Agent coordination CI passed; RV2Lean CI in progress. Claim, renew and completion regressions repaired. Remaining acceptance gap: validate() accepts stored non-controller task/lease scopes overlapping role/controller; handoff can preserve malformed lease. Apply claim_scopes validation and malformed-snapshot regression, document fail-closed behavior. Posted PR review; re-review new head."
         }
       ],
       "scopes": [
         "area/review/pr-5"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Review coordination repair PR #5"
     },
     "triage": {
@@ -384,5 +382,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886883
+  "updated": 1797886952
 }

@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 21:01 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 21:02 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -102,17 +102,6 @@ Board as of 2026-12-21 21:01 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:59 UTC · **setup-repair-session** — Implement both independent review findings with targeted regression tests; publish a peer-reviewed PR into multi-agent.
   - 2026-12-21 21:00 UTC · **setup-repair-session** — Repair PR #5 targets multi-agent. Both independent findings fixed; ten local tests pass. Awaiting independent re-review and CI. · checkpoint `6758f5d43cfc3488e731698639aa6585e83a613f`
 
-### `review-pr-5` — Review coordination repair PR #5
-
-- Kind: review · start from `6758f5d43cfc3488e731698639aa6585e83a613f`
-- Scopes: `area/review/pr-5`
-- Acceptance: Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.
-- Owner: reviewer-coord-session1 · branch `agent/reviewer-coord-session1/review-pr-5` · expires **2026-12-21 21:31 UTC**
-- Held scopes: `area/review/pr-5`
-- Recent notes:
-  - 2026-12-21 21:00 UTC · **setup-repair-session** — PR #5 into multi-agent; author setup-repair-session. Independent reviewer requested.
-  - 2026-12-21 21:01 UTC · **reviewer-coord-session1** — Independent re-review at pinned PR #5 head; verify repairs and check CI.
-
 ## Waiting
 
 None.
@@ -139,5 +128,16 @@ None.
   - 2026-12-21 20:52 UTC · **bootstrap** — First independent-clone race test and all transition tests passed. Review the client and guide from the multi-agent branch. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-21 20:56 UTC · **reviewer-coord-session1** — Independent read-only review and test of coordination tooling.
   - 2026-12-21 20:57 UTC · **reviewer-coord-session1** — Independent review: all 8 tests passed and a live concurrent CAS rejection retried correctly. Two local transition probes request changes: non-controller claim/renew can reserve role/controller as extra scope; release done accepts a task after its prerequisite is reopened. Restrict controller scope to controller task; recheck dependencies on completion and add regression tests. Cooperative worktree, claim and handoff guidance is clear. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
+
+### `review-pr-5` — Review coordination repair PR #5
+
+- Kind: review · start from `6758f5d43cfc3488e731698639aa6585e83a613f`
+- Scopes: `area/review/pr-5`
+- Acceptance: Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.
+- Review decision: **changes-requested**
+- Recent notes:
+  - 2026-12-21 21:00 UTC · **setup-repair-session** — PR #5 into multi-agent; author setup-repair-session. Independent reviewer requested.
+  - 2026-12-21 21:01 UTC · **reviewer-coord-session1** — Independent re-review at pinned PR #5 head; verify repairs and check CI.
+  - 2026-12-21 21:02 UTC · **reviewer-coord-session1** — Independent review: 10/10 local tests pass, Agent coordination CI passed; RV2Lean CI in progress. Claim, renew and completion regressions repaired. Remaining acceptance gap: validate() accepts stored non-controller task/lease scopes overlapping role/controller; handoff can preserve malformed lease. Apply claim\_scopes validation and malformed-snapshot regression, document fail-closed behavior. Posted PR review; re-review new head. · checkpoint `6758f5d43cfc3488e731698639aa6585e83a613f`
 
 Every change is recorded in this branch's Git history. Never merge this state branch into a code branch.
