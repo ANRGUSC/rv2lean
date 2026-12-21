@@ -176,18 +176,10 @@
     "review-coordination": {
       "acceptance": "Verify that competing agents cannot both claim a task, disjoint tasks can proceed, expired claims can be recovered, and peer-review/handoff guidance is clear. Record a recommendation with evidence.",
       "base": "multi-agent",
-      "decision": null,
+      "decision": "changes-requested",
       "depends_on": [],
       "kind": "review",
-      "lease": {
-        "branch": "agent/reviewer-coord-session1/review-coordination",
-        "expires": 1797888370,
-        "owner": "reviewer-coord-session1",
-        "scopes": [
-          "area/review/coordination-bootstrap"
-        ],
-        "token": "583a9bfe2b424906871bc5bacbfdfe74"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -199,12 +191,18 @@
           "at": 1797886570,
           "author": "reviewer-coord-session1",
           "text": "Independent read-only review and test of coordination tooling."
+        },
+        {
+          "at": 1797886643,
+          "author": "reviewer-coord-session1",
+          "checkpoint": "8213511e9e7f896ce390c65ed302a2fb489891e0",
+          "text": "Independent review: all 8 tests passed and a live concurrent CAS rejection retried correctly. Two local transition probes request changes: non-controller claim/renew can reserve role/controller as extra scope; release done accepts a task after its prerequisite is reopened. Restrict controller scope to controller task; recheck dependencies on completion and add regression tests. Cooperative worktree, claim and handoff guidance is clear."
         }
       ],
       "scopes": [
         "area/review/coordination-bootstrap"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Independently review the coordination protocol"
     },
     "review-firmware-draft": {
@@ -294,5 +292,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886570
+  "updated": 1797886643
 }

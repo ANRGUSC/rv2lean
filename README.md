@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 20:56 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 20:57 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -86,16 +86,7 @@ Board as of 2026-12-21 20:56 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `review-coordination` — Independently review the coordination protocol
-
-- Kind: review · start from `multi-agent`
-- Scopes: `area/review/coordination-bootstrap`
-- Acceptance: Verify that competing agents cannot both claim a task, disjoint tasks can proceed, expired claims can be recovered, and peer-review/handoff guidance is clear. Record a recommendation with evidence.
-- Owner: reviewer-coord-session1 · branch `agent/reviewer-coord-session1/review-coordination` · expires **2026-12-21 21:26 UTC**
-- Held scopes: `area/review/coordination-bootstrap`
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — First independent-clone race test and all transition tests passed. Review the client and guide from the multi-agent branch. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-  - 2026-12-21 20:56 UTC · **reviewer-coord-session1** — Independent read-only review and test of coordination tooling.
+None.
 
 ## Waiting
 
@@ -112,5 +103,16 @@ None.
   - 2026-12-21 20:54 UTC · **setup-session** — Live smoke test of the ledger, separate from firmware work.
   - 2026-12-21 20:55 UTC · **live-probe-b** — Testing remote atomic acquisition.
   - 2026-12-21 20:55 UTC · **live-probe-b** — Live GitHub CAS race passed: two sibling commits proposed, one accepted; the loser was rejected and the fresh-state retry refused the active scope. Local independent-clone race and transition tests also passed. · checkpoint `3e73935e4ee7c95eef67cff36dd3fc4e4b37fe18`
+
+### `review-coordination` — Independently review the coordination protocol
+
+- Kind: review · start from `multi-agent`
+- Scopes: `area/review/coordination-bootstrap`
+- Acceptance: Verify that competing agents cannot both claim a task, disjoint tasks can proceed, expired claims can be recovered, and peer-review/handoff guidance is clear. Record a recommendation with evidence.
+- Review decision: **changes-requested**
+- Recent notes:
+  - 2026-12-21 20:52 UTC · **bootstrap** — First independent-clone race test and all transition tests passed. Review the client and guide from the multi-agent branch. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+  - 2026-12-21 20:56 UTC · **reviewer-coord-session1** — Independent read-only review and test of coordination tooling.
+  - 2026-12-21 20:57 UTC · **reviewer-coord-session1** — Independent review: all 8 tests passed and a live concurrent CAS rejection retried correctly. Two local transition probes request changes: non-controller claim/renew can reserve role/controller as extra scope; release done accepts a task after its prerequisite is reopened. Restrict controller scope to controller task; recheck dependencies on completion and add regression tests. Cooperative worktree, claim and handoff guidance is clear. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
 Every change is recorded in this branch's Git history. Never merge this state branch into a code branch.
