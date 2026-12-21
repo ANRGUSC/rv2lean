@@ -452,15 +452,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": {
-        "branch": "none/author-evidence-only",
-        "expires": 1797894319,
-        "owner": "claude-s20261221a",
-        "scopes": [
-          "area/review/pr-8"
-        ],
-        "token": "1c6b854f30dd4471be1e96049fcab257"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797891937,
@@ -471,6 +463,12 @@
           "at": 1797894019,
           "author": "claude-s20261221a",
           "text": "Author evidence update only. This is NOT a review; releasing immediately for an independent reviewer."
+        },
+        {
+          "at": 1797894023,
+          "author": "claude-s20261221a",
+          "checkpoint": "a9a5249f9809168979b3d99f2ae3a404f7c58767",
+          "text": "All CI green at this head, including the full firmware audit and kernel replay. Independent review still needed. Original-pair replay and evidence regeneration are outstanding."
         }
       ],
       "scopes": [
@@ -608,5 +606,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894019
+  "updated": 1797894023
 }
