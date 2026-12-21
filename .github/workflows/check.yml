@@ -21,7 +21,7 @@ jobs:
           lake build
           lake env lean -DwarningAsError=true Audit.lean
           lake env lean -DwarningAsError=true tests/C3FixtureCall.lean
-          lake env lean -DwarningAsError=true benchmarks/firmware-c3/GatewayLedger.lean
+          benchmarks/firmware-c3/check_gateway_trace_bridge.sh
           lake env lean -DwarningAsError=true benchmarks/firmware-c3/EmonRestartLedger.lean
           LEAN_NUM_THREADS=2 lake env leanchecker --verbose Logic Machine RV2Lean Spec Generated Examples Advanced
   reproduce:

@@ -21,3 +21,31 @@ Binary refinement is still required across the exact queue, string, parser, and
 mutex effects, with separate observation points and nonvacuity controls. No
 assumptions about producer arrival order, external delivery, or cryptographic
 operations are made. All frozen application-contract verdicts remain unchanged.
+
+## Replay bridge for independently observed transitions
+
+`./benchmarks/firmware-c3/check_gateway_trace_bridge.sh` checks
+`GatewayTraceBridge.lean` with the pinned Lean version and no build artifacts
+written to the checkout. The theorem `observed_order_and_accounting` lifts an
+accepted observation stream into the existing ledger invariants. It checks
+each projected queue and active record after the event, enforces unique
+admission IDs and a single in-flight record, and requires separate matching
+IDs for the copied front record and the actual removed record. The tests
+reject wrong ordering, wrong copy identity, duplicate admission ID, dropped
+records, removal with an active consumer, false empty drains, and queue
+change on a rejection.
+The positive trace interleaves an admission between a removal and its
+classification and distinguishes parser failure from a failed dispatch.
+
+This is a checker for observations, not a machine-code refinement theorem.
+The next proof must map the exact enqueue, front/read, and pop transitions to
+independently derived queue snapshots and stable occurrence IDs. In
+particular, evidence for mutex ownership across front-copy and pop, the
+single-drainer task binding, and the parser/dispatcher label must come from
+the pinned executable and its environment assumptions, not from the
+checker. A rejection checks absence of queue mutation at these boundaries (and an
+empty snapshot for an empty drain), not which concrete control path produced
+the label. The tool
+does not equate local dispatch success with external broker delivery. An
+accepted finite trace is not evidence of coverage over all firmware runs;
+the frozen application verdicts are unchanged.
