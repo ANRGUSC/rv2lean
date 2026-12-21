@@ -81,9 +81,11 @@ digit exercises the tail, and missing tail code stops the replay.
 
 [GatewayJSONHistory.lean](GatewayJSONHistory.lean) constructs a machine
 history using the cursor stores and invokes `GatewayFIFO.compiled_fifo`.
-The companion theorem [GatewayPayload.bytes_fifo](GatewayPayload.lean)
-relates parser ranges to admission bytes for histories with checked
-reader calls and preservation of each live slot.
+The proof also collects both payloads independently from the compiled
+parser caller and verifies that each live slot retains its bytes across
+every action. `compiledJSONPayload` applies
+[GatewayPayload.bytes_fifo](GatewayPayload.lean) to show the two readings
+equal the admitted strings in order, including their occurrence IDs.
 
 The replay supplies the serialized input, caller state, parser and dispatch
 results, and memory-preserving handoffs. It does not establish that these

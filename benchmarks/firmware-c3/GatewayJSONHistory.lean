@@ -1,3 +1,4 @@
+import GatewayPayload
 import GatewayJSON
 import GatewayFIFO
 
@@ -44,8 +45,7 @@ def popAtFront (b : C3.Board) (slot : Nat) :
     Option { out : C3.Board // Action b none (.pop slot) out (some slot) } := do
   let parser ← atParser b
   guard (C3.load parser (stack+104) 4 == some (slot+8) &&
-    C3.load parser (stack+108) 4 == some (slot+8+json.payload.length) &&
-    readBytes parser (slot+8) json.payload.length == some json.payload)
+    C3.load parser (stack+108) 4 == some (slot+8+json.payload.length))
   let setup := { parser with cpu := { parser.cpu with pc := popCaller.entry } }
   let disposing ← C3Segments.run [popCaller, GatewayQueueLocal.pop] setup (List.replicate 11 .run)
   guard (disposing.cpu.pc == dispose.entry && read disposing.cpu 10 == slot)
@@ -78,22 +78,93 @@ def path : List (GatewayLedger.Event Nat) :=
   [.push front, .push dst, .pop front, .outcome front (.attempted false),
    .pop dst, .outcome dst .parseFailed]
 
-def witness : Option { out : C3.Board // History json.initial none path out none } := do
+/-- A finite check on the two live slots of this fixture, lifted to the
+quantified frame required by the arbitrary-history theorem. -/
+def protectedSlots (b out : C3.Board) (e : GatewayLedger.Event Nat) :
+    Option (PLift (GatewayPayload.Protect b out e)) :=
+  match hl : C3.load b (q+8) 4, hh : C3.load b (q+24) 4 with
+  | some lo, some hi =>
+    if h : front ≤ lo ∧ hi ≤ front+48 ∧ lo % 24 = front % 24 ∧
+        ∀ p ∈ [front, dst], lo ≤ p → p < hi → e ≠ .pop p →
+          GatewayPayload.payload out p = GatewayPayload.payload b p then
+      some ⟨by
+        intro first last cur p low high align ne
+        have firstEq := Option.some.inj (hl.symm.trans cur.1)
+        have lastEq := Option.some.inj (hh.symm.trans cur.2)
+        subst first last
+        obtain ⟨lower, upper, aligned, keep⟩ := h
+        have mem : p ∈ [front, dst] := by
+          simp [dst]
+          omega
+        exact keep p mem low high ne⟩
+    else none
+  | _, _ => none
+
+abbrev RecordAt (slot : Nat) : GatewayPayload.Record := (slot, json.payload)
+
+def readerSample (b out : C3.Board) (slot : Nat) :
+    Option { data : List Nat // GatewayPayload.Sample b out (.pop slot) [] [(slot,data)] } :=
+  match hc : C3Segments.run [parserCaller]
+      (setRegs b 0x420540d6 fun r => if r = 2 then stack else 0)
+      (List.replicate 24 .run) with
+  | none => none
+  | some parser =>
+    if h : parser.cpu.pc = parserEntry ∧ C3.load b slot 4 = some (slot+8) ∧
+        C3.load b (slot+4) 4 = some 7 ∧
+        C3.load parser (stack+104) 4 = some (slot+8) ∧
+        C3.load parser (stack+108) 4 = some (slot+8+7) ∧
+        GatewayPayload.readBytes parser (slot+8) 7 = GatewayPayload.readBytes b (slot+8) 7 then
+      match actual : GatewayPayload.reader parser stack with
+      | none => none
+      | some data => some ⟨data, by
+          obtain ⟨entry, dataPtr, size, first, limit, bytes⟩ := h
+          have atReader : GatewayPayload.ReaderAt b parser slot stack (slot+8) 7 :=
+            ⟨hc, entry, dataPtr, size, by decide, first, limit, bytes⟩
+          exact .pop atReader actual⟩
+    else none
+
+def objects := [RecordAt front, RecordAt dst]
+
+def witness : Option { result : C3.Board × List GatewayPayload.Record //
+    History json.initial none path result.1 none ∧
+    GatewayPayload.Observations json.initial none path result.1 none objects result.2 } := do
   let one ← push json.initial front
   let two ← push one.val dst
   let left ← popAtFront two.val front
   let returned ← outcome left.val front 0 (.attempted false)
   let empty ← popAtFront returned.val dst
   let done ← outcome empty.val dst 1 .parseFailed
-  return ⟨done.val, .more one.property (.more two.property (.more left.property
-    (.more returned.property (.more empty.property (.more done.property .stop)))))⟩
+  let f1 ← protectedSlots json.initial one.val (.push front)
+  let f2 ← protectedSlots one.val two.val (.push dst)
+  let f3 ← protectedSlots two.val left.val (.pop front)
+  let f4 ← protectedSlots left.val returned.val (.outcome front (.attempted false))
+  let f5 ← protectedSlots returned.val empty.val (.pop dst)
+  let f6 ← protectedSlots empty.val done.val (.outcome dst .parseFailed)
+  let r1 ← readerSample two.val left.val front
+  let r2 ← readerSample returned.val empty.val dst
+  if h : GatewayPayload.payload one.val front = some json.payload ∧
+      GatewayPayload.payload two.val dst = some json.payload then
+    have a1 : GatewayPayload.Sample json.initial one.val (.push front) [RecordAt front] [] :=
+      .push h.1 (by decide)
+    have a2 : GatewayPayload.Sample one.val two.val (.push dst) [RecordAt dst] [] :=
+      .push h.2 (by decide)
+    have visits := GatewayPayload.Observations.more one.property f1.down a1
+      (.more two.property f2.down a2
+      (.more left.property f3.down r1.property
+      (.more returned.property f4.down .classify
+      (.more empty.property f5.down r2.property
+      (.more done.property f6.down .classify .stop)))))
+    return ⟨(done.val, [(front, r1.val), (dst, r2.val)]), .more one.property (.more two.property (.more left.property
+      (.more returned.property (.more empty.property (.more done.property .stop))))), visits⟩
+  else none
 
 theorem nonemptyWitness : witness.isSome = true := by rfl
 
-def output := (witness.get nonemptyWitness).val
+def output := (witness.get nonemptyWitness).val.1
+def readings := (witness.get nonemptyWitness).val.2
 
 theorem actualHistory : History json.initial none path output none :=
-  (witness.get nonemptyWitness).property
+  (witness.get nonemptyWitness).property.1
 
 def finalState : GatewayLedger.Ledger Nat :=
   { pushed := [front,dst], removed := [front,dst],
@@ -116,7 +187,23 @@ theorem compiledJSONFIFO :
   have h : hi = front+48 := pushes.bounds.1
   rwa [l, h] at cur
 
+theorem actualObservations :
+    GatewayPayload.Observations json.initial none path output none objects readings :=
+  (witness.get nonemptyWitness).property.2
+
+/-- The general byte-level FIFO theorem also applies to this execution:
+the post-construction samples and parser ranges match occurrence by occurrence. -/
+theorem compiledJSONPayload : readings = objects := by
+  obtain ⟨t, run, _, _, eq⟩ :=
+    GatewayPayload.bytes_fifo (origin := front) ⟨rfl, rfl⟩ actualObservations
+  have recorded : GatewayLedger.run {} path = some finalState := by decide
+  have same : t = finalState := Option.some.inj (run.symm.trans recorded)
+  subst t
+  simpa only [show finalState.pending = [] by rfl, List.map_nil, List.append_nil] using eq
+
 #print axioms nonemptyWitness
 #print axioms actualHistory
 #print axioms compiledJSONFIFO
+#print axioms actualObservations
+#print axioms compiledJSONPayload
 end GatewayJSONHistory

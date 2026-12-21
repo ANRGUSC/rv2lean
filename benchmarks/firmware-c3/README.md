@@ -1,17 +1,102 @@
 # RV2Lean 0.3 firmware evaluation
 
-**In progress: not a release or certification statement.** This directory tracks
-the evidence needed to evaluate functional properties of complete third-party
-ESP32-C3 firmware images. The original function benchmark is not modified.
+The [frozen evaluation](FIRST_TOUCH.md) has six guarantees on three development
+images and six more on held-out builds. **No whole-application guarantee is
+closed.** All development claims have restricted or conditional evidence.
+Held-out images remain unexamined. A successful replay means the selected
+proofs and their input checks passed. It does not qualify a release.
 
-[candidates.json](candidates.json) pins three upstream source candidates with
-separate hardware/release evidence and draft application-level guarantees.
-Source pinning is not build pinning; no release evaluation is frozen yet. The
-data logger category remains open: the April Brother UART SD logger is a real
-C3 product but no corresponding open firmware source was established; the
-ESP32 Gyroflow-compatible project has source but no independently documented
-commercial/deployed configuration was established. Neither counts toward
-release evidence. Tasmota provides a distinct reset/persistence workload.
+## Run the checks
+
+Use a source checkout with Python 3.11 or later and the Lean toolchain in
+[lean-toolchain](../../lean-toolchain). Run commands from the repository root.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python tools/check_firmware.py
+python -m unittest discover -s tests -p 'test_firmware_*.py'
+```
+
+The first command after installation builds the separate `Firmware` Lake target
+with warnings treated as errors, checks that every evaluation module is listed,
+audits transitive axiom dependencies by source module and replays them with
+`leanchecker`. The only allowed axioms are `propext`, `Classical.choice` and
+`Quot.sound`. The count includes Lean-generated declarations. It does not
+measure application coverage. Tests needing the original images skip when the
+images are absent. For a faster local iteration use `lake build GatewayExecution`
+or `lake build GatewayJSONHistory`.
+
+## Rebind all proof inputs to the original firmware
+
+Keep a local copy of the three pairs. The [original CI artifacts](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275)
+have limited retention. With GitHub CLI access to the run, download them once.
+
+```sh
+set -eu
+for app in gateway tasmota emonwifi; do
+  gh run download 50679508275 --repo ANRGUSC/rv2lean \
+    --name "$app-c3-paired-executables" --dir "build/pairs/$app"
+done
+```
+
+Each subdirectory must contain `firmware.elf` and the app-only `firmware.bin`.
+With the original pairs in place, the following command runs the whole suite,
+including paired mutation tests. It writes the JSON result to standard output
+only on success. Store it alongside trusted copies of the inputs.
+
+```sh
+python tools/firmware_evaluation.py build/pairs > build/development.json
+python tools/firmware_evaluation.py build/pairs --replay build/development.json
+```
+
+Replay recomputes the checks and requires the identical result, including both
+file hashes for every app, toolchain pin, proof sources, binding scripts and
+the frozen requirements. This is a comparison to a trusted record. It does
+not authenticate a record edited together with its sources. New builds have
+separate window comparison commands. A failed or expired download cannot be
+replaced by a fresh build in the original-pair evaluation.
+
+## What is checked
+
+| Claim | Checked evidence | Key obligations still open |
+|---|---|---|
+| GW-ORDER | [Compiled queue branches and updates](GatewayExecution.lean), [two equal JSON records](GatewayJSONHistory.lean), [descending block addresses](GatewayDequeWitness.lean), [failed dispatch](GatewayPublish.md) | All caller paths, storage lifetime, map relocation, serializer and parser correspondence, mutex and scheduler refinement |
+| GW-ACCOUNT | [Distinct admissions and conservation](GatewayFIFO.lean) on every represented prefix, [five distinct rejections](GatewayGuardLedger.lean) on linked fixtures | Prove the event mapping for every allowed runtime path, including interference between the cached length check and acquisition |
+| TS-OFF | [Command dispatch to one inactive GPIO5 write](Tasmota.md) from both initial power states, including an inversion control | Input decoding, full admissible RAM states, callbacks, provisioning and absence of other writes |
+| TS-PERSIST | [Six policy values and two boot backend choices](TasmotaReplay.lean), including a stale-file control | Full settings serialization, actual commit and reset path, selection of the latest valid record |
+| EM-CHANNEL | [Three registered sensors, arbitrary binary32 forwarding](EmonChannel.lean) and an integer conversion boundary | UART chunking, JSON key selection, unique publication, runtime numerical conversion over the complete domain |
+| EM-RESTART | [Unsigned counter decision and linked restart trace](EmonEvidence.md) through timer and UART calls | All accepted prefixes, arbitrary counter parsing, task initialization, scheduler and UART contracts |
+
+### How the two FIFO proofs fit together
+
+- [GatewayExecution.compiledQueue](GatewayExecution.lean) handles arbitrary
+  finite prefixes on a stable deque map. From actual iterator words, the
+  [branch lemmas](GatewayEdgeGuard.lean) select the slot and test whether its
+  index is 20. [Four machine lemmas](GatewayDequeMachine.lean) cover ordinary
+  commits and switches to another block. [The invariant](GatewayDeque.lean)
+  derives removal order and conservation using map entry and index as the
+  occurrence ID. It permits nonmonotone block addresses. Intervening code
+  must preserve both iterators and provide the correct call returns, map
+  entries, stack and memory permissions. This projection checks cursor
+  events. It does not classify dispatch outcomes.
+- [GatewayPayload.bytes_fifo](GatewayPayload.lean) connects admission bytes to
+  the compiled reader stack range on a single non-reusing block. It requires
+  protected live strings and correct reader metadata. The [concrete proof](GatewayJSONHistory.lean)
+  discharges those checks for two copies of `{"v":1}`, including the linked
+  IRAM copy loop and both removals. Here the supplied ABI outcomes are a
+  failed attempt followed by a parse error. The [joined topic trace](GatewayPublishJoined.lean)
+  executes the failed dispatch itself, with modeled parsing and mutex give.
+- The [entry guards](GATEWAY_QUEUE_BOUNDARIES.md) reveal a cached capacity
+  decision. Empty input may return true without admission. Both observations
+  matter when assigning IDs at push. No atomic capacity or remote delivery
+  guarantee follows.
+
+Firmware execution uses explicit C3 board fixtures. TLS initialization, task
+switches, flash behavior, allocator contracts and external calls are not
+proved merely by inspecting an ELF. The existing proof loader continues to
+reject unsupported TLS-bearing images. No device execution is claimed.
 
 ## Evidence to freeze before proof tuning
 

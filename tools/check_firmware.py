@@ -31,10 +31,20 @@ open Lean
 set_option maxHeartbeats 16000000 in
 run_meta do
   let sources : List Name := [""" + roots + """]
+  let required := [``GatewayQueueScenario.twoDrainsFIFOAndAccounting,
+    ``GatewayQueueScenario.staleSecondCopyRejected, ``GatewayFIFO.compiled_fifo,
+    ``GatewayPayload.bytes_fifo, ``GatewayJSONHistory.compiledJSONFIFO,
+    ``GatewayJSONHistory.compiledJSONPayload, ``GatewayDequeWitness.compiledCrossing,
+    ``GatewayExecution.compiledQueue, ``GatewayPublishFIFO.compiled_classification,
+    ``GatewayPublishJoined.admitted_removed_and_failed, ``GatewayGuard.fiveRejectionsAreDistinct,
+    ``Tasmota.relayOff, ``Tasmota.invertedControl, ``Tasmota.roundTrip, ``Tasmota.staleFileWins,
+    ``EmonBinary.restartDecision, ``EmonBinary.requestAndCallback,
+    ``EmonChannel.registeredForwarding, ``EmonChannel.roundedIntegerWitness]
   let env ← getEnv
   let names := env.header.moduleNames
   let mut checked : Nat := 0
   let mut seen := #[]
+  let mut found : Array Name := #[]
   for (name, ci) in env.constants.toList do
     let some idx := env.getModuleIdxFor? name | continue
     let mod := names[idx.toNat]!
@@ -45,7 +55,10 @@ run_meta do
     for ax in (← collectAxioms name) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "Unexpected dependency {ax} in {mod} theorem {name}"
+    if required.contains name then found := found.push name
     checked := checked + 1
+  for name in required do
+    unless found.contains name do throwError "Missing required theorem {name}"
   for mod in sources do
     unless seen.contains mod do throwError "Audit missed {mod}"
   if checked == 0 then throwError "No firmware theorems found"

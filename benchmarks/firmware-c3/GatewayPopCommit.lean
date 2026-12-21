@@ -53,7 +53,7 @@ private theorem reassemble (v : Nat) (hv : v < 4294967296) :
       (v / 16777216) % 256 * 16777216)) = v
   omega
 
-private theorem loadWord {b out : C3.Board} {p value : Nat} (regions : out.regions = b.regions)
+theorem loadWord {b out : C3.Board} {p value : Nat} (regions : out.regions = b.regions)
     (writes : out.writes = ((List.range 4).map fun i => (p+i, C3.tx (value / 256^i))) ++ b.writes)
     (writable : C3.mapped b p 4 true = true)
     (bounded : value < modulus) : C3.load out p 4 = some value := by

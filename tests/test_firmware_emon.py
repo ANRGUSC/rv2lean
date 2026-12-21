@@ -1,10 +1,13 @@
 """Binding mutation controls. No firmware download or system cross tools required."""
+import os
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from firmware_emon import CODE, DATA, generate, packets, render, window
+from firmware_edge import changed_pair
+from firmware_emon import CODE, DATA, PROOF_INPUT, generate, packets, render, window
+from firmware_preflight import preflight
 
 
 class EmonBindingTest(unittest.TestCase):
@@ -40,3 +43,24 @@ class EmonBindingTest(unittest.TestCase):
         for code in (b"\x00", b"\x03\x00", b"\x01\x00\x03\x00\x00"):
             with self.assertRaisesRegex(ValueError, "incomplete instruction"):
                 packets(code)
+
+
+@unittest.skipUnless(os.getenv("RV2LEAN_EMON_PAIR"), "set RV2LEAN_EMON_PAIR for EM-D controls")
+class RealEmonPair(unittest.TestCase):
+    def test_rebound_counter_branch_changes_proof_input(self):
+        pair = Path(os.environ["RV2LEAN_EMON_PAIR"])
+        raw = (pair / "firmware.elf").read_bytes()
+        binary = (pair / "firmware.bin").read_bytes()
+        original = generate(raw, binary)
+        self.assertEqual(original, PROOF_INPUT.read_bytes())
+        identity = preflight(raw, binary)
+        pc = next(start for name, start, _ in CODE if name == "compareCount")
+        section, = [s for s in identity["executable_sections"]
+                    if 0 <= pc - int(s["address"], 16) < s["size"]]
+        offset = section["elf_offset"] + pc - int(section["address"], 16)
+        # Change the branch displacement, preserving packet width and
+        # re-binding both the descriptor and the application checksums.
+        altered = changed_pair(raw, binary, identity, pc, offset, 4)
+        with self.assertRaisesRegex(ValueError, "differs from the recorded build"):
+            generate(*altered)
+        self.assertNotEqual(generate(*altered, compare_build=True), original)

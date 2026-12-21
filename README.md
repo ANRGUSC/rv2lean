@@ -6,6 +6,8 @@
 
 The contribution is the combination of automatic extraction from a linked RV32 ELF, readable functional summaries for supported code, and Lean proofs of execution, termination, the result and the memory frame under explicit assumptions. The [three-compiler nested-loop proof](benchmarks/Nested.lean) and [Espressif application proofs](benchmarks/esp32/Power.lean) demonstrate the distinction. The [related work](#how-rv2lean-builds-on-prior-work) includes earlier verified binary lifters and decompilers in several proof systems.
 
+**ESP32-C3 firmware evaluation (0.3 draft).** [Run the checks and inspect the six guarantees](benchmarks/firmware-c3/). The gateway example derives FIFO order from compiled cursor updates and checks two identical JSON records through both removals. Tasmota and ESPHome examples exercise real relay, settings, sensor and restart paths. All six application-wide guarantees remain open. The function benchmarks below use different acceptance criteria.
+
 **New six-project evaluation.** The [frozen automatic study](benchmarks/corpus/BLIND.md) obtained 186/200 closed proofs, including 34 with explicit path restrictions, plus 11 conditional callers. [Post-disclosure work](benchmarks/corpus/ADVANCES.md) recovered the three remaining functions and linked all 11 callers to checked example providers. The updated count on original images is 189/200 closed. Every summary still has entry conditions.
 
 Use `--adaptive --witnessed` to require an inhabited domain, a total transform and a frame proof in the same generated module. Supply the ordinary ELF, output, entry selection and `--report` arguments. The witnessed mode can skip faster scalar extraction paths to ensure these specific obligations are present.

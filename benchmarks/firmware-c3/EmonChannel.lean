@@ -6,8 +6,8 @@ The converter's 32-bit return value is an input. This does not assert
 decimal exactness, key-lookup correctness, or UART reachability. -/
 namespace EmonChannel
 open RV2Lean Machine.RiscV EmonWindows EmonBinary
-set_option maxRecDepth 8192
-set_option maxHeartbeats 600000
+set_option maxRecDepth 32768
+set_option maxHeartbeats 3000000
 
 def table := obj + 0x424
 
@@ -122,4 +122,46 @@ theorem registeredForwarding :
 #print axioms setupBindsAllThree
 #print axioms forward
 #print axioms registeredForwarding
+
+def parser : Nat := 0x3fc86000
+def variant : Nat := 0x3fc86100
+
+/-- The contiguous numeric token is already in the JSON deserializer's
+buffer. The compiled code supplies the terminator. The last input byte
+below is deliberately nonzero. -/
+def token : C3.Board :=
+  { cpu := {pc := numericCall.base, memory := [], regs := fun r =>
+      if r = 2 then sp else if r = 8 then parser else if r = 9 then 8 else
+      if r = 18 then variant else 0}
+    regions := [
+      ⟨⟨parser+28, 4, false⟩, "00000000"⟩,
+      ⟨⟨parser+32, 9, true⟩, "3136373737323137ff"⟩,
+      ⟨⟨variant, 8, true⟩, "0000000000000000"⟩,
+      ⟨⟨sp-32, 48, true⟩, String.ofList (List.replicate 96 '0')⟩] }
+
+def tokenRun (n : Nat) := run [numericCall, parseToken, integerResult, tokenEpilogue,
+    unsignedCase, setInteger] token n
+
+/-- Execute the token parser, supply the resulting member at the lookup
+boundary, and follow the linked asFloat conversion to __floatunsisf.
+The ROM result is supplied as an argument. -/
+def convertToken (resultBits : Nat) := do
+  let b ← tokenRun 220
+  guard (b.cpu.pc == 0x42012e5a)
+  let found := {b with cpu := {write b.cpu 10 variant with pc := 0x420117ce}}
+  let rom ← run [sensor, asFloat, unsignedToFloat] found 25
+  let after ← resume 0x40000810 resultBits rom
+  let done ← run [unsignedToFloat] after 5
+  return ((C3.load b variant 4, C3.load b (variant+4) 1),
+    (read rom.cpu 10, read rom.cpu 1), done.cpu.pc, read done.cpu 10)
+
+/-- With round-to-nearest ties-to-even, 2^24 + 1 is halfway between
+2^24 and 2^24 + 2. The lower neighbor has even significand. The proof
+checks the ROM input and propagation of a supplied ROM answer. -/
+theorem roundedIntegerWitness :
+    convertToken 0x4b800000 =
+      some ((some 16777217, some 10), (16777217, 0x420115dc), 0x420117d6, 0x4b800000) :=
+  by decide +kernel
+
+#print axioms roundedIntegerWitness
 end EmonChannel
