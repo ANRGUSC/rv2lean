@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 23:00 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 23:11 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -61,14 +61,6 @@ Board as of 2026-12-21 23:00 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — Duplicate payloads and restricted dispatch examples pass; coordinate shared gateway modules with GW-ACCOUNT. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
-### `review-firmware-draft` — Independently review the verified baseline
-
-- Kind: review · start from `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-- Scopes: `area/review/pr-2`
-- Acceptance: Review the frozen scope, evidence manifest, remaining premises and CI at the pinned PR #2 head. Record a recommendation and reasons; leave PR #2 and main untouched.
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — All three PR workflows green; all six full development guarantees remain open. The original PR is a draft. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-
 ### `review-pr-7` — Independent review of PR 7 (EM-RESTART continuity)
 
 - Kind: review · start from `75032f86ca8bd9395c07d4296650c515a3716eeb`
@@ -100,6 +92,17 @@ Board as of 2026-12-21 23:00 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
 ## Reserved
+
+### `review-firmware-draft` — Independently review the verified baseline
+
+- Kind: review · start from `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+- Scopes: `area/review/pr-2`
+- Acceptance: Review the frozen scope, evidence manifest, remaining premises and CI at the pinned PR #2 head. Record a recommendation and reasons; leave PR #2 and main untouched.
+- Owner: claude-s20261221a · branch `none/read-only-review` · expires **2026-12-22 01:11 UTC**
+- Held scopes: `area/review/pr-2`
+- Recent notes:
+  - 2026-12-21 20:52 UTC · **bootstrap** — All three PR workflows green; all six full development guarantees remain open. The original PR is a draft. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+  - 2026-12-21 23:11 UTC · **claude-s20261221a** — Independent read-only review of the pinned baseline 8e162747. Disclosure: I authored PRs 7 and 8, which build on it, but none of the baseline. PR 2 and main stay untouched.
 
 ### `ts-off` — Close TS-OFF
 

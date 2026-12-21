@@ -338,13 +338,26 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "none/read-only-review",
+        "expires": 1797901873,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/review/pr-2"
+        ],
+        "token": "3495afedbeb34dd9b962fbbef02f79f5"
+      },
       "notes": [
         {
           "at": 1797886354,
           "author": "bootstrap",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "All three PR workflows green; all six full development guarantees remain open. The original PR is a draft."
+        },
+        {
+          "at": 1797894673,
+          "author": "claude-s20261221a",
+          "text": "Independent read-only review of the pinned baseline 8e162747. Disclosure: I authored PRs 7 and 8, which build on it, but none of the baseline. PR 2 and main stay untouched."
         }
       ],
       "scopes": [
@@ -606,5 +619,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797894023
+  "updated": 1797894673
 }
