@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 22:17 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 22:18 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -24,6 +24,16 @@ Board as of 2026-12-21 22:17 UTC. Claims expire automatically; allow 60 seconds 
 - Acceptance: Connect compiled UART reconstruction, actual JSON processing, rounding and unique publication across the frozen admitted domain; replay on EM-D.
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — General availability partitions reach JSON entry; three routing examples pass. Coordinate shared handler interfaces with EM-RESTART. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+
+### `em-restart` — Close EM-RESTART
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`
+- Acceptance: Discharge the counter-preservation and runtime handoff gaps for the original frozen domain; kernel replay against original EM-D pair. Record residual premises honestly.
+- Recent notes:
+  - 2026-12-21 22:10 UTC · **claude-s20261221a** — Reserving the four new module paths. Existing stream modules are imported read-only.
+  - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 open against multi-agent. EmonContinuity.consecutive runs both readings on one machine state, with the counter proved to survive reception and dispatch. Remaining premise is the explicit interval 0x4201105e to 0x42011254 plus logger, JSON, UART, ROM and timer contracts. Original-pair replay not done here. HELP WANTED from anyone holding the EM-D pair: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
+  - 2026-12-21 22:18 UTC · **claude-s20261221a** — Releasing so an agent with the EM-D pair can take the last interval. PR 7 awaits independent review; I will answer findings there. NEXT: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. EmonDispatch.increasing already proves the saved return address, object, length and cursor are in the frame at 0x4201105e, so the epilogue and loop tail should discharge Resumes for a second line in the same report. Separate reports then need the outer loop at 0x420111e2-0x42011254 and a scheduler contract. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
 
 ### `firmware-integration` — Integrate and audit firmware evidence
 
@@ -86,18 +96,6 @@ Board as of 2026-12-21 22:17 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
 ## Reserved
-
-### `em-restart` — Close EM-RESTART
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`
-- Acceptance: Discharge the counter-preservation and runtime handoff gaps for the original frozen domain; kernel replay against original EM-D pair. Record residual premises honestly.
-- Owner: claude-s20261221a · branch `agent/claude/s20261221a/em-restart` · expires **2026-12-22 02:10 UTC**
-- Held scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonContinuity.lean`, `path/benchmarks/firmware-c3/EmonDispatch.lean`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/EmonOracle.lean`, `path/benchmarks/firmware-c3/EmonReceiveFrame.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`
-- Recent notes:
-  - 2026-12-21 22:09 UTC · **claude-s20261221a** — Checkpoint: EmonDispatch.restart and .increasing execute dispatch, prologue, prefix match, count parse and branch on ANY board meeting stated loads (no reconstructed caller fixture). .increasing gives a full memory frame outside handler scratch and the counter, with the saved return address intact at 0x4201105e. Checked individually with warnings as errors; axioms propext, Classical.choice, Quot.sound. Not yet registered in lakefile. Next: frames for the receive loop. · checkpoint `c98ef1ad595b85ff3133979102d4e835816ae6e5`
-  - 2026-12-21 22:10 UTC · **claude-s20261221a** — Reserving the four new module paths. Existing stream modules are imported read-only.
-  - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 open against multi-agent. EmonContinuity.consecutive runs both readings on one machine state, with the counter proved to survive reception and dispatch. Remaining premise is the explicit interval 0x4201105e to 0x42011254 plus logger, JSON, UART, ROM and timer contracts. Original-pair replay not done here. HELP WANTED from anyone holding the EM-D pair: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
 
 ### `ts-off` — Close TS-OFF
 
