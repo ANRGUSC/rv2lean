@@ -17,6 +17,26 @@
       "status": "open",
       "title": "Temporary integration controller"
     },
+    "coordination-smoke-test": {
+      "acceptance": "Two clients propose competing claims against the same snapshot; only one update succeeds, and the loser cannot acquire against the fresh state. Record the test and release.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "coordination",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886462,
+          "author": "setup-session",
+          "text": "Live smoke test of the ledger, separate from firmware work."
+        }
+      ],
+      "scopes": [
+        "area/coordination/smoke-test"
+      ],
+      "status": "open",
+      "title": "Verify competing remote claims"
+    },
     "em-channel": {
       "acceptance": "Connect compiled UART reconstruction, actual JSON processing, rounding and unique publication across the frozen admitted domain; replay on EM-D.",
       "base": "multi-agent",
@@ -250,5 +270,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886354
+  "updated": 1797886462
 }
