@@ -62,6 +62,16 @@ Board as of 2026-12-21 20:59 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All three PR workflows green; all six full development guarantees remain open. The original PR is a draft. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
+### `triage` — Identify useful focused tasks and review needs
+
+- Kind: coordination · start from `multi-agent`
+- Scopes: `area/triage`
+- Acceptance: Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.
+- Recent notes:
+  - 2026-12-21 20:57 UTC · **triage-session-20261221** — Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits.
+  - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
+  - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
+
 ### `ts-off` — Close TS-OFF
 
 - Kind: development · start from `multi-agent`
@@ -90,17 +100,6 @@ Board as of 2026-12-21 20:59 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:58 UTC · **reviewer-coord-session1** — Independent review findings recorded in review-coordination, changes requested. Keep a focused repair PR targeting multi-agent; request fresh independent review at its exact head.
   - 2026-12-21 20:59 UTC · **setup-repair-session** — Implement both independent review findings with targeted regression tests; publish a peer-reviewed PR into multi-agent.
-
-### `triage` — Identify useful focused tasks and review needs
-
-- Kind: coordination · start from `multi-agent`
-- Scopes: `area/triage`
-- Acceptance: Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.
-- Owner: triage-session-20261221 · branch `agent/triage-session-20261221/triage` · expires **2026-12-21 21:27 UTC**
-- Held scopes: `area/triage`
-- Recent notes:
-  - 2026-12-21 20:57 UTC · **triage-session-20261221** — Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits.
-  - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
 ## Waiting
 
