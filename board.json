@@ -23,16 +23,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "agent/setup/coordination-repair",
-        "expires": 1797892149,
-        "owner": "setup-repair-session",
-        "scopes": [
-          "area/coordination/protocol",
-          "path/coordination"
-        ],
-        "token": "2b9785e0564543fdb2f90da9fc6102e3"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886708,
@@ -55,13 +46,19 @@
           "author": "setup-repair-session",
           "checkpoint": "4a7d3a15e8db80f79d13ddf1b363ede05c8930fe",
           "text": "Re-review identified malformed stored controller leases as an additional acceptance gap. Fixed validation of task and stored lease scopes; regression suite now 11/11. New head needs fresh review."
+        },
+        {
+          "at": 1797887116,
+          "author": "setup-repair-session",
+          "checkpoint": "4a7d3a15e8db80f79d13ddf1b363ede05c8930fe",
+          "text": "Independent review recommends merge at this exact PR #5 head; all 11 tests and coordination CI pass. Waiting for full RV2Lean CI. Controller should recheck exact head/base, green checks and integrate into multi-agent, then sync the ledger client and mark repair complete."
         }
       ],
       "scopes": [
         "area/coordination/protocol",
         "path/coordination"
       ],
-      "status": "open",
+      "status": "blocked",
       "title": "Harden controller reservation and dependency completion"
     },
     "coordination-smoke-test": {
@@ -419,5 +416,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797887080
+  "updated": 1797887116
 }

@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 21:04 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 21:05 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -90,21 +90,19 @@ Board as of 2026-12-21 21:04 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
+None.
+
+## Waiting
+
 ### `coordination-repair` — Harden controller reservation and dependency completion
 
 - Kind: development · start from `8213511e9e7f896ce390c65ed302a2fb489891e0`
 - Scopes: `area/coordination/protocol`, `path/coordination`
 - Acceptance: Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.
-- Owner: setup-repair-session · branch `agent/setup/coordination-repair` · expires **2026-12-21 22:29 UTC**
-- Held scopes: `area/coordination/protocol`, `path/coordination`
 - Recent notes:
-  - 2026-12-21 20:59 UTC · **setup-repair-session** — Implement both independent review findings with targeted regression tests; publish a peer-reviewed PR into multi-agent.
   - 2026-12-21 21:00 UTC · **setup-repair-session** — Repair PR #5 targets multi-agent. Both independent findings fixed; ten local tests pass. Awaiting independent re-review and CI. · checkpoint `6758f5d43cfc3488e731698639aa6585e83a613f`
   - 2026-12-21 21:02 UTC · **setup-repair-session** — Re-review identified malformed stored controller leases as an additional acceptance gap. Fixed validation of task and stored lease scopes; regression suite now 11/11. New head needs fresh review. · checkpoint `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
-
-## Waiting
-
-None.
+  - 2026-12-21 21:05 UTC · **setup-repair-session** — Independent review recommends merge at this exact PR #5 head; all 11 tests and coordination CI pass. Waiting for full RV2Lean CI. Controller should recheck exact head/base, green checks and integrate into multi-agent, then sync the ledger client and mark repair complete. · checkpoint `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
 
 ## Done
 
