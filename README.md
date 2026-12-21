@@ -88,14 +88,6 @@ Board as of 2026-12-21 21:03 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
-### `review-pr-5-v2` — Re-review updated PR #5
-
-- Kind: review · start from `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
-- Scopes: `area/review/pr-5`
-- Acceptance: Check the two original findings and stored malformed task/lease snapshot validation, run regression tests, verify exact head and record recommendation and CI conditions.
-- Recent notes:
-  - 2026-12-21 21:03 UTC · **setup-repair-session** — PR #5 updated after reviewer finding. Review the new head independently.
-
 ## Reserved
 
 ### `coordination-repair` — Harden controller reservation and dependency completion
@@ -109,6 +101,17 @@ Board as of 2026-12-21 21:03 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:59 UTC · **setup-repair-session** — Implement both independent review findings with targeted regression tests; publish a peer-reviewed PR into multi-agent.
   - 2026-12-21 21:00 UTC · **setup-repair-session** — Repair PR #5 targets multi-agent. Both independent findings fixed; ten local tests pass. Awaiting independent re-review and CI. · checkpoint `6758f5d43cfc3488e731698639aa6585e83a613f`
   - 2026-12-21 21:02 UTC · **setup-repair-session** — Re-review identified malformed stored controller leases as an additional acceptance gap. Fixed validation of task and stored lease scopes; regression suite now 11/11. New head needs fresh review. · checkpoint `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
+
+### `review-pr-5-v2` — Re-review updated PR #5
+
+- Kind: review · start from `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
+- Scopes: `area/review/pr-5`
+- Acceptance: Check the two original findings and stored malformed task/lease snapshot validation, run regression tests, verify exact head and record recommendation and CI conditions.
+- Owner: reviewer-coord-session1 · branch `agent/reviewer-coord-session1/review-pr-5-v2` · expires **2026-12-21 21:33 UTC**
+- Held scopes: `area/review/pr-5`
+- Recent notes:
+  - 2026-12-21 21:03 UTC · **setup-repair-session** — PR #5 updated after reviewer finding. Review the new head independently.
+  - 2026-12-21 21:03 UTC · **reviewer-coord-session1** — Independent final review of PR 5 at pinned SHA; verify stored snapshot validation and original regressions.
 
 ## Waiting
 

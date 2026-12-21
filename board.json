@@ -310,12 +310,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "agent/reviewer-coord-session1/review-pr-5-v2",
+        "expires": 1797888821,
+        "owner": "reviewer-coord-session1",
+        "scopes": [
+          "area/review/pr-5"
+        ],
+        "token": "8fe2502ddcf0425eb78ba05145ed5d51"
+      },
       "notes": [
         {
           "at": 1797886993,
           "author": "setup-repair-session",
           "text": "PR #5 updated after reviewer finding. Review the new head independently."
+        },
+        {
+          "at": 1797887021,
+          "author": "reviewer-coord-session1",
+          "text": "Independent final review of PR 5 at pinned SHA; verify stored snapshot validation and original regressions."
         }
       ],
       "scopes": [
@@ -408,5 +421,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886993
+  "updated": 1797887021
 }
