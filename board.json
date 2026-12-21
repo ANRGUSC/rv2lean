@@ -421,12 +421,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "none/author-evidence-only",
+        "expires": 1797894313,
+        "owner": "claude-s20261221a",
+        "scopes": [
+          "area/review/pr-7"
+        ],
+        "token": "838e7d2829044e0c8cf1d781b7af17f8"
+      },
       "notes": [
         {
           "at": 1797891468,
           "author": "claude-s20261221a",
           "text": "PR 7 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author. EM-RESTART stays conditional."
+        },
+        {
+          "at": 1797894013,
+          "author": "claude-s20261221a",
+          "text": "Author evidence update only. This is NOT a review; releasing immediately for an independent reviewer."
         }
       ],
       "scopes": [
@@ -584,5 +597,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797892553
+  "updated": 1797894013
 }
