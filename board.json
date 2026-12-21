@@ -23,12 +23,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "coordination",
-      "lease": null,
+      "lease": {
+        "branch": "multi-agent",
+        "expires": 1797887102,
+        "owner": "live-probe-b",
+        "scopes": [
+          "area/coordination/smoke-test"
+        ],
+        "token": "1fc33411a0734650ae25ff0faf1a3663"
+      },
       "notes": [
         {
           "at": 1797886462,
           "author": "setup-session",
           "text": "Live smoke test of the ledger, separate from firmware work."
+        },
+        {
+          "at": 1797886502,
+          "author": "live-probe-b",
+          "text": "Testing remote atomic acquisition."
         }
       ],
       "scopes": [
@@ -270,5 +283,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886462
+  "updated": 1797886502
 }

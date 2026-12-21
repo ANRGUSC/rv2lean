@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-21 20:54 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-21 20:55 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -92,17 +92,18 @@ Board as of 2026-12-21 20:54 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All 36 policy pairs checked at the save decision. Durable storage and boot correspondence remain outstanding. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
+## Reserved
+
 ### `coordination-smoke-test` — Verify competing remote claims
 
 - Kind: coordination · start from `multi-agent`
 - Scopes: `area/coordination/smoke-test`
 - Acceptance: Two clients propose competing claims against the same snapshot; only one update succeeds, and the loser cannot acquire against the fresh state. Record the test and release.
+- Owner: live-probe-b · branch `multi-agent` · expires **2026-12-21 21:05 UTC**
+- Held scopes: `area/coordination/smoke-test`
 - Recent notes:
   - 2026-12-21 20:54 UTC · **setup-session** — Live smoke test of the ledger, separate from firmware work.
-
-## Reserved
-
-None.
+  - 2026-12-21 20:55 UTC · **live-probe-b** — Testing remote atomic acquisition.
 
 ## Waiting
 
