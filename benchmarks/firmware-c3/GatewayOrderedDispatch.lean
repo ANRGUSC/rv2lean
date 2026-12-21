@@ -46,7 +46,7 @@ structure Completion (last b r out : C3.Board) (inputs : List C3.Input) (v : Nat
   back : Frame last (if read b.cpu 10 = 0 then r else b) (q+24)
   exit : GatewayPublishFIFO.endAt b r out v
 
-private theorem Completion.preserve {last b r out inputs v p}
+theorem Completion.preserve {last b r out inputs v p}
     (h : Completion last b r out inputs v) (away : p+16 ≤ counterAddr)
     (f : Frame last (if read b.cpu 10 = 0 then r else b) p) : Frame last out p := by
   have he := h.exit

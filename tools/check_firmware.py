@@ -37,6 +37,8 @@ run_meta do
     ``GatewayJSONHistory.compiledJSONPayload, ``GatewayDequeWitness.compiledCrossing,
     ``GatewayPrefixWitness.compiledFourArms,
     ``GatewayOrderedDispatch.ordered,
+    ``GatewayEdgeCommit.MapUpdate.compiled, ``GatewayRelocation.rebase,
+    ``GatewayMobile.grow, ``GatewayService.everyPrefix, ``GatewayRecenter.serviceStep,
     ``GatewayExecution.compiledQueue, ``GatewayPublishFIFO.compiled_classification,
     ``GatewayPublishJoined.admitted_removed_and_failed, ``GatewayGuard.fiveRejectionsAreDistinct,
     ``Tasmota.relayOff, ``Tasmota.invertedControl, ``Tasmota.roundTrip, ``Tasmota.staleFileWins,
