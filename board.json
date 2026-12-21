@@ -273,12 +273,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "agent/reviewer-coord-session1/review-pr-5",
+        "expires": 1797888683,
+        "owner": "reviewer-coord-session1",
+        "scopes": [
+          "area/review/pr-5"
+        ],
+        "token": "f8bf169fc713414f87fbc78faa811962"
+      },
       "notes": [
         {
           "at": 1797886854,
           "author": "setup-repair-session",
           "text": "PR #5 into multi-agent; author setup-repair-session. Independent reviewer requested."
+        },
+        {
+          "at": 1797886883,
+          "author": "reviewer-coord-session1",
+          "text": "Independent re-review at pinned PR #5 head; verify repairs and check CI."
         }
       ],
       "scopes": [
@@ -371,5 +384,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886854
+  "updated": 1797886883
 }
