@@ -307,18 +307,10 @@
     "review-pr-5-v2": {
       "acceptance": "Check the two original findings and stored malformed task/lease snapshot validation, run regression tests, verify exact head and record recommendation and CI conditions.",
       "base": "4a7d3a15e8db80f79d13ddf1b363ede05c8930fe",
-      "decision": null,
+      "decision": "recommend-merge",
       "depends_on": [],
       "kind": "review",
-      "lease": {
-        "branch": "agent/reviewer-coord-session1/review-pr-5-v2",
-        "expires": 1797888821,
-        "owner": "reviewer-coord-session1",
-        "scopes": [
-          "area/review/pr-5"
-        ],
-        "token": "8fe2502ddcf0425eb78ba05145ed5d51"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886993,
@@ -329,12 +321,18 @@
           "at": 1797887021,
           "author": "reviewer-coord-session1",
           "text": "Independent final review of PR 5 at pinned SHA; verify stored snapshot validation and original regressions."
+        },
+        {
+          "at": 1797887080,
+          "author": "reviewer-coord-session1",
+          "checkpoint": "4a7d3a15e8db80f79d13ddf1b363ede05c8930fe",
+          "text": "Independent exact-head review passed: 11/11 tests including stored-snapshot refusal, controller claim/renew isolation, reopened dependency completion check and clone CAS. Fail-closed behavior documented. Agent coordination CI passed; RV2Lean CI in progress. All requested changes addressed. Recommend merge into multi-agent only after ALL required checks succeed at this exact head and under controller lease; posted PR review."
         }
       ],
       "scopes": [
         "area/review/pr-5"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Re-review updated PR #5"
     },
     "triage": {
@@ -421,5 +419,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797887021
+  "updated": 1797887080
 }
