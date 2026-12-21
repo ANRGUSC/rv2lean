@@ -17,6 +17,27 @@
       "status": "open",
       "title": "Temporary integration controller"
     },
+    "coordination-repair": {
+      "acceptance": "Only the controller task can reserve role/controller on claim, renew or stored leases. An active dependent cannot release done while a prerequisite is reopened. Add regressions for both cases and run the full coordination test suite.",
+      "base": "8213511e9e7f896ce390c65ed302a2fb489891e0",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1797886708,
+          "author": "reviewer-coord-session1",
+          "text": "Independent review findings recorded in review-coordination, changes requested. Keep a focused repair PR targeting multi-agent; request fresh independent review at its exact head."
+        }
+      ],
+      "scopes": [
+        "area/coordination/protocol",
+        "path/coordination"
+      ],
+      "status": "open",
+      "title": "Harden controller reservation and dependency completion"
+    },
     "coordination-smoke-test": {
       "acceptance": "Two clients propose competing claims against the same snapshot; only one update succeeds, and the loser cannot acquire against the fresh state. Record the test and release.",
       "base": "multi-agent",
@@ -306,5 +327,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886675
+  "updated": 1797886708
 }
