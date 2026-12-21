@@ -232,8 +232,22 @@
       "decision": null,
       "depends_on": [],
       "kind": "coordination",
-      "lease": null,
-      "notes": [],
+      "lease": {
+        "branch": "agent/triage-session-20261221/triage",
+        "expires": 1797888475,
+        "owner": "triage-session-20261221",
+        "scopes": [
+          "area/triage"
+        ],
+        "token": "a24011c3cd1f4571bd8ae842805c251d"
+      },
+      "notes": [
+        {
+          "at": 1797886675,
+          "author": "triage-session-20261221",
+          "text": "Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits."
+        }
+      ],
       "scopes": [
         "area/triage"
       ],
@@ -292,5 +306,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797886643
+  "updated": 1797886675
 }

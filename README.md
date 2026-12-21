@@ -62,12 +62,6 @@ Board as of 2026-12-21 20:57 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — All three PR workflows green; all six full development guarantees remain open. The original PR is a draft. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
-### `triage` — Identify useful focused tasks and review needs
-
-- Kind: coordination · start from `multi-agent`
-- Scopes: `area/triage`
-- Acceptance: Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.
-
 ### `ts-off` — Close TS-OFF
 
 - Kind: development · start from `multi-agent`
@@ -86,7 +80,15 @@ Board as of 2026-12-21 20:57 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-None.
+### `triage` — Identify useful focused tasks and review needs
+
+- Kind: coordination · start from `multi-agent`
+- Scopes: `area/triage`
+- Acceptance: Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.
+- Owner: triage-session-20261221 · branch `agent/triage-session-20261221/triage` · expires **2026-12-21 21:27 UTC**
+- Held scopes: `area/triage`
+- Recent notes:
+  - 2026-12-21 20:57 UTC · **triage-session-20261221** — Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits.
 
 ## Waiting
 
