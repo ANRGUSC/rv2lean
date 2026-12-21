@@ -1,8 +1,9 @@
 import EmonBinary
+import EmonStreamWindows
 import GatewayPopCommit
 
 /-!
-Machine-code paths use only windows bound by firmware_emon.py. A path step
+Machine-code paths use only windows bound by firmware_emon.py and firmware_stream.py. A path step
 is an actual fetched C3 instruction. No arbitrary arithmetic, memory or
 external call transitions are part of this relation.
 -/
@@ -15,6 +16,7 @@ inductive Allowed : C.Image → Prop where
   | decimal : Allowed number
   | caller : Allowed readCount
   | check : Allowed compareCount
+  | retry : Allowed EmonStreamWindows.retryTest
   | request : Allowed requestVersion
   | version : Allowed sendVersion
   | pause : Allowed isPaused

@@ -202,17 +202,18 @@ private theorem preservedMemory {b c : C3.Board} {n other}
   · exact (preserved r w _ _ (by decide +kernel)).trans mem.version
   · exact (preserved r w _ _ (by decide +kernel)).trans mem.nul
 
-theorem compiledFromCaller {m : Layout} {json : Bool} {n old : Nat} {ram other}
-    (env : ABI) (bs : List Nat)
+theorem prepared {m : Layout} {json : Bool} {n old : Nat} {ram other}
+    (bs : List Nat)
     (stack : m.sp = sp) (device : m.obj = obj)
     (source : line + width json = m.src)
     (size : n = width json + bs.length) (extent : m.src+bs.length = m.limit)
     (input : Bytes (caller json n ram other) m.src bs)
     (previous : C3.load (caller json n ram other) (obj+28) 4 = some old)
-    (bound : old < modulus) (positive : 0 < decimal (digits bs))
-    (restart : decimal (digits bs) ≤ old)
+    (positive : 0 < decimal (digits bs))
     (mem : Memory (caller json n ram other) Checked.bottom obj uart) :
-    Refresh env m (caller json n ram other) uart (decimal (digits bs)) := by
+    ∃ b, Path (caller json n ram other) b ∧ Entry m b ∧ Bytes b m.src bs ∧
+      C3.load b (m.obj+28) 4 = some old ∧ Memory b Checked.bottom obj uart ∧
+      C3.load b (obj+25) 1 = C3.load (caller json n ram other) (obj+25) 1 := by
   have buf := m.buffer
   have length : width json < n := by
     cases bs with
@@ -242,12 +243,27 @@ theorem compiledFromCaller {m : Layout} {json : Bool} {n old : Nat} {ram other}
     rw [stack] at apart
     have start : line + width json < sp+16 := by cases json <;> decide +kernel
     omega
-  have reached := compiledRestart bs entry (preservedBytes r w (.inl low) input) extent
-    prev bound positive restart
+  exact ⟨b,.seq (enter json n ram other) p,entry,preservedBytes r w (.inl low) input,prev,m',
+    preserved r w _ _ (by decide +kernel)⟩
+
+theorem compiledFromCaller {m : Layout} {json : Bool} {n old : Nat} {ram other}
+    (env : ABI) (bs : List Nat)
+    (stack : m.sp = sp) (device : m.obj = obj)
+    (source : line + width json = m.src)
+    (size : n = width json + bs.length) (extent : m.src+bs.length = m.limit)
+    (input : Bytes (caller json n ram other) m.src bs)
+    (previous : C3.load (caller json n ram other) (obj+28) 4 = some old)
+    (bound : old < modulus) (positive : 0 < decimal (digits bs))
+    (restart : decimal (digits bs) ≤ old)
+    (mem : Memory (caller json n ram other) Checked.bottom obj uart) :
+    Refresh env m (caller json n ram other) uart (decimal (digits bs)) := by
+  obtain ⟨b,p,entry,seen,prev,m',_⟩ :=
+    prepared bs stack device source size extent input previous positive mem
+  have reached := compiledRestart bs entry seen extent prev bound positive restart
   have layout : Space Checked.bottom m.obj uart := device.symm ▸ Checked.space
   have memory : Memory b Checked.bottom m.obj uart := device.symm ▸ m'
   obtain ⟨req,t,a,out⟩ := continueRequest env layout stack memory reached
-  exact ⟨req,t,.seq (enter json n ram other) (.seq p a),out⟩
+  exact ⟨req,t,.seq p a,out⟩
 
 /-- Every complete, supported observation fits in the linked line buffer
 with space for the NUL byte. Its parser scratch is in the stack above BSS. -/

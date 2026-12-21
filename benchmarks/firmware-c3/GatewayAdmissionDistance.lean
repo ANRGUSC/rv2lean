@@ -57,9 +57,22 @@ private theorem unchanged {m b c p i} (a : At m b p i)
   ⟨a.valid, (sameLoads reg wr _ _).trans a.cur, (sameLoads reg wr _ _).trans a.first,
     (sameLoads reg wr _ _).trans a.last, (sameLoads reg wr _ _).trans a.node⟩
 
+/-- The first nine instructions read only the two links and the back
+block pointer. The value of the back cursor is still unobserved. -/
+def linksCPU (b : C3.Board) (a z base k : Nat) :=
+  let b1 := ld b 14 z (q+36) 0x420523b2
+  let b2 := ld b1 15 a (q+20) 0x420523b4
+  let b3 := ld b2 13 base (q+28) 0x420523b6
+  let b4 := put b3 15 (4*k) 0x420523ba
+  let b5 := put b4 15 k 0x420523bc
+  let b6 := put b5 14 1 0x420523c0
+  let b7 := put b6 15 (4294967295+k) 0x420523c2
+  let b8 := put b7 14 21 0x420523c4
+  (put b8 15 (mask (4294967295+k) * 21) 0x420523c8).cpu
+
 /-- Compute 21 times the number of intervening blocks, modulo 2^32.
 On one block k = 0, so the subtraction deliberately wraps. -/
-private theorem nodes {m : Blocks} {b : C3.Board} {i j : Pos} {xs : List Pos}
+theorem distanceNodes {m : Blocks} {b : C3.Board} {i j : Pos} {xs : List Pos}
     (lo : At m b (q+8) i) (hi : At m b (q+24) j) (seg : Segment i xs j)
     (site : b.cpu.pc = 0x420523b0) (live : GatewayFIFO.ready b)
     (front : read b.cpu 11 = q+8) (back : read b.cpu 10 = q+24)
@@ -69,7 +82,8 @@ private theorem nodes {m : Blocks} {b : C3.Board} {i j : Pos} {xs : List Pos}
       xs.length + i.index = 21*k + j.index ∧ read c.cpu 15 = mask (mask (4294967295 + k) * 21) ∧
       read c.cpu 13 = mask (mask (m j.link)) ∧ read c.cpu 10 = q+24 ∧ read c.cpu 11 = q+8 ∧
       read c.cpu 1 = read b.cpu 1 ∧ read c.cpu 3 = read b.cpu 3 ∧ GatewayFIFO.ready c ∧
-      c.regions = b.regions ∧ c.writes = b.writes ∧ c.io = b.io := by
+      c.regions = b.regions ∧ c.writes = b.writes ∧ c.io = b.io ∧
+      c = {b with cpu := linksCPU b i.link j.link (m j.link) k} := by
   obtain ⟨k,offset,len⟩ := segmentLength seg
   have validLo := lo.valid
   have validHi := hi.valid
@@ -147,7 +161,7 @@ private theorem nodes {m : Blocks} {b : C3.Board} {i j : Pos} {xs : List Pos}
     simp only [C3.execute, C.execute, Machine.RiscV.exec, r15, r14]
     rw [alu b8 4 15 (mask (4294967295 + k) * 21) 0x420523c8 live rfl]
   refine ⟨b9,k,?_,rfl,len,exactMasked (mask (4294967295 + k) * 21),rfl,
-    back,front,rfl,rfl,live,rfl,rfl,rfl⟩
+    back,front,rfl,rfl,live,rfl,rfl,rfl,rfl⟩
   change C3.run GatewayEdge.distance b [.run,.run,.run,.run,.run,.run,.run,.run,.run] = _
   simp [C3.run, List.foldlM, h1, h2, h3, h4, h5, h6, h7, h8, h9]
 
@@ -320,8 +334,8 @@ theorem distanceExact {m : Blocks} {b : C3.Board} {i j : Pos} {xs : List Pos}
     ∃ out, runN GatewayEdge.distance b 23 = some out ∧ out.cpu.pc = 0x42054054 ∧
       read out.cpu 10 = xs.length ∧ read out.cpu 3 = read b.cpu 3 ∧ GatewayFIFO.ready out ∧
       out.regions = b.regions ∧ out.writes = b.writes ∧ out.io = b.io := by
-  obtain ⟨c,k,h1,pc1,len,blocks,first,back1,front1,ra1,gp1,live1,r1,w1,o1⟩ :=
-    nodes lo hi seg site live front back allocated bounded size
+  obtain ⟨c,k,h1,pc1,len,blocks,first,back1,front1,ra1,gp1,live1,r1,w1,o1,_⟩ :=
+    distanceNodes lo hi seg site live front back allocated bounded size
   obtain ⟨d,h2,pc2,partialSum,last,front2,factor,ra2,gp2,live2,r2,w2,o2⟩ :=
     finish (unchanged lo r1 w1) (unchanged hi r1 w1) pc1 live1 front1 back1
       (first.trans (exactWord (by omega : m j.link < modulus))) blocks hiRoom

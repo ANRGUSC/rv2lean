@@ -18,6 +18,7 @@ INIT = (
     ("enterSetup", 0x42010FAE, 0x42010FF6),
 )
 CODE = (
+    ("retryTest", 0x42011072, 0x42011078),
     ("receive", 0x42011254, 0x4201129C),
     ("ingest", 0x4201129C, 0x4201130A),
     ("advance", 0x4201133E, 0x42011342),

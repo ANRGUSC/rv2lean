@@ -43,6 +43,8 @@ REQUIRED = (
     "GatewayRecenter.serviceStep",
     "GatewayGuardService.everyPrefix",
     "GatewayAdmission.distanceExact",
+    "GatewayAdmissionInterleave.resume",
+    "EmonHistory.serialized",
     "GatewayAdmission.producerCapacity",
     "GatewayAdmission.refresh",
     "GatewayAdmission.Rejected.sound",

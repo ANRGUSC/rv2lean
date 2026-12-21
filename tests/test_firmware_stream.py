@@ -21,7 +21,7 @@ class StreamBinding(unittest.TestCase):
     def test_pinned_slices(self):
         regions = {name: (start, end) for name, start, end in CODE}
         self.assertEqual(len(regions), len(CODE))
-        for name, pc in (("receive", 0x4201128C), ("ingest", 0x420112A4),
+        for name, pc in (("retryTest", 0x42011076), ("receive", 0x4201128C), ("ingest", 0x420112A4),
                          ("accumulate", 0x42011368), ("advance", 0x4201133E),
                          ("callbackLaunch", 0x42010F10), ("iterator", 0x420117DA),
                          ("findKey", 0x420116EE), ("resolveSlot", 0x42010B82)):

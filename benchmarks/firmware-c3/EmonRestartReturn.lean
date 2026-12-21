@@ -20,18 +20,22 @@ structure AtRequest (m : Layout) (b : C3.Board) (count : Nat) : Prop where
   counter : read b.cpu 9 = count
   link : read b.cpu 1 = 0x4201105c
 
-theorem returnCount {m b k a old} (h : Test m b k a) (pc : b.cpu.pc = 0x42010a14)
+structure Compared (m : Layout) (b : C3.Board) (a old : Nat) : Prop where
+  point : Point b 0x42011052
+  sp : read b.cpu 2 = m.sp
+  obj : read b.cpu 8 = m.obj
+  counter : read b.cpu 9 = a
+  previous : read b.cpu 15 = old
+
+theorem reloadCount {m b k a old} (h : Test m b k a) (pc : b.cpu.pc = 0x42010a14)
     (nonempty : 0 < k) (previous : C3.load b (m.obj+28) 4 = some old)
-    (bound : old < modulus) (restart : a ≤ old) :
-    ∃ c, Path b c ∧ Frame m b c ∧ AtRequest m c a := by
+    (bound : old < modulus) (fits : a < modulus) :
+    ∃ c, Path b c ∧ Frame m b c ∧ Compared m c a old := by
   let t := reg b 10 1 0x42010a18
   let x := atPC t 0x4201104c
   let y := atPC x 0x4201104e
   let z := get y 9 a (m.sp+12) 4 0x42011050
   let u := get z 15 old (m.obj+28) 4 0x42011052
-  let w := atPC u 0x42011056
-  let r := reg w 10 m.obj 0x42011058
-  let c := reg r 1 0x4201105c 0x42010fa0
   have object := m.object
   have snez : Path b t := by
     apply go ⟨pc,h.ready⟩ .decimal 4 (.sltu 10 0 16) (by decide +kernel) (by decide +kernel)
@@ -59,22 +63,34 @@ theorem returnCount {m b k a old} (h : Test m b k a) (pc : b.cpu.pc = 0x42010a14
   have other : Path z u := go (b:=z) (pc:=0x42011050) ⟨rfl,h.ready⟩ .caller 2 (.lw 15 8 28)
     (by decide +kernel) (by decide +kernel) (loadFour ad previous rfl)
   have ro : read u.cpu 15 = old := getRead (by decide) bound
-  have rn : read z.cpu 9 = a := getRead (by decide) (Nat.lt_of_le_of_lt restart bound)
-  have dec := EmonBinary.restartDecision u old a rfl h.ready ro rn
+  have rn : read z.cpu 9 = a := getRead (by decide) fits
+  exact ⟨u,.seq snez (.seq ret (.seq ok (.seq load other))),
+    ⟨rfl,fun _ _ _ => rfl⟩,⟨⟨rfl,h.ready⟩,h.sp,h.obj,rn,ro⟩⟩
+
+theorem returnCount {m b k a old} (h : Test m b k a) (pc : b.cpu.pc = 0x42010a14)
+    (nonempty : 0 < k) (previous : C3.load b (m.obj+28) 4 = some old)
+    (bound : old < modulus) (restart : a ≤ old) :
+    ∃ c, Path b c ∧ Frame m b c ∧ AtRequest m c a := by
+  obtain ⟨u,path,frame,cmp⟩ := reloadCount h pc nonempty previous bound (Nat.lt_of_le_of_lt restart bound)
+  have object := m.object
+  let w := atPC u 0x42011056
+  let r := reg w 10 m.obj 0x42011058
+  let c := reg r 1 0x4201105c 0x42010fa0
+  have dec := EmonBinary.restartDecision u old a cmp.point.site cmp.point.ready cmp.previous cmp.counter
   rw [ite_eq_left restart] at dec
   have branchTaken : Path u w := .one .check dec
-  have ow : read w.cpu 8 = m.obj := h.obj
-  have arg : Path w r := go (b:=w) (pc:=0x42011056) ⟨rfl,h.ready⟩ .check 2 (.add 10 0 8)
-    (by decide +kernel) (by decide +kernel) (mv (b:=w) (Point.clean (b:=b) ⟨pc,h.ready⟩) ow rfl)
-  have call : Path r c := go (b:=r) (pc:=0x42011058) ⟨rfl,h.ready⟩ .check 4 (.jal 1 (-184))
+  have ow : read w.cpu 8 = m.obj := cmp.obj
+  have arg : Path w r := go (b:=w) (pc:=0x42011056) ⟨rfl,cmp.point.ready⟩ .check 2 (.add 10 0 8)
+    (by decide +kernel) (by decide +kernel) (mv (b:=w) cmp.point.clean ow rfl)
+  have call : Path r c := go (b:=r) (pc:=0x42011058) ⟨rfl,cmp.point.ready⟩ .check 4 (.jal 1 (-184))
     (by decide +kernel) (by decide +kernel) (by
       simp only [C3.execute,C.execute,C.jumpTo,show r.cpu.pc = 0x42011058 from rfl,
         show unsigned (Int.ofNat 0x42011058 + (-184)) = 0x42010fa0 by decide +kernel,
         show (0x42010fa0:Nat) % 2 = 0 by decide,ite_true,Option.map_some]
       rfl)
   have oa : read r.cpu 10 = m.obj := regRead (by decide) (by change m.obj < 4294967296; omega)
-  exact ⟨c,.seq snez (.seq ret (.seq ok (.seq load (.seq other (.seq branchTaken (.seq arg call)))))),
-    ⟨rfl,fun _ _ _ => rfl⟩,⟨⟨rfl,h.ready⟩,h.sp,h.obj,oa,rn,rfl⟩⟩
+  exact ⟨c,.seq path (.seq branchTaken (.seq arg call)),⟨frame.regions,frame.outside⟩,
+    ⟨⟨rfl,cmp.point.ready⟩,cmp.sp,cmp.obj,oa,cmp.counter,rfl⟩⟩
 
 /-- Entire post-prefix binary parse and branch, for arbitrary suffix
 lengths, leading zeros, nondigit terminators, embedded delimiters and
