@@ -34,7 +34,7 @@ private theorem throughReturn {n a b} (h : TasmotaOff.advance n a = some b)
         simp [guard,hz,hs] at h ⊢
         exact ih h
 
-def count (wasOn : Bool) := if wasOn then 2402 else 2391
+def count (wasOn : Bool) := if wasOn then 3510 else 3461
 
 /-- The only supplied command is the NUL-terminated string. Neither the
 index nor the payload starts at the value needed to switch this relay off. -/
@@ -58,10 +58,36 @@ theorem terminal (wasOn : Bool) :
     ∃ t, run (count wasOn + 1) (initial wasOn) = some t ∧
     summary t = verdict wasOn ∧ t.board.cpu.events.filter misaligned = [.load 0x3fcc0fb1 4] := by
   cases wasOn
-  · exact ⟨off4,throughReturn (n := 1860 + 531) (compose (cmdChain false) offChain) rfl,
+  · exact ⟨off20,throughReturn (n := 1860 + 1601) (compose (cmdChain false) offChain) rfl,
        by decide +kernel, by decide +kernel⟩
-  · exact ⟨on4,throughReturn (n := 1860 + 542) (compose (cmdChain true) onChain) rfl,
+  · exact ⟨on20,throughReturn (n := 1860 + 1650) (compose (cmdChain true) onChain) rfl,
        by decide +kernel, by decide +kernel⟩
+
+def driverRead : Event → Bool
+  | .load p _ => 0x3c177010 ≤ p && p < 0x3c177010 + 41*4
+  | _ => false
+
+def scan : List Event := (List.range 41).map fun i => .load (0x3c177010 + 4*i) 4
+
+/-- Verify two complete pointer-table traversals, not just the projected
+GPIO log. The linked pulse timer writes zero even if power was already off. -/
+theorem callbackEffects (wasOn : Bool) (b : C3.Board) (ram : Extends (entry wasOn) b) :
+    ∃ t, run (count wasOn + 1) {board := b} = some t ∧
+      t.board.cpu.events.filter driverRead = scan ++ scan ∧
+      .store (globalBase + 8) 4 0 ∈ t.board.cpu.events ∧
+      C3.load t.board (globalBase + 8) 4 = some 0 ∧ t.gpio = [(5,0)] := by
+  have inc : Includes (initial wasOn) {board := b} := ⟨ram,rfl,rfl,rfl⟩
+  let last := if wasOn then on20 else off20
+  have h : run (count wasOn + 1) (initial wasOn) = some last := by
+    cases wasOn
+    · exact throughReturn (n := 1860 + 1601) (compose (cmdChain false) offChain) rfl
+    · exact throughReturn (n := 1860 + 1650) (compose (cmdChain true) onChain) rfl
+  obtain ⟨t,ht,r⟩ := inc.run h
+  refine ⟨t,ht,?_,?_,r.state.load ?_,?_⟩
+  · rw [← r.state.cpu]; unfold last; cases wasOn <;> decide +kernel
+  · rw [← r.state.cpu]; unfold last; cases wasOn <;> decide +kernel
+  · unfold last; cases wasOn <;> decide +kernel
+  · rw [← r.gpio]; cases wasOn <;> rfl
 
 theorem replay (wasOn : Bool) :
     (run (count wasOn + 1) (initial wasOn)).map summary = some (verdict wasOn) := by
@@ -99,6 +125,25 @@ theorem anyAdditionalRegions (wasOn : Bool) (ram : List DataSegment) :
   obtain ⟨t,h,e,_⟩ := command wasOn _ (extend _ ram)
   exact Option.map_eq_some_iff.mpr ⟨t,h,e⟩
 
+/-- Independent parser replay at GetStateNumber. The caller has already
+removed the separator. Exercise every ASCII case pattern of OFF through
+the token table and linked strcasecmp without any service transitions. -/
+def stateToken (o f g : Bool) : Option (Nat × Nat × List Nat × List (Nat × Nat)) := do
+  let hex := (if o then "6f" else "4f") ++ (if f then "66" else "46") ++
+    (if g then "6600" else "4600")
+  let b : C3.Board := {
+    cpu := {pc := 0x42001532, memory := [], regs := fun r =>
+      if r = 2 then sp else if r = 10 then request else 0}
+    regions := [⟨⟨sp-256,256,true⟩,""⟩, ⟨⟨request,4,false⟩,hex⟩] ++ drom }
+  let t ← run 240 {board := b}
+  return (read t.board.cpu 10, read t.board.cpu 2, t.calls, t.gpio)
+
+theorem stateTokenCases (o f g : Bool) :
+    stateToken o f g = some (0,sp,[],[]) := by
+  cases o <;> cases f <;> cases g <;> decide +kernel
+
+#print axioms stateTokenCases
+#print axioms callbackEffects
 #print axioms command
 #print axioms anyAdditionalRegions
 end TasmotaOff

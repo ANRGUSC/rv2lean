@@ -50,8 +50,8 @@ checks that both buffers lie above this boundary, separate from each
 other, settings and the modeled stack. Their availability at runtime is
 an assumption about the allocator and caller.
 
-There are 2,402 modeled steps starting on and 2,391 starting off, including
-service transitions. Each of the 22 [checkpoint proofs](TasmotaOffCheckpoints.lean)
+There are 3,510 modeled steps starting on and 3,461 starting off, including
+service transitions. Each of the 54 [checkpoint proofs](TasmotaOffCheckpoints.lean)
 compares the complete machine state and logs. The kernel checks each segment
 from its predecessor. To reproduce the proposals independently, run
 
@@ -65,13 +65,31 @@ cmp build/off.lean benchmarks/firmware-c3/TasmotaOffCheckpoints.lean
 [Service contracts](TasmotaOffCommand.lean) specify the replies of ROM
 helpers, formatting, settings, allocation, callbacks and GPIO. Each call
 preserves unmentioned memory and registers other than `a0` and `pc`.
-For example, the model returns zero from `XdrvXsnsCall(27)` and
-`XdrvCall(207)` without executing their driver tables. At `0x4200e82c`
-the caller overwrites the first result. At `0x4200e83c` it branches
-on the second, so reaching the direct relay path requires that the
-driver decline to handle the request. The GPIO log records calls at
-Arduino `digitalWrite`. The proof assumes that other services make no
-GPIO writes. It cannot rule out writes inside those callbacks on a board.
+The command table now contains 1,003 packets and nine paired literals,
+including all 164 bytes of the Xdrv function-pointer table. The host checks
+each slot against its named, sized Xdrv symbol. The linked
+`XdrvXsnsCall(27)` executes the driver dispatch before calling the modeled
+`XsnsCall(27)`. At `0x4200e82c` the caller overwrites the first result.
+The second linked dispatch is `XdrvCall(207)`. The caller branches on
+its result at `0x4200e83c`. Each individual driver is modeled as returning
+zero at the indirect call with return address `0x4207ae9c`, restricted
+to these two event numbers and the table's target set. The dispatcher
+itself decides whether to stop or continue. [The callback theorem](TasmotaOffWitness.lean)
+checks two complete, ordered 41-word scans in the CPU event log and
+the pulse-timer store of zero for either initial relay state.
+
+The 2 KiB stack accommodates the linked device-group prologue. The
+inactive device-group and null Domoticz branches and the zero-duration
+`SetPulseTimer` path execute their own linked returns. The GPIO log
+records Arduino `digitalWrite` calls. The proof assumes no GPIO writes
+inside individual driver bodies, the sensor dispatcher, MQTT publishing
+and the other modeled services. It cannot rule out such writes on a board.
+
+A separate `stateTokenCases` theorem starts at `GetStateNumber` after
+the caller removes the separator. All eight ASCII case patterns of
+`OFF` return state 0 through the linked token table and `strcasecmp`,
+restore the stack and make no service calls. Only the canonical spelling
+has the full command-to-GPIO proof.
 
 After skipping the space before `OFF`, the linked `strcmp` at `0x4038ae74`
 loads a word at `0x3fcc0fb1`. The normal C3 model rejects this misaligned
@@ -116,6 +134,28 @@ record. The filesystem contract uses a complete write followed by close.
 A separate [fixture test](../../tests/test_firmware_persist.py) reconstructs
 the checksums and CRCs for both generations and all six policy values.
 
+### From the policy command to the storage calls
+
+The 651-packet table includes the entire `CmndPowerOnState` and
+`SettingsSave` symbols. The replay supplies a mailbox value, runs the
+command prologue through return, checks the response argument and,
+for policy 4, checks the one-device power-on request. The response and
+power-on helper bodies are modeled. A later invocation of `SettingsSave`
+is an external scheduling premise. Its pre-save callback, lookup of
+empty text field 71, ROM string copy and initial CRC have checked call
+arguments and modeled replies. Both settings-location words use their
+paired ELF and app initial data. The ordinary save now executes the
+change comparison and rotation branches before the header stores.
+
+The [decision check](TasmotaMatrix.lean) covers every ordered pair of the
+six supported values at the linked post-CRC branch. With a generation-1
+cache, an unchanged value and argument 0 jump to RTC handling, bypassing
+both durable backends. Argument 1 forces the save. The two-generation
+matrix uses this explicit request on unchanged values and argument 0
+on changes. The independent Python test recomputes the pre-save helper
+replies, including the checksum of the prior generation. The linked
+weighted-sum loop and CRC computation remain summarized.
+
 ### Scope of the storage contract
 
 The pinned [ESP32 settings helpers](https://github.com/arendst/Tasmota/blob/db3ae7e0276fdc38b7aeb241a2a8e33d8ffd6892/tasmota/tasmota_support/support_esp32.ino#L181-L198)
@@ -159,8 +199,7 @@ was available during the save, remains unavailable at boot, or the new
 value is also 0. In the last case a correct value can conceal a stale
 generation. Five of the 24 combinations return a different value. These
 are logical combinations. They do not estimate device failure frequency.
-The replay begins at a save, including for policy 0. It does not establish
-that an unchanged policy by itself triggers a save.
+An unchanged policy by itself does not establish a save trigger.
 
 This result is conditional. The modeled allocation outcome, available
 partitions, API durability, checksum helper, preserved memory across omitted

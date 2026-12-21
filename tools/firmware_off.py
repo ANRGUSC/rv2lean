@@ -20,6 +20,11 @@ from idf import inspect
 IMAGE = ROOT / "benchmarks/firmware-c3/TasmotaOffImage.lean"
 # DecodeCommand's epilogue and dispatch are already in TasmotaImage.
 RANGES = {
+    "_Z8XdrvCallj": [(0x4207ae66, 0x4207af08)],
+    "_Z12XdrvXsnsCallj": [(0x4200df72, 0x4200df8e)],
+    "_Z23_SendDeviceGroupMessagei19DevGroupMessageTypez": [(0x420106a2, 0x4201073a)],
+    "_Z24DomoticzUpdatePowerStateh": [(0x42029f6a, 0x42029f98)],
+    "_Z13SetPulseTimerjj": [(0x4200e348, 0x4200e392)],
     "_Z14ExecuteCommandPKcj": [(0x42006ef0, 0x42006ff0)],
     "_Z14CommandHandlerPcS_j": [(0x42006ad2, 0x42006ef0)],
     "_Z13DecodeCommandPKcPKPFvvEPKh": [(0x42001456, 0x420014c6), (0x420014de, 0x420014fc)],
@@ -38,6 +43,7 @@ RANGES = {
 }
 # Addresses at which the replay calls a model. ROM symbols are absolute.
 CALLS = {
+    "_Z8XsnsCallj": 0x4207af08,
     "strlen": 0x40000374, "strrchr": 0x40000408, "strstr": 0x40000378,
     "strlcpy": 0x400003f0, "memset": 0x40000354,
     "_Z12SettingsTextj": 0x4200068a, "_Z18GetFallbackTopic_PPcPKc": 0x4201110e,
@@ -48,6 +54,14 @@ CALLS = {
     "_Z14ResponseLengthv": 0x4200169a,
 }
 DROM = {
+    0x3c177010: bytes.fromhex(
+        "58fa01427a0b0242a00f02421a700242deb602423ac60242acb0024248a50242"
+        "52f9024218370342a60e034272680342864e0342a42f0342c6310342745e0342"
+        "2c79034250b90342c0e00342a2d10342948103429ab2034244870342ec500442"
+        "debf0442440a0542840e0542bacd044212170542aa1e05428423054228dd0442"
+        "ace00442e26705422080054208a405429e860542c4c1054236c80542d0a90542"
+        "1e6e0342"
+    ),
     0x3c170158: b"OFF|", 0x3c1701f4: b"\x00",
     0x3c170598: b"|WifiNoSleep|Upgrade|Upload|OtaUrl|SerialLog|Restart|Backlog|Delay|Power|",
     0x3c170a10: b"\x01\x7f", 0x3c1e79c0: bytes(4), 0x3c1e80b8: b"_1\0\0",
@@ -62,11 +76,25 @@ def literals(regions):
         require(matches == [data], f"OFF literal mismatch at {addr:#x}")
 
 
+DRIVER_IDS = (1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14, 16, 17, 20, 21, 24, 26, 27, 29,
+              34, 35, 38, 50, 52, 59, 60, 62, 63, 66, 67, 68, 71, 73, 75, 82, 86, 87, 88, 91, 121)
+
+
+def driver_targets(symbols, table):
+    require(len(table) == 4 * len(DRIVER_IDS), "wrong driver table size")
+    for i, number in enumerate(DRIVER_IDS):
+        name = f"Xdrv{number:02d}"
+        addr, _ = symbols.select(f"_Z{len(name)}{name}j")
+        require(addr == int.from_bytes(table[4*i:4*i+4], "little"),
+                f"OFF driver target changed for {name}")
+
+
 def extract(raw, binary, *, compare_build=False):
     hashes = (None, None) if compare_build else (ELF_SHA256, APP_SHA256)
     identity = preflight(raw, binary, *hashes)
     elf = ELFFile(BytesIO(raw))
     symbols = Symbols(elf)
+    driver_targets(symbols, DROM[0x3c177010])
     literals([(s["sh_addr"], s["sh_size"], False, s.data()) for s in elf.iter_sections()
               if s["sh_type"] == "SHT_PROGBITS" and s["sh_flags"] & 7 == 2])
     entry = int(identity["entry"], 16)
@@ -101,6 +129,11 @@ def render(chunks):
              "namespace TasmotaOff", "open RV2Lean", "", "def drom : List DataSegment := ["]
     for addr, buf in DROM.items():
         lines.append(f'  ⟨⟨{addr:#x}, {len(buf)}, false⟩, "{buf.hex()}"⟩,')
+    drivers = DROM[0x3c177010]
+    require(len(drivers) == 41*4, "wrong driver table size")
+    lines += ["]", "", "def drivers : List Nat := ["]
+    for i in range(0, len(drivers), 4):
+        lines.append(f"  {int.from_bytes(drivers[i:i+4], 'little'):#x},")
     lines += ["]", ""]
     end = 0
     for k, (lo, hi, name, seq) in enumerate(chunks):

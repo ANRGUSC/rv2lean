@@ -9,6 +9,7 @@ namespace TasmotaOff
 open RV2Lean
 
 def drom : List DataSegment := [
+  ⟨⟨0x3c177010, 164, false⟩, "58fa01427a0b0242a00f02421a700242deb602423ac60242acb0024248a5024252f9024218370342a60e034272680342864e0342a42f0342c6310342745e03422c79034250b90342c0e00342a2d10342948103429ab2034244870342ec500442debf0442440a0542840e0542bacd044212170542aa1e05428423054228dd0442ace00442e26705422080054208a405429e860542c4c1054236c80542d0a905421e6e0342"⟩,
   ⟨⟨0x3c170158, 4, false⟩, "4f46467c"⟩,
   ⟨⟨0x3c1701f4, 1, false⟩, "00"⟩,
   ⟨⟨0x3c170598, 73, false⟩, "7c576966694e6f536c6565707c557067726164657c55706c6f61647c4f746155726c7c53657269616c4c6f677c526573746172747c4261636b6c6f677c44656c61797c506f7765727c"⟩,
@@ -17,6 +18,50 @@ def drom : List DataSegment := [
   ⟨⟨0x3c1e80b8, 4, false⟩, "5f310000"⟩,
   ⟨⟨0x3c1e80ac, 11, false⟩, "53455249414c53454e4400"⟩,
   ⟨⟨0x3c1ffdb0, 4, false⟩, "3f000000"⟩,
+]
+
+def drivers : List Nat := [
+  0x4201fa58,
+  0x42020b7a,
+  0x42020fa0,
+  0x4202701a,
+  0x4202b6de,
+  0x4202c63a,
+  0x4202b0ac,
+  0x4202a548,
+  0x4202f952,
+  0x42033718,
+  0x42030ea6,
+  0x42036872,
+  0x42034e86,
+  0x42032fa4,
+  0x420331c6,
+  0x42035e74,
+  0x4203792c,
+  0x4203b950,
+  0x4203e0c0,
+  0x4203d1a2,
+  0x42038194,
+  0x4203b29a,
+  0x42038744,
+  0x420450ec,
+  0x4204bfde,
+  0x42050a44,
+  0x42050e84,
+  0x4204cdba,
+  0x42051712,
+  0x42051eaa,
+  0x42052384,
+  0x4204dd28,
+  0x4204e0ac,
+  0x420567e2,
+  0x42058020,
+  0x4205a408,
+  0x4205869e,
+  0x4205c1c4,
+  0x4205c836,
+  0x4205a9d0,
+  0x42036e1e,
 ]
 
 -- memcpy
@@ -1039,15 +1084,207 @@ private def chunk67 : C.Image := ⟨0x42006fe8, 0x42006fe8, [
   .half 0x99 0xbf, -- 0x42006fee
 ]⟩
 
+-- _Z12XdrvXsnsCallj
+private def chunk68 : C.Image := ⟨0x4200df72, 0x4200df72, [
+  .full (0x17, 0xa3, 0x37, 0xfe), -- 0x4200df72
+  .full (0xe7, 0x02, 0x23, 0x82), -- 0x4200df76
+  .half 0x2a 0x84, -- 0x4200df7a
+  .full (0xef, 0xc0, 0xb6, 0x6e), -- 0x4200df7c
+  .half 0x22 0x85, -- 0x4200df80
+  .full (0xef, 0xc0, 0x76, 0x78), -- 0x4200df82
+  .full (0x17, 0xa3, 0x37, 0xfe), -- 0x4200df86
+  .full (0x67, 0x00, 0x63, 0x83), -- 0x4200df8a
+]⟩
+
+-- _Z13SetPulseTimerjj
+private def chunk69 : C.Image := ⟨0x4200e348, 0x4200e348, [
+  .full (0x17, 0x93, 0x37, 0xfe), -- 0x4200e348
+  .full (0xe7, 0x02, 0xc3, 0x44), -- 0x4200e34c
+  .full (0x93, 0x07, 0xf0, 0x06), -- 0x4200e350
+  .half 0xaa 0x84, -- 0x4200e354
+  .half 0x2e 0x84, -- 0x4200e356
+  .full (0x63, 0xf7, 0xb7, 0x02), -- 0x4200e358
+  .full (0xef, 0x90, 0xba, 0x39), -- 0x4200e35c
+  .full (0x13, 0x04, 0xc4, 0xf9), -- 0x4200e360
+  .full (0x93, 0x07, 0x80, 0x3e), -- 0x4200e364
+  .full (0x33, 0x04, 0xf4, 0x02), -- 0x4200e368
+  .half 0x2a 0x94, -- 0x4200e36c
+  .full (0x37, 0x05, 0xc9, 0x3f), -- 0x4200e36e
+]⟩
+
+-- _Z13SetPulseTimerjj
+private def chunk70 : C.Image := ⟨0x4200e372, 0x4200e372, [
+  .full (0x93, 0x97, 0x24, 0x00), -- 0x4200e372
+  .full (0x13, 0x05, 0xc5, 0x5c), -- 0x4200e376
+  .half 0x3e 0x95, -- 0x4200e37a
+  .half 0x00 0xc5, -- 0x4200e37c
+  .full (0x17, 0x93, 0x37, 0xfe), -- 0x4200e37e
+  .full (0x67, 0x00, 0xe3, 0x43), -- 0x4200e382
+  .half 0xe5 0xd5, -- 0x4200e386
+  .full (0xef, 0x90, 0xfa, 0x36), -- 0x4200e388
+  .full (0x93, 0x07, 0x40, 0x06), -- 0x4200e38c
+  .half 0xe1 0xbf, -- 0x4200e390
+]⟩
+
+-- _Z23_SendDeviceGroupMessagei19DevGroupMessageTypez
+private def chunk71 : C.Image := ⟨0x420106a2, 0x420106a2, [
+  .full (0x13, 0x01, 0x01, 0xd7), -- 0x420106a2
+  .full (0x23, 0x22, 0xf1, 0x28), -- 0x420106a6
+  .full (0xb7, 0xc7, 0xc9, 0x3f), -- 0x420106aa
+  .full (0x23, 0x2e, 0x31, 0x25), -- 0x420106ae
+  .full (0x83, 0xc9, 0x87, 0x9e), -- 0x420106b2
+  .full (0x23, 0x26, 0x11, 0x26), -- 0x420106b6
+  .full (0x23, 0x24, 0x81, 0x26), -- 0x420106ba
+  .full (0x23, 0x22, 0x91, 0x26), -- 0x420106be
+  .full (0x23, 0x20, 0x21, 0x27), -- 0x420106c2
+  .full (0x23, 0x2c, 0x41, 0x25), -- 0x420106c6
+  .full (0x23, 0x2a, 0x51, 0x25), -- 0x420106ca
+  .full (0x23, 0x28, 0x61, 0x25), -- 0x420106ce
+]⟩
+
+-- _Z23_SendDeviceGroupMessagei19DevGroupMessageTypez
+private def chunk72 : C.Image := ⟨0x420106d2, 0x420106d2, [
+  .full (0x23, 0x26, 0x71, 0x25), -- 0x420106d2
+  .full (0x23, 0x24, 0x81, 0x25), -- 0x420106d6
+  .full (0x23, 0x22, 0x91, 0x25), -- 0x420106da
+  .full (0x23, 0x20, 0xa1, 0x25), -- 0x420106de
+  .full (0x23, 0x2e, 0xb1, 0x23), -- 0x420106e2
+  .full (0x23, 0x2c, 0xc1, 0x26), -- 0x420106e6
+  .full (0x23, 0x2e, 0xd1, 0x26), -- 0x420106ea
+  .full (0x23, 0x20, 0xe1, 0x28), -- 0x420106ee
+  .full (0x23, 0x24, 0x01, 0x29), -- 0x420106f2
+  .full (0x23, 0x26, 0x11, 0x29), -- 0x420106f6
+  .full (0x63, 0x90, 0x09, 0x04), -- 0x420106fa
+  .half 0x05 0x45, -- 0x420106fe
+]⟩
+
+-- _Z23_SendDeviceGroupMessagei19DevGroupMessageTypez
+private def chunk73 : C.Image := ⟨0x42010700, 0x42010700, [
+  .full (0x83, 0x20, 0xc1, 0x26), -- 0x42010700
+  .full (0x03, 0x24, 0x81, 0x26), -- 0x42010704
+  .full (0x83, 0x24, 0x41, 0x26), -- 0x42010708
+  .full (0x03, 0x29, 0x01, 0x26), -- 0x4201070c
+  .full (0x83, 0x29, 0xc1, 0x25), -- 0x42010710
+  .full (0x03, 0x2a, 0x81, 0x25), -- 0x42010714
+  .full (0x83, 0x2a, 0x41, 0x25), -- 0x42010718
+  .full (0x03, 0x2b, 0x01, 0x25), -- 0x4201071c
+  .full (0x83, 0x2b, 0xc1, 0x24), -- 0x42010720
+  .full (0x03, 0x2c, 0x81, 0x24), -- 0x42010724
+  .full (0x83, 0x2c, 0x41, 0x24), -- 0x42010728
+  .full (0x03, 0x2d, 0x01, 0x24), -- 0x4201072c
+]⟩
+
+-- _Z23_SendDeviceGroupMessagei19DevGroupMessageTypez
+private def chunk74 : C.Image := ⟨0x42010730, 0x42010730, [
+  .full (0x83, 0x2d, 0xc1, 0x23), -- 0x42010730
+  .full (0x13, 0x01, 0x01, 0x29), -- 0x42010734
+  .half 0x82 0x80, -- 0x42010738
+]⟩
+
+-- _Z24DomoticzUpdatePowerStateh
+private def chunk75 : C.Image := ⟨0x42029f6a, 0x42029f6a, [
+  .full (0x17, 0xe3, 0x35, 0xfe), -- 0x42029f6a
+  .full (0xe7, 0x02, 0xa3, 0x82), -- 0x42029f6e
+  .full (0x37, 0xc4, 0xc9, 0x3f), -- 0x42029f72
+  .full (0x83, 0x27, 0x44, 0xa5), -- 0x42029f76
+  .half 0x99 0xcb, -- 0x42029f7a
+  .full (0x83, 0xc7, 0x87, 0x04), -- 0x42029f7c
+  .half 0x99 0xc3, -- 0x42029f80
+  .full (0xef, 0xe0, 0xaf, 0xa8), -- 0x42029f82
+  .full (0x83, 0x27, 0x44, 0xa5), -- 0x42029f86
+  .half 0x05 0x47, -- 0x42029f8a
+  .full (0x23, 0x84, 0xe7, 0x04), -- 0x42029f8c
+  .full (0x17, 0xe3, 0x35, 0xfe), -- 0x42029f90
+]⟩
+
+-- _Z24DomoticzUpdatePowerStateh
+private def chunk76 : C.Image := ⟨0x42029f94, 0x42029f94, [
+  .full (0x67, 0x00, 0xc3, 0x82), -- 0x42029f94
+]⟩
+
+-- _Z8XdrvCallj
+private def chunk77 : C.Image := ⟨0x4207ae66, 0x4207ae66, [
+  .full (0x17, 0xd3, 0x30, 0xfe), -- 0x4207ae66
+  .full (0xe7, 0x02, 0x23, 0x90), -- 0x4207ae6a
+  .full (0xb7, 0x7b, 0x17, 0x3c), -- 0x4207ae6e
+  .full (0xb7, 0x04, 0xc9, 0x3f), -- 0x4207ae72
+  .full (0x37, 0x19, 0x17, 0x3c), -- 0x4207ae76
+  .half 0x41 0x11, -- 0x4207ae7a
+  .half 0x2a 0x84, -- 0x4207ae7c
+  .full (0x93, 0x8b, 0x0b, 0x01), -- 0x4207ae7e
+  .half 0x01 0x4b, -- 0x4207ae82
+  .half 0xdd 0x49, -- 0x4207ae84
+  .half 0x15 0x4a, -- 0x4207ae86
+  .full (0x93, 0x0a, 0x80, 0x0c), -- 0x4207ae88
+]⟩
+
+-- _Z8XdrvCallj
+private def chunk78 : C.Image := ⟨0x4207ae8c, 0x4207ae8c, [
+  .full (0x93, 0x84, 0x44, 0xe7), -- 0x4207ae8c
+  .full (0x13, 0x09, 0x49, 0x9e), -- 0x4207ae90
+  .full (0x83, 0xa7, 0x0b, 0x00), -- 0x4207ae94
+  .half 0x22 0x85, -- 0x4207ae98
+  .half 0x82 0x97, -- 0x4207ae9a
+  .full (0x63, 0x1c, 0x34, 0x03), -- 0x4207ae9c
+  .full (0xb3, 0x07, 0x2b, 0x01), -- 0x4207aea0
+  .full (0x83, 0xc6, 0x07, 0x00), -- 0x4207aea4
+  .full (0x13, 0x07, 0x40, 0x03), -- 0x4207aea8
+  .full (0xb7, 0xc7, 0xc9, 0x3f), -- 0x4207aeac
+  .full (0x63, 0x9b, 0xe6, 0x00), -- 0x4207aeb0
+  .full (0x23, 0x86, 0x07, 0xaa), -- 0x4207aeb4
+]⟩
+
+-- _Z8XdrvCallj
+private def chunk79 : C.Image := ⟨0x4207aeb8, 0x4207aeb8, [
+  .half 0x05 0x0b, -- 0x4207aeb8
+  .full (0x93, 0x07, 0x90, 0x02), -- 0x4207aeba
+  .half 0x91 0x0b, -- 0x4207aebe
+  .full (0xe3, 0x1a, 0xfb, 0xfc), -- 0x4207aec0
+  .half 0x2d 0xa8, -- 0x4207aec4
+  .full (0x83, 0xc7, 0xc7, 0xaa), -- 0x4207aec6
+  .half 0xfd 0xd7, -- 0x4207aeca
+  .half 0x2a 0xc6, -- 0x4207aecc
+  .half 0x95 0x3f, -- 0x4207aece
+  .half 0x32 0x45, -- 0x4207aed0
+  .half 0xdd 0xb7, -- 0x4207aed2
+  .full (0x63, 0x12, 0x44, 0x03), -- 0x4207aed4
+]⟩
+
+-- _Z8XdrvCallj
+private def chunk80 : C.Image := ⟨0x4207aed8, 0x4207aed8, [
+  .full (0x13, 0x57, 0x5b, 0x00), -- 0x4207aed8
+  .half 0x0a 0x07, -- 0x4207aedc
+  .half 0x26 0x97, -- 0x4207aede
+  .half 0x85 0x47, -- 0x4207aee0
+  .half 0x14 0x43, -- 0x4207aee2
+  .full (0xb3, 0x97, 0x67, 0x01), -- 0x4207aee4
+  .half 0x01 0xc5, -- 0x4207aee8
+  .half 0xd5 0x8f, -- 0x4207aeea
+  .half 0x1c 0xc3, -- 0x4207aeec
+  .half 0xe9 0xb7, -- 0x4207aeee
+  .full (0x93, 0xc7, 0xf7, 0xff), -- 0x4207aef0
+  .half 0xf5 0x8f, -- 0x4207aef4
+]⟩
+
+-- _Z8XdrvCallj
+private def chunk81 : C.Image := ⟨0x4207aef6, 0x4207aef6, [
+  .half 0xdd 0xbf, -- 0x4207aef6
+  .half 0x61 0xd1, -- 0x4207aef8
+  .full (0xe3, 0xff, 0x8a, 0xfa), -- 0x4207aefa
+  .half 0x41 0x01, -- 0x4207aefe
+  .full (0x17, 0xd3, 0x30, 0xfe), -- 0x4207af00
+  .full (0x67, 0x00, 0x43, 0x8a), -- 0x4207af04
+]⟩
+
 -- atoi
-private def chunk68 : C.Image := ⟨0x4214d09a, 0x4214d09a, [
+private def chunk82 : C.Image := ⟨0x4214d09a, 0x4214d09a, [
   .half 0x29 0x46, -- 0x4214d09a
   .half 0x81 0x45, -- 0x4214d09c
   .full (0x6f, 0x20, 0xc0, 0x4f), -- 0x4214d09e
 ]⟩
 
 -- strcasecmp
-private def chunk69 : C.Image := ⟨0x4214d1d2, 0x4214d1d2, [
+private def chunk83 : C.Image := ⟨0x4214d1d2, 0x4214d1d2, [
   .half 0xaa 0x87, -- 0x4214d1d2
   .half 0xe5 0x46, -- 0x4214d1d4
   .full (0x03, 0xc7, 0x07, 0x00), -- 0x4214d1d6
@@ -1063,7 +1300,7 @@ private def chunk69 : C.Image := ⟨0x4214d1d2, 0x4214d1d2, [
 ]⟩
 
 -- strcasecmp
-private def chunk70 : C.Image := ⟨0x4214d1fc, 0x4214d1fc, [
+private def chunk84 : C.Image := ⟨0x4214d1fc, 0x4214d1fc, [
   .half 0x85 0x05, -- 0x4214d1fc
   .half 0x61 0xfd, -- 0x4214d1fe
   .half 0x82 0x80, -- 0x4214d200
@@ -1072,7 +1309,7 @@ private def chunk70 : C.Image := ⟨0x4214d1fc, 0x4214d1fc, [
 ]⟩
 
 -- strtol
-private def chunk71 : C.Image := ⟨0x4214f59a, 0x4214f59a, [
+private def chunk85 : C.Image := ⟨0x4214f59a, 0x4214f59a, [
   .full (0x93, 0x37, 0x56, 0x02), -- 0x4214f59a
   .half 0x2a 0x88, -- 0x4214f59e
   .half 0xb2 0x88, -- 0x4214f5a0
@@ -1088,7 +1325,7 @@ private def chunk71 : C.Image := ⟨0x4214f59a, 0x4214f59a, [
 ]⟩
 
 -- strtol
-private def chunk72 : C.Image := ⟨0x4214f5c0, 0x4214f5c0, [
+private def chunk86 : C.Image := ⟨0x4214f5c0, 0x4214f5c0, [
   .full (0x63, 0xff, 0x66, 0x08), -- 0x4214f5c0
   .full (0x93, 0x06, 0xb0, 0x02), -- 0x4214f5c4
   .full (0x63, 0x8d, 0xd7, 0x08), -- 0x4214f5c8
@@ -1104,7 +1341,7 @@ private def chunk72 : C.Image := ⟨0x4214f5c0, 0x4214f5c0, [
 ]⟩
 
 -- strtol
-private def chunk73 : C.Image := ⟨0x4214f5ec, 0x4214f5ec, [
+private def chunk87 : C.Image := ⟨0x4214f5ec, 0x4214f5ec, [
   .full (0x13, 0x03, 0x80, 0x07), -- 0x4214f5ec
   .full (0x13, 0x65, 0x05, 0x02), -- 0x4214f5f0
   .full (0x63, 0x19, 0x65, 0x06), -- 0x4214f5f4
@@ -1120,7 +1357,7 @@ private def chunk73 : C.Image := ⟨0x4214f5ec, 0x4214f5ec, [
 ]⟩
 
 -- strtol
-private def chunk74 : C.Image := ⟨0x4214f610, 0x4214f610, [
+private def chunk88 : C.Image := ⟨0x4214f610, 0x4214f610, [
   .full (0x33, 0x53, 0x16, 0x03), -- 0x4214f610
   .half 0x01 0x45, -- 0x4214f614
   .full (0x93, 0x0e, 0x90, 0x03), -- 0x4214f616
@@ -1136,7 +1373,7 @@ private def chunk74 : C.Image := ⟨0x4214f610, 0x4214f610, [
 ]⟩
 
 -- strtol
-private def chunk75 : C.Image := ⟨0x4214f63c, 0x4214f63c, [
+private def chunk89 : C.Image := ⟨0x4214f63c, 0x4214f63c, [
   .full (0x63, 0x7b, 0xfe, 0x02), -- 0x4214f63c
   .full (0x93, 0xe6, 0x26, 0x00), -- 0x4214f640
   .full (0x83, 0x47, 0x07, 0x00), -- 0x4214f644
@@ -1152,7 +1389,7 @@ private def chunk75 : C.Image := ⟨0x4214f63c, 0x4214f63c, [
 ]⟩
 
 -- strtol
-private def chunk76 : C.Image := ⟨0x4214f65e, 0x4214f65e, [
+private def chunk90 : C.Image := ⟨0x4214f65e, 0x4214f65e, [
   .half 0x3a 0x85, -- 0x4214f65e
   .half 0x81 0xbf, -- 0x4214f660
   .half 0x81 0x46, -- 0x4214f662
@@ -1168,7 +1405,7 @@ private def chunk76 : C.Image := ⟨0x4214f65e, 0x4214f65e, [
 ]⟩
 
 -- strtol
-private def chunk77 : C.Image := ⟨0x4214f678, 0x4214f678, [
+private def chunk91 : C.Image := ⟨0x4214f678, 0x4214f678, [
   .half 0xf1 0xb7, -- 0x4214f678
   .half 0x99 0xc1, -- 0x4214f67a
   .full (0x23, 0xa0, 0x05, 0x01), -- 0x4214f67c
@@ -1184,7 +1421,7 @@ private def chunk77 : C.Image := ⟨0x4214f678, 0x4214f678, [
 ]⟩
 
 -- isalpha
-private def chunk78 : C.Image := ⟨0x42152c2a, 0x42152c2a, [
+private def chunk92 : C.Image := ⟨0x42152c2a, 0x42152c2a, [
   .full (0x13, 0x75, 0xf5, 0xfd), -- 0x42152c2a
   .full (0x13, 0x05, 0xf5, 0xfb), -- 0x42152c2e
   .full (0x13, 0x35, 0xa5, 0x01), -- 0x42152c32
@@ -1192,7 +1429,7 @@ private def chunk78 : C.Image := ⟨0x42152c2a, 0x42152c2a, [
 ]⟩
 
 -- isspace
-private def chunk79 : C.Image := ⟨0x42152c38, 0x42152c38, [
+private def chunk93 : C.Image := ⟨0x42152c38, 0x42152c38, [
   .full (0x93, 0x07, 0x75, 0xff), -- 0x42152c38
   .half 0x01 0x15, -- 0x42152c3c
   .full (0x93, 0xb7, 0x57, 0x00), -- 0x42152c3e
@@ -1202,7 +1439,7 @@ private def chunk79 : C.Image := ⟨0x42152c38, 0x42152c38, [
 ]⟩
 
 -- toupper
-private def chunk80 : C.Image := ⟨0x42152c5a, 0x42152c5a, [
+private def chunk94 : C.Image := ⟨0x42152c5a, 0x42152c5a, [
   .full (0x13, 0x07, 0xf5, 0xf9), -- 0x42152c5a
   .half 0xe5 0x47, -- 0x42152c5e
   .full (0x63, 0xe3, 0xe7, 0x00), -- 0x42152c60
@@ -1211,9 +1448,9 @@ private def chunk80 : C.Image := ⟨0x42152c5a, 0x42152c5a, [
 ]⟩
 
 def code (pc : Nat) : Option C.Image :=
-  if pc < 0x42006c02 then
-    if pc < 0x420013ec then
-      if pc < 0x4038af06 then
+  if pc < 0x42006cfc then
+    if pc < 0x42001430 then
+      if pc < 0x4038af2a then
         if pc < 0x4038abec then
           if pc < 0x4038ab72 then
             if pc < 0x4038ab48 then
@@ -1229,41 +1466,42 @@ def code (pc : Nat) : Option C.Image :=
               else
                 if 0x4038abca ≤ pc && pc < 0x4038abec then some chunk4 else Tasmota.window pc
         else
-          if pc < 0x4038ae90 then
+          if pc < 0x4038aeb6 then
             if pc < 0x4038ae6a then
               if 0x4038abec ≤ pc && pc < 0x4038abf2 then some chunk5 else Tasmota.window pc
             else
-              if 0x4038ae6a ≤ pc && pc < 0x4038ae90 then some chunk6 else Tasmota.window pc
-          else
-            if pc < 0x4038aeb6 then
-              if 0x4038ae90 ≤ pc && pc < 0x4038aeb6 then some chunk7 else Tasmota.window pc
-            else
-              if pc < 0x4038aede then
-                if 0x4038aeb6 ≤ pc && pc < 0x4038aede then some chunk8 else Tasmota.window pc
+              if pc < 0x4038ae90 then
+                if 0x4038ae6a ≤ pc && pc < 0x4038ae90 then some chunk6 else Tasmota.window pc
               else
+                if 0x4038ae90 ≤ pc && pc < 0x4038aeb6 then some chunk7 else Tasmota.window pc
+          else
+            if pc < 0x4038aede then
+              if 0x4038aeb6 ≤ pc && pc < 0x4038aede then some chunk8 else Tasmota.window pc
+            else
+              if pc < 0x4038af06 then
                 if 0x4038aede ≤ pc && pc < 0x4038af06 then some chunk9 else Tasmota.window pc
-      else
-        if pc < 0x4038affe then
-          if pc < 0x4038af50 then
-            if pc < 0x4038af2a then
-              if 0x4038af06 ≤ pc && pc < 0x4038af2a then some chunk10 else Tasmota.window pc
-            else
-              if 0x4038af2a ≤ pc && pc < 0x4038af50 then some chunk11 else Tasmota.window pc
-          else
-            if pc < 0x4038af6c then
-              if 0x4038af50 ≤ pc && pc < 0x4038af6c then some chunk12 else Tasmota.window pc
-            else
-              if pc < 0x4038afdc then
-                if 0x4038af6c ≤ pc && pc < 0x4038af80 then some chunk13 else Tasmota.window pc
               else
-                if 0x4038afdc ≤ pc && pc < 0x4038affe then some chunk14 else Tasmota.window pc
-        else
-          if pc < 0x4038b048 then
-            if pc < 0x4038b026 then
-              if 0x4038affe ≤ pc && pc < 0x4038b026 then some chunk15 else Tasmota.window pc
+                if 0x4038af06 ≤ pc && pc < 0x4038af2a then some chunk10 else Tasmota.window pc
+      else
+        if pc < 0x4038b048 then
+          if pc < 0x4038afdc then
+            if pc < 0x4038af50 then
+              if 0x4038af2a ≤ pc && pc < 0x4038af50 then some chunk11 else Tasmota.window pc
             else
-              if 0x4038b026 ≤ pc && pc < 0x4038b048 then some chunk16 else Tasmota.window pc
+              if pc < 0x4038af6c then
+                if 0x4038af50 ≤ pc && pc < 0x4038af6c then some chunk12 else Tasmota.window pc
+              else
+                if 0x4038af6c ≤ pc && pc < 0x4038af80 then some chunk13 else Tasmota.window pc
           else
+            if pc < 0x4038affe then
+              if 0x4038afdc ≤ pc && pc < 0x4038affe then some chunk14 else Tasmota.window pc
+            else
+              if pc < 0x4038b026 then
+                if 0x4038affe ≤ pc && pc < 0x4038b026 then some chunk15 else Tasmota.window pc
+              else
+                if 0x4038b026 ≤ pc && pc < 0x4038b048 then some chunk16 else Tasmota.window pc
+        else
+          if pc < 0x420013ec then
             if pc < 0x420013ac then
               if 0x4038b048 ≤ pc && pc < 0x4038b04e then some chunk17 else Tasmota.window pc
             else
@@ -1271,43 +1509,42 @@ def code (pc : Nat) : Option C.Image :=
                 if 0x420013ac ≤ pc && pc < 0x420013ce then some chunk18 else Tasmota.window pc
               else
                 if 0x420013ce ≤ pc && pc < 0x420013ec then some chunk19 else Tasmota.window pc
-    else
-      if pc < 0x42001532 then
-        if pc < 0x42001456 then
-          if pc < 0x42001410 then
+          else
             if pc < 0x420013ee then
               if 0x420013ec ≤ pc && pc < 0x420013ee then some chunk20 else Tasmota.window pc
             else
-              if 0x420013ee ≤ pc && pc < 0x42001410 then some chunk21 else Tasmota.window pc
-          else
-            if pc < 0x42001430 then
-              if 0x42001410 ≤ pc && pc < 0x42001430 then some chunk22 else Tasmota.window pc
-            else
-              if pc < 0x4200144e then
-                if 0x42001430 ≤ pc && pc < 0x4200144e then some chunk23 else Tasmota.window pc
+              if pc < 0x42001410 then
+                if 0x420013ee ≤ pc && pc < 0x42001410 then some chunk21 else Tasmota.window pc
               else
+                if 0x42001410 ≤ pc && pc < 0x42001430 then some chunk22 else Tasmota.window pc
+    else
+      if pc < 0x42006b3c then
+        if pc < 0x420014de then
+          if pc < 0x42001472 then
+            if pc < 0x4200144e then
+              if 0x42001430 ≤ pc && pc < 0x4200144e then some chunk23 else Tasmota.window pc
+            else
+              if pc < 0x42001456 then
                 if 0x4200144e ≤ pc && pc < 0x42001456 then some chunk24 else Tasmota.window pc
-        else
-          if pc < 0x42001492 then
-            if pc < 0x42001472 then
-              if 0x42001456 ≤ pc && pc < 0x42001472 then some chunk25 else Tasmota.window pc
-            else
-              if 0x42001472 ≤ pc && pc < 0x42001492 then some chunk26 else Tasmota.window pc
-          else
-            if pc < 0x420014b8 then
-              if 0x42001492 ≤ pc && pc < 0x420014b8 then some chunk27 else Tasmota.window pc
-            else
-              if pc < 0x420014de then
-                if 0x420014b8 ≤ pc && pc < 0x420014c6 then some chunk28 else Tasmota.window pc
               else
-                if 0x420014de ≤ pc && pc < 0x420014fc then some chunk29 else Tasmota.window pc
-      else
-        if pc < 0x42006b3c then
-          if pc < 0x42006ad2 then
-            if pc < 0x42001556 then
-              if 0x42001532 ≤ pc && pc < 0x42001556 then some chunk30 else Tasmota.window pc
+                if 0x42001456 ≤ pc && pc < 0x42001472 then some chunk25 else Tasmota.window pc
+          else
+            if pc < 0x42001492 then
+              if 0x42001472 ≤ pc && pc < 0x42001492 then some chunk26 else Tasmota.window pc
             else
-              if 0x42001556 ≤ pc && pc < 0x42001566 then some chunk31 else Tasmota.window pc
+              if pc < 0x420014b8 then
+                if 0x42001492 ≤ pc && pc < 0x420014b8 then some chunk27 else Tasmota.window pc
+              else
+                if 0x420014b8 ≤ pc && pc < 0x420014c6 then some chunk28 else Tasmota.window pc
+        else
+          if pc < 0x42006ad2 then
+            if pc < 0x42001532 then
+              if 0x420014de ≤ pc && pc < 0x420014fc then some chunk29 else Tasmota.window pc
+            else
+              if pc < 0x42001556 then
+                if 0x42001532 ≤ pc && pc < 0x42001556 then some chunk30 else Tasmota.window pc
+              else
+                if 0x42001556 ≤ pc && pc < 0x42001566 then some chunk31 else Tasmota.window pc
           else
             if pc < 0x42006af2 then
               if 0x42006ad2 ≤ pc && pc < 0x42006af2 then some chunk32 else Tasmota.window pc
@@ -1316,44 +1553,46 @@ def code (pc : Nat) : Option C.Image :=
                 if 0x42006af2 ≤ pc && pc < 0x42006b16 then some chunk33 else Tasmota.window pc
               else
                 if 0x42006b16 ≤ pc && pc < 0x42006b3c then some chunk34 else Tasmota.window pc
-        else
-          if pc < 0x42006b86 then
+      else
+        if pc < 0x42006c22 then
+          if pc < 0x42006bb0 then
             if pc < 0x42006b68 then
               if 0x42006b3c ≤ pc && pc < 0x42006b68 then some chunk35 else Tasmota.window pc
             else
-              if 0x42006b68 ≤ pc && pc < 0x42006b86 then some chunk36 else Tasmota.window pc
-          else
-            if pc < 0x42006bb0 then
-              if 0x42006b86 ≤ pc && pc < 0x42006bb0 then some chunk37 else Tasmota.window pc
-            else
-              if pc < 0x42006bda then
-                if 0x42006bb0 ≤ pc && pc < 0x42006bda then some chunk38 else Tasmota.window pc
+              if pc < 0x42006b86 then
+                if 0x42006b68 ≤ pc && pc < 0x42006b86 then some chunk36 else Tasmota.window pc
               else
+                if 0x42006b86 ≤ pc && pc < 0x42006bb0 then some chunk37 else Tasmota.window pc
+          else
+            if pc < 0x42006bda then
+              if 0x42006bb0 ≤ pc && pc < 0x42006bda then some chunk38 else Tasmota.window pc
+            else
+              if pc < 0x42006c02 then
                 if 0x42006bda ≤ pc && pc < 0x42006c02 then some chunk39 else Tasmota.window pc
-  else
-    if pc < 0x42006ef0 then
-      if pc < 0x42006d64 then
-        if pc < 0x42006cb6 then
-          if pc < 0x42006c48 then
-            if pc < 0x42006c22 then
-              if 0x42006c02 ≤ pc && pc < 0x42006c22 then some chunk40 else Tasmota.window pc
-            else
-              if 0x42006c22 ≤ pc && pc < 0x42006c48 then some chunk41 else Tasmota.window pc
-          else
-            if pc < 0x42006c6c then
-              if 0x42006c48 ≤ pc && pc < 0x42006c6c then some chunk42 else Tasmota.window pc
-            else
-              if pc < 0x42006c92 then
-                if 0x42006c6c ≤ pc && pc < 0x42006c92 then some chunk43 else Tasmota.window pc
               else
-                if 0x42006c92 ≤ pc && pc < 0x42006cb6 then some chunk44 else Tasmota.window pc
+                if 0x42006c02 ≤ pc && pc < 0x42006c22 then some chunk40 else Tasmota.window pc
         else
-          if pc < 0x42006cfc then
-            if pc < 0x42006cd8 then
-              if 0x42006cb6 ≤ pc && pc < 0x42006cd8 then some chunk45 else Tasmota.window pc
+          if pc < 0x42006c92 then
+            if pc < 0x42006c48 then
+              if 0x42006c22 ≤ pc && pc < 0x42006c48 then some chunk41 else Tasmota.window pc
             else
-              if 0x42006cd8 ≤ pc && pc < 0x42006cfc then some chunk46 else Tasmota.window pc
+              if pc < 0x42006c6c then
+                if 0x42006c48 ≤ pc && pc < 0x42006c6c then some chunk42 else Tasmota.window pc
+              else
+                if 0x42006c6c ≤ pc && pc < 0x42006c92 then some chunk43 else Tasmota.window pc
           else
+            if pc < 0x42006cb6 then
+              if 0x42006c92 ≤ pc && pc < 0x42006cb6 then some chunk44 else Tasmota.window pc
+            else
+              if pc < 0x42006cd8 then
+                if 0x42006cb6 ≤ pc && pc < 0x42006cd8 then some chunk45 else Tasmota.window pc
+              else
+                if 0x42006cd8 ≤ pc && pc < 0x42006cfc then some chunk46 else Tasmota.window pc
+  else
+    if pc < 0x420106a2 then
+      if pc < 0x42006ed0 then
+        if pc < 0x42006dd2 then
+          if pc < 0x42006d64 then
             if pc < 0x42006d1a then
               if 0x42006cfc ≤ pc && pc < 0x42006d1a then some chunk47 else Tasmota.window pc
             else
@@ -1361,43 +1600,41 @@ def code (pc : Nat) : Option C.Image :=
                 if 0x42006d1a ≤ pc && pc < 0x42006d40 then some chunk48 else Tasmota.window pc
               else
                 if 0x42006d40 ≤ pc && pc < 0x42006d64 then some chunk49 else Tasmota.window pc
-      else
-        if pc < 0x42006e2c then
-          if pc < 0x42006daa then
+          else
             if pc < 0x42006d84 then
               if 0x42006d64 ≤ pc && pc < 0x42006d84 then some chunk50 else Tasmota.window pc
             else
-              if 0x42006d84 ≤ pc && pc < 0x42006daa then some chunk51 else Tasmota.window pc
-          else
-            if pc < 0x42006dd2 then
-              if 0x42006daa ≤ pc && pc < 0x42006dd2 then some chunk52 else Tasmota.window pc
-            else
-              if pc < 0x42006e02 then
-                if 0x42006dd2 ≤ pc && pc < 0x42006e02 then some chunk53 else Tasmota.window pc
+              if pc < 0x42006daa then
+                if 0x42006d84 ≤ pc && pc < 0x42006daa then some chunk51 else Tasmota.window pc
               else
-                if 0x42006e02 ≤ pc && pc < 0x42006e2c then some chunk54 else Tasmota.window pc
+                if 0x42006daa ≤ pc && pc < 0x42006dd2 then some chunk52 else Tasmota.window pc
         else
-          if pc < 0x42006e82 then
-            if pc < 0x42006e58 then
-              if 0x42006e2c ≤ pc && pc < 0x42006e58 then some chunk55 else Tasmota.window pc
+          if pc < 0x42006e58 then
+            if pc < 0x42006e02 then
+              if 0x42006dd2 ≤ pc && pc < 0x42006e02 then some chunk53 else Tasmota.window pc
             else
-              if 0x42006e58 ≤ pc && pc < 0x42006e82 then some chunk56 else Tasmota.window pc
-          else
-            if pc < 0x42006eaa then
-              if 0x42006e82 ≤ pc && pc < 0x42006eaa then some chunk57 else Tasmota.window pc
-            else
-              if pc < 0x42006ed0 then
-                if 0x42006eaa ≤ pc && pc < 0x42006ed0 then some chunk58 else Tasmota.window pc
+              if pc < 0x42006e2c then
+                if 0x42006e02 ≤ pc && pc < 0x42006e2c then some chunk54 else Tasmota.window pc
               else
-                if 0x42006ed0 ≤ pc && pc < 0x42006ef0 then some chunk59 else Tasmota.window pc
-    else
-      if pc < 0x4214d1fc then
+                if 0x42006e2c ≤ pc && pc < 0x42006e58 then some chunk55 else Tasmota.window pc
+          else
+            if pc < 0x42006e82 then
+              if 0x42006e58 ≤ pc && pc < 0x42006e82 then some chunk56 else Tasmota.window pc
+            else
+              if pc < 0x42006eaa then
+                if 0x42006e82 ≤ pc && pc < 0x42006eaa then some chunk57 else Tasmota.window pc
+              else
+                if 0x42006eaa ≤ pc && pc < 0x42006ed0 then some chunk58 else Tasmota.window pc
+      else
         if pc < 0x42006fa8 then
           if pc < 0x42006f30 then
-            if pc < 0x42006f0c then
-              if 0x42006ef0 ≤ pc && pc < 0x42006f0c then some chunk60 else Tasmota.window pc
+            if pc < 0x42006ef0 then
+              if 0x42006ed0 ≤ pc && pc < 0x42006ef0 then some chunk59 else Tasmota.window pc
             else
-              if 0x42006f0c ≤ pc && pc < 0x42006f30 then some chunk61 else Tasmota.window pc
+              if pc < 0x42006f0c then
+                if 0x42006ef0 ≤ pc && pc < 0x42006f0c then some chunk60 else Tasmota.window pc
+              else
+                if 0x42006f0c ≤ pc && pc < 0x42006f30 then some chunk61 else Tasmota.window pc
           else
             if pc < 0x42006f58 then
               if 0x42006f30 ≤ pc && pc < 0x42006f58 then some chunk62 else Tasmota.window pc
@@ -1407,50 +1644,92 @@ def code (pc : Nat) : Option C.Image :=
               else
                 if 0x42006f82 ≤ pc && pc < 0x42006fa8 then some chunk64 else Tasmota.window pc
         else
-          if pc < 0x42006fe8 then
+          if pc < 0x4200df72 then
             if pc < 0x42006fc2 then
               if 0x42006fa8 ≤ pc && pc < 0x42006fc2 then some chunk65 else Tasmota.window pc
             else
-              if 0x42006fc2 ≤ pc && pc < 0x42006fe8 then some chunk66 else Tasmota.window pc
-          else
-            if pc < 0x4214d09a then
-              if 0x42006fe8 ≤ pc && pc < 0x42006ff0 then some chunk67 else Tasmota.window pc
-            else
-              if pc < 0x4214d1d2 then
-                if 0x4214d09a ≤ pc && pc < 0x4214d0a2 then some chunk68 else Tasmota.window pc
+              if pc < 0x42006fe8 then
+                if 0x42006fc2 ≤ pc && pc < 0x42006fe8 then some chunk66 else Tasmota.window pc
               else
-                if 0x4214d1d2 ≤ pc && pc < 0x4214d1fc then some chunk69 else Tasmota.window pc
+                if 0x42006fe8 ≤ pc && pc < 0x42006ff0 then some chunk67 else Tasmota.window pc
+          else
+            if pc < 0x4200e348 then
+              if 0x4200df72 ≤ pc && pc < 0x4200df8e then some chunk68 else Tasmota.window pc
+            else
+              if pc < 0x4200e372 then
+                if 0x4200e348 ≤ pc && pc < 0x4200e372 then some chunk69 else Tasmota.window pc
+              else
+                if 0x4200e372 ≤ pc && pc < 0x4200e392 then some chunk70 else Tasmota.window pc
+    else
+      if pc < 0x4214d1d2 then
+        if pc < 0x4207ae66 then
+          if pc < 0x42010730 then
+            if pc < 0x420106d2 then
+              if 0x420106a2 ≤ pc && pc < 0x420106d2 then some chunk71 else Tasmota.window pc
+            else
+              if pc < 0x42010700 then
+                if 0x420106d2 ≤ pc && pc < 0x42010700 then some chunk72 else Tasmota.window pc
+              else
+                if 0x42010700 ≤ pc && pc < 0x42010730 then some chunk73 else Tasmota.window pc
+          else
+            if pc < 0x42029f6a then
+              if 0x42010730 ≤ pc && pc < 0x4201073a then some chunk74 else Tasmota.window pc
+            else
+              if pc < 0x42029f94 then
+                if 0x42029f6a ≤ pc && pc < 0x42029f94 then some chunk75 else Tasmota.window pc
+              else
+                if 0x42029f94 ≤ pc && pc < 0x42029f98 then some chunk76 else Tasmota.window pc
+        else
+          if pc < 0x4207aed8 then
+            if pc < 0x4207ae8c then
+              if 0x4207ae66 ≤ pc && pc < 0x4207ae8c then some chunk77 else Tasmota.window pc
+            else
+              if pc < 0x4207aeb8 then
+                if 0x4207ae8c ≤ pc && pc < 0x4207aeb8 then some chunk78 else Tasmota.window pc
+              else
+                if 0x4207aeb8 ≤ pc && pc < 0x4207aed8 then some chunk79 else Tasmota.window pc
+          else
+            if pc < 0x4207aef6 then
+              if 0x4207aed8 ≤ pc && pc < 0x4207aef6 then some chunk80 else Tasmota.window pc
+            else
+              if pc < 0x4214d09a then
+                if 0x4207aef6 ≤ pc && pc < 0x4207af08 then some chunk81 else Tasmota.window pc
+              else
+                if 0x4214d09a ≤ pc && pc < 0x4214d0a2 then some chunk82 else Tasmota.window pc
       else
         if pc < 0x4214f63c then
           if pc < 0x4214f5c0 then
-            if pc < 0x4214f59a then
-              if 0x4214d1fc ≤ pc && pc < 0x4214d208 then some chunk70 else Tasmota.window pc
+            if pc < 0x4214d1fc then
+              if 0x4214d1d2 ≤ pc && pc < 0x4214d1fc then some chunk83 else Tasmota.window pc
             else
-              if 0x4214f59a ≤ pc && pc < 0x4214f5c0 then some chunk71 else Tasmota.window pc
+              if pc < 0x4214f59a then
+                if 0x4214d1fc ≤ pc && pc < 0x4214d208 then some chunk84 else Tasmota.window pc
+              else
+                if 0x4214f59a ≤ pc && pc < 0x4214f5c0 then some chunk85 else Tasmota.window pc
           else
             if pc < 0x4214f5ec then
-              if 0x4214f5c0 ≤ pc && pc < 0x4214f5ec then some chunk72 else Tasmota.window pc
+              if 0x4214f5c0 ≤ pc && pc < 0x4214f5ec then some chunk86 else Tasmota.window pc
             else
               if pc < 0x4214f610 then
-                if 0x4214f5ec ≤ pc && pc < 0x4214f610 then some chunk73 else Tasmota.window pc
+                if 0x4214f5ec ≤ pc && pc < 0x4214f610 then some chunk87 else Tasmota.window pc
               else
-                if 0x4214f610 ≤ pc && pc < 0x4214f63c then some chunk74 else Tasmota.window pc
+                if 0x4214f610 ≤ pc && pc < 0x4214f63c then some chunk88 else Tasmota.window pc
         else
           if pc < 0x42152c2a then
             if pc < 0x4214f65e then
-              if 0x4214f63c ≤ pc && pc < 0x4214f65e then some chunk75 else Tasmota.window pc
+              if 0x4214f63c ≤ pc && pc < 0x4214f65e then some chunk89 else Tasmota.window pc
             else
               if pc < 0x4214f678 then
-                if 0x4214f65e ≤ pc && pc < 0x4214f678 then some chunk76 else Tasmota.window pc
+                if 0x4214f65e ≤ pc && pc < 0x4214f678 then some chunk90 else Tasmota.window pc
               else
-                if 0x4214f678 ≤ pc && pc < 0x4214f69a then some chunk77 else Tasmota.window pc
+                if 0x4214f678 ≤ pc && pc < 0x4214f69a then some chunk91 else Tasmota.window pc
           else
             if pc < 0x42152c38 then
-              if 0x42152c2a ≤ pc && pc < 0x42152c38 then some chunk78 else Tasmota.window pc
+              if 0x42152c2a ≤ pc && pc < 0x42152c38 then some chunk92 else Tasmota.window pc
             else
               if pc < 0x42152c5a then
-                if 0x42152c38 ≤ pc && pc < 0x42152c4a then some chunk79 else Tasmota.window pc
+                if 0x42152c38 ≤ pc && pc < 0x42152c4a then some chunk93 else Tasmota.window pc
               else
-                if 0x42152c5a ≤ pc && pc < 0x42152c68 then some chunk80 else Tasmota.window pc
+                if 0x42152c5a ≤ pc && pc < 0x42152c68 then some chunk94 else Tasmota.window pc
 
 end TasmotaOff

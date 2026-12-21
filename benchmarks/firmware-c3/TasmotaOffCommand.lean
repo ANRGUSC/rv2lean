@@ -21,7 +21,7 @@ def heap := 0x3fca1000
 
 theorem dynamicLayout :
     0x3fc9c3a0 ≤ request ∧ request % 16 = 0 ∧ request + 12 ≤ heap ∧
-    heap % 16 = 0 ∧ heap + 64 ≤ settings ∧ settings + 4096 ≤ sp - 1024 ∧
+    heap % 16 = 0 ∧ heap + 64 ≤ settings ∧ settings + 4096 ≤ sp - 2048 ∧
     sp ≤ 0x3fce0000 := by decide +kernel
 
 /-- The old mailbox is poisoned. A default-initialized POWER_OFF payload
@@ -30,10 +30,12 @@ def entry (wasOn : Bool) (hex : String := "506f77657231204f464600") : C3.Board :
   { cpu := {pc := 0x42006ef0, memory := [], regs := fun r =>
       if r = 2 then sp else if r = 10 then request else 0}
     regions := [
-      ⟨⟨sp-1024, 1024, true⟩, ""⟩,
+      ⟨⟨sp-2048, 2048, true⟩, ""⟩,
       ⟨⟨request, 12, false⟩, hex⟩,
       ⟨⟨heap, 64, true⟩, ""⟩,
       ⟨⟨0x3fc8fa34, 28, true⟩, "ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"⟩,
+      wordBytes 0x3fc9b9e8, -- device groups inactive
+      wordBytes 0x3fc9ba54, -- no Domoticz instance
       wordBytes (globalBase+0x8c),
       ⟨⟨globalBase+0x181,2,true⟩,""⟩,
       ⟨⟨settings+0x2fb,4,true⟩,""⟩] ++ drom ++
@@ -95,8 +97,10 @@ def service (s : State) : Option Reply :=
   else if p == 0x4200167a then some { value := 0x3c1e79c0 }
   else if p == 0x420b8916 then some ⟨0,[],[(a,b)]⟩
   else if [0x4200172a, 0x4214f478, 0x420b654a, 0x42002040, 0x420b7ef6,
-        0x4038aaaa, 0x4200169a, 0x420106a2, 0x4200df72, 0x4207ae66,
-        0x42029f6a, 0x4200e348, 0x4201d26e, 0x420016a6].contains p then some {value := 0}
+        0x4038aaaa, 0x4200169a, 0x4201d26e, 0x420016a6].contains p then some {value := 0}
+  else if p == 0x4207af08 && a == 27 && ra == 0x4200df86 then some {value := 0}
+  else if ra == 0x4207ae9c && (a == 27 || a == 207) && drivers.contains p then
+    some {value := 0}
   else none
 
 /-- The word read at the start of strcmp is unaligned after skipping the
@@ -150,11 +154,11 @@ def summary (t : Log) :=
    C3.load t.board 0x3fc8fa36 2,
    C3.load t.board 0x3fc8fa40 4, C3.load t.board (globalBase+0xb4) 4)
 
-def callbacksThroughReturn (wasOn : Bool) :=
+def callbacksThroughReturn (_wasOn : Bool) :=
   [0x40000374,0x400003f0,0x40000374,0x4200068a,0x4200068a,0x4200068a,0x4200068a,
    0x4201110e,0x40000374,0x40000408,0x40000378,0x4200172a,0x4038aaa2,0x420ad076,
    0x4214f478,0x420b654a,0x42002040,0x420b7ef6,0x40000354,0x40000374] ++
-   Tasmota.callbacks wasOn ++ [0x4200167a,0x4038aaaa,0x4200169a]
+   drivers ++ [0x4207af08] ++ drivers ++ [0x420b8916,0x4201d26e,0x420016a6] ++ [0x4200167a,0x4038aaaa,0x4200169a]
 
 def route : List (Nat × Nat × Nat × Nat) :=
   [(0x42006d5a,0,0,0), (0x420014fc,9,0,0), (0x4200fcfa,1,0,0)]

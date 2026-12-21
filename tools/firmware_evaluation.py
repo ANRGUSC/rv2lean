@@ -45,20 +45,23 @@ ASSESSMENTS = {
         "Prefix conservation assumes coherent sampling, mutex and task correspondence, "
         "live storage frames and coverage of every intervening runtime path."),
     "TS-OFF": (
-        "path-restricted", ["TasmotaOff.command", "TasmotaOff.anyAdditionalRegions"],
-        "Power1 OFF from both initial relay states. Fixed provisioning, callback models, "
+        "path-restricted", ["TasmotaOff.command", "TasmotaOff.anyAdditionalRegions",
+                            "TasmotaOff.callbackEffects", "TasmotaOff.stateTokenCases"],
+        "Power1 OFF from both relay states and eight case variants at token recognition. "
+        "Fixed provisioning, callback models, "
         "an unaligned load and additional command spellings require review."),
     "TS-PERSIST": (
         "conditional", ["TasmotaPersist.latestRefuted", "TasmotaPersist.sameCommittedBytes",
                         "TasmotaPersist.failedCommit", "TasmotaPersist.completeRecord",
-                        "TasmotaPersist.Matrix.latestPolicyIff"],
+                        "TasmotaPersist.Matrix.latestPolicyIff", "TasmotaPersist.Matrix.saveDecision"],
         "Refuted in the storage model when a filesystem unavailable at the successful NVS "
         "save is readable after reset. Runtime reachability and omitted setup code remain open."),
     "EM-CHANNEL": (
         "path-restricted", ["EmonStream.batchFixtureToJSON", "EmonStream.batchToJSON", "EmonStreamRoute.voltage",
+                            "EmonStream.reportsToJSON", "EmonStreamRoute.shortCorrect",
                             "EmonStreamRoute.power", "EmonStreamRoute.energy",
                             "EmonStreamScalar.unsignedToPublication", "EmonBinary32.publish"],
-        "Line and unsigned publication results use driver and ROM contracts. "
+        "Finite UART report sequences through JSON entry and unsigned publication use driver and ROM contracts. "
         "General JSON parsing, all numeric forms and unique routing remain open."),
     "EM-RESTART": (
         "conditional", ["EmonStartup.configured", "EmonTimer.compiledRefresh",

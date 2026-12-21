@@ -99,12 +99,12 @@ They leave allocator success, stack ownership and task initialization open.
 
 | Claim | Checked evidence | Key obligations still open |
 |---|---|---|
-| GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean) and [copy to reader](GatewayContentBytes.lean) | All caller, allocator, serialization, parser and scheduling paths |
-| GW-ACCOUNT | [Every represented prefix](GatewayAdmissionSchedule.lean), delayed pre-lock checks, [a failed parse](GatewayAdmissionWitness.lean) | Coherence of multiword reads and all task and memory handoffs |
-| TS-OFF | [Local command buffer through a single inactive GPIO5 write](Tasmota.md) from both initial power states | Other command forms, provisioning, callbacks, unaligned access and remaining states |
-| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file | Verify the mount history, flash contract and omitted setup on the intended device |
-| EM-CHANNEL | [Linked line assembly and routing](EmonStream.md), three keys and unsigned publication | General deserialization, other number formats, driver and ROM correspondence |
-| EM-RESTART | [Both MSG forms, timer capture and serviced UART command](EmonRefresh.lean) for all supported nonincreasing positive counters | Caller and runtime correspondence, including ABI, initialization and scheduling |
+| GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean), [copy to reader](GatewayContentBytes.lean) and [a failed dispatch](GatewayScheduleDispatch.lean) | All caller, allocator, serialization, parser and scheduling paths |
+| GW-ACCOUNT | [Every represented prefix](GatewayAdmissionSchedule.lean), delayed pre-lock checks, [an interrupted measurement](GatewayAdmissionInterleave.lean) and [a failed parse](GatewayScheduleWitness.lean) | Coherence of multiword reads and all task and memory handoffs |
+| TS-OFF | [Local command buffer through a single inactive GPIO5 write](Tasmota.md) from both initial power states, plus [eight token case combinations](TasmotaOffWitness.lean) at recognition | Other command forms, provisioning, callbacks, unaligned access and remaining states |
+| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, plus [all 36 save decisions](TasmotaMatrix.lean) | Verify the mount history, flash contract and omitted setup on the intended device |
+| EM-CHANNEL | [Finite UART report partitions through JSON entry](EmonAvailability.lean), [three routed examples](EmonStream.md) and unsigned publication | General deserialization, other number formats, driver and ROM correspondence |
+| EM-RESTART | [Two MSG observations, timer capture and serviced UART command](FirmwareObservation.lean) for supported nonincreasing positive counters | Counter preservation between dispatches, earlier JSON effects, ABI and scheduler correspondence |
 
 ## Gateway schedules and observable order
 

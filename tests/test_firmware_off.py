@@ -20,6 +20,17 @@ class CommandTest(unittest.TestCase):
                 with self.subTest(p=hex(p)), self.assertRaisesRegex(ValueError, hex(p)):
                     off.literals([*regions[:i], bad, *regions[i+1:]])
 
+    def test_driver_target_permutation(self):
+        table = off.DROM[0x3c177010]
+        expected = {}
+        for i, number in enumerate(off.DRIVER_IDS):
+            name = f"Xdrv{number:02d}"
+            expected[f"_Z{len(name)}{name}j"] = (int.from_bytes(table[4*i:4*i+4], "little"), 2)
+        symbols = type("Fixture", (), {"select": staticmethod(expected.__getitem__)})
+        off.driver_targets(symbols, table)
+        with self.assertRaisesRegex(ValueError, "Xdrv01"):
+            off.driver_targets(symbols, table[4:8] + table[:4] + table[8:])
+
     def test_dispatch_is_unambiguous(self):
         regions = [span for spans in WINDOWS.values() for span in spans]
         for spans in off.RANGES.values():
@@ -54,7 +65,7 @@ class CommandTest(unittest.TestCase):
         code, relay = off.IMAGE.read_bytes(), off.RELAY.read_bytes()
         report = off.check(elf, app, code, relay)
         self.assertEqual(report["application_guarantees_closed"], 0)
-        self.assertEqual(report["packets"], 867)
+        self.assertEqual(report["packets"], 1003)
         self.assertTrue(report["same_pair"])
         comparison = off.check(elf, app, code, relay, compare_build=True)
         self.assertNotEqual(comparison["gate"], report["gate"])
