@@ -37,7 +37,16 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "multi-agent",
+        "expires": 1797891116,
+        "owner": "integrator-session-20261221",
+        "scopes": [
+          "area/coordination/protocol",
+          "path/coordination"
+        ],
+        "token": "54b1029d81444c71b562f4f9ec60e18d"
+      },
       "notes": [
         {
           "at": 1797886708,
@@ -71,6 +80,11 @@
           "at": 1797889302,
           "author": "integrator-session-20261221",
           "text": "Full RV2Lean and coordination CI now succeed at reviewed PR 5 head 4a7d3a15e8db80f79d13ddf1b363ede05c8930fe; controller independently checked base, review, green workflows and mergeability. Reopening for the authorized integration batch."
+        },
+        {
+          "at": 1797889316,
+          "author": "integrator-session-20261221",
+          "text": "Integrate reviewed and green PR 5 preserving history, then synchronize the state-only ledger tool bundle."
         }
       ],
       "scopes": [
@@ -435,5 +449,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797889302
+  "updated": 1797889316
 }
