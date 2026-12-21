@@ -50,6 +50,7 @@ CODE = (
 )
 
 DATA = (
+    ("jsonPrefix", 0x3C0C3020, b'{"MSG":\0'),
     ("textPrefix", 0x3C0C3018, b"MSG:\0"),
     ("tagV", 0x3C0B4C88, b"V1\0"),
     ("tagP", 0x3C0B4CA0, b"P1\0"),
@@ -57,6 +58,37 @@ DATA = (
     ("versionString", 0x3C0B4E8C, b"v\0"),
     ("uartVtable", 0x3C0C3410, (0x42018044).to_bytes(4, "little")),
 )
+
+
+# The app descriptor binds this ELF, including its symbol table. The two
+# storage slots are zero-initialized at boot. Their addresses and capacities
+# can be checked here, but the runtime contents are board preconditions.
+STORAGE = {
+    "_ZL34emontx__emontx_emontx_id__pstorage": (0x3FC94E98, 1088),
+    "_ZL28uart__monitor_uart__pstorage": (0x3FC952D8, 72),
+}
+
+
+def check_storage(elf):
+    symbols = elf.get_section_by_name(".symtab")
+    require(symbols is not None and symbols["sh_type"] == "SHT_SYMTAB",
+            "missing static storage symbol table")
+    for name, (base, size) in STORAGE.items():
+        matches = symbols.get_symbol_by_name(name) or []
+        require(len(matches) == 1, f"missing or ambiguous storage for {name}")
+        symbol = matches[0]
+        require(symbol["st_info"]["type"] == "STT_OBJECT"
+                and symbol["st_value"] == base and symbol["st_size"] == size,
+                f"unexpected storage layout for {name}")
+        index = symbol["st_shndx"]
+        require(isinstance(index, int) and 0 < index < elf.num_sections(),
+                f"missing storage section for {name}")
+        section = elf.get_section(index)
+        require(section.name == ".dram0.bss" and section["sh_type"] == "SHT_NOBITS"
+                and section["sh_flags"] & 7 == 3
+                and section["sh_addr"] <= base
+                and base + size <= section["sh_addr"] + section["sh_size"],
+                f"unmapped storage for {name}")
 
 
 def packets(code):
@@ -104,6 +136,7 @@ def generate(raw, app, *, compare_build=False):
     initialized = inspect(app, raw, entry, (entry, None, None, boot), {})
     drom = [(base, data) for base, _, writable, data in initialized if not writable]
     elf = ELFFile(BytesIO(raw))
+    check_storage(elf)
     elf_drom = [(s["sh_addr"], s.data()) for s in elf.iter_sections()
                 if s["sh_flags"] & 7 == 2 and s["sh_type"] == "SHT_PROGBITS"]
     for _, start, expected in DATA:
@@ -131,6 +164,7 @@ def main():
                       "reference_elf_sha256": ELF_SHA, "reference_app_sha256": APP_SHA,
                       "exact_pair": (actual_elf, actual_app) == (ELF_SHA, APP_SHA),
                       "reference_lean_input_sha256": digest(generated),
+                      "storage_objects": len(STORAGE),
                       "code_windows": len(CODE), "data_windows": len(DATA),
                       "application_guarantees_closed": 0}, indent=2))
 

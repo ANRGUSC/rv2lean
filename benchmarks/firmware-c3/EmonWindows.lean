@@ -475,6 +475,9 @@ def sensor : C.Image := ⟨0x420117ca, 0x420117ca,
    .half 0x21 0x04,
    .half 0x41 0xb7]⟩
 
+def jsonPrefix : DataSegment :=
+  ⟨⟨0x3c0c3020, 8, false⟩, "7b224d5347223a00"⟩
+
 def textPrefix : DataSegment :=
   ⟨⟨0x3c0c3018, 5, false⟩, "4d53473a00"⟩
 

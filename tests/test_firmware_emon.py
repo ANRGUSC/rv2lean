@@ -2,11 +2,15 @@
 import os
 import sys
 import unittest
+from io import BytesIO
 from pathlib import Path
+
+from elftools.elf.elffile import ELFFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from firmware_edge import changed_pair
-from firmware_emon import CODE, DATA, PROOF_INPUT, generate, packets, render, window
+from firmware_emon import (CODE, DATA, PROOF_INPUT, STORAGE, check_storage, generate,
+                           packets, render, window)
 from firmware_preflight import preflight
 
 
@@ -47,6 +51,23 @@ class EmonBindingTest(unittest.TestCase):
 
 @unittest.skipUnless(os.getenv("RV2LEAN_EMON_PAIR"), "set RV2LEAN_EMON_PAIR for EM-D controls")
 class RealEmonPair(unittest.TestCase):
+    def test_storage_layout_is_checked_separately_from_code(self):
+        raw = (Path(os.environ["RV2LEAN_EMON_PAIR"]) / "firmware.elf").read_bytes()
+        elf = ELFFile(BytesIO(raw))
+        check_storage(elf)
+        table = elf.get_section_by_name(".symtab")
+        self.assertEqual(elf.elfclass, 32)
+        for i, symbol in enumerate(table.iter_symbols()):
+            if symbol.name not in STORAGE:
+                continue
+            # Both the base and extent matter for the line-buffer layout.
+            for offset in (4, 8):
+                with self.subTest(name=symbol.name, offset=offset):
+                    modified = bytearray(raw)
+                    modified[table["sh_offset"] + i * table["sh_entsize"] + offset] ^= 1
+                    with self.assertRaisesRegex(ValueError, "unexpected storage layout"):
+                        check_storage(ELFFile(BytesIO(modified)))
+
     def test_rebound_counter_branch_changes_proof_input(self):
         pair = Path(os.environ["RV2LEAN_EMON_PAIR"])
         raw = (pair / "firmware.elf").read_bytes()

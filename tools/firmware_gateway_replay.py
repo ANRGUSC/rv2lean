@@ -35,6 +35,10 @@ PUBLICATION = {
 # Symbol, start PC, reviewed byte count. The bytes themselves come only from the
 # supplied artifact. Even identical or overlapping images are checked separately.
 IMAGES = {
+    "GatewayContentHeap.create": (
+        "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE9_M_createERjj.isra.0",
+        0x42036788, 72),
+    "GatewayContentHeap.bulk": ("memcpy", 0x40391eb2, 90),
     "GatewayGuard.producerGuard": (PRODUCER, 0x42055426, 62),
     "GatewayGuard.producerLog": (PRODUCER, 0x42055464, 46),
     "GatewayGuard.producerCount": (PRODUCER, 0x4205549a, 58),
