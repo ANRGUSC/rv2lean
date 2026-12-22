@@ -773,6 +773,12 @@
           "author": "antigravity-s20261221a",
           "checkpoint": "a26aadb55ae54c4c53778235ac443e3b568a8aa2",
           "text": "Checkpoint 2 pushed: TasmotaOffGpio.lean compiled with -DwarningAsError=true and verified by leanchecker (axioms strictly [propext, Classical.choice, Quot.sound]). Proves on ANY C3.Board: (1) digitalWrite_to_mmio: compiled digitalWrite(5, level) -> perimanGetPinBus(5,1) -> gpio_set_level(5, level) writes 0x20 to GPIO_OUT_W1TC_REG (0x6000400c) for level=false and GPIO_OUT_W1TS_REG (0x60004008) for level=true, leaving the opposite register and all unrelated RAM untouched (only ROM __lshrdi3 abstracted); (2) athom_gpio_provisioning: compiled TemplateGpios + inlined GpioInit maps Athom V3 PG03V3-US16A-TAS template (inv=false/true) to gpio_pin={3:32, 5:0x00e0, 6:544, 20:3104}, rel_inverted, ledlnk_inverted=1; (3) athom_pin_lookup / athom_pinUsed_relay1 / athom_pinUsed_uniqueness: Pin(7,0)=5, PinUsed(7,0)=1, and PinUsed(7,idx)=0 for all 31 non-Relay1 indices. Next: TasmotaOffDrivers.lean (all 41 compiled Xdrv + all 48 compiled Xsns enabled)."
+        },
+        {
+          "at": 1797981553,
+          "author": "antigravity-s20261221a",
+          "checkpoint": "2ed72cd",
+          "text": "Checkpoint #3 pushed (2ed72cd): upgraded TasmotaOffSymbolic to O(log N) MemTree + generalized SymEven, rebuilt & leanchecked TasmotaOffGpio, and proved TasmotaOffDrivers (dromTables_match_artifact, xdrvCall27_compiled across all 41 Xdrv drivers, xdrvCall207_compiled across all 41 Xdrv drivers, xsnsCall27_compiled across all 48 enabled Xsns sensors, and composed xdrvXsnsCall27_compiled at SetDevicePower spCall=0x3fcc0de0 via boardRun_add; zero stubs/ROM calls/unaligned loads, -DwarningAsError=true, leanchecker passed, axioms strictly [propext, Classical.choice, Quot.sound]). Next: TasmotaOffComplete end-to-end ExecuteCommand->CmndPower->compiled drivers/sensors->compiled GPIO MMIO + override contrasts."
         }
       ],
       "scopes": [
@@ -828,5 +834,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797978563
+  "updated": 1797981553
 }
