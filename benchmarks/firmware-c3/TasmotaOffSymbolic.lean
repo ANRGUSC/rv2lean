@@ -163,46 +163,135 @@ theorem RegTree.get_ofFn {α} (f : Reg → α) (r : Reg) :
     simp [RegTree.ofFn, RegTree.get, Pair.get]
   | _ + 32 => omega
 
-/-- Update key `k` in an association list in-place so repeated stack spills
-do not grow the symbolic state. -/
-def memPut (m : List (Nat × SByte)) (k : Nat) (v : SByte) : List (Nat × SByte) :=
-  match m with
-  | [] => [(k, v)]
-  | (a, b) :: rest => if a == k then (k, v) :: rest else (a, b) :: memPut rest k v
+/-- Binary search tree for sparse symbolic byte memory and dirty tracking (O(log N) lookup/update
+in the Lean kernel, with invariant-free `get_put` soundness). -/
+inductive MemTree where
+  | empty
+  | node (k : Nat) (v : SByte) (l r : MemTree)
+  deriving DecidableEq, Repr
 
-theorem lookup_memPut (m : List (Nat × SByte)) (k q : Nat) (v : SByte) :
-    (memPut m k v).lookup q = if q == k then some v else m.lookup q := by
-  induction m with
-  | nil =>
-    simp only [memPut, List.lookup]
+def MemTree.get : MemTree → Nat → Option SByte
+  | .empty, _ => none
+  | .node a b l r, q =>
+    if q == a then some b else if q < a then l.get q else r.get q
+
+def MemTree.put : MemTree → Nat → SByte → MemTree
+  | .empty, k, v => .node k v .empty .empty
+  | .node a b l r, k, v =>
+    if k == a then .node k v l r
+    else if k < a then .node a b (l.put k v) r
+    else .node a b l (r.put k v)
+
+theorem MemTree.get_put (t : MemTree) (k q : Nat) (v : SByte) :
+    (t.put k v).get q = if q == k then some v else t.get q := by
+  induction t with
+  | empty =>
+    simp only [MemTree.put, MemTree.get]
     by_cases h : (q == k) = true
     · simp [h]
     · simp [h]
-  | cons hd tl ih =>
-    rcases hd with ⟨a, b⟩
-    simp only [memPut]
-    by_cases hak : (a == k) = true
-    · have haeq : a = k := eq_of_beq hak
-      subst haeq
-      simp only [hak, ↓reduceIte, List.lookup]
-      by_cases hqa : (q == a) = true <;> simp [hqa]
-    · simp only [hak, Bool.false_eq_true, ↓reduceIte, List.lookup]
-      by_cases hqa : (q == a) = true
-      · have hqeq : q = a := eq_of_beq hqa
-        subst hqeq
-        have hqk : (q == k) = false := by
-          cases e : (q == k) <;> simp_all
-        simp [hqk]
-      · simp [hqa, ih]
+  | node a b l r ihl ihr =>
+    simp only [MemTree.put]
+    by_cases hka : (k == a) = true
+    · have hkeq : k = a := eq_of_beq hka
+      subst hkeq
+      simp only [hka, ↓reduceIte, MemTree.get]
+      by_cases hqk : (q == k) = true <;> simp [hqk]
+    · simp only [hka, Bool.false_eq_true, ↓reduceIte]
+      have hkne : k ≠ a := fun e => hka (by rw [e]; simp)
+      by_cases hklt : k < a
+      · simp only [hklt, ↓reduceIte, MemTree.get]
+        by_cases hqa : (q == a) = true
+        · have hqeq : q = a := eq_of_beq hqa
+          subst hqeq
+          have hqk : (q == k) = false := by cases e : (q == k) <;> simp_all
+          simp [hqk]
+        · simp only [hqa, Bool.false_eq_true, ↓reduceIte]
+          by_cases hqlt : q < a
+          · simp only [hqlt, ↓reduceIte, ihl]
+          · simp only [hqlt, ↓reduceIte]
+            have hqk : (q == k) = false := by
+              cases e : (q == k)
+              · rfl
+              · have := eq_of_beq e; omega
+            simp [hqk]
+      · simp only [hklt, ↓reduceIte, MemTree.get]
+        by_cases hqa : (q == a) = true
+        · have hqeq : q = a := eq_of_beq hqa
+          subst hqeq
+          have hqk : (q == k) = false := by cases e : (q == k) <;> simp_all
+          simp [hqk]
+        · simp only [hqa, Bool.false_eq_true, ↓reduceIte]
+          by_cases hqlt : q < a
+          · simp only [hqlt, ↓reduceIte]
+            have hqk : (q == k) = false := by
+              cases e : (q == k)
+              · rfl
+              · have := eq_of_beq e; omega
+            simp [hqk]
+          · simp only [hqlt, ↓reduceIte, ihr]
 
-def memPutList (m : List (Nat × SByte)) : List (Nat × SByte) → List (Nat × SByte)
+def MemTree.putList (m : MemTree) : List (Nat × SByte) → MemTree
   | [] => m
-  | (k, v) :: rest => memPutList (memPut m k v) rest
+  | (k, v) :: rest => MemTree.putList (m.put k v) rest
 
-def SymRead (m : List (Nat × SByte)) (p : Nat) : Nat → Option (List SByte)
+def MemTree.all (p : Nat → SByte → Bool) : MemTree → Bool
+  | .empty => true
+  | .node k v l r => p k v && l.all p && r.all p
+
+theorem MemTree.all_get {p : Nat → SByte → Bool} {t : MemTree} {a : Nat} {sb : SByte}
+    (hall : t.all p = true) (hget : t.get a = some sb) : p a sb = true := by
+  induction t with
+  | empty => simp [MemTree.get] at hget
+  | node k v l r ihl ihr =>
+    simp only [MemTree.all, Bool.and_eq_true] at hall
+    simp only [MemTree.get] at hget
+    split at hget
+    · rename_i heq
+      have hka : a = k := eq_of_beq heq
+      subst hka; obtain rfl := Option.some.inj hget; exact hall.1.1
+    · split at hget
+      · exact ihl hall.1.2 hget
+      · exact ihr hall.2 hget
+
+def MemTree.ofSortedAux : Nat → List (Nat × SByte) → MemTree × List (Nat × SByte)
+  | 0, xs => (.empty, xs)
+  | n + 1, xs =>
+    let half := n / 2
+    let (l, rest) := ofSortedAux half xs
+    match rest with
+    | [] => (l, [])
+    | (k, v) :: tail =>
+      let (r, rem) := ofSortedAux (n - half) tail
+      (.node k v l r, rem)
+
+private def mergeSorted : Nat → List (Nat × SByte) → List (Nat × SByte) → List (Nat × SByte)
+  | 0, xs, ys => xs ++ ys
+  | _, [], ys => ys
+  | _, xs, [] => xs
+  | f + 1, x :: xs, y :: ys =>
+    if x.1 == y.1 then x :: mergeSorted f xs ys
+    else if x.1 < y.1 then x :: mergeSorted f xs (y :: ys)
+    else y :: mergeSorted f (x :: xs) ys
+
+private def msortAux : Nat → List (Nat × SByte) → List (Nat × SByte)
+  | 0, xs => xs
+  | _ + 1, [] => []
+  | _ + 1, [x] => [x]
+  | k + 1, xs =>
+    let len := xs.length
+    let half := len / 2
+    mergeSorted len (msortAux k (xs.take half)) (msortAux k (xs.drop half))
+
+/-- Build a balanced `MemTree` from an association list (first entry wins on duplicate keys). -/
+def MemTree.ofList (l : List (Nat × SByte)) : MemTree :=
+  let s := msortAux 20 l
+  (ofSortedAux s.length s).1
+
+def SymRead (m : MemTree) (p : Nat) : Nat → Option (List SByte)
   | 0 => some []
   | n + 1 => do
-    let b ← m.lookup p
+    let b ← m.get p
     let rest ← SymRead m (p + 1) n
     return b :: rest
 
@@ -263,8 +352,8 @@ def placeBytes (p : Nat) (bs : List SByte) : List (Nat × SByte) :=
 structure SymState where
   pc : SPC
   regs : RegTree SVal
-  mem : List (Nat × SByte)
-  dirty : List (Nat × SByte) := []
+  mem : MemTree
+  dirty : MemTree := .empty
 
 def SymState.rd (st : SymState) (r : Reg) : SVal :=
   if r = 0 then .lit 0 else st.regs.get r
@@ -388,19 +477,19 @@ def symExecStd (perm : Nat → Nat → Bool → Bool) (pc w : Nat) (i : Instr) (
     let p := addrLit va imm
     guard (perm p 1 true)
     let upd := placeBytes p (packSVal 1 (st.rd x))
-    return {st with pc := fall, mem := memPutList st.mem upd, dirty := memPutList st.dirty upd}
+    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd}
   | .sh a x imm =>
     let .lit va := st.rd a | none
     let p := addrLit va imm
     guard (perm p 2 true)
     let upd := placeBytes p (packSVal 2 (st.rd x))
-    return {st with pc := fall, mem := memPutList st.mem upd, dirty := memPutList st.dirty upd}
+    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd}
   | .sw a x imm =>
     let .lit va := st.rd a | none
     let p := addrLit va imm
     guard (perm p 4 true)
     let upd := placeBytes p (packSVal 4 (st.rd x))
-    return {st with pc := fall, mem := memPutList st.mem upd, dirty := memPutList st.dirty upd}
+    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd}
   | .jal d imm =>
     let tgt := unsigned (Int.ofNat pc + imm)
     guard (tgt % 2 == 0)
@@ -412,7 +501,7 @@ def symExecStd (perm : Nat → Nat → Bool → Bool) (pc w : Nat) (i : Instr) (
       guard (tgt % 2 == 0)
       return {st with pc := .lit tgt, regs := st.wr d (.lit (pc + w))}
     | .sym id =>
-      guard (d == 0 && imm == 0)
+      guard (d == 0 && imm == 0 && id == 1)
       return {st with pc := .sym id}
     | .unk => none
   | .beq a b imm =>
@@ -519,9 +608,10 @@ theorem boardRun_add (code : Nat → Option C.Image) (unalignedOk : Nat → Bool
 def PermOk (b : C3.Board) (perm : Nat → Nat → Bool → Bool) : Prop :=
   ∀ p n w, perm p n w = true → (w = true → p ≠ 0x60000000) ∧ C3.mapped b p n w = true
 
-/-- Symbolic return-address tokens are halfword-aligned. -/
+/-- Symbolic return-address token (`id = 1`, `ra`) is halfword-aligned; callee-saved data
+registers (`id = 8..27`) may hold arbitrary 32-bit values (even or odd). -/
 def SymEven (env : Nat → Nat) : Prop :=
-  ∀ id, mask (env id) % 2 = 0
+  mask (env 1) % 2 = 0
 
 /-- Relation between a concrete board `b` (starting from `b0`) and a symbolic state `st`. -/
 structure Matches (env : Nat → Nat) (b0 b : C3.Board) (st : SymState) : Prop where
@@ -531,9 +621,9 @@ structure Matches (env : Nat → Nat) (b0 b : C3.Board) (st : SymState) : Prop w
   regs : ∀ r : Reg, (st.rd r).ok env (read b.cpu r)
   regions : b.regions = b0.regions
   io : b.io = b0.io
-  mem : ∀ a sb, st.mem.lookup a = some sb → ∃ by_, C3.byteAt b a = some by_ ∧ sb.ok env by_
-  frame : ∀ a, st.dirty.lookup a = none → C3.byteAt b a = C3.byteAt b0 a
-  dirtyMem : ∀ a sb, st.dirty.lookup a = some sb → st.mem.lookup a = some sb
+  mem : ∀ a sb, st.mem.get a = some sb → ∃ by_, C3.byteAt b a = some by_ ∧ sb.ok env by_
+  frame : ∀ a, st.dirty.get a = none → C3.byteAt b a = C3.byteAt b0 a
+  dirtyMem : ∀ a sb, st.dirty.get a = some sb → st.mem.get a = some sb
 
 -- =========================================================================
 -- Soundness lemmas
@@ -614,7 +704,7 @@ private theorem addr_eq_addrLit {env : Nat → Nat} {b0 b : C3.Board} {st : SymS
     addr b.cpu a imm = addrLit va imm := by
   simp [addr, addrLit, rd_lit_eq hm ha]
 
-private theorem symRead_len {m : List (Nat × SByte)} {p n : Nat} {bs : List SByte}
+private theorem symRead_len {m : MemTree} {p n : Nat} {bs : List SByte}
     (h : SymRead m p n = some bs) : bs.length = n := by
   induction n generalizing p bs with
   | zero => simp [SymRead] at h; subst h; rfl
@@ -883,13 +973,13 @@ private theorem packSVal_matches {env : Nat → Nat} {n : Nat} {v : Nat} {sv : S
     | 0 | 1 | 2 | 3 => first | omega | simp [packSVal, SByte.ok]
     | _ + 4 => omega
 
-private theorem lookup_memPutList (m : List (Nat × SByte)) (xs : List (Nat × SByte)) (q : Nat) :
-    (memPutList m xs).lookup q = (xs.reverse.lookup q).orElse (fun _ => m.lookup q) := by
+theorem MemTree.get_putList (m : MemTree) (xs : List (Nat × SByte)) (q : Nat) :
+    (m.putList xs).get q = (xs.reverse.lookup q).orElse (fun _ => m.get q) := by
   induction xs generalizing m with
   | nil => rfl
   | cons hd tl ih =>
     rcases hd with ⟨k, v⟩
-    simp only [memPutList, ih, List.reverse_cons, List.lookup_append, lookup_memPut]
+    simp only [MemTree.putList, ih, List.reverse_cons, List.lookup_append, MemTree.get_put]
     cases htl : tl.reverse.lookup q with
     | some _ => rfl
     | none =>
@@ -904,11 +994,11 @@ private theorem store_mem_frame {env : Nat → Nat} {b0 b : C3.Board} {st : SymS
     let b' : C3.Board := {b with writes := changes ++ b.writes}
     let upd := placeBytes p (packSVal n sv)
     C3.store b p n v = some b' ∧
-    (∀ a sb, (memPutList st.mem upd).lookup a = some sb →
+    (∀ a sb, (st.mem.putList upd).get a = some sb →
       ∃ by_, C3.byteAt b' a = some by_ ∧ sb.ok env by_) ∧
-    (∀ a, (memPutList st.dirty upd).lookup a = none → C3.byteAt b' a = C3.byteAt b0 a) ∧
-    (∀ a sb, (memPutList st.dirty upd).lookup a = some sb →
-      (memPutList st.mem upd).lookup a = some sb) := by
+    (∀ a, (st.dirty.putList upd).get a = none → C3.byteAt b' a = C3.byteAt b0 a) ∧
+    (∀ a sb, (st.dirty.putList upd).get a = some sb →
+      (st.mem.putList upd).get a = some sb) := by
   have hst : C3.store b p n v = some {b with writes := ((List.range n).map fun i => (p + i, C3.tx (v / 256 ^ i))) ++ b.writes} := by
     have hneq : (p == 0x60000000 && n == 4) = false := by
       have : (p == 0x60000000) = false := by cases e : (p == 0x60000000) <;> simp_all
@@ -1029,7 +1119,7 @@ private theorem store_mem_frame {env : Nat → Nat} {b0 b : C3.Board} {st : SymS
               · simp [hrange4, List.lookup, ha0, ha1, ha2, ha3]
   refine ⟨hst, ?_, ?_, ?_⟩
   · intro a sb hlu
-    rw [lookup_memPutList] at hlu
+    rw [MemTree.get_putList] at hlu
     cases hrev : (placeBytes p (packSVal n sv)).reverse.lookup a with
     | some sb' =>
       rw [hrev] at hlu; simp only [Option.orElse_some, Option.some.injEq] at hlu; subst hlu
@@ -1041,7 +1131,7 @@ private theorem store_mem_frame {env : Nat → Nat} {b0 b : C3.Board} {st : SymS
       obtain ⟨by_, hba, hok'⟩ := hm.mem a sb hlu
       exact ⟨by_, by simp only [C3.byteAt, List.lookup_append, hchn] at hba ⊢; exact hba, hok'⟩
   · intro a hnone
-    rw [lookup_memPutList] at hnone
+    rw [MemTree.get_putList] at hnone
     cases hrev : (placeBytes p (packSVal n sv)).reverse.lookup a with
     | some _ => rw [hrev] at hnone; simp at hnone
     | none =>
@@ -1049,7 +1139,7 @@ private theorem store_mem_frame {env : Nat → Nat} {b0 b : C3.Board} {st : SymS
       have hchn := (hbyte_upd a).2 hrev
       simpa [C3.byteAt, List.lookup_append, hchn] using hm.frame a hnone
   · intro a sb hlu
-    rw [lookup_memPutList] at hlu ⊢
+    rw [MemTree.get_putList] at hlu ⊢
     cases hrev : (placeBytes p (packSVal n sv)).reverse.lookup a with
     | some sb' => rw [hrev] at hlu; exact hlu
     | none =>
@@ -1253,7 +1343,7 @@ private theorem finishStore_sound {perm : Nat → Nat → Bool → Bool}
       let p := addrLit va imm
       guard (perm p n true)
       let upd := placeBytes p (packSVal n (st.rd x))
-      return {st with pc := .lit (mask (pc + w)), mem := memPutList st.mem upd, dirty := memPutList st.dirty upd}) = some st') :
+      return {st with pc := .lit (mask (pc + w)), mem := st.mem.putList upd, dirty := st.dirty.putList upd}) = some st') :
     ∃ b', C3.execute b w i = some b' ∧ Matches env b0 b' st' := by
   cases ha : st.rd a with
   | sym _ => simp [ha] at hcase
@@ -1375,20 +1465,21 @@ private theorem symExecStd_sound {perm : Nat → Nat → Bool → Bool}
       simp only [ha, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
         Option.some.injEq] at hs
       obtain ⟨_, hcond, rfl⟩ := hs
-      have hcT : (d == 0 && imm == 0) = true := of_guard_some hcond
-      have hd0 : d = 0 := eq_of_beq ((Bool.and_eq_true _ _).mp hcT).1
-      have himm0 : imm = 0 := eq_of_beq ((Bool.and_eq_true _ _).mp hcT).2
-      subst hd0; subst himm0
-      have haeq : read b.cpu a = mask (env id) := rd_sym_eq hm ha
-      have haddr : addr b.cpu a 0 = mask (env id) := by
-        have hlt : mask (env id) < 4294967296 := Nat.mod_lt _ (by decide)
+      have hcT : ((d == 0 && imm == 0) && id == 1) = true := of_guard_some hcond
+      have hd0 : d = 0 := eq_of_beq ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp hcT).1).1
+      have himm0 : imm = 0 := eq_of_beq ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp hcT).1).2
+      have hid1 : id = 1 := eq_of_beq ((Bool.and_eq_true _ _).mp hcT).2
+      subst hd0; subst himm0; subst hid1
+      have haeq : read b.cpu a = mask (env 1) := rd_sym_eq hm ha
+      have haddr : addr b.cpu a 0 = mask (env 1) := by
+        have hlt : mask (env 1) < 4294967296 := Nat.mod_lt _ (by decide)
         unfold addr
         rw [haeq, Int.add_zero]
         exact unsigned_signed32 hlt
-      have hevId : mask (env id) % 2 = 0 := heven id
-      have hand : mask (env id) &&& 0xfffffffe = mask (env id) := by
-        have hlt : mask (env id) < 2 ^ 32 := Nat.mod_lt _ (by decide)
-        have hbit : (mask (env id)).testBit 0 = false := by
+      have hevId : mask (env 1) % 2 = 0 := heven
+      have hand : mask (env 1) &&& 0xfffffffe = mask (env 1) := by
+        have hlt : mask (env 1) < 2 ^ 32 := Nat.mod_lt _ (by decide)
+        have hbit : (mask (env 1)).testBit 0 = false := by
           rw [Nat.testBit_zero]; simp [hevId]
         apply Nat.eq_of_testBit_eq
         intro k
@@ -1403,11 +1494,11 @@ private theorem symExecStd_sound {perm : Nat → Nat → Bool → Bool}
               | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 => decide
               | _ + 32 => omega
             simp [this]
-          · have hlt2k : mask (env id) < 2 ^ k :=
+          · have hlt2k : mask (env 1) < 2 ^ k :=
               Nat.lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by omega) (by omega))
-            have : (mask (env id)).testBit k = false := Nat.testBit_lt_two_pow hlt2k
+            have : (mask (env 1)).testBit k = false := Nat.testBit_lt_two_pow hlt2k
             simp [this]
-      refine ⟨{b with cpu := {write b.cpu 0 (pc + w) with pc := mask (env id)}},
+      refine ⟨{b with cpu := {write b.cpu 0 (pc + w) with pc := mask (env 1)}},
         by simp [C3.execute, C.execute, C.jumpTo, hbpc, haddr, hand, hevId], ?_⟩
       refine ⟨by simp [write_halted, hm.halted], by simp [write_trap, hm.trap],
         by simp [SPC.ok], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
@@ -1634,24 +1725,24 @@ theorem symRun_sound {code : Nat → Option C.Image} {perm : Nat → Nat → Boo
     obtain ⟨bf, hbf, hmf⟩ := ih hmm h2
     exact ⟨bf, by simp [boardRun, hbm, hbf], hmf⟩
 
-/-- Convenience: initialize `Matches` at `b0` with `dirty = []`. -/
+/-- Convenience: initialize `Matches` at `b0` with `dirty = .empty`. -/
 theorem Matches.init {env : Nat → Nat} {b0 : C3.Board} {st : SymState}
     (hhalted : b0.cpu.halted = false) (htrap : b0.cpu.trap = none)
     (hpc : st.pc.ok env b0.cpu.pc)
     (hregs : ∀ r : Reg, (st.rd r).ok env (read b0.cpu r))
-    (hmem : ∀ a sb, st.mem.lookup a = some sb → ∃ by_, C3.byteAt b0 a = some by_ ∧ sb.ok env by_)
-    (hdirty : st.dirty = []) :
+    (hmem : ∀ a sb, st.mem.get a = some sb → ∃ by_, C3.byteAt b0 a = some by_ ∧ sb.ok env by_)
+    (hdirty : st.dirty = .empty) :
     Matches env b0 b0 st :=
-  ⟨hhalted, htrap, hpc, hregs, rfl, rfl, hmem, fun _ _ => rfl, fun a sb h => by simp [hdirty] at h⟩
+  ⟨hhalted, htrap, hpc, hregs, rfl, rfl, hmem, fun _ _ => rfl, fun a sb h => by simp [hdirty, MemTree.get] at h⟩
 
 /-- Helper to read a 4-byte little-endian word from `Matches` whenever `st.mem` has 4 `.lit` bytes. -/
 theorem Matches.loadWord {env : Nat → Nat} {b0 b : C3.Board} {st : SymState}
     (hm : Matches env b0 b st) {p : Nat} {b0_ b1_ b2_ b3_ : Byte}
     (hmap : C3.mapped b0 p 4 false = true)
-    (h0 : st.mem.lookup p = some (.lit b0_))
-    (h1 : st.mem.lookup (p + 1) = some (.lit b1_))
-    (h2 : st.mem.lookup (p + 2) = some (.lit b2_))
-    (h3 : st.mem.lookup (p + 3) = some (.lit b3_)) :
+    (h0 : st.mem.get p = some (.lit b0_))
+    (h1 : st.mem.get (p + 1) = some (.lit b1_))
+    (h2 : st.mem.get (p + 2) = some (.lit b2_))
+    (h3 : st.mem.get (p + 3) = some (.lit b3_)) :
     C3.load b p 4 = some (b0_.val + b1_.val * 256 + b2_.val * 65536 + b3_.val * 16777216) := by
   have hmapB : C3.mapped b p 4 false = true := by simp only [C3.mapped, hm.regions] at hmap ⊢; exact hmap
   obtain ⟨_, ha0, rfl⟩ := hm.mem p _ h0

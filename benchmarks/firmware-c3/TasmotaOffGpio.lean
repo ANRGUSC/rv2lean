@@ -276,8 +276,8 @@ def digitalWriteMem (sp0 busHandle : Nat) : List (Nat × SByte) :=
 def digitalWriteInit (sp0 busHandle : Nat) (level : Bool) : SymState :=
   { pc := .lit 0x420b8916
     regs := initCalleeRegs sp0 5 (if level then 1 else 0) 0
-    mem := digitalWriteMem sp0 busHandle
-    dirty := [] }
+    mem := MemTree.ofList (digitalWriteMem sp0 busHandle)
+    dirty := .empty }
 
 def digitalWriteSteps (level : Bool) : Nat := if level then 120 else 121
 
@@ -295,11 +295,11 @@ def digitalWritePostOk (sp0 : Nat) (level : Bool) (st : SymState) : Bool :=
   st.rd 22 == .sym 22 && st.rd 23 == .sym 23 &&
   st.rd 24 == .sym 24 && st.rd 25 == .sym 25 &&
   st.rd 26 == .sym 26 && st.rd 27 == .sym 27 &&
-  st.mem.lookup targetReg == some (.lit (C3.tx 0x20)) &&
-  st.mem.lookup (targetReg + 1) == some (.lit (C3.tx 0)) &&
-  st.mem.lookup (targetReg + 2) == some (.lit (C3.tx 0)) &&
-  st.mem.lookup (targetReg + 3) == some (.lit (C3.tx 0)) &&
-  st.dirty.all fun (a, _) =>
+  st.mem.get targetReg == some (.lit (C3.tx 0x20)) &&
+  st.mem.get (targetReg + 1) == some (.lit (C3.tx 0)) &&
+  st.mem.get (targetReg + 2) == some (.lit (C3.tx 0)) &&
+  st.mem.get (targetReg + 3) == some (.lit (C3.tx 0)) &&
+  st.dirty.all fun a _ =>
     (sp0 - 192 ≤ a && a < sp0) || (targetReg ≤ a && a < targetReg + 4)
 
 /-- Reusable theorem lifting a kernel-checked `digitalWrite(5, level)` symbolic trace to
@@ -328,7 +328,7 @@ theorem digitalWrite_at_sp {sp0 busHandle : Nat} {level : Bool}
   rw [Option.map_eq_some_iff] at hcheck
   obtain ⟨st1, hrun, hok⟩ := hcheck
   obtain ⟨b1, hbrun, hm1⟩ := symGpioRun_sound hperm heven hinit hrun
-  simp only [digitalWritePostOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
+  simp only [digitalWritePostOk, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpc, hr2⟩, hr3⟩, hr8⟩, hr9⟩, hr18⟩, hr19⟩, hr20⟩, hr21⟩,
     hr22⟩, hr23⟩, hr24⟩, hr25⟩, hr26⟩, hr27⟩, hm0⟩, hm1_⟩, hm2⟩, hm3⟩, hdirtyAll⟩ := hok
   have htargetMapped : C3.mapped b0 (if level then gpioW1TS else gpioW1TC) 4 false = true := by
@@ -345,11 +345,10 @@ theorem digitalWrite_at_sp {sp0 busHandle : Nat} {level : Bool}
       C3.byteAt b1 a = C3.byteAt b0 a := by
     intro a hns hnt
     apply hm1.frame
-    cases hlu : st1.dirty.lookup a with
+    cases hlu : st1.dirty.get a with
     | none => rfl
     | some sb =>
-      have hmem : (a, sb) ∈ st1.dirty := mem_of_lookup_some hlu
-      have hall := hdirtyAll (a, sb) hmem
+      have hall := MemTree.all_get hdirtyAll hlu
       simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hall
       rcases hall with h1 | h2
       · exact absurd h1 hns
@@ -456,7 +455,7 @@ def symMemset (st : SymState) : Option SymState := do
   guard (l ≤ 64 && 0x3fc80000 ≤ d && d + l ≤ 0x3fce0000)
   let upd := (List.range l).map fun i => (d + i, SByte.lit (C3.tx (mask val)))
   return {st with pc := .lit (mask ra), regs := st.wr 10 (.lit d),
-                  mem := memPutList st.mem upd, dirty := memPutList st.dirty upd}
+                  mem := st.mem.putList upd, dirty := st.dirty.putList upd}
 
 def symPinStateDecline (st : SymState) : Option SymState := do
   guard ((st.pc == .lit 0x4207ae66 || st.pc == .lit 0x4207af08) && st.rd 10 == .lit 201)
@@ -478,12 +477,12 @@ private theorem writeBytes_sound {env : Nat → Nat} {b0 b : C3.Board} {st : Sym
     ∀ (k : Nat), dst + k ≤ 0x3fce0000 →
     ∃ b1, memsetStep.writeBytes dst val k b = some b1 ∧
       b1.cpu = b.cpu ∧ b1.regions = b0.regions ∧ b1.io = b0.io ∧
-      (∀ a sb, (memPutList st.mem ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).lookup a = some sb →
+      (∀ a sb, (st.mem.putList ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).get a = some sb →
         ∃ by_, C3.byteAt b1 a = some by_ ∧ sb.ok env by_) ∧
-      (∀ a, (memPutList st.dirty ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).lookup a = none →
+      (∀ a, (st.dirty.putList ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).get a = none →
         C3.byteAt b1 a = C3.byteAt b0 a) ∧
-      (∀ a sb, (memPutList st.dirty ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).lookup a = some sb →
-        (memPutList st.mem ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).lookup a = some sb) := by
+      (∀ a sb, (st.dirty.putList ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).get a = some sb →
+        (st.mem.putList ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).get a = some sb) := by
   intro k
   induction k generalizing b st with
   | zero =>
@@ -501,12 +500,12 @@ private theorem writeBytes_sound {env : Nat → Nat} {b0 b : C3.Board} {st : Sym
     have hst1 : C3.store b (dst + k) 1 val = some b' := by
       have hr1 : List.range 1 = [0] := rfl
       simp [C3.store, hmapB, guard, hr1, b']
-    let st' : SymState := {st with mem := memPut st.mem (dst + k) (.lit (C3.tx val)),
-                                   dirty := memPut st.dirty (dst + k) (.lit (C3.tx val))}
+    let st' : SymState := {st with mem := st.mem.put (dst + k) (.lit (C3.tx val)),
+                                   dirty := st.dirty.put (dst + k) (.lit (C3.tx val))}
     have hm' : Matches env b0 b' st' := by
       refine ⟨hm.halted, hm.trap, hm.pc, hm.regs, hm.regions, hm.io, ?_, ?_, ?_⟩
       · intro a sb hlu
-        simp only [st', lookup_memPut] at hlu
+        simp only [st', MemTree.get_put] at hlu
         by_cases ha : (a == dst + k) = true
         · simp only [ha, ↓reduceIte, Option.some.injEq] at hlu; subst hlu
           exact ⟨C3.tx val, by simp [b', C3.byteAt, List.lookup, ha], rfl⟩
@@ -515,65 +514,65 @@ private theorem writeBytes_sound {env : Nat → Nat} {b0 b : C3.Board} {st : Sym
           obtain ⟨by_, hba, hok⟩ := hm.mem a sb hlu
           exact ⟨by_, by simp only [b', C3.byteAt, List.lookup_append, List.lookup, haf] at hba ⊢; exact hba, hok⟩
       · intro a hnone
-        simp only [st', lookup_memPut] at hnone
+        simp only [st', MemTree.get_put] at hnone
         by_cases ha : (a == dst + k) = true
         · simp [ha] at hnone
         · have haf : (a == dst + k) = false := Bool.eq_false_iff.mpr ha
           simp only [haf, Bool.false_eq_true, ↓reduceIte] at hnone
           simpa [b', C3.byteAt, List.lookup_append, List.lookup, haf] using hm.frame a hnone
       · intro a sb hlu
-        simp only [st', lookup_memPut] at hlu ⊢
+        simp only [st', MemTree.get_put] at hlu ⊢
         by_cases ha : (a == dst + k) = true
         · simp only [ha, ↓reduceIte] at hlu ⊢; exact hlu
         · have haf : (a == dst + k) = false := Bool.eq_false_iff.mpr ha
           simp only [haf, Bool.false_eq_true, ↓reduceIte] at hlu ⊢
           exact hm.dirtyMem a sb hlu
     obtain ⟨b1, hwb, hcpu, hreg, hio, hmem1, hfr1, hdm1⟩ := ih hm' (by omega)
-    have hmemPutList_snoc : ∀ (m : List (Nat × SByte)) (xs : List (Nat × SByte)) (p : Nat × SByte),
-        memPutList m (xs ++ [p]) = memPut (memPutList m xs) p.1 p.2 := by
+    have hmemPutList_snoc : ∀ (m : MemTree) (xs : List (Nat × SByte)) (p : Nat × SByte),
+        m.putList (xs ++ [p]) = (m.putList xs).put p.1 p.2 := by
       intro m xs p
       induction xs generalizing m with
       | nil => rfl
-      | cons hd tl iht => exact iht (memPut m hd.1 hd.2)
-    have hmeq : ∀ (tl : List (Nat × SByte)) (m1 m2 : List (Nat × SByte)),
-        (∀ q, m1.lookup q = m2.lookup q) →
-        ∀ q, (memPutList m1 tl).lookup q = (memPutList m2 tl).lookup q := by
+      | cons hd tl iht => exact iht (m.put hd.1 hd.2)
+    have hmeq : ∀ (tl : List (Nat × SByte)) (m1 m2 : MemTree),
+        (∀ q, m1.get q = m2.get q) →
+        ∀ q, (m1.putList tl).get q = (m2.putList tl).get q := by
       intro tl
       induction tl with
       | nil => intro m1 m2 hq; exact hq
       | cons x xs ihx =>
         intro m1 m2 hq q
-        apply ihx (memPut m1 x.1 x.2) (memPut m2 x.1 x.2)
-        intro z; rw [lookup_memPut, lookup_memPut, hq]
-    have hcomm : ∀ (l : List (Nat × SByte)) (m : List (Nat × SByte)) (a : Nat),
+        apply ihx (m1.put x.1 x.2) (m2.put x.1 x.2)
+        intro z; rw [MemTree.get_put, MemTree.get_put, hq]
+    have hcomm : ∀ (l : List (Nat × SByte)) (m : MemTree) (a : Nat),
         (∀ p ∈ l, p.1 ≠ dst + k) →
-        (memPutList (memPut m (dst + k) (.lit (C3.tx val))) l).lookup a =
-        if a == dst + k then some (.lit (C3.tx val)) else (memPutList m l).lookup a := by
+        ((m.put (dst + k) (.lit (C3.tx val))).putList l).get a =
+        if a == dst + k then some (.lit (C3.tx val)) else (m.putList l).get a := by
       intro l
       induction l with
-      | nil => intro m a _; exact lookup_memPut m (dst + k) a (.lit (C3.tx val))
+      | nil => intro m a _; exact MemTree.get_put m (dst + k) a (.lit (C3.tx val))
       | cons hd tl iht =>
         intro m a hdisj
         rcases hd with ⟨key, s⟩
         have hneK : key ≠ dst + k := hdisj (key, s) (List.mem_cons_self ..)
         have htl : ∀ p ∈ tl, p.1 ≠ dst + k := fun p hp => hdisj p (List.mem_cons_of_mem _ hp)
-        simp only [memPutList]
-        have hswap : ∀ q, (memPut (memPut m (dst + k) (.lit (C3.tx val))) key s).lookup q =
-            (memPut (memPut m key s) (dst + k) (.lit (C3.tx val))).lookup q := by
+        simp only [MemTree.putList]
+        have hswap : ∀ q, ((m.put (dst + k) (.lit (C3.tx val))).put key s).get q =
+            ((m.put key s).put (dst + k) (.lit (C3.tx val))).get q := by
           intro q
-          rw [lookup_memPut, lookup_memPut, lookup_memPut, lookup_memPut]
+          rw [MemTree.get_put, MemTree.get_put, MemTree.get_put, MemTree.get_put]
           by_cases hqk : (q == key) = true
           · have hqe : q = key := eq_of_beq hqk
             have hqne : (q == dst + k) = false := beq_false_of_ne (hqe ▸ hneK)
             simp [hqk, hqne]
           · simp [hqk]
-        rw [hmeq tl _ _ hswap, iht (memPut m key s) a htl]
-    have hputComm : ∀ (m : List (Nat × SByte)) (a : Nat),
-        (memPutList (memPut m (dst + k) (.lit (C3.tx val)))
-          ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).lookup a =
-        (memPutList m ((List.range (k + 1)).map fun i => (dst + i, SByte.lit (C3.tx val)))).lookup a := by
+        rw [hmeq tl _ _ hswap, iht (m.put key s) a htl]
+    have hputComm : ∀ (m : MemTree) (a : Nat),
+        ((m.put (dst + k) (.lit (C3.tx val))).putList
+          ((List.range k).map fun i => (dst + i, SByte.lit (C3.tx val)))).get a =
+        (m.putList ((List.range (k + 1)).map fun i => (dst + i, SByte.lit (C3.tx val)))).get a := by
       intro m a
-      rw [List.range_succ, List.map_append, List.map_singleton, hmemPutList_snoc, lookup_memPut]
+      rw [List.range_succ, List.map_append, List.map_singleton, hmemPutList_snoc, MemTree.get_put]
       apply hcomm
       intro p hp
       simp only [List.mem_map, List.mem_range] at hp
@@ -735,8 +734,8 @@ def athomSetupInit (inverted : Bool) : SymState :=
       else if r.val == 3 then .lit gpVal
       else if r.val == 8 then .lit settings
       else .unk
-    mem := athomTemplateMem inverted
-    dirty := [] }
+    mem := MemTree.ofList (athomTemplateMem inverted)
+    dirty := .empty }
 
 def athomSetupSteps (inverted : Bool) : Nat := if inverted then 923 else 942
 
@@ -747,12 +746,12 @@ sets `rel_inverted` (`0x3fc90688`) to `if inverted then 1 else 0`, and sets
 `ledlnk_inverted` (`0x3fc90777`) to `1`. -/
 def athomSetupPostOk (inverted : Bool) (st : SymState) : Bool :=
   st.pc == .lit 0x42005b86 &&
-  athomGpioPinBytes.all (fun (a, sb) => st.mem.lookup a == some sb) &&
-  st.mem.lookup relInvertedAddr == some (.lit (C3.tx (if inverted then 1 else 0))) &&
-  st.mem.lookup (relInvertedAddr + 1) == some (.lit (C3.tx 0)) &&
-  st.mem.lookup (relInvertedAddr + 2) == some (.lit (C3.tx 0)) &&
-  st.mem.lookup (relInvertedAddr + 3) == some (.lit (C3.tx 0)) &&
-  st.mem.lookup ledLnkInvAddr == some (.lit (C3.tx 1))
+  athomGpioPinBytes.all (fun (a, sb) => st.mem.get a == some sb) &&
+  st.mem.get relInvertedAddr == some (.lit (C3.tx (if inverted then 1 else 0))) &&
+  st.mem.get (relInvertedAddr + 1) == some (.lit (C3.tx 0)) &&
+  st.mem.get (relInvertedAddr + 2) == some (.lit (C3.tx 0)) &&
+  st.mem.get (relInvertedAddr + 3) == some (.lit (C3.tx 0)) &&
+  st.mem.get ledLnkInvAddr == some (.lit (C3.tx 1))
 
 theorem athom_setup_check (inverted : Bool) :
     (symSetupRun (athomSetupSteps inverted) (athomSetupInit inverted)).map
@@ -796,14 +795,14 @@ theorem athom_gpio_provisioning (inverted : Bool) {env : Nat → Nat} {b0 : C3.B
 def pinInit (entry a0 a1 : Nat) : SymState :=
   { pc := .lit entry
     regs := initCalleeRegs sp a0 a1 0
-    mem := athomGpioPinBytes ++ unkRegion (sp - 64) 64
-    dirty := [] }
+    mem := MemTree.ofList (athomGpioPinBytes ++ unkRegion (sp - 64) 64)
+    dirty := .empty }
 
 def pinPostOk (retVal : Nat) (st : SymState) : Bool :=
   st.pc == .sym 1 &&
   st.rd 2 == .lit sp &&
   st.rd 10 == .lit retVal &&
-  st.dirty.all fun (a, _) => sp - 64 ≤ a && a < sp
+  st.dirty.all fun a _ => sp - 64 ≤ a && a < sp
 
 theorem pin_7_0_check :
     (symRun TasmotaOff.fullCode tsPerm noUnaligned 49 (pinInit 0x403802da 7 0)).map
@@ -837,7 +836,7 @@ private theorem pin_of_check {entry a0 a1 steps retVal : Nat}
   rw [Option.map_eq_some_iff] at hcheck
   obtain ⟨st1, hrun, hok⟩ := hcheck
   obtain ⟨b1, hbrun, hm1⟩ := symRun_sound hperm heven hinit hrun
-  simp only [pinPostOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hok
+  simp only [pinPostOk, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨⟨⟨hpc, hr2⟩, hr10⟩, hdirty⟩ := hok
   refine ⟨b1, hbrun, ?_, ?_, ?_, ?_⟩
   · have := hm1.pc; rw [hpc] at this; exact this
@@ -845,11 +844,11 @@ private theorem pin_of_check {entry a0 a1 steps retVal : Nat}
   · have := hm1.regs 10; rw [hr10] at this; exact this
   · intro a hns
     apply hm1.frame
-    cases hlu : st1.dirty.lookup a with
+    cases hlu : st1.dirty.get a with
     | none => rfl
     | some sb =>
-      have hmem := hdirty (a, sb) (mem_of_lookup_some hlu)
-      simp only [decide_eq_true_eq] at hmem
+      have hmem := MemTree.all_get hdirty hlu
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hmem
       exact absurd hmem hns
 
 /-- Compiled `Pin(7, 0)` on the provisioned Athom V3 `gpio_pin` array returns GPIO 5. -/
