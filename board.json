@@ -717,7 +717,7 @@
       "kind": "development",
       "lease": {
         "branch": "agent/antigravity/s20261221a/ts-off",
-        "expires": 1797899753,
+        "expires": 1797987995,
         "owner": "antigravity-s20261221a",
         "scopes": [
           "area/firmware/tasmota/off",
@@ -733,7 +733,7 @@
           "path/tests/test_firmware_off.py",
           "path/tools/firmware_off.py"
         ],
-        "token": "81cd1eb40c0c4085b5bd9937b283789f"
+        "token": "9f61c6be33a84c3794228ee8fddba767"
       },
       "notes": [
         {
@@ -751,6 +751,16 @@
           "at": 1797892553,
           "author": "antigravity-s20261221a",
           "text": "Audit on original TS-D pair (b347df7d/5e092824): (1) All 41 compiled Xdrv functions on events 27 & 207 and all 48 compiled Xsns functions on event 27 return 0 cleanly on Athom V3 with zero GPIO calls (Xdrv10(27) stores SystemEvents, Xdrv03(27) stores Energy->power_steady_counter=2 when energy_driver!=0); (2) compiled digitalWrite(5, level) branches past RGB pin 30 into perimanGetPinBus(5,1) -> gpio_set_level(5, level) -> GPIO_OUT_W1TC/W1TS_REG (0x6000400c/0x60004008 := 1<<5); (3) compiled TemplateGpios + inlined GpioInit in setup() maps Athom V3 GPIO[5] (224/256) to gpio_pin[5]=0x00e0 and rel_inverted; (4) ExecuteCommand/CommandHandler/CmndPower admits all 32 case variants of Power, indices empty/1/0, payloads 0 and all case variants of OFF/state-0 tokens, all local sources, both initial relay states, both inversions, and PowerOnState in {0,1,2,3,5} (while mode 4 POWER_ALL_ALWAYS_ON and PowerLock explicitly override). Plan: build compositional symbolic engine + exact TS-D driver/GPIO/provisioning binding and close TS-OFF end-to-end."
+        },
+        {
+          "at": 1797977195,
+          "author": "ledger",
+          "text": "Expired claim by antigravity-s20261221a on agent/antigravity/s20261221a/ts-off. Resume from its notes."
+        },
+        {
+          "at": 1797977195,
+          "author": "antigravity-s20261221a",
+          "text": "Reclaiming TS-OFF to finish symbolic engine, compiled GPIO/provisioning/driver/sensor proofs, and full end-to-end TS-OFF verification against original TS-D pair."
         }
       ],
       "scopes": [
@@ -806,5 +816,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797907155
+  "updated": 1797977195
 }

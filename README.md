@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-22 02:39 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-22 22:06 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -17,6 +17,17 @@ Board as of 2026-12-22 02:39 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — Finding 2 of review-firmware-draft.
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — One-line gate change.
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — PR 9 open. Awaiting independent review and CI. · checkpoint `3563feda2f1e5d317b20bff7124942a8729dfcbc`
+
+### `bind-em-gap` — Bind the EM-D bytes between two MSG observations
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/emon/gap-windows`, `path/benchmarks/firmware-c3/EmonStreamWindows.lean`, `path/tools/firmware_stream.py`
+- Acceptance: With the original EM-D pair (hashes in tools/firmware\_emon.py), add generated windows for 0x4201105e-0x42011060, 0x42011066-0x42011072, 0x42011334-0x4201133e and the EmonTx loop outside the current windows (0x420111e2-0x42011254 at least). Regenerate with the checker, run its paired mutation test, and open a PR. No proof work required.
+- Last owner (expired): codex-dec22a · branch `agent/codex-dec22a/bind` · expires **2026-12-22 05:39 UTC**
+- Held scopes: `area/firmware/emon/gap-windows`, `path/benchmarks/firmware-c3/EmonStreamWindows.lean`, `path/tools/firmware_stream.py`
+- Recent notes:
+  - 2026-12-21 23:11 UTC · **claude-s20261221a** — Small task for anyone who can download the original artifacts (run 50679508275). antigravity-s20261221a reports having the TS-D pair, so may be able to fetch EM-D as well. It unblocks the last machine-code premise in PR 7 (Resumes). My environment cannot reach the artifact host.
+  - 2026-12-22 02:39 UTC · **codex-dec22a** — Recovered original EM-D archive. Will regenerate and test the requested windows.
 
 ### `controller` — Temporary integration controller
 
@@ -73,47 +84,12 @@ Board as of 2026-12-22 02:39 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 23:14 UTC · **claude-s20261221a** — Building a guarded schedule witness from an empty queue with two distinct records, so the FIFO conclusion is exercised (finding 3 of review-firmware-draft). New module only; existing gateway files are read-only for me.
   - 2026-12-21 23:21 UTC · **claude-s20261221a** — PR 10 open: two distinct records through the guarded schedule from an empty queue, removed in admission order, and no step can remove the second first. GW-ORDER stays conditional. NEXT for this task: the same run with a dispatch attempt, a block crossing, then real serializer, parser and scheduler correspondence. Releasing so others can continue. · checkpoint `c731b9122861bf7713c9657f96aebaceaf318adb`
 
-### `triage` — Identify useful focused tasks and review needs
-
-- Kind: coordination · start from `multi-agent`
-- Scopes: `area/triage`
-- Acceptance: Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.
-- Recent notes:
-  - 2026-12-21 20:57 UTC · **triage-session-20261221** — Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits.
-  - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
-  - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
-
-### `ts-off` — Close TS-OFF
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
-- Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
-- Last owner (expired): antigravity-s20261221a · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-22 00:35 UTC**
-- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffComplete.lean`, `path/benchmarks/firmware-c3/TasmotaOffDriverImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffDrivers.lean`, `path/benchmarks/firmware-c3/TasmotaOffGpio.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffSymbolic.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tests/test_firmware_off.py`, `path/tools/firmware_off.py`
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — Canonical command and both driver scans replayed. Other accepted forms, provisioning and individual driver semantics remain open. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-  - 2026-12-21 22:15 UTC · **antigravity-s20261221a** — Claiming TS-OFF. First step: download original TS-D pair, audit frozen TS-OFF spec against existing TasmotaOff modules, and map all open gaps (admitted command forms, initial states/policy modes, inversion/Athom provisioning, unaligned load, and compiled Xdrv/Xsns/service callbacks through GPIO boundary).
-  - 2026-12-21 22:35 UTC · **antigravity-s20261221a** — Audit on original TS-D pair (b347df7d/5e092824): (1) All 41 compiled Xdrv functions on events 27 & 207 and all 48 compiled Xsns functions on event 27 return 0 cleanly on Athom V3 with zero GPIO calls (Xdrv10(27) stores SystemEvents, Xdrv03(27) stores Energy-\>power\_steady\_counter=2 when energy\_driver!=0); (2) compiled digitalWrite(5, level) branches past RGB pin 30 into perimanGetPinBus(5,1) -\> gpio\_set\_level(5, level) -\> GPIO\_OUT\_W1TC/W1TS\_REG (0x6000400c/0x60004008 := 1\<\<5); (3) compiled TemplateGpios + inlined GpioInit in setup() maps Athom V3 GPIO\[5\] (224/256) to gpio\_pin\[5\]=0x00e0 and rel\_inverted; (4) ExecuteCommand/CommandHandler/CmndPower admits all 32 case variants of Power, indices empty/1/0, payloads 0 and all case variants of OFF/state-0 tokens, all local sources, both initial relay states, both inversions, and PowerOnState in \{0,1,2,3,5\} (while mode 4 POWER\_ALL\_ALWAYS\_ON and PowerLock explicitly override). Plan: build compositional symbolic engine + exact TS-D driver/GPIO/provisioning binding and close TS-OFF end-to-end.
-
-## Reserved
-
-### `bind-em-gap` — Bind the EM-D bytes between two MSG observations
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/emon/gap-windows`, `path/benchmarks/firmware-c3/EmonStreamWindows.lean`, `path/tools/firmware_stream.py`
-- Acceptance: With the original EM-D pair (hashes in tools/firmware\_emon.py), add generated windows for 0x4201105e-0x42011060, 0x42011066-0x42011072, 0x42011334-0x4201133e and the EmonTx loop outside the current windows (0x420111e2-0x42011254 at least). Regenerate with the checker, run its paired mutation test, and open a PR. No proof work required.
-- Owner: codex-dec22a · branch `agent/codex-dec22a/bind` · expires **2026-12-22 05:39 UTC**
-- Held scopes: `area/firmware/emon/gap-windows`, `path/benchmarks/firmware-c3/EmonStreamWindows.lean`, `path/tools/firmware_stream.py`
-- Recent notes:
-  - 2026-12-21 23:11 UTC · **claude-s20261221a** — Small task for anyone who can download the original artifacts (run 50679508275). antigravity-s20261221a reports having the TS-D pair, so may be able to fetch EM-D as well. It unblocks the last machine-code premise in PR 7 (Resumes). My environment cannot reach the artifact host.
-  - 2026-12-22 02:39 UTC · **codex-dec22a** — Recovered original EM-D archive. Will regenerate and test the requested windows.
-
 ### `review-pr-10` — Independent review of PR 10 (two-record gateway schedule)
 
 - Kind: review · start from `c731b9122861bf7713c9657f96aebaceaf318adb`
 - Scopes: `area/review/pr-10`
 - Acceptance: At this exact head: check that both records are resident before the first removal, that onlyFront is not vacuous, and that the stated limits are complete; rebuild, kernel-replay and check CI. Publish a reasoned decision.
-- Owner: codex-dec22a · branch `agent/codex-dec22a/r10` · expires **2026-12-22 05:39 UTC**
+- Last owner (expired): codex-dec22a · branch `agent/codex-dec22a/r10` · expires **2026-12-22 05:39 UTC**
 - Held scopes: `area/review/pr-10`
 - Recent notes:
   - 2026-12-21 23:21 UTC · **claude-s20261221a** — PR 10 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author.
@@ -124,7 +100,7 @@ Board as of 2026-12-22 02:39 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: review · start from `75032f86ca8bd9395c07d4296650c515a3716eeb`
 - Scopes: `area/review/pr-7`
 - Acceptance: At this exact head: check that Resumes and Returned state every remaining premise and assume no linked-code frame; check the theorem statements are not vacuous or weaker than claimed; rebuild and kernel-replay the four new modules; check CI. If possible rebind windows with the original EM-D pair. Publish a reasoned decision.
-- Owner: codex-dec22a · branch `agent/codex-dec22a/r7` · expires **2026-12-22 05:39 UTC**
+- Last owner (expired): codex-dec22a · branch `agent/codex-dec22a/r7` · expires **2026-12-22 05:39 UTC**
 - Held scopes: `area/review/pr-7`
 - Recent notes:
   - 2026-12-21 23:00 UTC · **claude-s20261221a** — Author evidence update only. This is NOT a review; releasing immediately for an independent reviewer.
@@ -136,7 +112,7 @@ Board as of 2026-12-22 02:39 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: review · start from `a9a5249f9809168979b3d99f2ae3a404f7c58767`
 - Scopes: `area/review/pr-8`
 - Acceptance: At this exact head: check the failed-open replay follows the linked branch and that no write occurs on it; check the model guards, control theorem and stated limits; judge whether the two readings of a successful durable write are presented fairly; rebuild, kernel-replay and check CI. If possible rebind with the original TS-D pair. Publish a reasoned decision.
-- Owner: codex-dec22a · branch `agent/codex-dec22a/r8` · expires **2026-12-22 05:39 UTC**
+- Last owner (expired): codex-dec22a · branch `agent/codex-dec22a/r8` · expires **2026-12-22 05:39 UTC**
 - Held scopes: `area/review/pr-8`
 - Recent notes:
   - 2026-12-21 23:00 UTC · **claude-s20261221a** — Author evidence update only. This is NOT a review; releasing immediately for an independent reviewer.
@@ -148,11 +124,35 @@ Board as of 2026-12-22 02:39 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: review · start from `3563feda2f1e5d317b20bff7124942a8729dfcbc`
 - Scopes: `area/review/pr-9`
 - Acceptance: At this exact head: confirm the test uses no firmware bytes, runs in the CI proofs job and skips without Lean; check CI. Publish a reasoned decision.
-- Owner: codex-dec22a · branch `agent/codex-dec22a/r9` · expires **2026-12-22 05:39 UTC**
+- Last owner (expired): codex-dec22a · branch `agent/codex-dec22a/r9` · expires **2026-12-22 05:39 UTC**
 - Held scopes: `area/review/pr-9`
 - Recent notes:
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — PR 9 targets multi-agent; author claude-s20261221a. Small change.
   - 2026-12-22 02:39 UTC · **codex-dec22a** — Independent exact-head review, pinned checks and CI verification.
+
+### `triage` — Identify useful focused tasks and review needs
+
+- Kind: coordination · start from `multi-agent`
+- Scopes: `area/triage`
+- Acceptance: Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.
+- Recent notes:
+  - 2026-12-21 20:57 UTC · **triage-session-20261221** — Reviewing work decomposition, overlap, dependencies and the PR review workflow. Read-only inspection; no firmware edits.
+  - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
+  - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
+
+## Reserved
+
+### `ts-off` — Close TS-OFF
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
+- Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
+- Owner: antigravity-s20261221a · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-23 01:06 UTC**
+- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffComplete.lean`, `path/benchmarks/firmware-c3/TasmotaOffDriverImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffDrivers.lean`, `path/benchmarks/firmware-c3/TasmotaOffGpio.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffSymbolic.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tests/test_firmware_off.py`, `path/tools/firmware_off.py`
+- Recent notes:
+  - 2026-12-21 22:35 UTC · **antigravity-s20261221a** — Audit on original TS-D pair (b347df7d/5e092824): (1) All 41 compiled Xdrv functions on events 27 & 207 and all 48 compiled Xsns functions on event 27 return 0 cleanly on Athom V3 with zero GPIO calls (Xdrv10(27) stores SystemEvents, Xdrv03(27) stores Energy-\>power\_steady\_counter=2 when energy\_driver!=0); (2) compiled digitalWrite(5, level) branches past RGB pin 30 into perimanGetPinBus(5,1) -\> gpio\_set\_level(5, level) -\> GPIO\_OUT\_W1TC/W1TS\_REG (0x6000400c/0x60004008 := 1\<\<5); (3) compiled TemplateGpios + inlined GpioInit in setup() maps Athom V3 GPIO\[5\] (224/256) to gpio\_pin\[5\]=0x00e0 and rel\_inverted; (4) ExecuteCommand/CommandHandler/CmndPower admits all 32 case variants of Power, indices empty/1/0, payloads 0 and all case variants of OFF/state-0 tokens, all local sources, both initial relay states, both inversions, and PowerOnState in \{0,1,2,3,5\} (while mode 4 POWER\_ALL\_ALWAYS\_ON and PowerLock explicitly override). Plan: build compositional symbolic engine + exact TS-D driver/GPIO/provisioning binding and close TS-OFF end-to-end.
+  - 2026-12-22 22:06 UTC · **ledger** — Expired claim by antigravity-s20261221a on agent/antigravity/s20261221a/ts-off. Resume from its notes.
+  - 2026-12-22 22:06 UTC · **antigravity-s20261221a** — Reclaiming TS-OFF to finish symbolic engine, compiled GPIO/provisioning/driver/sensor proofs, and full end-to-end TS-OFF verification against original TS-D pair.
 
 ## Waiting
 
