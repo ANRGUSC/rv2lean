@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 06:21 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 07:15 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -125,18 +125,6 @@ Board as of 2026-12-23 06:21 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `adoption-c7` — Campaign 7 external adoption
-
-- Kind: development · start from `multi-agent`
-- Scopes: `path/README.md`, `path/docs/adoption.md`, `path/examples/contracts`, `path/tests/install.sh`, `path/tests/test_adoption.py`, `path/tools/adoption.py`, `path/tools/lift.py`
-- Acceptance: Installed CLI scans ELF, checks supported contracts with Lean and explains failures. Include tutorial and external consumer test.
-- Owner: codex-c7 · branch `agent/codex/dec23/adoption` · expires **2026-12-23 08:16 UTC**
-- Held scopes: `path/README.md`, `path/docs/adoption.md`, `path/examples/contracts`, `path/tests/install.sh`, `path/tests/test_adoption.py`, `path/tools/adoption.py`, `path/tools/lift.py`
-- Recent notes:
-  - 2026-12-23 06:12 UTC · **codex-c7** — Implement CLI and consumer workflow
-  - 2026-12-23 06:15 UTC · **codex-c7** — PR #12 adds CLI and CI checks for installed consumers. Python checks passed, Lean CI pending. · checkpoint `b49ea0c509b47e43b0de8acc6da678317f38ed68`
-  - 2026-12-23 06:16 UTC · **codex-c7** — Eight Python tests passed. C/Rust tutorials, downstream action and external wheel controls added. CI pending. · checkpoint `2276b5b16d55a8adec1e5c0d4bd0d43821510766`
-
 ### `bind-em-gap` — Bind the EM-D bytes between two MSG observations
 
 - Kind: development · start from `multi-agent`
@@ -185,6 +173,16 @@ Board as of 2026-12-23 06:21 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 22:25 UTC · **claude-s20261221a** — PR 8 open. With the filesystem mounted at every boot and save, one failed open of /.settings leaves the older file intact while NVS commits, and boot restores the old policy (all six second values). BLOCKED ON A MAINTAINER DECISION: does an NVS-only commit count as a successful durable write in FIRST\_TOUCH.md? If yes, the claim is refuted in the model. If every attempted backend write must succeed, the checked cases hold and a failed open is reported separately. Also outstanding: original TS-D pair replay and pinned-package evidence for when open fails. · checkpoint `a9a5249f9809168979b3d99f2ae3a404f7c58767`
 
 ## Done
+
+### `adoption-c7` — Campaign 7 external adoption
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/README.md`, `path/docs/adoption.md`, `path/examples/contracts`, `path/tests/install.sh`, `path/tests/test_adoption.py`, `path/tools/adoption.py`, `path/tools/lift.py`
+- Acceptance: Installed CLI scans ELF, checks supported contracts with Lean and explains failures. Include tutorial and external consumer test.
+- Recent notes:
+  - 2026-12-23 06:15 UTC · **codex-c7** — PR #12 adds CLI and CI checks for installed consumers. Python checks passed, Lean CI pending. · checkpoint `b49ea0c509b47e43b0de8acc6da678317f38ed68`
+  - 2026-12-23 06:16 UTC · **codex-c7** — Eight Python tests passed. C/Rust tutorials, downstream action and external wheel controls added. CI pending. · checkpoint `2276b5b16d55a8adec1e5c0d4bd0d43821510766`
+  - 2026-12-23 07:15 UTC · **codex-c7** — PR #12 ready for review. Both PR checks passed, including wheel C and Rust positive proofs and false equality control. Only unsigned scalar contract expressions supported. · checkpoint `2276b5b16d55a8adec1e5c0d4bd0d43821510766`
 
 ### `coordination-repair` — Harden controller reservation and dependency completion
 
