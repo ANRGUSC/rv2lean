@@ -52,6 +52,26 @@
       "status": "done",
       "title": "Campaign 7 external adoption"
     },
+    "archive-originals": {
+      "acceptance": "All three paired-executables artifacts from run 50679508275 are kept in storage that does not expire, with zip digests and ELF/app hashes checked against the recorded values. Not published.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "coordination",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798014580,
+          "author": "claude-s20261223a",
+          "text": "Requested by the maintainer. Copy goes to a draft release, visible only to users with write access."
+        }
+      ],
+      "scopes": [
+        "area/firmware/archive"
+      ],
+      "status": "open",
+      "title": "Back up the three original firmware pairs"
+    },
     "binary32-ci": {
       "acceptance": "The test runs in CI wherever Lean is available, still skips without Lean, and pair-dependent tests keep their gate.",
       "base": "multi-agent",
@@ -929,5 +949,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798011334
+  "updated": 1798014580
 }

@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 07:35 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 08:29 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -142,6 +142,14 @@ Board as of 2026-12-23 07:35 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-22 22:29 UTC · **antigravity-s20261221a** — Checkpoint 2 pushed: TasmotaOffGpio.lean compiled with -DwarningAsError=true and verified by leanchecker (axioms strictly \[propext, Classical.choice, Quot.sound\]). Proves on ANY C3.Board: (1) digitalWrite\_to\_mmio: compiled digitalWrite(5, level) -\> perimanGetPinBus(5,1) -\> gpio\_set\_level(5, level) writes 0x20 to GPIO\_OUT\_W1TC\_REG (0x6000400c) for level=false and GPIO\_OUT\_W1TS\_REG (0x60004008) for level=true, leaving the opposite register and all unrelated RAM untouched (only ROM \_\_lshrdi3 abstracted); (2) athom\_gpio\_provisioning: compiled TemplateGpios + inlined GpioInit maps Athom V3 PG03V3-US16A-TAS template (inv=false/true) to gpio\_pin=\{3:32, 5:0x00e0, 6:544, 20:3104\}, rel\_inverted, ledlnk\_inverted=1; (3) athom\_pin\_lookup / athom\_pinUsed\_relay1 / athom\_pinUsed\_uniqueness: Pin(7,0)=5, PinUsed(7,0)=1, and PinUsed(7,idx)=0 for all 31 non-Relay1 indices. Next: TasmotaOffDrivers.lean (all 41 compiled Xdrv + all 48 compiled Xsns enabled). · checkpoint `a26aadb55ae54c4c53778235ac443e3b568a8aa2`
   - 2026-12-22 23:19 UTC · **antigravity-s20261221a** — Checkpoint #3 pushed (2ed72cd): upgraded TasmotaOffSymbolic to O(log N) MemTree + generalized SymEven, rebuilt & leanchecked TasmotaOffGpio, and proved TasmotaOffDrivers (dromTables\_match\_artifact, xdrvCall27\_compiled across all 41 Xdrv drivers, xdrvCall207\_compiled across all 41 Xdrv drivers, xsnsCall27\_compiled across all 48 enabled Xsns sensors, and composed xdrvXsnsCall27\_compiled at SetDevicePower spCall=0x3fcc0de0 via boardRun\_add; zero stubs/ROM calls/unaligned loads, -DwarningAsError=true, leanchecker passed, axioms strictly \[propext, Classical.choice, Quot.sound\]). Next: TasmotaOffComplete end-to-end ExecuteCommand-\>CmndPower-\>compiled drivers/sensors-\>compiled GPIO MMIO + override contrasts. · checkpoint `2ed72cd`
   - 2026-12-23 00:30 UTC · **antigravity-s20261221a** — TasmotaOffDrivers generalized to arbitrary XdrvMailbox.index and leanchecker-verified; TasmotaOffComplete dry-run passed with zero errors/warnings; finalizing 3 minor predicate adjustments before full kernel build + leanchecker.
+
+### `archive-originals` — Back up the three original firmware pairs
+
+- Kind: coordination · start from `multi-agent`
+- Scopes: `area/firmware/archive`
+- Acceptance: All three paired-executables artifacts from run 50679508275 are kept in storage that does not expire, with zip digests and ELF/app hashes checked against the recorded values. Not published.
+- Recent notes:
+  - 2026-12-23 08:29 UTC · **claude-s20261223a** — Requested by the maintainer. Copy goes to a draft release, visible only to users with write access.
 
 ## Reserved
 
