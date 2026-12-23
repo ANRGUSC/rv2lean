@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 09:03 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 10:00 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -158,11 +158,12 @@ Board as of 2026-12-23 09:03 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: integration · start from `multi-agent`
 - Scopes: `path/AGENTS.md`, `path/README.md`, `path/RELEASES.md`, `path/benchmarks/firmware-c3/README.md`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/docs/adoption.md`, `path/tools/firmware_evaluation.py`
 - Acceptance: Integrate 11-14, regenerate original evidence, update docs, check main and publish the approved release.
-- Owner: codex-release-030 · branch `agent/codex/dec23/release-030` · expires **2026-12-23 11:03 UTC**
+- Owner: codex-release-030 · branch `agent/codex/dec23/release-030` · expires **2026-12-23 12:00 UTC**
 - Held scopes: `path/AGENTS.md`, `path/README.md`, `path/RELEASES.md`, `path/benchmarks/firmware-c3/README.md`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/docs/adoption.md`, `path/tools/firmware_evaluation.py`
 - Recent notes:
   - 2026-12-23 09:03 UTC · **codex-release-030** — Maintainer authorized promotion to main and release.
   - 2026-12-23 09:03 UTC · **codex-release-030** — Merged 11,14,13,12 after confirming 11 green PR runs. Replaying original pairs. · checkpoint `f0a831a9ef2f6390fb7f604789b02349ed2e409a`
+  - 2026-12-23 10:00 UTC · **codex-release-030** — All four campaign PRs passed combined checks. Incorporating green PR 15 into release PR 16 and regenerating the original development report with the model verdict. · checkpoint `9b2ee7c0646c3c6c1b0456fea5c3b682ba38ab7c`
 
 ## Waiting
 
@@ -171,7 +172,7 @@ Board as of 2026-12-23 09:03 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: integration · start from `multi-agent`
 - Scopes: `area/firmware/integration`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/benchmarks/firmware-c3/README.md`
 - Acceptance: Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.
-- Waiting on: release-030 held by codex-release-030 until 2026-12-23 11:03 UTC (+60s grace)
+- Waiting on: release-030 held by codex-release-030 until 2026-12-23 12:00 UTC (+60s grace)
 - Recent notes:
   - 2026-12-23 08:34 UTC · **claude-s20261223a** — PR \{"message":"Validation Failed","errors":\[\{"resource":"PullRequest","field":"head","code":"invalid"\}\],"documentation\_url":"https://docs.github.com/rest/pulls/pulls changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; originals are in draft release firmware-originals-run-50679508275. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
   - 2026-12-23 08:35 UTC · **claude-s20261223a** — Correction: the previous note here is garbled because its PR had not been created. Verdict change for TS-PERSIST only; no proof or evidence-file change.
