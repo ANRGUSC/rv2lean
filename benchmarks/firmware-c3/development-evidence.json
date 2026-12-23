@@ -1,0 +1,1202 @@
+{
+  "application_guarantees_closed": 0,
+  "assessments": {
+    "EM-CHANNEL": {
+      "scope": "Finite UART report sequences through JSON entry and unsigned publication use driver and ROM contracts. General JSON parsing, all numeric forms and unique routing remain open.",
+      "status": "path-restricted",
+      "theorems": [
+        "EmonStream.batchFixtureToJSON",
+        "EmonStream.batchToJSON",
+        "EmonStreamRoute.voltage",
+        "EmonStream.reportsToJSON",
+        "EmonStreamRoute.shortCorrect",
+        "EmonStreamRoute.power",
+        "EmonStreamRoute.energy",
+        "EmonStreamScalar.unsignedToPublication",
+        "EmonBinary32.publish"
+      ]
+    },
+    "EM-RESTART": {
+      "scope": "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. Requires active input, initialized memory, logger ABI and scheduler capture contracts. Version parsing, loop resumption and linked runtime correspondence remain open.",
+      "status": "conditional",
+      "theorems": [
+        "EmonStartup.configured",
+        "EmonTimer.compiledRefresh",
+        "EmonTimer.Checked.nonvacuous",
+        "EmonEntry.compiledFromCaller",
+        "EmonEntry.supportedObservation",
+        "EmonEntry.Examples.serviced",
+        "EmonHistory.serialized",
+        "FirmwareObservation.pair",
+        "FirmwareObservation.servicedPair",
+        "EmonContinuity.consecutive",
+        "EmonResume.handoff",
+        "EmonResume.throughVersionCall"
+      ]
+    },
+    "GW-ACCOUNT": {
+      "scope": "Prefix conservation assumes coherent sampling, mutex and task correspondence, live storage frames and coverage of every intervening runtime path.",
+      "status": "conditional",
+      "theorems": [
+        "GatewayAdmissionSchedule.everyPrefixFrom",
+        "GatewayAdmission.Rejected.sound",
+        "GatewayAdmissionSchedule.firstOperations",
+        "GatewayAdmissionInterleave.resume",
+        "GatewayScheduleDispatch.compiledDispatch",
+        "GatewayAdmissionWitness.compiledGuardedService",
+        "GatewayAdmissionRace.staleFull",
+        "GatewayPrefixes.interval",
+        "GatewayPrefixes.crossCallback"
+      ]
+    },
+    "GW-ORDER": {
+      "scope": "Ordered removals and classified attempts for represented schedules. Complete serializer, allocation, copy, parser and caller correspondence remains open.",
+      "status": "conditional",
+      "theorems": [
+        "GatewayAdmissionSchedule.everyPrefixFrom",
+        "GatewayContent.readerWindow",
+        "GatewayContentHeap.throughReader",
+        "GatewayContentBytes.loopToReader",
+        "GatewayRecenter.serviceStep",
+        "GatewayScheduleWitness.compiledSchedule",
+        "GatewayScheduleDispatch.compiledDispatch",
+        "GatewayTwoRecords.compiledOrder",
+        "GatewayTwoRecords.onlyFront"
+      ]
+    },
+    "TS-OFF": {
+      "scope": "Power1 OFF from both relay states and eight case variants at token recognition. Fixed provisioning, callback models, an unaligned load and additional command spellings require review.",
+      "status": "path-restricted",
+      "theorems": [
+        "TasmotaOff.command",
+        "TasmotaOff.anyAdditionalRegions",
+        "TasmotaOff.callbackEffects",
+        "TasmotaOff.stateTokenCases"
+      ]
+    },
+    "TS-PERSIST": {
+      "scope": "The storage model refutes the claim. After a skipped file save and a successful NVS commit, boot can select the older file, with or without a change of mount state. Occurrence on a device is not shown. If both saves succeed, the checked cases select the new policy. Omitted setup code and the storage contracts remain unvalidated.",
+      "status": "disproved-in-model",
+      "theorems": [
+        "TasmotaPersist.latestRefuted",
+        "TasmotaPersist.OpenFailure.mountedRefuted",
+        "TasmotaPersist.OpenFailure.staleFile",
+        "TasmotaPersist.OpenFailure.bothWritten",
+        "TasmotaPersist.sameCommittedBytes",
+        "TasmotaPersist.failedCommit",
+        "TasmotaPersist.completeRecord",
+        "TasmotaPersist.Matrix.latestPolicyIff",
+        "TasmotaPersist.Matrix.saveDecision"
+      ]
+    }
+  },
+  "development": {
+    "EM-CHANNEL": "path-restricted",
+    "EM-RESTART": "conditional",
+    "GW-ACCOUNT": "conditional",
+    "GW-ORDER": "conditional",
+    "TS-OFF": "path-restricted",
+    "TS-PERSIST": "disproved-in-model"
+  },
+  "gate": "development-image-and-proof-replay",
+  "held_out": {
+    "EM-CHANNEL": "unattempted",
+    "EM-RESTART": "unattempted",
+    "GW-ACCOUNT": "unattempted",
+    "GW-ORDER": "unattempted",
+    "TS-OFF": "unattempted",
+    "TS-PERSIST": "unattempted"
+  },
+  "images": {
+    "emonwifi": {
+      "checks": {
+        "firmware_emon": {
+          "app_sha256": "cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6",
+          "application_guarantees_closed": 0,
+          "code_windows": 26,
+          "data_windows": 7,
+          "elf_sha256": "d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02",
+          "exact_pair": true,
+          "gate": "EM-D-exact-byte-binding",
+          "reference_app_sha256": "cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6",
+          "reference_elf_sha256": "d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02",
+          "reference_lean_input_sha256": "0904892c5249875d66f9c911286f603bf83d440f02faf78290a70eca3609f6e9",
+          "storage_objects": 2,
+          "uart_methods": 3
+        },
+        "firmware_stream": {
+          "app_sha256": "cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6",
+          "application_guarantees_closed": 0,
+          "code_windows": 13,
+          "elf_sha256": "d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02",
+          "exact_pair": true,
+          "gate": "stream-original",
+          "reference_lean_input_sha256": "1eccb90458c8148c27ebaa8511d2798a21384c8dc34bac9c06bec500709f7f56",
+          "startup_sha256": "10fa90b593586f8aaa7c5932f3f71b656782a8cb90daff1736714554a4322c43",
+          "startup_windows": 2
+        }
+      },
+      "heap_start": "0x3fc9a180",
+      "preflight": {
+        "app_sha256": "cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6",
+        "elf_sha256": "d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02",
+        "entry": "0x40380638",
+        "executable_sections": [
+          {
+            "address": "0x40380000",
+            "app_parts": [
+              {
+                "address": "0x40380000",
+                "app_offset": 126176,
+                "region": "iram",
+                "size": 4920
+              },
+              {
+                "address": "0x40381338",
+                "app_offset": 819852,
+                "region": "iram",
+                "size": 56644
+              }
+            ],
+            "elf_offset": 917504,
+            "name": ".iram0.text",
+            "sha256": "97ddd8bd3a4be0a163d1d42a141526a1e62bd23b033bc03d85af4f260bcf231e",
+            "size": 61564
+          },
+          {
+            "address": "0x42000020",
+            "app_parts": [
+              {
+                "address": "0x42000020",
+                "app_offset": 131104,
+                "region": "irom",
+                "size": 688738
+              }
+            ],
+            "elf_offset": 983072,
+            "name": ".flash.text",
+            "sha256": "d6799afc17b4eb83f60e3a2b414f0b45569efa7f2bd59aba80fb620bd6619e4d",
+            "size": 688738
+          }
+        ],
+        "gate": "executable-section-identity-only",
+        "proof_status": "not_attempted",
+        "schema": 2,
+        "target": "esp32c3"
+      }
+    },
+    "gateway": {
+      "checks": {
+        "firmware_gateway_publish": {
+          "app_sha256": "7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d",
+          "application_guarantees_closed": 0,
+          "code_windows": 14,
+          "drom_keys": 2,
+          "elf_sha256": "1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b",
+          "gate": "dispatch-windows-only",
+          "original_pair": true
+        },
+        "firmware_gateway_replay": {
+          "app_sha256": "7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d",
+          "application_guarantees_closed": 0,
+          "elf_sha256": "1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b",
+          "gate": "kernel_image_equality",
+          "images": [
+            {
+              "image": "GatewayContentHeap.create",
+              "instruction_hex": "1c41411106c663d807003755163c130505daefd08f5763f4f502860563f1b70263c905000cc113851500b24041016fc0ff6db7070080fd171cc1efd00f4913851700e35405fed5bf",
+              "pc": "0x42036788",
+              "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE9_M_createERjj.isra.0"
+            },
+            {
+              "image": "GatewayContentHeap.bulk",
+              "instruction_hex": "03a8050083a8450003a3850003aec50083ae050103af450183af850183a2c50183a30502938747029385450223ae07fd23a017ff23a267fe23a4c7ff23a6d7ff23a8e7ff23aaf7ff23ac57fe23ae77fe3308f740e34606fb41bf",
+              "pc": "0x40391eb2",
+              "symbol": "memcpy"
+            },
+            {
+              "image": "GatewayGuard.producerGuard",
+              "instruction_hex": "5d714edeb729ca3f3727ca3f83a789d23ed68147832787c786c6a2c48507a6c2cac0232cf7c68347050293f7070681cbaa84084d2e84014915ed63110904",
+              "pc": "0x42055426",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayGuard.producerLog",
+              "instruction_hex": "b785183c3795c93f9385057313054580ef30bfddb727ca3f2d4723a4e7c80544325783a789d2b98f0147638a070e",
+              "pc": "0x42055464",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayGuard.producerCount",
+              "instruction_hex": "0509ef104ebb7dbf83a6c1d0c54763d6d7023786183c3795c93f130686748d4513054580eff09ede3727ca3f8327c7c701448507232ef7c64dbf",
+              "pc": "0x4205549a",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayGuard.producerTake",
+              "instruction_hex": "138584017c086c00130941013eca02cc230e01004ac602c8eff04fc69305803e3304b402b724ca3f03a544c6b355b402976033fee780c05505edb785183c3795c93f9385c53213054580ef301fd3b727ca3f2d4723a4e7c83727ca3f8327c7c701448507232ef7c64a85ef70ac8289b7",
+              "pc": "0x420554d4",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayGuard.producerExit",
+              "instruction_hex": "b6402285264496440649f25961618280",
+              "pc": "0x42055582",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayGuard.consumerGuard",
+              "instruction_hex": "1571a6cbb7b5c93fb724ca3f37b5c93f83a784d23edf8147938505641305056586cfa2cdcac9cec7d2c5efe00fb623a6a1d0b727ca3f03a747c76354a70023aaa7c6635da004",
+              "pc": "0x42054026",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayGuard.consumerTake",
+              "instruction_hex": "0146930500400810ef306e9a130981024a85ef102fa0b729ca3f2ac403a549c62ec68565938585bb978033fee780c09c0dedb785183c3795c93f9385c53213054580ef500f9ab727ca3f2d4723a4e7c80810ef308eb5",
+              "pc": "0x4205406c",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayGuard.consumerCheck",
+              "instruction_hex": "7a5783a784d2b98f0147f9c7",
+              "pc": "0x420540c2",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayGuard.consumerExit",
+              "instruction_hex": "fe406e44de444e49be492e4a2d618280",
+              "pc": "0x4205419a",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayPublishJoined.afterParser",
+              "instruction_hex": "205c2285efd06f872acc2ece09e98347010791c783478104a18b91c30d44",
+              "pc": "0x42054114",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayPublishJoined.give",
+              "instruction_hex": "03a549c6814601468145977033fee7808033",
+              "pc": "0x4205413a",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayPublishJoined.afterGive",
+              "instruction_hex": "2285efd00f842ac82eca",
+              "pc": "0x4205414c",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayPublishJoined.errorConversion",
+              "instruction_hex": "411101c937650342130565788145410182800145e5bf",
+              "pc": "0x4205118e",
+              "symbol": "_ZNK18ArduinoJson6185_D120DeserializationErrorcvMS0_KFvvEEv.isra.0"
+            },
+            {
+              "image": "GatewayQueueScenario.pushCaller",
+              "instruction_hex": "37b7c93f130487631c50084cca85a1176302f502ef105ec7",
+              "pc": "0x42055544",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayQueueLocal.copyCtor",
+              "instruction_hex": "d041797122d426d24ad02a8406d6210508c032cebd4703a90500b28463fbc7008145680832c6eff06fd9f244324608c004c4ca85ef409ee11c4044c0a69723800700b25022549254025945618280",
+              "pc": "0x420371cc",
+              "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEC1ERKS4_"
+            },
+            {
+              "image": "GatewayQueueLocal.copyOne",
+              "instruction_hex": "05486317060183c705002300f500828009c6176337fe6700e3e48280",
+              "pc": "0x4201c018",
+              "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE7_S_copyEPcPKcj"
+            },
+            {
+              "image": "GatewayJSON.copyWords",
+              "instruction_hex": "8d47b306c50063fac70a13773500aa8751e313f7c6ff3308f74013060002634e060163f9e70090419105910723aec7fee3ebe7fe63e6d7088280",
+              "pc": "0x40391e78",
+              "symbol": "memcpy"
+            },
+            {
+              "image": "GatewayJSON.copyTail",
+              "instruction_hex": "aa87e37ed5f603c7050085078505a38fe7fee39af6fe8280",
+              "pc": "0x40391f32",
+              "symbol": "memcpy"
+            },
+            {
+              "image": "GatewayEdge.edgeCaller",
+              "instruction_hex": "13058763efd02f95cdb7",
+              "pc": "0x42055578",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayEdge.popFull",
+              "instruction_hex": "411122c42a841c48084506c6a117630bf500efa00cf01c44e107b2401cc4224441018280efa0ecee48449305801fef108e505c4813874700dc4358c81387871f5cc418c8d9bf",
+              "pc": "0x42051e56",
+              "symbol": "_ZNSt5dequeINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESaIS5_EE9pop_frontEv"
+            },
+            {
+              "image": "GatewayEdge.pushAux",
+              "instruction_hex": "011122cc4ec62a84ae8993058500610506ce26ca4ac852c456c25ac0eff07fccb7b7aa0a9387a7aa6318f5003785183c1305851eef100e610329440204405c4085463307994009873387e74063eee6044c48330ab940135b2a4013072b00131617006372f60a998f85838a07be94130649000d8e914763f7b406268563cac7066314f6009c419cc09c403389440144c85cc49387871f1cc883270900232224035ccc9387871f1cd01305801fef00be712322a900084cce85ef407ea45c50f240d24413874700dc4358d042491387871f5ccc18d01ccc6244b249224a924a024b05618280",
+              "pc": "0x420526ce",
+              "symbol": "_ZNSt5dequeINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESaIS5_EE16_M_push_back_auxIJRKS5_EEEvDpOT_"
+            },
+            {
+              "image": "GatewayEdge.distance",
+              "instruction_hex": "5845dc455441b307f74089873337e000998f5547b387e70218418845158fb7b6aaaa9386b6aa0d873307d702ba979841198d0d853305d5023e958280",
+              "pc": "0x420523b0",
+              "symbol": "_ZStmiRKSt15_Deque_iteratorINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEERS5_PS5_ESA_"
+            },
+            {
+              "image": "GatewayQueueLocal.pushPostCopy",
+              "instruction_hex": "1c4ce1071ccc",
+              "pc": "0x4205555c",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayScheduleWitness.giveProducer",
+              "instruction_hex": "03a544c6814601468145976033fee78000f10544d9b7",
+              "pc": "0x42055562",
+              "symbol": "_Z17enqueueJsonObjectRKN18ArduinoJson6185_D118StaticJsonDocumentILj1024EEEi"
+            },
+            {
+              "image": "GatewayQueueLocal.readFront",
+              "instruction_hex": "37bac93f93078a639c47225680009443d84332d652563697",
+              "pc": "0x420540d6",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayQueueScenario.parserCaller",
+              "instruction_hex": "37bac93f93078a639c47225680009443d84332d652563697a28532d8c8082946b6d4bad6230c010223040104caca23020106a3080106cada02ddeff02fc4",
+              "pc": "0x420540d6",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayQueueScenario.popCaller",
+              "instruction_hex": "13058a63efd01fd2",
+              "pc": "0x42054132",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayQueueLocal.pop",
+              "instruction_hex": "411122c42a841c48084506c6a117630bf500efa00cf01c44e107b2401cc4224441018280",
+              "pc": "0x42051e56",
+              "symbol": "_ZNSt5dequeINSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEESaIS5_EE9pop_frontEv"
+            },
+            {
+              "image": "GatewayQueueLocal.dispose",
+              "instruction_hex": "aa870841138787006308e5008c47850517731100670043e18280",
+              "pc": "0x4201c568",
+              "symbol": "_ZNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEE10_M_disposeEv"
+            },
+            {
+              "image": "GatewayParseDispatch.guardCode",
+              "instruction_hex": "15c5",
+              "pc": "0x42054156",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayParseDispatch.callCode",
+              "instruction_hex": "2800eff07fdf",
+              "pc": "0x42054182",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayParseDispatch.dispatchCode",
+              "instruction_hex": "0111",
+              "pc": "0x42053f7a",
+              "symbol": "_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE"
+            },
+            {
+              "image": "GatewayMQTTGate.code",
+              "instruction_hex": "03c507000dcd83c7370001458deb",
+              "pc": "0x42053fbe",
+              "symbol": "_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE"
+            },
+            {
+              "image": "GatewayCleanupWitness.flagCode",
+              "instruction_hex": "03c507000dcd83c7370001458deb",
+              "pc": "0x42053fbe",
+              "symbol": "_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE"
+            },
+            {
+              "image": "GatewayCleanupWitness.epilogue",
+              "instruction_hex": "f2406244232449c9d2444249b249224a05618280",
+              "pc": "0x42053ffc",
+              "symbol": "_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE"
+            },
+            {
+              "image": "GatewayCleanupWitness.callerResume",
+              "instruction_hex": "15d9",
+              "pc": "0x42054188",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayDispatchReturn.block",
+              "instruction_hex": "15d93727ca3f832707c885072320f7c815b7",
+              "pc": "0x42054188",
+              "symbol": "_Z10emptyQueuev"
+            },
+            {
+              "image": "GatewayPublishImage.prologue",
+              "instruction_hex": "26ca04414ec6b779183c22cc9385c9792a8426854ac806ce52c4ef303eab3729ca3f1dc995479385c9792685032a89c82324f9c8ef309ea931edb7b7c93f938787cc03c507000dcd83c7370001458deb",
+              "pc": "0x42053f7c",
+              "symbol": "_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE"
+            },
+            {
+              "image": "GatewayPublishImage.topicTest",
+              "instruction_hex": "b775183c9385c56f2685ef30bea65dfd",
+              "pc": "0x42053fd4",
+              "symbol": "_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE"
+            },
+            {
+              "image": "GatewayPublishImage.epilogue",
+              "instruction_hex": "f2406244232449c9d2444249b249224a05618280",
+              "pc": "0x42053ffc",
+              "symbol": "_Z12jsonDispatchRN18ArduinoJson6185_D19ObjectRefE"
+            },
+            {
+              "image": "GatewayPublishImage.getMember",
+              "instruction_hex": "01c508416fe0dfe58280",
+              "pc": "0x42037a48",
+              "symbol": "_ZN18ArduinoJson6185_D115objectGetMemberINS_13StringAdapterIPKcLb0EvEEEEPNS_11VariantDataEPKNS_14CollectionDataET_"
+            },
+            {
+              "image": "GatewayPublishImage.getSlot",
+              "instruction_hex": "411126c206c622c4ae842a8419e5b240228522449244410182804c442685eff0fff675d52285eff03ff8c5b7",
+              "pc": "0x420368a8",
+              "symbol": "_ZNK18ArduinoJson6185_D114CollectionData7getSlotINS_13StringAdapterIPKcLb0EvEEEEPNS_11VariantSlotET_.isra.0"
+            },
+            {
+              "image": "GatewayPublishImage.safeCompare",
+              "instruction_hex": "6308b50001c989c917c335fe6700a38c014582807d55828005458280",
+              "pc": "0x42036834",
+              "symbol": "_ZN18ArduinoJson6185_D111safe_strcmpEPKcS1_"
+            },
+            {
+              "image": "GatewayPublishImage.nextSlot",
+              "instruction_hex": "8317a50081c792073e95828001458280",
+              "pc": "0x42036850",
+              "symbol": "_ZN18ArduinoJson6185_D111VariantSlot4nextEv"
+            },
+            {
+              "image": "GatewayPublishImage.compareHead",
+              "instruction_hex": "fd53b7877f7f9387f7f710419441b372f6003363f600be92b3e262006397720c6318d6065041d441b372f6003363f600be92b3e262006398720a631bd604",
+              "pc": "0x40392106",
+              "symbol": "strcmp"
+            },
+            {
+              "image": "GatewayPublishImage.compareDifferent",
+              "instruction_hex": "1317060193970601631cf7001357060193d706013305f7409375f50f91e982804183c1833305f7409375f50f91e182801377f70f93f7f70f3305f7408280",
+              "pc": "0x40392196",
+              "symbol": "strcmp"
+            },
+            {
+              "image": "GatewayPublishImage.compareTail",
+              "instruction_hex": "11059105e312d6fe01458280",
+              "pc": "0x403921ec",
+              "symbol": "strcmp"
+            }
+          ],
+          "lean_sha256": "7ea40ef6f2dbc46224a18b0614740c2be8d92917c158820ff009e5f1dcdb3ae6",
+          "lean_toolchain": "leanprover/lean4:v4.35.0",
+          "negative_control": "first byte of every image changed independently",
+          "original_pair": true,
+          "proof_sources": {
+            "GatewayAdmission.lean": "838444da1fe8b0947800d51be2d7547ee74d5563ac49e848b7422133a0483e5c",
+            "GatewayAdmissionCore.lean": "4e0011fad27848adb2c69c009cb8bc75ddc0dddefcad25e6866268db8cd5144a",
+            "GatewayAdmissionDistance.lean": "669d6706aa2c4495661d1a002f8d1389e885b83d229b34b56f1d39c540a1750d",
+            "GatewayAdmissionInterleave.lean": "bdfb25ff376750ddde4bfd2289a322f0eb7c2b21421547ec46cc05f08e445048",
+            "GatewayAdmissionRace.lean": "00d2f365c417e8885071df0c2501f55ca85c4cfbc1dfb91265fac16084a6611c",
+            "GatewayAdmissionSchedule.lean": "7cd02381c986338cb9009a301ce9383e361a179f815c8bc9961bb45adafae7c6",
+            "GatewayAdmissionWitness.lean": "5d7828391d1e354df78e115dd5c0b492a39c94b5561c5d75834f8e1ce68d2ba5",
+            "GatewayCleanupWitness.lean": "e04b5fef5b9949e0e4bc60d82bd99d4846a27b994c55155274898987612f4bc7",
+            "GatewayContent.lean": "b2a2a6e092d55efb8f19dc39f3a8444f9b39bbfcc25475e8e8341ba7a2f9d184",
+            "GatewayContentAllocate.lean": "7e763a9b0529fb2d76f088af9ff25d13fa8380675fd0b37babbabf7bdd264b98",
+            "GatewayContentBytes.lean": "78dbd589c74ade880dd5f183021cae37c1370f0052be1076342d547c0f5ce4de",
+            "GatewayContentCopy.lean": "b62a1a46b79af55d7c6ea0b0b6e8f4696aa8899e7f9729ed3f04c9e50ec84b64",
+            "GatewayContentHandoff.lean": "37cad54cabbd7fa6bdb405887e137209877a3523750be0073e885c47c42d0470",
+            "GatewayContentHeap.lean": "7bd2d306f5a5236e1f881e497760933d0494b64df876ee6460e7c907c2523b36",
+            "GatewayContentLoops.lean": "8316b68fb57385d326dd954be4e50f0344c3635df6fc76f77a8775a134da9277",
+            "GatewayDeque.lean": "63cd3c11cbefaf3e948546889b0f53f6aef676dae504b8c3c1a144b2e65093df",
+            "GatewayDequeMachine.lean": "dd2ad6b3586d69a7a715eb25c4907447b7e1eab6e00bb0c20e4dadf94b89010a",
+            "GatewayDequeWitness.lean": "f8ecaacf73a95cc3f2eb538aabb21cab0ffb9689246212358fe5f41026831084",
+            "GatewayDispatchReturn.lean": "8d95e26cce184d8dbd562657911c25d2ff8e96b18e80e6e3d63a14211b71a6ec",
+            "GatewayEdge.lean": "5fa5d65d88b4476386371f6f7da83eac7b350b29ce7340d9f3f8ad1cfa93b40b",
+            "GatewayEdgeCommit.lean": "5c2d937d06b256b6a8d0cd9d3dcaad117d4cf1ba6f218a1e4a8a8444bdee5074",
+            "GatewayEdgeGuard.lean": "9f2e9cd5258c7b5554354825a33f0753f53c4d25c9ff695614c945f74c798fc2",
+            "GatewayExecution.lean": "7b82af0340719404f9ca75584f0ce09720b7927c43c41052f659e856edf32511",
+            "GatewayFIFO.lean": "806fecbba4fb7d02d2d23c6e946774452b89cec89a01e95d0cc6425e10232c4a",
+            "GatewayFixtureLayout.lean": "53b515ca584498472ee46040e5aed7bb053420511ee10a3a35cc7a9dcc716306",
+            "GatewayGuard.lean": "0ac8ab8c396db671d6daad5976f94764dbb991cf5abe75754372df2907b7a02b",
+            "GatewayGuardLedger.lean": "3470cc1d2d76267750af7081209d3f8b2dfee21006bc23c5a5ad52a8f873085c",
+            "GatewayGuardService.lean": "c6860541c94402f65687f86abfdcfba1b56e3cd5a0be96c8062550749de544ad",
+            "GatewayJSON.lean": "b370e31356a3992279542f22050ad854d0c72cbf368e4358380a97629c222bc4",
+            "GatewayJSONHistory.lean": "7e2de97827e88c6b1eb4029e60be775f57e50004495a669ea2b14cfb997da9e8",
+            "GatewayLedger.lean": "86668a909156a22105f98808f744ce70bd64f1195ff7d515052ec1004fd7c47a",
+            "GatewayMQTTGate.lean": "d3070cbf1a82e998e53e035319be9df228cc2ec1272485e1a17baab580785a4e",
+            "GatewayMobile.lean": "ff6c850fd2c495fc5df1ff57ca085fd739371faa223ff40215bb6cad1a76fc09",
+            "GatewayOrderedDispatch.lean": "d4e16ec78162a4e5696065a06f40ee96be4a780c5b5f9630e768167d414cbeab",
+            "GatewayParseDispatch.lean": "6011b68eecf4ce94fd14938ea3f5e1c58731287617423948f9d60ff852d68077",
+            "GatewayPayload.lean": "5acb3efc16ed79a80f22bb4d02f181349b02e298b596e8b0b4e978b746893f19",
+            "GatewayPopCommit.lean": "2f71c7159c0433c70e1cd2c52da3de3ba07ed16342547a2d98b58edc5ffd32ff",
+            "GatewayPrefixWitness.lean": "ed35904fba63a9fd53d4c89b748d842caffde8ab63f281eddba25e37b29c92c9",
+            "GatewayPrefixes.lean": "9a18b07124bec0e4939d20b2ac1ed744a67154631e2d3a7ded4cdfbb5d15012c",
+            "GatewayPublish.lean": "4b4df347633f658ab51ea69f0b3a95028f72491c9523b3a0ae5e38474191b7d6",
+            "GatewayPublishFIFO.lean": "d20ebf6d2e6f0fd78ae872b6373bd95d819004ad32281a49b6f76ad68c6129df",
+            "GatewayPublishImage.lean": "98a1ad4ca4c26d48b97ccb79392d711e3ce3b6ffce19d1c8b477200ec1f1d0b5",
+            "GatewayPublishJoined.lean": "0380b5b40d5c88f2b9688c6fb44f76dca29b2b53b1882af1d10ace6e3df88a73",
+            "GatewayPublishWitness.lean": "319903151a9b5212e5ae5af7636fd1c8b3c84ea31e5a39e67871994b1371789a",
+            "GatewayQueueLocal.lean": "c5ed35c2d6266f7b5a566ed8858ed5f85b53dfaf65552925309fd26c611a543f",
+            "GatewayQueueScenario.lean": "45a0e9e475d962398726e314e09c53fa16b6888a7ff40442f51e698fbda0fb60",
+            "GatewayRecenter.lean": "6fa923284308c0d565a1e9b2529bc2f93bf6c2113f6653aa4306870ba0964074",
+            "GatewayRelocation.lean": "ddce10ae41cc37448a9f6b2f5bb155a5ebbc39cc9c7e44eb411504dd41d0941c",
+            "GatewayScheduleDispatch.lean": "16810d6c99b082a7f31635330582d246fc17a4dce16b4c8a223c4f9520749b8e",
+            "GatewayScheduleWitness.lean": "e829f9d1ef58eca6cf5b360f81e89744bdf8070da45da904aa04fa0894ab7326",
+            "GatewayService.lean": "a2d8b9abe240bc154bfe5ff36f5220ecbdf2e567305d7eacd90c59e4bfb1e89b",
+            "GatewayTraceBridge.lean": "6567c43ea1b64adc71c7673e052fa1831ba27a603e332226d5a9498e7b2ffb6a",
+            "GatewayTwoRecords.lean": "244bd83078cad98b281453a05573a254f6e56e4d3125317e355f62fc98c3138e"
+          },
+          "schema": 1,
+          "trust": "host ELF/BIN and symbol selection; Lean checks packet boundaries and image equality"
+        }
+      },
+      "heap_start": "0x3fca2440",
+      "linked_storage": {
+        "SYSConfig": {
+          "address": "0x3fc9acc8",
+          "section": ".dram0.bss",
+          "size": 12
+        },
+        "_Z9jsonQueueB5cxx11": {
+          "address": "0x3fc9b638",
+          "section": ".dram0.bss",
+          "size": 40
+        },
+        "_ZL20previousGatewayState": {
+          "address": "0x3fca1c84",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "__stack_chk_guard": {
+          "address": "0x3fca1d28",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "blockedMessages": {
+          "address": "0x3fca1c7c",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "gatewayState": {
+          "address": "0x3fca1c88",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "maxQueueLength": {
+          "address": "0x3fca1c74",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "queueLength": {
+          "address": "0x3fc94d0c",
+          "initialized_bytes": "ffffffff",
+          "section": ".dram0.data",
+          "size": 4
+        },
+        "queueLengthSum": {
+          "address": "0x3fca1c80",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "receivedMessages": {
+          "address": "0x3fca1c78",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "xQueueMutex": {
+          "address": "0x3fca1c64",
+          "section": ".dram0.bss",
+          "size": 4
+        }
+      },
+      "preflight": {
+        "app_sha256": "7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d",
+        "elf_sha256": "1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b",
+        "entry": "0x403807ce",
+        "executable_sections": [
+          {
+            "address": "0x40380000",
+            "app_parts": [
+              {
+                "address": "0x40380000",
+                "app_offset": 1810252,
+                "region": "iram",
+                "size": 83442
+              }
+            ],
+            "elf_offset": 1937408,
+            "name": ".iram0.text",
+            "sha256": "5a1282f384caa9d697db7c9ad8049b232ad4042d948d6f81002797646aa96f42",
+            "size": 83442
+          },
+          {
+            "address": "0x42000020",
+            "app_parts": [
+              {
+                "address": "0x42000020",
+                "app_offset": 393248,
+                "region": "irom",
+                "size": 1406010
+              }
+            ],
+            "elf_offset": 2023456,
+            "name": ".flash.text",
+            "sha256": "c00d1e9cadc609d624bc037b5ad7485c51fd13854f60863f315db346fa99d304",
+            "size": 1406010
+          }
+        ],
+        "gate": "executable-section-identity-only",
+        "proof_status": "not_attempted",
+        "schema": 2,
+        "target": "esp32c3"
+      }
+    },
+    "tasmota": {
+      "checks": {
+        "firmware_off": {
+          "app_sha256": "5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85",
+          "application_guarantees_closed": 0,
+          "calls": 18,
+          "elf_sha256": "b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434",
+          "gate": "TS-D-command-windows-and-literals",
+          "literals": 9,
+          "packets": 1003,
+          "relay_sha256": "cb27b8a1515f2627dcb705f389f3c791edb904d281c1c53f95fae6488ff93588",
+          "same_pair": true,
+          "table_sha256": "96f215dec76897c7b52b64e3455c55d708f85703a965547d890609ce8b6264be"
+        },
+        "firmware_persist": {
+          "app_sha256": "5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85",
+          "application_guarantees_closed": 0,
+          "call_boundaries": 31,
+          "elf_sha256": "b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434",
+          "gate": "TS-D-persistence-exact-pair",
+          "literals": 8,
+          "packets": 651,
+          "same_pair": true,
+          "table_sha256": "4621f4f6bb27f63ed338adc0dd1dcd525e0d5c94b3b3df37b0522f3986b8845a",
+          "windows": 26
+        },
+        "firmware_tasmota": {
+          "app_sha256": "5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85",
+          "application_guarantees_closed": 0,
+          "boundaries": {
+            "_Z11TfsLoadFilePKcPhj": "0x4203dd48",
+            "_Z11TfsSaveFilePKcPKhj": "0x4203d5ce",
+            "_Z12XdrvXsnsCallj": "0x4200df72",
+            "_Z13ResponseClearv": "0x420016a6",
+            "_Z13SetPulseTimerjj": "0x4200e348",
+            "_Z21MqttPublishPowerStatej": "0x4201d26e",
+            "_Z23_SendDeviceGroupMessagei19DevGroupMessageTypez": "0x420106a2",
+            "_Z24DomoticzUpdatePowerStateh": "0x42029f6a",
+            "_Z7NvmLoadPKcS0_Pvj": "0x4200c252",
+            "_Z7NvmSavePKcS0_PKvj": "0x4200c2a2",
+            "_Z8XdrvCallj": "0x4207ae66",
+            "digitalWrite": "0x420b8916"
+          },
+          "elf_sha256": "b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434",
+          "executable_sections": [
+            {
+              "address": "0x40380000",
+              "app_parts": [
+                {
+                  "address": "0x40380000",
+                  "app_offset": 2109724,
+                  "region": "iram",
+                  "size": 52180
+                }
+              ],
+              "elf_offset": 2228224,
+              "name": ".iram0.text",
+              "sha256": "e43f8baa7af0d11f1301dd57b0eede5018bf08a5c4095436ad8261535d737c31",
+              "size": 52180
+            },
+            {
+              "address": "0x42000020",
+              "app_parts": [
+                {
+                  "address": "0x42000020",
+                  "app_offset": 655392,
+                  "region": "irom",
+                  "size": 1447586
+                }
+              ],
+              "elf_offset": 2281504,
+              "name": ".flash.text",
+              "sha256": "bd9613506965de1a37ba4b78d65875bedfef5215d8352b3ea557a6352fbe2af1",
+              "size": 1447586
+            },
+            {
+              "address": "0x50000000",
+              "app_parts": [
+                {
+                  "address": "0x50000000",
+                  "app_offset": 2161912,
+                  "region": "rtc",
+                  "size": 20
+                }
+              ],
+              "elf_offset": 3731456,
+              "name": ".rtc.text",
+              "sha256": "2fd2282cdc40e3cfa632bc45d5625429b189995f70f7f755b1c80dce040ba49a",
+              "size": 20
+            }
+          ],
+          "gate": "exact-pair-packet-binding-only",
+          "packets": 403,
+          "same_pair": true,
+          "table_sha256": "cb27b8a1515f2627dcb705f389f3c791edb904d281c1c53f95fae6488ff93588",
+          "windows": 30
+        }
+      },
+      "heap_start": "0x3fc9c3a0",
+      "linked_storage": {
+        "LittleFS": {
+          "address": "0x3fc8fbf4",
+          "section": ".dram0.bss",
+          "size": 12
+        },
+        "Settings": {
+          "address": "0x3fc9ba48",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "TasmotaGlobal": {
+          "address": "0x3fc905cc",
+          "section": ".dram0.bss",
+          "size": 7696
+        },
+        "XdrvMailbox": {
+          "address": "0x3fc8fa34",
+          "section": ".dram0.bss",
+          "size": 28
+        },
+        "_ZZ12DigitalWritejjjE12pinmode_init": {
+          "address": "0x3fc9b9c8",
+          "section": ".dram0.bss",
+          "size": 8
+        },
+        "ffs_type": {
+          "address": "0x3fc9ba18",
+          "section": ".dram0.bss",
+          "size": 1
+        },
+        "ffsp": {
+          "address": "0x3fc9ba2c",
+          "section": ".dram0.bss",
+          "size": 4
+        },
+        "settings_crc32": {
+          "address": "0x3fc9ba1c",
+          "section": ".dram0.bss",
+          "size": 4
+        }
+      },
+      "preflight": {
+        "app_sha256": "5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85",
+        "elf_sha256": "b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434",
+        "entry": "0x40381650",
+        "executable_sections": [
+          {
+            "address": "0x40380000",
+            "app_parts": [
+              {
+                "address": "0x40380000",
+                "app_offset": 2109724,
+                "region": "iram",
+                "size": 52180
+              }
+            ],
+            "elf_offset": 2228224,
+            "name": ".iram0.text",
+            "sha256": "e43f8baa7af0d11f1301dd57b0eede5018bf08a5c4095436ad8261535d737c31",
+            "size": 52180
+          },
+          {
+            "address": "0x42000020",
+            "app_parts": [
+              {
+                "address": "0x42000020",
+                "app_offset": 655392,
+                "region": "irom",
+                "size": 1447586
+              }
+            ],
+            "elf_offset": 2281504,
+            "name": ".flash.text",
+            "sha256": "bd9613506965de1a37ba4b78d65875bedfef5215d8352b3ea557a6352fbe2af1",
+            "size": 1447586
+          },
+          {
+            "address": "0x50000000",
+            "app_parts": [
+              {
+                "address": "0x50000000",
+                "app_offset": 2161912,
+                "region": "rtc",
+                "size": 20
+              }
+            ],
+            "elf_offset": 3731456,
+            "name": ".rtc.text",
+            "sha256": "2fd2282cdc40e3cfa632bc45d5625429b189995f70f7f755b1c80dce040ba49a",
+            "size": 20
+          }
+        ],
+        "gate": "executable-section-identity-only",
+        "proof_status": "not_attempted",
+        "schema": 2,
+        "target": "esp32c3"
+      }
+    }
+  },
+  "modules": [
+    "EmonAvailability",
+    "EmonBinary",
+    "EmonBinary32",
+    "EmonChannel",
+    "EmonContinuity",
+    "EmonDispatch",
+    "EmonEntry",
+    "EmonHistory",
+    "EmonOracle",
+    "EmonReceiveFrame",
+    "EmonRefresh",
+    "EmonRestartBridge",
+    "EmonRestartCPU",
+    "EmonRestartCall",
+    "EmonRestartDigits",
+    "EmonRestartLedger",
+    "EmonRestartLoop",
+    "EmonRestartPrefix",
+    "EmonRestartReading",
+    "EmonRestartReturn",
+    "EmonRestartScan",
+    "EmonResume",
+    "EmonStartup",
+    "EmonStartupWindows",
+    "EmonStream",
+    "EmonStreamAdvance",
+    "EmonStreamChunks",
+    "EmonStreamDriver",
+    "EmonStreamLoop",
+    "EmonStreamParser",
+    "EmonStreamRoute",
+    "EmonStreamScalar",
+    "EmonStreamWindows",
+    "EmonTimerCallback",
+    "EmonTimerCore",
+    "EmonTimerRequest",
+    "EmonWindows",
+    "FirmwareBytes",
+    "FirmwareHeap",
+    "FirmwareObservation",
+    "FixturePlacement",
+    "GatewayAdmission",
+    "GatewayAdmissionCore",
+    "GatewayAdmissionDistance",
+    "GatewayAdmissionInterleave",
+    "GatewayAdmissionRace",
+    "GatewayAdmissionSchedule",
+    "GatewayAdmissionWitness",
+    "GatewayCleanupWitness",
+    "GatewayContent",
+    "GatewayContentAllocate",
+    "GatewayContentBytes",
+    "GatewayContentCopy",
+    "GatewayContentHandoff",
+    "GatewayContentHeap",
+    "GatewayContentLoops",
+    "GatewayDeque",
+    "GatewayDequeMachine",
+    "GatewayDequeWitness",
+    "GatewayDispatchReturn",
+    "GatewayEdge",
+    "GatewayEdgeCommit",
+    "GatewayEdgeGuard",
+    "GatewayExecution",
+    "GatewayFIFO",
+    "GatewayFixtureLayout",
+    "GatewayGuard",
+    "GatewayGuardLedger",
+    "GatewayGuardService",
+    "GatewayJSON",
+    "GatewayJSONHistory",
+    "GatewayLedger",
+    "GatewayMQTTGate",
+    "GatewayMobile",
+    "GatewayOrderedDispatch",
+    "GatewayParseDispatch",
+    "GatewayPayload",
+    "GatewayPopCommit",
+    "GatewayPrefixWitness",
+    "GatewayPrefixes",
+    "GatewayPublish",
+    "GatewayPublishFIFO",
+    "GatewayPublishImage",
+    "GatewayPublishJoined",
+    "GatewayPublishWitness",
+    "GatewayQueueLocal",
+    "GatewayQueueScenario",
+    "GatewayRecenter",
+    "GatewayRelocation",
+    "GatewayScheduleDispatch",
+    "GatewayScheduleWitness",
+    "GatewayService",
+    "GatewayTraceBridge",
+    "GatewayTwoRecords",
+    "TasmotaImage",
+    "TasmotaLatest",
+    "TasmotaMatrix",
+    "TasmotaOffCheckpoints",
+    "TasmotaOffCommand",
+    "TasmotaOffFrame",
+    "TasmotaOffImage",
+    "TasmotaOffSteps",
+    "TasmotaOffWitness",
+    "TasmotaOpenFailure",
+    "TasmotaPersist",
+    "TasmotaPersistImage",
+    "TasmotaReplay"
+  ],
+  "schema": 2,
+  "sources": {
+    "RV2Lean.lean": "09e298145594160e30eb2dee502f80400da5429b96a2dc452a2cb88fb52fbead",
+    "RV2Lean/Bytes.lean": "0b3472188efa678fe8e17d69b1be7caddb7dc8010dee9e5ad3c93fb612e8624d",
+    "RV2Lean/C3Segments.lean": "ab3ef41c3778005ecd862eb526f6dafd011342f5c6af5960442a4bf145a73378",
+    "RV2Lean/Compressed.lean": "967225fee0215fba632288d4d21d1c0226002df6c575558cf41f6bf288944247",
+    "RV2Lean/Contracts.lean": "933d458c93a9167f2200bab3acab09b0f4c6900aaffb00994cee539dbe04a66c",
+    "RV2Lean/Core.lean": "444bd0d53c8e64f829ff52c57fefc554099770d5bc3f84f9c8f615662cb401bd",
+    "RV2Lean/Counted.lean": "4cc3d9595e89f3ad0c398704fd787fabe82ad4238935f6087518794511efa2d6",
+    "RV2Lean/Domain.lean": "31efb8e80395da08cc14cba4d6a2cf1fdda33ed183b16512e1accb0d443b3bb2",
+    "RV2Lean/ESP32C3.lean": "8425e6b3ed040c6b79ce837929bf0a719253adf02308a940bf9e02d59081f5f9",
+    "RV2Lean/ESP32C3TLS.lean": "7211497c225deea96eec93c32ce4077a3c916d98dd0d0c69660f49c15a29a7b3",
+    "RV2Lean/Effect.lean": "7821763e98d940aa2b0b29f5692992687692d2cb408643d6c8bcd6f7ea7ac62c",
+    "RV2Lean/Explore.lean": "3bec9a0dcae8156c075a0b507af64bb96fcdccbd0c5dd723545be62a286f0565",
+    "RV2Lean/Fields.lean": "27cc558c0015b676c457a843f3e96b0960a54a2fe99cebaa7175f5bd16ce1da0",
+    "RV2Lean/Fill.lean": "a6b7149011f8bf00f24e82792559edc5d6811858cdd5fd96fff165b1f0d668aa",
+    "RV2Lean/Flow.lean": "6064444b36c0904882e711b2301ad20d88c41fd028b5452a2aeeb85ece4dfb45",
+    "RV2Lean/Indexed.lean": "ef588d1d5563ed5ee4a05bf0ae8c88523e1cf12a15a4461f338d38413aecb767",
+    "RV2Lean/Inputs.lean": "e1284fe49373d02ed324cdb6076e0d984f5283e111a5960f717dcedd59af1606",
+    "RV2Lean/Layout.lean": "88f2a421122ed425e8ad14c6f05694d7a910b4a69d3311a827c47266ef1438a4",
+    "RV2Lean/Link.lean": "95a9f75a9136a9c9a494cd5a5347513fee082624564cf4e4ef0a1c26ab43ecc2",
+    "RV2Lean/Loop.lean": "a97b150253ee120eabf73663d1cd68334441b9a7c6f242db4d5edd3fb04486af",
+    "RV2Lean/Memory.lean": "c71a103027b5e18e9accd6e9d660dfc047b6084725e87d8bd102128613cd92a1",
+    "RV2Lean/Observation.lean": "ccb0527c837bff7599d4dff75742ae764f1e6e2bce14b53d96c1c3f314730873",
+    "RV2Lean/Ops.lean": "39e37084a8f290434bd2e333c9f25fb0623b4a2cf8418a4bded01d039e7a8b02",
+    "RV2Lean/Paged.lean": "1ac79e360870e0f443ae1e41e9022c7f8c324814fdd16dba67a57817dc0898c1",
+    "RV2Lean/Portfolio.lean": "2c75daa627267d50b65cac433524b8072a7fc20b3f7e692bfadc010b98fe9720",
+    "RV2Lean/Protocol.lean": "14cbbb3bc06617ffba79e3afc61e8af90f1ad965e68e95ba37ff63596fe46b55",
+    "RV2Lean/Reduction.lean": "0c998050cc4cda008264afdc4cf5856b7d93bc746b9512006d3237f335e8238a",
+    "RV2Lean/Rules.lean": "dc5fb02ad3b50be8025961316e5bce6d9cb47786b0b64d234894e923b67222d5",
+    "RV2Lean/Schedule.lean": "26bd206f4262dcf3588254a1b9e175f12a0034487444c2e5004b60dff01a6e25",
+    "RV2Lean/Sparse.lean": "56cd4ea47062e6d80b9172942d618e18b390c6129336016d6827c2f2de0f04a1",
+    "RV2Lean/Stride.lean": "23a9e5f88cd0ffdd65dfa0f000a6205a55a597a5744241dfda548783d541435d",
+    "RV2Lean/Total.lean": "b45e319abadaab5b83c069d14ee64173279b1de72d6dd5db257fc105e0e7f76c",
+    "RV2Lean/Widen.lean": "a1ee550f55381adb5de478e3b259b571893f9f2238c1f44baa41e42fea00b383",
+    "RV2Lean/Windows.lean": "2cf387408c4e264ca7bc8e7b35ff0325db003700a58c208544253237df3296f5",
+    "RV2Lean/Wire.lean": "1c027c8a12ba57859736af31220d040b6caa83ac9a3db8fa9c4145e18ab36299",
+    "benchmarks/firmware-c3/EmonAvailability.lean": "fe4a129737fa89f7edaec17242de5e8c8bda960c9a474ccfb793f982cbb3d551",
+    "benchmarks/firmware-c3/EmonBinary.lean": "da174c79309dea5db98e4aa38ae9745b0719128fec4fe27d069a466a104fa140",
+    "benchmarks/firmware-c3/EmonBinary32.lean": "2d35e2f293b1a6baf00981d531a2901a81ca0c4c65caa2d8eac272fe07800569",
+    "benchmarks/firmware-c3/EmonChannel.lean": "cadd9a3979bbf1c65e6101399fc2047709641903b117a1b29b75a55ed32ece66",
+    "benchmarks/firmware-c3/EmonContinuity.lean": "a02fe51cfc00f65b8bc9b041bd65a0e0aa8f2836a7b0f36727ab13b987906f12",
+    "benchmarks/firmware-c3/EmonDispatch.lean": "192dc840d6c6f5f97bd82fd38c971e10c68529822bd1ea922e2a18b68e406c3a",
+    "benchmarks/firmware-c3/EmonEntry.lean": "f95cb03c0867bf85577bd1a424b79c8fbf6f936535213ffb21b932c456ce8c57",
+    "benchmarks/firmware-c3/EmonHistory.lean": "23f3ce62768952f3d6bd3ac4c53672ee33be4164af70c0f6e666f9eab23297f4",
+    "benchmarks/firmware-c3/EmonOracle.lean": "f475222fba30a9d6f6eaf61566b6a7e7200a0ce44b7ff2fd040aeaa54051c124",
+    "benchmarks/firmware-c3/EmonReceiveFrame.lean": "46140cacca8ee63e53bb0cb89e8aa6d68943439c02199a8cec34e751e65c2f85",
+    "benchmarks/firmware-c3/EmonRefresh.lean": "7752f619d422a5275b3a27ee4916e9e92d4d1fcf7c331a3b60005c2d67cad72e",
+    "benchmarks/firmware-c3/EmonRestartBridge.lean": "edf7de6dadf596099a5320475ce391a3159516cd75e93cc9f35aabd2a83d299c",
+    "benchmarks/firmware-c3/EmonRestartCPU.lean": "288627bfdb6fe92bddaf5a3757c561d16fdb64c5a0b8c7ea006b73338364dbef",
+    "benchmarks/firmware-c3/EmonRestartCall.lean": "d27a4aaf60aa011315852d855546e321391ab6b3fd3bb58f3641a709b472faf8",
+    "benchmarks/firmware-c3/EmonRestartDigits.lean": "2d663732c2c887cf9021ab06d1d27fddd4cd54c701d04f41ee4ad33cc7531400",
+    "benchmarks/firmware-c3/EmonRestartLedger.lean": "c80caf3f4ea32f0b9f882a4764460e0bda1d1ad9f0c6d6fe840409a570ee29ca",
+    "benchmarks/firmware-c3/EmonRestartLoop.lean": "d58fdbc336a252373f407e044de77fd461336046a60dccba34d782ce8fd64ee2",
+    "benchmarks/firmware-c3/EmonRestartPrefix.lean": "6380b640b4986c6ba8b071bb27725503b3b5cebc5ff93e1495e82f8f1914fe96",
+    "benchmarks/firmware-c3/EmonRestartReading.lean": "267fd548cb067c6dd5ef1fadbdead2846d33b6613838d9ebac75ca234da74f53",
+    "benchmarks/firmware-c3/EmonRestartReturn.lean": "4958d0fad319d4dd8a19644f064ab2cd62aa3a5ab3068457594eee36df3e97a0",
+    "benchmarks/firmware-c3/EmonRestartScan.lean": "5aabb7f3cae52d459302064f3423e9f8a567a16f32e398fe18729a43f63d4339",
+    "benchmarks/firmware-c3/EmonResume.lean": "110fdcca8f747783043c3c24e5e28a142ef9be7413f497574737ccf98f81036c",
+    "benchmarks/firmware-c3/EmonStartup.lean": "2af5484d0c76df4775c2549204ab7623b764ddf556955fda4be2d36d7e3e3cf7",
+    "benchmarks/firmware-c3/EmonStartupWindows.lean": "10fa90b593586f8aaa7c5932f3f71b656782a8cb90daff1736714554a4322c43",
+    "benchmarks/firmware-c3/EmonStream.lean": "74519249e822553689f24da075581aef6eec1569df81db1f17c7c373ac15bec7",
+    "benchmarks/firmware-c3/EmonStreamAdvance.lean": "be69b04d64b635d4199c0662a178b3716981cd5a0f12a1a664c9e25941b91482",
+    "benchmarks/firmware-c3/EmonStreamChunks.lean": "265c4bd4d741f7701a209cf5abec09dc8a287e977250ae0465fc02854f007177",
+    "benchmarks/firmware-c3/EmonStreamDriver.lean": "542ad6bc5f8400030bacf30f25b1ec1b61306b8efc55c58c68253e78b1ef1396",
+    "benchmarks/firmware-c3/EmonStreamLoop.lean": "8d2bf37f8899d3e460c471a8e0ed9e2517add99e630a065023d94e0cf89c2701",
+    "benchmarks/firmware-c3/EmonStreamParser.lean": "0dd25016375990bac4e82b24a59829d8514a48b673c0a0c4951b25375f611f2a",
+    "benchmarks/firmware-c3/EmonStreamRoute.lean": "40fad7d68171715f50df0681f6306cbe566fe2ecaa8468d617c79681af6b932c",
+    "benchmarks/firmware-c3/EmonStreamScalar.lean": "066c569eec86144c247aab0c56b37db451336251f92c7879bd34a2ba6d1a37c3",
+    "benchmarks/firmware-c3/EmonStreamWindows.lean": "1eccb90458c8148c27ebaa8511d2798a21384c8dc34bac9c06bec500709f7f56",
+    "benchmarks/firmware-c3/EmonTimerCallback.lean": "2ed746f39be0311ae7b24cce5ad23329eb0204a887a6f079ad9ec44740b34123",
+    "benchmarks/firmware-c3/EmonTimerCore.lean": "4ac25e74ca973a61243e09945e8cd0af86fe9399c805216adc4d15417142f3e0",
+    "benchmarks/firmware-c3/EmonTimerRequest.lean": "0fe3dbf6e8ae20a9334c15d6493ddb8f03b4c86d2747ab5824f4e49e991c1922",
+    "benchmarks/firmware-c3/EmonWindows.lean": "0904892c5249875d66f9c911286f603bf83d440f02faf78290a70eca3609f6e9",
+    "benchmarks/firmware-c3/FIRST_TOUCH.md": "2ba3fe6df620c19f14e0a047368a6a24e97c8b1e33adf49872f4dc4e450d8f61",
+    "benchmarks/firmware-c3/FirmwareBytes.lean": "a32ff47879749858539633c16f69ad80029c3b82602a0c2f17581f39f554e186",
+    "benchmarks/firmware-c3/FirmwareHeap.lean": "bc0586227312b8a7c5e7609af7a468c4f68bf414880f64dfcd8dcda9487eeecd",
+    "benchmarks/firmware-c3/FirmwareObservation.lean": "2052edd8bebb40123b9f4330a3b56c0c9d8554325c736333c2511aa4c54fe34b",
+    "benchmarks/firmware-c3/FixturePlacement.lean": "69f8512dd6a7e817687918ddc8d416d4c31aacd3bbcc3f8707f0e01e5f9268d4",
+    "benchmarks/firmware-c3/GatewayAdmission.lean": "838444da1fe8b0947800d51be2d7547ee74d5563ac49e848b7422133a0483e5c",
+    "benchmarks/firmware-c3/GatewayAdmissionCore.lean": "4e0011fad27848adb2c69c009cb8bc75ddc0dddefcad25e6866268db8cd5144a",
+    "benchmarks/firmware-c3/GatewayAdmissionDistance.lean": "669d6706aa2c4495661d1a002f8d1389e885b83d229b34b56f1d39c540a1750d",
+    "benchmarks/firmware-c3/GatewayAdmissionInterleave.lean": "bdfb25ff376750ddde4bfd2289a322f0eb7c2b21421547ec46cc05f08e445048",
+    "benchmarks/firmware-c3/GatewayAdmissionRace.lean": "00d2f365c417e8885071df0c2501f55ca85c4cfbc1dfb91265fac16084a6611c",
+    "benchmarks/firmware-c3/GatewayAdmissionSchedule.lean": "7cd02381c986338cb9009a301ce9383e361a179f815c8bc9961bb45adafae7c6",
+    "benchmarks/firmware-c3/GatewayAdmissionWitness.lean": "5d7828391d1e354df78e115dd5c0b492a39c94b5561c5d75834f8e1ce68d2ba5",
+    "benchmarks/firmware-c3/GatewayCleanupWitness.lean": "e04b5fef5b9949e0e4bc60d82bd99d4846a27b994c55155274898987612f4bc7",
+    "benchmarks/firmware-c3/GatewayContent.lean": "b2a2a6e092d55efb8f19dc39f3a8444f9b39bbfcc25475e8e8341ba7a2f9d184",
+    "benchmarks/firmware-c3/GatewayContentAllocate.lean": "7e763a9b0529fb2d76f088af9ff25d13fa8380675fd0b37babbabf7bdd264b98",
+    "benchmarks/firmware-c3/GatewayContentBytes.lean": "78dbd589c74ade880dd5f183021cae37c1370f0052be1076342d547c0f5ce4de",
+    "benchmarks/firmware-c3/GatewayContentCopy.lean": "b62a1a46b79af55d7c6ea0b0b6e8f4696aa8899e7f9729ed3f04c9e50ec84b64",
+    "benchmarks/firmware-c3/GatewayContentHandoff.lean": "37cad54cabbd7fa6bdb405887e137209877a3523750be0073e885c47c42d0470",
+    "benchmarks/firmware-c3/GatewayContentHeap.lean": "7bd2d306f5a5236e1f881e497760933d0494b64df876ee6460e7c907c2523b36",
+    "benchmarks/firmware-c3/GatewayContentLoops.lean": "8316b68fb57385d326dd954be4e50f0344c3635df6fc76f77a8775a134da9277",
+    "benchmarks/firmware-c3/GatewayDeque.lean": "63cd3c11cbefaf3e948546889b0f53f6aef676dae504b8c3c1a144b2e65093df",
+    "benchmarks/firmware-c3/GatewayDequeMachine.lean": "dd2ad6b3586d69a7a715eb25c4907447b7e1eab6e00bb0c20e4dadf94b89010a",
+    "benchmarks/firmware-c3/GatewayDequeWitness.lean": "f8ecaacf73a95cc3f2eb538aabb21cab0ffb9689246212358fe5f41026831084",
+    "benchmarks/firmware-c3/GatewayDispatchReturn.lean": "8d95e26cce184d8dbd562657911c25d2ff8e96b18e80e6e3d63a14211b71a6ec",
+    "benchmarks/firmware-c3/GatewayEdge.lean": "5fa5d65d88b4476386371f6f7da83eac7b350b29ce7340d9f3f8ad1cfa93b40b",
+    "benchmarks/firmware-c3/GatewayEdgeCommit.lean": "5c2d937d06b256b6a8d0cd9d3dcaad117d4cf1ba6f218a1e4a8a8444bdee5074",
+    "benchmarks/firmware-c3/GatewayEdgeGuard.lean": "9f2e9cd5258c7b5554354825a33f0753f53c4d25c9ff695614c945f74c798fc2",
+    "benchmarks/firmware-c3/GatewayExecution.lean": "7b82af0340719404f9ca75584f0ce09720b7927c43c41052f659e856edf32511",
+    "benchmarks/firmware-c3/GatewayFIFO.lean": "806fecbba4fb7d02d2d23c6e946774452b89cec89a01e95d0cc6425e10232c4a",
+    "benchmarks/firmware-c3/GatewayFixtureLayout.lean": "53b515ca584498472ee46040e5aed7bb053420511ee10a3a35cc7a9dcc716306",
+    "benchmarks/firmware-c3/GatewayGuard.lean": "0ac8ab8c396db671d6daad5976f94764dbb991cf5abe75754372df2907b7a02b",
+    "benchmarks/firmware-c3/GatewayGuardLedger.lean": "3470cc1d2d76267750af7081209d3f8b2dfee21006bc23c5a5ad52a8f873085c",
+    "benchmarks/firmware-c3/GatewayGuardService.lean": "c6860541c94402f65687f86abfdcfba1b56e3cd5a0be96c8062550749de544ad",
+    "benchmarks/firmware-c3/GatewayJSON.lean": "b370e31356a3992279542f22050ad854d0c72cbf368e4358380a97629c222bc4",
+    "benchmarks/firmware-c3/GatewayJSONHistory.lean": "7e2de97827e88c6b1eb4029e60be775f57e50004495a669ea2b14cfb997da9e8",
+    "benchmarks/firmware-c3/GatewayLedger.lean": "86668a909156a22105f98808f744ce70bd64f1195ff7d515052ec1004fd7c47a",
+    "benchmarks/firmware-c3/GatewayMQTTGate.lean": "d3070cbf1a82e998e53e035319be9df228cc2ec1272485e1a17baab580785a4e",
+    "benchmarks/firmware-c3/GatewayMobile.lean": "ff6c850fd2c495fc5df1ff57ca085fd739371faa223ff40215bb6cad1a76fc09",
+    "benchmarks/firmware-c3/GatewayOrderedDispatch.lean": "d4e16ec78162a4e5696065a06f40ee96be4a780c5b5f9630e768167d414cbeab",
+    "benchmarks/firmware-c3/GatewayParseDispatch.lean": "6011b68eecf4ce94fd14938ea3f5e1c58731287617423948f9d60ff852d68077",
+    "benchmarks/firmware-c3/GatewayPayload.lean": "5acb3efc16ed79a80f22bb4d02f181349b02e298b596e8b0b4e978b746893f19",
+    "benchmarks/firmware-c3/GatewayPopCommit.lean": "2f71c7159c0433c70e1cd2c52da3de3ba07ed16342547a2d98b58edc5ffd32ff",
+    "benchmarks/firmware-c3/GatewayPrefixWitness.lean": "ed35904fba63a9fd53d4c89b748d842caffde8ab63f281eddba25e37b29c92c9",
+    "benchmarks/firmware-c3/GatewayPrefixes.lean": "9a18b07124bec0e4939d20b2ac1ed744a67154631e2d3a7ded4cdfbb5d15012c",
+    "benchmarks/firmware-c3/GatewayPublish.lean": "4b4df347633f658ab51ea69f0b3a95028f72491c9523b3a0ae5e38474191b7d6",
+    "benchmarks/firmware-c3/GatewayPublishFIFO.lean": "d20ebf6d2e6f0fd78ae872b6373bd95d819004ad32281a49b6f76ad68c6129df",
+    "benchmarks/firmware-c3/GatewayPublishImage.lean": "98a1ad4ca4c26d48b97ccb79392d711e3ce3b6ffce19d1c8b477200ec1f1d0b5",
+    "benchmarks/firmware-c3/GatewayPublishJoined.lean": "0380b5b40d5c88f2b9688c6fb44f76dca29b2b53b1882af1d10ace6e3df88a73",
+    "benchmarks/firmware-c3/GatewayPublishWitness.lean": "319903151a9b5212e5ae5af7636fd1c8b3c84ea31e5a39e67871994b1371789a",
+    "benchmarks/firmware-c3/GatewayQueueLocal.lean": "c5ed35c2d6266f7b5a566ed8858ed5f85b53dfaf65552925309fd26c611a543f",
+    "benchmarks/firmware-c3/GatewayQueueScenario.lean": "45a0e9e475d962398726e314e09c53fa16b6888a7ff40442f51e698fbda0fb60",
+    "benchmarks/firmware-c3/GatewayRecenter.lean": "6fa923284308c0d565a1e9b2529bc2f93bf6c2113f6653aa4306870ba0964074",
+    "benchmarks/firmware-c3/GatewayRelocation.lean": "ddce10ae41cc37448a9f6b2f5bb155a5ebbc39cc9c7e44eb411504dd41d0941c",
+    "benchmarks/firmware-c3/GatewayScheduleDispatch.lean": "16810d6c99b082a7f31635330582d246fc17a4dce16b4c8a223c4f9520749b8e",
+    "benchmarks/firmware-c3/GatewayScheduleWitness.lean": "e829f9d1ef58eca6cf5b360f81e89744bdf8070da45da904aa04fa0894ab7326",
+    "benchmarks/firmware-c3/GatewayService.lean": "a2d8b9abe240bc154bfe5ff36f5220ecbdf2e567305d7eacd90c59e4bfb1e89b",
+    "benchmarks/firmware-c3/GatewayTraceBridge.lean": "6567c43ea1b64adc71c7673e052fa1831ba27a603e332226d5a9498e7b2ffb6a",
+    "benchmarks/firmware-c3/GatewayTwoRecords.lean": "244bd83078cad98b281453a05573a254f6e56e4d3125317e355f62fc98c3138e",
+    "benchmarks/firmware-c3/TasmotaImage.lean": "cb27b8a1515f2627dcb705f389f3c791edb904d281c1c53f95fae6488ff93588",
+    "benchmarks/firmware-c3/TasmotaLatest.lean": "8a0c4fb13a09d5912cecb36cfe5cfb3b826cbc687663ee8aaaf69f27d6460671",
+    "benchmarks/firmware-c3/TasmotaMatrix.lean": "b74d9ae09dec6f6a78c616c2000d9c4425f0dc4cadd2d8db197d84896a34f678",
+    "benchmarks/firmware-c3/TasmotaOffCheckpoints.lean": "3bceeadc4444771a63d32cbc557886aa1f82c960f5817804d2b9aa5232073488",
+    "benchmarks/firmware-c3/TasmotaOffCommand.lean": "85c57a7e8add0e7b7b0d600c4eda21ca0a7442ce1e865ac77d48f87f9446e1c2",
+    "benchmarks/firmware-c3/TasmotaOffFrame.lean": "1964c783a9d272770b23b2ba59e3d1240f69a62a2603cb24dfcd286e97ae1402",
+    "benchmarks/firmware-c3/TasmotaOffImage.lean": "96f215dec76897c7b52b64e3455c55d708f85703a965547d890609ce8b6264be",
+    "benchmarks/firmware-c3/TasmotaOffSteps.lean": "2fe721f1b51edef8c385e484d85e3478e5468cf1fc827dae8bb503eb64e946b3",
+    "benchmarks/firmware-c3/TasmotaOffWitness.lean": "3777df17f22d1d0a4e97ef94f02de3bcb76e3982e2b03e295ff69bef2f485607",
+    "benchmarks/firmware-c3/TasmotaOpenFailure.lean": "fd52cf348222ba77cb10d7eed91e211c03f41435a1b13446df98c7ecc9a59492",
+    "benchmarks/firmware-c3/TasmotaPersist.lean": "8fbb43a447b1594a41cd2bd5acfbb95f74b821997b3888a2ea083d321b498164",
+    "benchmarks/firmware-c3/TasmotaPersistImage.lean": "4621f4f6bb27f63ed338adc0dd1dcd525e0d5c94b3b3df37b0522f3986b8845a",
+    "benchmarks/firmware-c3/TasmotaReplay.lean": "f55588b805f2a629f5408ac0b9eae5d02d468690c8f9145788456c549f91da9f",
+    "benchmarks/firmware-c3/candidates.json": "3f916e1c4bf0aab0ecae4e715bf7f347a535678ee5ad0c4a10ca757ad717daac",
+    "benchmarks/firmware-c3/config/emonwifi-energy-adapter.yaml": "1849cd7ae04550679881161ccbb42f4bbc4905e1df30e41ee5ba8dd73b474506",
+    "lake-manifest.json": "2c99330b403d5f97f2ea98ab8eadf90cb971f27309948c650f918423a81e67f6",
+    "lakefile.toml": "5e2bb2a4494e11bc5b386078af29357080855d06e3aa569ea6fa773fb6f90117",
+    "lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
+    "requirements.txt": "de6d6fe84e1a0897cebba70972c1aa1f2f997887a20562083098957472912368",
+    "tests/EmonBinary32Probe.lean": "cc7e0b3d5024af1f071d27b1a1ecac4cfb662fe0645956d0b3b2308463c4af1d",
+    "tests/test_firmware_edges.py": "2d7d192152310e879559911371fdff0f9738929f3ef1e2c1f7242b31e36e1443",
+    "tests/test_firmware_emon.py": "7a0c35b5880ac8e40e1b2efc3d5737a2211faa818ee1743cd764204ce900cd2e",
+    "tests/test_firmware_evaluation.py": "98ddb9fd454a6731722984ce530b5f211f927d6493282d00f8fc0cab01e1e0ac",
+    "tests/test_firmware_gateway_publish.py": "390ff36613c2ffff8a3171d76ba816cff8d17da6d7d3b45b61007508b81aaff5",
+    "tests/test_firmware_gateway_queue.py": "b367973529776c1b12d08ca4799f1e3368c5252bdac626dab2cba0ba68543b3c",
+    "tests/test_firmware_gateway_replay.py": "217b6315304bf821c189cf46ec90aaf83b9d989754672aafccff4ba9b47223fe",
+    "tests/test_firmware_handoff.py": "17dde7d34c708e20f037c1133bb4a53511ecc5d5bf3ce6081001b26fae52f1b3",
+    "tests/test_firmware_layout.py": "72c1615403581a9e2915ffb527ee71922d6d784d1c75f52ada049a1c7e2c70c6",
+    "tests/test_firmware_off.py": "ba66cf01130002220e6dd22010f2023263e629e91af9a413a07040c49b59a6fe",
+    "tests/test_firmware_persist.py": "bc21708cbe4a6e286ae11f02574532342a9bbae2e0e7d450746db49d3236236c",
+    "tests/test_firmware_preflight.py": "a55285bc7364cfbd0c04a7b52dac98f45566ac79a651b795c81b7b854975e944",
+    "tests/test_firmware_probe.py": "303df25b39aa1dab7ed63b6ee0285fbddd2dd8edc38622bbefe6d5dbc21ea146",
+    "tests/test_firmware_ranking.py": "5a548abc2bfa0194adde6e0cbb93a3f40d211ceca3772f80d924a5bb44e39179",
+    "tests/test_firmware_stream.py": "4b5728df82fb8f54bb37f5ef13815ddc76cf0a01db4d551e5bf296f1cce4e04f",
+    "tests/test_firmware_tasmota.py": "b09e1942add3b0ce4b960e91239b128b9cecadecb26d21e1e34ebf51934f48cb",
+    "tools/TasmotaOffProposer.lean": "25fb96a4baf9fde19bef857d9bb606c733af039260c6b9716804018a12f6b82a",
+    "tools/adoption.py": "556520dab207af2bf09aa003797c07f61126136994b5cf2317f17b0d37f02f86",
+    "tools/analysis.py": "e5d0a672d578db3641ed5461e8a33c891540f18bacd3a59aaa949345d7b7e84e",
+    "tools/boot_c3.py": "331f03934239a7a8ac7f0cafa90a396c3ce912b209eb04837336484a66bfaec4",
+    "tools/branch_cover.py": "f179e2c53314dcd9daa9efce3221158941a3e2c90559c2292199c4ad3d80ac4f",
+    "tools/broaden.py": "b5c7ab1a78f87c5afb13370448e37f3576d17bfc2134fb290b9665c86f8c2483",
+    "tools/budget.py": "08753d9cddddc1fb5898f79add484706108cfefeb46ef11b0a73c68009a9b16d",
+    "tools/calls.py": "45dae2977142b77581ff8f9b0cdc71b407cf9d03203fa153b765b7a47813fbf1",
+    "tools/cfg.py": "3d9bb762348f447f488a64a0ac6d4c6f321d0d71ce891094d6acfa48c74d0e2c",
+    "tools/check_firmware.py": "a5079ce2cc303fdbeff288b47f15e146a689af789a05accfd75aca6adac939e0",
+    "tools/compose.py": "92d1eadd061ab13f24d0c1abd003a89ab24cb4d26e375e021c58bca7d1ef99f8",
+    "tools/compressed.py": "4a86e22570919ac1e137bfbebb78f52058a1ce976a2f9e4f248f1440291637c5",
+    "tools/deep.py": "49bbcfb1347e478c478553e5445df374d62aa04a117b22788359a7384bc7e16f",
+    "tools/discover.py": "73a915999451bfa82ea7e5bb4024107a6517fc2f351b9419c594910aa027b2e2",
+    "tools/early.py": "1132ec2abbb809ad34fdfe5bd350744357dc615cbd338b114b017c91d24dd299",
+    "tools/fast.py": "f1e5fad91b9d066e000784666a87d55570a00482a2bd09f37e7ee9330ec839d4",
+    "tools/feedback.py": "bf48c1464c2d5a4f58f43dbc03efb54f331e9a994e3bbf509eea78e6f78ab44b",
+    "tools/firmware.py": "18e284e66ba97a1c40c0b8d339ae436487b16e65f491639f44c576580f6963a4",
+    "tools/firmware_edge.py": "9ceb6a2ab77597093bb5cbbce2f3b5f752ccc1546cc4dd45657e9643c334bc3e",
+    "tools/firmware_emon.py": "aff830cd363eab2688a80d85bfbb215e8c56abd12eeea869273118d1d0eb6c57",
+    "tools/firmware_evaluation.py": "87144e7d3014613cd42038d5c550b33e6aca6b05f2072265fa76d5b2c493115a",
+    "tools/firmware_gateway_counter.py": "e7e851fe6cbc7670013822ed294f520c3882551dc5d2d35fcc554ca8a9cf8adf",
+    "tools/firmware_gateway_publish.py": "4a507669a6934ff56e0a111568bfa4fa4006ac7fe0dc5711555002500821fd3e",
+    "tools/firmware_gateway_queue.py": "71a06148b12e9bc50a3d7f6a473964f882b0ec1ae8fcaca65defbf47809c9795",
+    "tools/firmware_gateway_replay.py": "18cfb29ba089b086d546671f54d7ba317cdbbc5fe7e10200c19cb407f77a3544",
+    "tools/firmware_handoff.py": "bd355240e4ca54ff03c7ce6520d35cb509e8485d46a38c4cf604df04d8aa6e23",
+    "tools/firmware_layout.py": "62765caa4efea363e82700fad90b247d4a84f3b9cd60c3555e6f7efcad7f3bb7",
+    "tools/firmware_off.py": "2c7586db66138aae1595f6a6fee26f9e10c78794574c24dba9dd22d185910b4b",
+    "tools/firmware_persist.py": "aeb568d0945d35804fd3b02640f72daf2868d5e70cf64a81f2b767c7ccc72940",
+    "tools/firmware_preflight.py": "8a29a1241ff286f1d9268a758793f802771b570b4ece861d2d5d71216d43c8f5",
+    "tools/firmware_probe.py": "a00f1158b3eddf4ac35fe6e5d955117458f34fe7a23e94ef829a7cec7341d35f",
+    "tools/firmware_stream.py": "3492fb71781058dce798c62f70d21aff48bb93d432b6598f50a5692b0d740f00",
+    "tools/firmware_tasmota.py": "f094214e253a17388a2ab3b074268517bc87f34ebf1ee0061c8191d3edc11ec9",
+    "tools/flow.py": "69ef6a9707f5fd07f5fa34eaa3b571f395962ff5ef0cab3d0dc3980fb7cd70cd",
+    "tools/idf.py": "762b475ba2fbc9dab4050b8356d860a13c94c1511c3cc934b9a4256c7645babb",
+    "tools/inputs.py": "2c415588eeef7aee6e98cc6cd5d31ddea2be38eba62321a97cab84db99e589a6",
+    "tools/lift.py": "fac4a41c05c6393d74edd5aa67d747b9038b6a3f32ac51fbb4b7e82a6a5f90ea",
+    "tools/nested.py": "44b5d8a848077e50de3550eaef16691767ad8cf3bdf31d2e5219866cd05f66cd",
+    "tools/parts.py": "ca7768fa5e6656038164cb4341f6d29b2529d4137545c65bc9d89ca0197e5477",
+    "tools/portfolio.py": "e2d52ab3bd34e6051cbe792218d8cfe5580dc32ff102a366e41cdef3e6722f3d",
+    "tools/probe.py": "b27976f1b15f64ebf41debc0e0af9205a5a18ef3b28b39c755dde24b2df1bc23",
+    "tools/provider_bank.py": "c2aa4746f48ce37d614129c9c823d82ac1baa3ae07116bea7a42f7d061b1120b",
+    "tools/ranking.py": "e04562bfdf1778f30544f851c2274940e1a348c87271976038f82b97330ec6b7",
+    "tools/readonly.py": "f86ea5541eca10c1c3d36f75b119529f36f5a6df38ba094d56966e74393e23e1",
+    "tools/realize.py": "cc677d88525ea755442f2016eb4709693bc3b07e3c4591e37f117fd8f6e09b51",
+    "tools/recheck_batch.py": "f6ca1707bd24397783906abb0f7656143778a93ce8a68803f07951301d3658fd",
+    "tools/reduction.py": "fe11d4a53bf913deefd433de6326925314105e13f0bf26e62fd2f3e7868072b0",
+    "tools/rescue.py": "69c937d0fe32f6d7d82c14e980ab671dda520b70a1df1d89dea3da30fcf07a12",
+    "tools/return_rules.py": "ab0e9de307aa89b2d2555d36694cdccbf0b7df8df2355dbd96afeeb7fb7859f2",
+    "tools/sail-corpus.py": "e6939c517b9955a32bb7d03d246afe489938f2dfd2cd6684be7fc099bb193fdf",
+    "tools/scalar.py": "4dcb45ee84d3ef25a03ba46deb3b233710384bc10d6e2780445b23f51548a778",
+    "tools/slices.py": "8b60799736705dc59c77c3174cd2e874946d06bfbc5031ccc45245c3bba3e070",
+    "tools/sparse.py": "6b842b9d86b900a3193bd629d1c21b9928a0eef496c099d88c30d00b5dbb367d",
+    "tools/stride.py": "607ce029d227d2d0936b25cd6b07b1749be99f221da7b20e0b413a44ddd07798",
+    "tools/structured.py": "a199c940f74cd427af72591286f26270c7152daabc69b11f0b115482de5837a9",
+    "tools/symbolic.py": "50c56637cb8415fcf6ecf3ee4d8bd3d7d59f3ec18578afd5c8ad4e556c4e7d79",
+    "tools/widen.py": "0376a0f454f67f97ef749d8b92075bd24a458b415ad1a0393361faa6b87cdbdf",
+    "vendor/Logic/Model.lean": "233ed831a1be3eca945fad9def4cbe9a5ed7c5bbc4b61c67f2f4d373e7f94275",
+    "vendor/Machine/RiscV/Decode/Decode.lean": "12585cf191154e33d8fc7a5a306c6144be98ff0ebe0a4181a37fd9cd387fb0ef",
+    "vendor/Machine/RiscV/Model/Specification.lean": "1a5ffac0fe2d167f722d9556d911ecda84573553a0af787108b0ec1f98d91d69",
+    "vendor/SHA256SUMS": "7e53b6fe0917b7e5cb8d03ac445a6116d5d2a932b2a5df9d7a40e302c44b5f81"
+  },
+  "specification": "benchmarks/firmware-c3/FIRST_TOUCH.md"
+}

@@ -4,11 +4,39 @@
 
 **RV2Lean turns a function in a linked RV32IM or RV32IMC executable into a Lean 4 definition and a proof about its exact instruction bytes.** You can use one specification to check C, C++ and Rust binaries, even when their compilers use different control flow.
 
+## Verify a C or Rust contract
+
+With Python 3.11+ and [Elan](https://github.com/leanprover/elan) installed, run these commands from the checkout. The example uses a bundled linked binary and requires no cross compiler.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+rv2lean doctor --prepare
+rv2lean scan artifacts/c_bigger.elf --report inventory.json
+rv2lean verify artifacts/c_bigger.elf --symbol bigger \
+  --contracts examples/contracts/bigger.c --output ContractCheck.lean --report result.json
+```
+
+The [C](examples/contracts/bigger.c) and [Rust](examples/contracts/bigger.rs) examples share one annotation.
+
+```c
+//@ rv2lean bigger: result == max(a0, a1)
+```
+
+Here `a0` and `a1` are the unsigned 32-bit input registers. Open `ContractCheck.lean` to see the theorem about the selected machine code. A successful check covers all input pairs under the [machine assumptions](#what-the-proofs-cover). You supply the symbol and register mapping. An inventory entry alone carries no proof.
+
+The [tutorial](docs/adoption.md) covers both languages, a deliberately false contract, whole-ELF scalar checks, diagnostics and GitHub Actions. See the [v0.3.0 release notes](RELEASES.md) for coverage and limits.
+
+## Verification results
+
 The contribution is the combination of automatic extraction from a linked RV32 ELF, readable functional summaries for supported code, and Lean proofs of execution, termination, the result and the memory frame under explicit assumptions. The [three-compiler nested-loop proof](benchmarks/Nested.lean) and [Espressif application proofs](benchmarks/esp32/Power.lean) demonstrate the distinction. The [related work](#how-rv2lean-builds-on-prior-work) includes earlier verified binary lifters and decompilers in several proof systems.
 
 **See the binary run on PicoRV32.** The [Verilog2Lean flagship demo](https://github.com/ANRGUSC/verilog2lean/tree/main/examples/picorv32) connects RV2Lean’s [three-instruction unsigned maximum](Generated/CBigger.lean) to the first 32-bit result stored by a synthesized processor circuit. Lean checks all 2⁶⁴ input pairs within 48 sampled states. The demo explains the pinned inputs, memory model and trusted synthesis steps.
 
 **New six-project evaluation.** The [frozen automatic study](benchmarks/corpus/BLIND.md) obtained 186/200 closed proofs, including 34 with explicit path restrictions, plus 11 conditional callers. [Post-disclosure work](benchmarks/corpus/ADVANCES.md) recovered the three remaining functions and linked all 11 callers to checked example providers. The updated count on original images is 189/200 closed. Every summary still has entry conditions.
+
+**ESP32-C3 firmware evaluation (v0.3.0).** [Run the checks and inspect the six guarantees](benchmarks/firmware-c3/). The gateway proof handles delayed capacity checks, moving maps and repeated payloads. ESPHome traces connect MSG parsing to a scheduled UART command. Tasmota replays a local OFF command and exposes a [storage-model counterexample](benchmarks/firmware-c3/Tasmota.md) when boot selects a stale file after a successful NVS commit. Counting an NVS-only commit as a durable write disproves TS-PERSIST in the model. Its occurrence on hardware remains unverified. The other five claims remain open. The function benchmarks below use different acceptance criteria.
 
 Use `--adaptive --witnessed` to require an inhabited domain, a total transform and a frame proof in the same generated module. Supply the ordinary ELF, output, entry selection and `--report` arguments. The witnessed mode can skip faster scalar extraction paths to ensure these specific obligations are present.
 
@@ -150,7 +178,7 @@ example (x y z : Nat) (s : State) :
 With Git, Python 3.11+, pip and Elan installed, install the CLI in a virtual environment. Pin the CLI and Lean library to the same revision.
 
 ```bash
-python3 -m pip install "git+https://github.com/ANRGUSC/rv2lean.git@57753eb26d8b78f4d36f3cd1d45fd274f862145e"
+python3 -m pip install "git+https://github.com/ANRGUSC/rv2lean.git@v0.3.0"
 rv2lean firmware.elf Filter.lean --symbol filter --report filter.json
 ```
 
@@ -160,7 +188,7 @@ Use Lean 4.35.0 and add the following dependency to the consuming project's `lak
 [[require]]
 name = "rv2lean"
 git = "https://github.com/ANRGUSC/rv2lean.git"
-rev = "57753eb26d8b78f4d36f3cd1d45fd274f862145e"
+rev = "v0.3.0"
 ```
 
 Run `lake update` and `lake build RV2Lean`. Add the generated module to your library and import it from a separate proof file. [The external project test](tests/install.sh) installs a wheel, runs outside the checkout, and builds a consumer using a local Lake dependency. The repository launcher is [bin/rv2lean](bin/rv2lean). Its location avoids a case-insensitive collision with the Lean directory.
@@ -210,6 +238,13 @@ Each module exposes the following interface.
 * State-only and guarded modules offer `prove_return` for natural ranks and `prove_return_wf` for any well-founded order, including nested counters. Supply an invariant and segment proofs about `lifted`. The conclusion concerns the original bytes. See [the loop guide](docs/loops.md) and [echo_by_hand](examples/firmware/Proof.lean.in).
 
 * [`Total`](RV2Lean/Total.lean) and `C.Correct` require some finite execution returning at zero with the stated observation. The latter preserves all RAM and prior events. The IM scalar contract uses the inductive `Returns` relation.
+
+## Complete firmware evaluation
+
+The [RV2Lean 0.3 firmware campaign](benchmarks/firmware-c3/) tracks
+complete third-party ESP32-C3 application builds and functional proof
+obligations. Artifact preflight checks a linked ELF against an application BIN;
+this identity check is not an application proof.
 
 ## Supported profile and boundaries
 
@@ -273,5 +308,9 @@ Further details are in the [feasibility study](docs/feasibility.md), [upstream b
 RV2Lean is distributed under the [BSD 3-Clause License](LICENSE). The [vendored code](vendor/README.md) retains its [original copyright and MIT notice](vendor/LICENSE). Separately downloaded models, toolchains and protocol sources retain their own licenses.
 
 ## Contributing
+
+**Working with other agents?** See the [live agent board](https://github.com/ANRGUSC/rv2lean/tree/coordination/ledger)
+and [collaboration guide](coordination/README.md). Coordinated changes and peer reviews target the
+`multi-agent` branch; maintainers decide when to integrate into `main`.
 
 We welcome contributions, including AI-assisted work. See [CONTRIBUTING.md](CONTRIBUTING.md) for project-specific starting points and review guidelines.

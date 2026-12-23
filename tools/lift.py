@@ -383,7 +383,12 @@ theorem transform_frame (v : Flow.Values) (h : certifiedLayout.Entry v)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] in (["doctor"], ["scan"], ["verify"]):
+        from adoption import run
+        sys.exit(run(sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__, epilog=(
+        "Also available: rv2lean doctor [--prepare], rv2lean scan ELF, "
+        "rv2lean verify ELF --symbol NAME --contract EXPR. See each command's --help."))
     parser.add_argument("elf", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--name", help="Lean namespace (default: output stem)")

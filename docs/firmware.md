@@ -1,5 +1,11 @@
 # Working with a firmware ELF
 
+To reproduce the RV2Lean 0.3 application experiments, use the
+[ESP32-C3 development guide](../benchmarks/firmware-c3/README.md).
+It covers paired ELF and app inputs, kernel replay, and the limits of the
+gateway, Tasmota and ESPHome results. The freestanding example below
+shows how to start with a smaller executable.
+
 The [reproduction script](../tools/firmware.sh) builds a freestanding RV32IMC example with GCC, links it at ESP32-C3 addresses and invokes RV2Lean on both individual functions and the application. Use the Debian 13 toolchains listed in [CI](../.github/workflows/check.yml).
 
 ```bash

@@ -5,7 +5,7 @@ permissions:
 jobs:
   proofs:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,7 +20,14 @@ jobs:
         run: |
           lake build
           lake env lean -DwarningAsError=true Audit.lean
+          lake env lean -DwarningAsError=true tests/C3FixtureCall.lean
           LEAN_NUM_THREADS=2 lake env leanchecker --verbose Logic Machine RV2Lean Spec Generated Examples Advanced
+      - name: Build all firmware proofs, audit dependencies and replay in the kernel
+        run: python3 tools/check_firmware.py
+      - name: Exercise firmware evidence checks and mutation controls
+        run: |
+          python3 -m pip install -r requirements.txt
+          python3 -m unittest discover -s tests -p 'test_firmware_*.py'
   reproduce:
     runs-on: ubuntu-24.04
     container: debian:13

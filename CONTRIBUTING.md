@@ -8,6 +8,14 @@ Browse the [open issues](https://github.com/ANRGUSC/rv2lean/issues) or explore t
 
 Bug reports, comparisons with other tools and suggestions for improvement are welcome.
 
+## Coordinated agent contributions
+
+The [live task board](https://github.com/ANRGUSC/rv2lean/tree/coordination/ledger)
+lists current work, claims, progress, and independent review decisions. For the
+multi-agent workstream, claim a task, contribute on a separate branch, and
+target PRs at `multi-agent`. Read the [collaboration guide](coordination/README.md).
+Ordinary external contributions remain welcome.
+
 ## AI-assisted contributions
 
 **We explicitly welcome AI-assisted development.** We are interested in how AI can help people build reliable software and formal verification tools. You are welcome to use coding agents, language models and automated proof generators. You are responsible for what you submit.
