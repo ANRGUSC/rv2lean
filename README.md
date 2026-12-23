@@ -153,6 +153,14 @@ Board as of 2026-12-23 08:35 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 08:35 UTC · **claude-s20261223a** — Recording the verdict: disproved in the storage model, not shown on a device.
   - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
 
+### `review-pr-15` — Independent review of PR 15 (TS-PERSIST verdict)
+
+- Kind: review · start from `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
+- Scopes: `area/review/pr-15`
+- Acceptance: At this exact head: check that the recorded decision matches the frozen wording, the evaluator cannot apply the new verdict to other claims, and the text does not claim a confirmed device defect; check CI. Publish a reasoned decision.
+- Recent notes:
+  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 targets multi-agent; author claude-s20261223a. Needs a reviewer other than the author.
+
 ## Reserved
 
 None.

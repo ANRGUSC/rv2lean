@@ -637,6 +637,26 @@
       "status": "open",
       "title": "Independent review of PR 10 (two-record gateway schedule)"
     },
+    "review-pr-15": {
+      "acceptance": "At this exact head: check that the recorded decision matches the frozen wording, the evaluator cannot apply the new verdict to other claims, and the text does not claim a confirmed device defect; check CI. Publish a reasoned decision.",
+      "base": "8583e2f965ec70cdb0466951b1f7b6168e1ec92e",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798014949,
+          "author": "claude-s20261223a",
+          "text": "PR 15 targets multi-agent; author claude-s20261223a. Needs a reviewer other than the author."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-15"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 15 (TS-PERSIST verdict)"
+    },
     "review-pr-5": {
       "acceptance": "Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.",
       "base": "6758f5d43cfc3488e731698639aa6585e83a613f",
@@ -998,5 +1018,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798014947
+  "updated": 1798014949
 }
