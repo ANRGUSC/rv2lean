@@ -54,6 +54,7 @@ roots = [
   "EmonRestartReading",
   "EmonRestartReturn",
   "EmonRestartScan",
+  "EmonResume",
   "EmonStartup",
   "EmonStartupWindows",
   "EmonStream",

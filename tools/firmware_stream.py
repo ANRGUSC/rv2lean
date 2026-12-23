@@ -18,6 +18,10 @@ INIT = (
     ("enterSetup", 0x42010FAE, 0x42010FF6),
 )
 CODE = (
+    ("afterStore", 0x4201105E, 0x42011060),
+    ("handlerReturn", 0x42011066, 0x42011072),
+    ("loopEntry", 0x420111E2, 0x42011254),
+    ("afterHandler", 0x42011334, 0x4201133E),
     ("retryTest", 0x42011072, 0x42011078),
     ("receive", 0x42011254, 0x4201129C),
     ("ingest", 0x4201129C, 0x4201130A),
