@@ -3,6 +3,51 @@
   "project": "RV2Lean",
   "schema": 1,
   "tasks": {
+    "adoption-c7": {
+      "acceptance": "Installed CLI scans ELF, checks supported contracts with Lean and explains failures. Include tutorial and external consumer test.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": {
+        "branch": "agent/codex/dec23/adoption",
+        "expires": 1798013578,
+        "owner": "codex-c7",
+        "scopes": [
+          "path/README.md",
+          "path/docs/adoption.md",
+          "path/examples/contracts",
+          "path/tests/install.sh",
+          "path/tests/test_adoption.py",
+          "path/tools/adoption.py",
+          "path/tools/lift.py"
+        ],
+        "token": "4f07fb1b2b5c4f83a0a7cca312e255cc"
+      },
+      "notes": [
+        {
+          "at": 1798006378,
+          "author": "codex-c7",
+          "text": "Coordinate consumer CI with adoption agent"
+        },
+        {
+          "at": 1798006378,
+          "author": "codex-c7",
+          "text": "Implement CLI and consumer workflow"
+        }
+      ],
+      "scopes": [
+        "path/README.md",
+        "path/docs/adoption.md",
+        "path/examples/contracts",
+        "path/tests/install.sh",
+        "path/tests/test_adoption.py",
+        "path/tools/adoption.py",
+        "path/tools/lift.py"
+      ],
+      "status": "open",
+      "title": "Campaign 7 external adoption"
+    },
     "binary32-ci": {
       "acceptance": "The test runs in CI wherever Lean is available, still skips without Lean, and pair-dependent tests keep their gate.",
       "base": "multi-agent",
@@ -337,13 +382,32 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/codex/s20261223c6/gw-account",
+        "expires": 1798013578,
+        "owner": "codex-c6-20261223",
+        "scopes": [
+          "area/firmware/gateway/account",
+          "path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean",
+          "path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean",
+          "path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean",
+          "path/benchmarks/firmware-c3/GatewayPrefixes.lean",
+          "path/lakefile.toml",
+          "path/tools/check_firmware.py"
+        ],
+        "token": "8b7637d4748a4ae4813f0dabd29f1619"
+      },
       "notes": [
         {
           "at": 1797886354,
           "author": "bootstrap",
           "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
           "text": "Linked interleaving and schedule witnesses are available; prove the general transition correspondence."
+        },
+        {
+          "at": 1798006378,
+          "author": "codex-c6-20261223",
+          "text": "Campaign 6 gateway prefix accounting and composition"
         }
       ],
       "scopes": [
@@ -839,5 +903,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1797985810
+  "updated": 1798006378
 }
