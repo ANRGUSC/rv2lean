@@ -97,15 +97,15 @@ def xdrvMem (sp0 : Nat) (energyOn : Bool) : List (Nat × SByte) :=
   unkRegion (sp0 - 400) 400 ++
   athomGpioPinBytes ++
   wordLit 0x3fc9ba48 settings ++
-  wordLit 0x3fc8fa38 0 ++
+  unkRegion 0x3fc8fa38 4 ++
   byteLit 0x3fc90755 0 ++ byteLit 0x3fc90767 0 ++
   byteLit energyDriverAddr (if energyOn then 1 else 0) ++
   byteLit 0x3fc9077a 0 ++ byteLit 0x3fc9077d 0 ++ byteLit 0x3fc90783 0 ++
-  wordLit 0x3fc924b0 0 ++ wordLit systemEventsAddr 0 ++
+  wordLit 0x3fc924b0 0 ++ unkRegion systemEventsAddr 4 ++
   byteLit 0x3fc93a81 0 ++ byteLit 0x3fc93f20 0 ++ byteLit 0x3fc947f8 0 ++
   byteLit 0x3fc94b7e 0 ++ byteLit 0x3fc94b98 0 ++
   wordLit energyPtrAddr (if energyOn then energyStructBase else 0) ++
-  byteLit energySteadyCounterAddr 0 ++
+  unkRegion energySteadyCounterAddr 1 ++
   wordLit 0x3fc9ba54 0 ++ wordLit 0x3fc9bb34 0 ++ wordLit 0x3fc9bb88 0 ++
   wordLit 0x3fc9bbe8 0 ++ wordLit 0x3fc9bbec 0 ++ byteLit 0x3fc9bbfd 0 ++
   wordLit 0x3fc9bc08 0 ++ wordLit 0x3fc9bc20 0 ++ wordLit 0x3fc9bc2c 0 ++ byteLit 0x3fc9bcb0 0 ++
@@ -477,7 +477,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
     intro a sb hget
     have hall : (MemTree.ofList (xdrvMem spDrv energyOn)).all
         (fun k v => !(spDrv ≤ k && k < spCall) && (match v with | .sym _ _ => false | _ => true)) = true := by
-      cases energyOn <;> decide +kernel
+      apply MemTree.all_ofList; cases energyOn <;> decide +kernel
     have hkv := MemTree.all_get hall hget
     simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not] at hkv
     have hna : ¬(spDrv ≤ a ∧ a < spCall) := by omega
@@ -514,7 +514,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
         | 27 => have := hmP.regs 27; rw [hr27P] at this; exact this
         | 4 | 5 | 6 | 7 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 28 | 29 | 30 | 31 => trivial
         | _ + 32 => omega
-    · exact hmemD_ok
+    · dsimp only [xdrvInit]; exact hmemD_ok
     · rfl
   obtain ⟨bD, hbrunD, hhD, htD, hpcD, hr2D, hr3D, _, hcalD, hframeD, _⟩ :=
     xdrvCall27_compiled energyOn hpermP heven1 hinitD
@@ -556,14 +556,14 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
         | 27 => exact hcalD 27 (by decide)
         | 1 | 4 | 5 | 6 | 7 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 28 | 29 | 30 | 31 => trivial
         | _ + 32 => omega
-    · intro a sb hget; simp [xdrvXsnsMidInit, MemTree.get] at hget
+    · intro a sb hget; simp [xdrvXsnsMidInit, MemTree.get, MemTree.getAux] at hget
     · rfl
   obtain ⟨bM, hbrunM, hmM⟩ := symRun_sound hpermD heven hinitM hrunM
   simp only [Bool.and_eq_true, beq_iff_eq] at hokM
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpcM, hr1M⟩, hr2M⟩, hr3M⟩, hr8M⟩, hr9M⟩, hr10M⟩,
     hr18M⟩, hr19M⟩, hr20M⟩, hr21M⟩, hr22M⟩, hr23M⟩, hr24M⟩, hr25M⟩, hr26M⟩, hr27M⟩, hdirtyM⟩ := hokM
   have hframeM : ∀ a, C3.byteAt bM a = C3.byteAt bD a := by
-    intro a; apply hmM.frame; simp [hdirtyM, MemTree.get]
+    intro a; apply hmM.frame; simp [hdirtyM, MemTree.get, MemTree.getAux]
   have hpermM : PermOk bM tsPerm := by
     intro p n w hp; obtain ⟨hne, hm_⟩ := hpermD p n w hp
     exact ⟨hne, by simp only [C3.mapped, hmM.regions]; exact hm_⟩
@@ -627,7 +627,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
         | 27 => have := hmM.regs 27; rw [hr27M] at this; exact this
         | 4 | 5 | 6 | 7 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 28 | 29 | 30 | 31 => trivial
         | _ + 32 => omega
-    · exact hmemS_ok
+    · dsimp only [xsnsInit]; exact hmemS_ok
     · rfl
   obtain ⟨bS, hbrunS, hhS, htS, hpcS, hr2S, hr3S, hr10S, hcalS, hframeS⟩ :=
     xsnsCall27_compiled energyOn hpermM heven2 hinitS

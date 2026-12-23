@@ -163,73 +163,163 @@ theorem RegTree.get_ofFn {α} (f : Reg → α) (r : Reg) :
     simp [RegTree.ofFn, RegTree.get, Pair.get]
   | _ + 32 => omega
 
-/-- Binary search tree for sparse symbolic byte memory and dirty tracking (O(log N) lookup/update
-in the Lean kernel, with invariant-free `get_put` soundness). -/
+/-- 4-way LSB-first radix trie for sparse symbolic byte memory and dirty tracking.
+Sequential addresses remain balanced (depth ≤ 16 for 32-bit addresses) with zero rebalancing
+or sorting overhead in the Lean kernel, and unconditional invariant-free `get_put` soundness. -/
 inductive MemTree where
   | empty
-  | node (k : Nat) (v : SByte) (l r : MemTree)
+  | leaf (k : Nat) (v : SByte)
+  | branch (c0 c1 c2 c3 : MemTree)
+  | assoc (xs : List (Nat × SByte))
   deriving DecidableEq, Repr
 
-def MemTree.get : MemTree → Nat → Option SByte
-  | .empty, _ => none
-  | .node a b l r, q =>
-    if q == a then some b else if q < a then l.get q else r.get q
+def MemTree.getAux : MemTree → Nat → Nat → Option SByte
+  | .empty, _, _ => none
+  | .leaf a v, q, _ => if q == a then some v else none
+  | .branch c0 c1 c2 c3, q, cur =>
+    match cur % 4 with
+    | 0 => c0.getAux q (cur / 4)
+    | 1 => c1.getAux q (cur / 4)
+    | 2 => c2.getAux q (cur / 4)
+    | _ => c3.getAux q (cur / 4)
+  | .assoc xs, q, _ =>
+    match xs.find? (fun p => p.1 == q) with
+    | some (_, v) => some v
+    | none => none
 
-def MemTree.put : MemTree → Nat → SByte → MemTree
-  | .empty, k, v => .node k v .empty .empty
-  | .node a b l r, k, v =>
-    if k == a then .node k v l r
-    else if k < a then .node a b (l.put k v) r
-    else .node a b l (r.put k v)
+def MemTree.get (t : MemTree) (q : Nat) : Option SByte :=
+  t.getAux q q
+
+/-- Structurally recursive fallback insertion at depth ≥ 16 (never reached for 32-bit addresses). -/
+def MemTree.putDeep : MemTree → Nat → Nat → SByte → MemTree
+  | .empty, k, _, v => .leaf k v
+  | .leaf a b, k, _, v => if k == a then .leaf k v else .assoc [(k, v), (a, b)]
+  | .branch c0 c1 c2 c3, k, d, v =>
+    let nd := d * 4
+    match (k / d) % 4 with
+    | 0 => .branch (c0.putDeep k nd v) c1 c2 c3
+    | 1 => .branch c0 (c1.putDeep k nd v) c2 c3
+    | 2 => .branch c0 c1 (c2.putDeep k nd v) c3
+    | _ => .branch c0 c1 c2 (c3.putDeep k nd v)
+  | .assoc xs, k, _, v => .assoc ((k, v) :: xs)
+
+/-- Purely structurally recursive (on `fuel`) 4-way LSB radix-trie insertion, reducing
+natively in `decide +kernel` without `WellFounded.fix`. -/
+def MemTree.putAux : Nat → MemTree → Nat → Nat → SByte → MemTree
+  | 0, t, k, d, v => t.putDeep k d v
+  | fuel + 1, t, k, d, v =>
+    match t with
+    | .empty => .leaf k v
+    | .leaf a b =>
+      if k == a then .leaf k v
+      else
+        let t1 := MemTree.putAux fuel (.branch .empty .empty .empty .empty) a d b
+        MemTree.putAux fuel t1 k d v
+    | .branch c0 c1 c2 c3 =>
+      let nd := d * 4
+      match (k / d) % 4 with
+      | 0 => .branch (c0.putAux fuel k nd v) c1 c2 c3
+      | 1 => .branch c0 (c1.putAux fuel k nd v) c2 c3
+      | 2 => .branch c0 c1 (c2.putAux fuel k nd v) c3
+      | _ => .branch c0 c1 c2 (c3.putAux fuel k nd v)
+    | .assoc xs => .assoc ((k, v) :: xs)
+
+def MemTree.put (t : MemTree) (k : Nat) (v : SByte) : MemTree :=
+  t.putAux 16 k 1 v
+
+private theorem MemTree.getAux_empty_branch (q cur : Nat) :
+    (MemTree.branch .empty .empty .empty .empty).getAux q cur = none := by
+  simp only [MemTree.getAux]
+  split <;> rfl
+
+private theorem MemTree.getAux_putDeep (t : MemTree) (k q d : Nat) (v : SByte) :
+    (t.putDeep k d v).getAux q (q / d) = if q == k then some v else t.getAux q (q / d) := by
+  induction t generalizing d with
+  | empty => simp [MemTree.putDeep, MemTree.getAux]
+  | leaf a b =>
+    simp only [MemTree.putDeep]
+    by_cases hka : (k == a) = true
+    · have hkeq : k = a := eq_of_beq hka; subst hkeq
+      simp only [hka, ↓reduceIte, MemTree.getAux]
+      by_cases hqk : (q == k) = true <;> simp [hqk]
+    · simp only [hka, Bool.false_eq_true, ↓reduceIte, MemTree.getAux, List.find?]
+      by_cases hkq : (k == q) = true
+      · have heq : k = q := eq_of_beq hkq; subst heq; simp
+      · have hqk : (q == k) = false := by cases e : (q == k) <;> simp_all
+        simp only [hkq, hqk, Bool.false_eq_true, ↓reduceIte]
+        by_cases haq : (a == q) = true
+        · have heq : a = q := eq_of_beq haq; subst heq; simp
+        · have hqa : (q == a) = false := by cases e : (q == a) <;> simp_all
+          simp [haq, hqa]
+  | assoc xs =>
+    simp only [MemTree.putDeep, MemTree.getAux, List.find?]
+    by_cases hkq : (k == q) = true
+    · have heq : k = q := eq_of_beq hkq; subst heq; simp
+    · have hqk : (q == k) = false := by cases e : (q == k) <;> simp_all
+      simp [hkq, hqk]
+  | branch c0 c1 c2 c3 ih0 ih1 ih2 ih3 =>
+    have hk4 : (k / d) % 4 < 4 := Nat.mod_lt _ (by decide)
+    have hq4 : (q / d) % 4 < 4 := Nat.mod_lt _ (by decide)
+    have hdiv : q / d / 4 = q / (d * 4) := Nat.div_div_eq_div_mul q d 4
+    have hne : (k / d) % 4 ≠ (q / d) % 4 → (q == k) = false := fun h => by
+      cases e : (q == k)
+      · rfl
+      · have heq : q = k := eq_of_beq e; subst heq; exact absurd rfl h
+    simp only [MemTree.putDeep]
+    match hk : (k / d) % 4, hq : (q / d) % 4 with
+    | 0, 0 => simp only [MemTree.getAux, hq, hdiv, ih0]
+    | 1, 1 => simp only [MemTree.getAux, hq, hdiv, ih1]
+    | 2, 2 => simp only [MemTree.getAux, hq, hdiv, ih2]
+    | 3, 3 => simp only [MemTree.getAux, hq, hdiv, ih3]
+    | 0, 1 | 0, 2 | 0, 3 | 1, 0 | 1, 2 | 1, 3 | 2, 0 | 2, 1 | 2, 3 | 3, 0 | 3, 1 | 3, 2 =>
+      have hqk : (q == k) = false := hne (by rw [hk, hq]; decide)
+      simp only [MemTree.getAux, hq, hqk, Bool.false_eq_true, ↓reduceIte]
+    | _ + 4, _ | _, _ + 4 => omega
+
+private theorem MemTree.getAux_putAux (fuel : Nat) (t : MemTree) (k q d : Nat) (v : SByte) :
+    (t.putAux fuel k d v).getAux q (q / d) = if q == k then some v else t.getAux q (q / d) := by
+  induction fuel generalizing t k d v with
+  | zero => exact MemTree.getAux_putDeep t k q d v
+  | succ fuel ihf =>
+    cases t with
+    | empty => simp [MemTree.putAux, MemTree.getAux]
+    | leaf a b =>
+      rw [MemTree.putAux]
+      by_cases hka : (k == a) = true
+      · have hkeq : k = a := eq_of_beq hka; subst hkeq
+        simp only [hka, ↓reduceIte, MemTree.getAux]
+        by_cases hqk : (q == k) = true <;> simp [hqk]
+      · simp only [hka, Bool.false_eq_true, ↓reduceIte]
+        rw [ihf, ihf, MemTree.getAux_empty_branch]
+        rfl
+    | assoc xs =>
+      simp only [MemTree.putAux, MemTree.getAux, List.find?]
+      by_cases hkq : (k == q) = true
+      · have heq : k = q := eq_of_beq hkq; subst heq; simp
+      · have hqk : (q == k) = false := by cases e : (q == k) <;> simp_all
+        simp [hkq, hqk]
+    | branch c0 c1 c2 c3 =>
+      have hk4 : (k / d) % 4 < 4 := Nat.mod_lt _ (by decide)
+      have hq4 : (q / d) % 4 < 4 := Nat.mod_lt _ (by decide)
+      have hdiv : q / d / 4 = q / (d * 4) := Nat.div_div_eq_div_mul q d 4
+      have hne : (k / d) % 4 ≠ (q / d) % 4 → (q == k) = false := fun h => by
+        cases e : (q == k)
+        · rfl
+        · have heq : q = k := eq_of_beq e; subst heq; exact absurd rfl h
+      simp only [MemTree.putAux]
+      match hk : (k / d) % 4, hq : (q / d) % 4 with
+      | 0, 0 => simp only [MemTree.getAux, hq, hdiv, ihf]
+      | 1, 1 => simp only [MemTree.getAux, hq, hdiv, ihf]
+      | 2, 2 => simp only [MemTree.getAux, hq, hdiv, ihf]
+      | 3, 3 => simp only [MemTree.getAux, hq, hdiv, ihf]
+      | 0, 1 | 0, 2 | 0, 3 | 1, 0 | 1, 2 | 1, 3 | 2, 0 | 2, 1 | 2, 3 | 3, 0 | 3, 1 | 3, 2 =>
+        have hqk : (q == k) = false := hne (by rw [hk, hq]; decide)
+        simp only [MemTree.getAux, hq, hqk, Bool.false_eq_true, ↓reduceIte]
+      | _ + 4, _ | _, _ + 4 => omega
 
 theorem MemTree.get_put (t : MemTree) (k q : Nat) (v : SByte) :
     (t.put k v).get q = if q == k then some v else t.get q := by
-  induction t with
-  | empty =>
-    simp only [MemTree.put, MemTree.get]
-    by_cases h : (q == k) = true
-    · simp [h]
-    · simp [h]
-  | node a b l r ihl ihr =>
-    simp only [MemTree.put]
-    by_cases hka : (k == a) = true
-    · have hkeq : k = a := eq_of_beq hka
-      subst hkeq
-      simp only [hka, ↓reduceIte, MemTree.get]
-      by_cases hqk : (q == k) = true <;> simp [hqk]
-    · simp only [hka, Bool.false_eq_true, ↓reduceIte]
-      have hkne : k ≠ a := fun e => hka (by rw [e]; simp)
-      by_cases hklt : k < a
-      · simp only [hklt, ↓reduceIte, MemTree.get]
-        by_cases hqa : (q == a) = true
-        · have hqeq : q = a := eq_of_beq hqa
-          subst hqeq
-          have hqk : (q == k) = false := by cases e : (q == k) <;> simp_all
-          simp [hqk]
-        · simp only [hqa, Bool.false_eq_true, ↓reduceIte]
-          by_cases hqlt : q < a
-          · simp only [hqlt, ↓reduceIte, ihl]
-          · simp only [hqlt, ↓reduceIte]
-            have hqk : (q == k) = false := by
-              cases e : (q == k)
-              · rfl
-              · have := eq_of_beq e; omega
-            simp [hqk]
-      · simp only [hklt, ↓reduceIte, MemTree.get]
-        by_cases hqa : (q == a) = true
-        · have hqeq : q = a := eq_of_beq hqa
-          subst hqeq
-          have hqk : (q == k) = false := by cases e : (q == k) <;> simp_all
-          simp [hqk]
-        · simp only [hqa, Bool.false_eq_true, ↓reduceIte]
-          by_cases hqlt : q < a
-          · simp only [hqlt, ↓reduceIte]
-            have hqk : (q == k) = false := by
-              cases e : (q == k)
-              · rfl
-              · have := eq_of_beq e; omega
-            simp [hqk]
-          · simp only [hqlt, ↓reduceIte, ihr]
+  simpa [MemTree.get, MemTree.put, Nat.div_one] using MemTree.getAux_putAux 16 t k q 1 v
 
 def MemTree.putList (m : MemTree) : List (Nat × SByte) → MemTree
   | [] => m
@@ -237,56 +327,111 @@ def MemTree.putList (m : MemTree) : List (Nat × SByte) → MemTree
 
 def MemTree.all (p : Nat → SByte → Bool) : MemTree → Bool
   | .empty => true
-  | .node k v l r => p k v && l.all p && r.all p
+  | .leaf k v => p k v
+  | .branch c0 c1 c2 c3 => c0.all p && c1.all p && c2.all p && c3.all p
+  | .assoc xs => xs.all (fun kv => p kv.1 kv.2)
 
-theorem MemTree.all_get {p : Nat → SByte → Bool} {t : MemTree} {a : Nat} {sb : SByte}
-    (hall : t.all p = true) (hget : t.get a = some sb) : p a sb = true := by
-  induction t with
-  | empty => simp [MemTree.get] at hget
-  | node k v l r ihl ihr =>
-    simp only [MemTree.all, Bool.and_eq_true] at hall
-    simp only [MemTree.get] at hget
+private theorem MemTree.all_getAux {p : Nat → SByte → Bool} {t : MemTree} {a cur : Nat} {sb : SByte}
+    (hall : t.all p = true) (hget : t.getAux a cur = some sb) : p a sb = true := by
+  induction t generalizing cur with
+  | empty => simp [MemTree.getAux] at hget
+  | leaf k v =>
+    simp only [MemTree.getAux] at hget
     split at hget
     · rename_i heq
       have hka : a = k := eq_of_beq heq
-      subst hka; obtain rfl := Option.some.inj hget; exact hall.1.1
-    · split at hget
-      · exact ihl hall.1.2 hget
-      · exact ihr hall.2 hget
+      subst hka; obtain rfl := Option.some.inj hget; exact hall
+    · contradiction
+  | branch c0 c1 c2 c3 ih0 ih1 ih2 ih3 =>
+    simp only [MemTree.all, Bool.and_eq_true] at hall
+    simp only [MemTree.getAux] at hget
+    split at hget
+    · exact ih0 hall.1.1.1 hget
+    · exact ih1 hall.1.1.2 hget
+    · exact ih2 hall.1.2 hget
+    · exact ih3 hall.2 hget
+  | assoc xs =>
+    simp only [MemTree.getAux] at hget
+    cases hf : xs.find? (fun pair => pair.1 == a) with
+    | none => rw [hf] at hget; contradiction
+    | some kv =>
+      rw [hf] at hget
+      obtain rfl := Option.some.inj hget
+      have hmem := List.mem_of_find?_eq_some hf
+      have hpred := List.find?_some hf
+      have hka : kv.1 = a := eq_of_beq hpred
+      have := List.all_eq_true.mp hall kv hmem
+      rwa [hka] at this
 
-def MemTree.ofSortedAux : Nat → List (Nat × SByte) → MemTree × List (Nat × SByte)
-  | 0, xs => (.empty, xs)
-  | n + 1, xs =>
-    let half := n / 2
-    let (l, rest) := ofSortedAux half xs
-    match rest with
-    | [] => (l, [])
-    | (k, v) :: tail =>
-      let (r, rem) := ofSortedAux (n - half) tail
-      (.node k v l r, rem)
+theorem MemTree.all_get {p : Nat → SByte → Bool} {t : MemTree} {a : Nat} {sb : SByte}
+    (hall : t.all p = true) (hget : t.get a = some sb) : p a sb = true :=
+  MemTree.all_getAux hall hget
 
-private def mergeSorted : Nat → List (Nat × SByte) → List (Nat × SByte) → List (Nat × SByte)
-  | 0, xs, ys => xs ++ ys
-  | _, [], ys => ys
-  | _, xs, [] => xs
-  | f + 1, x :: xs, y :: ys =>
-    if x.1 == y.1 then x :: mergeSorted f xs ys
-    else if x.1 < y.1 then x :: mergeSorted f xs (y :: ys)
-    else y :: mergeSorted f (x :: xs) ys
+private theorem MemTree.all_putDeep {p : Nat → SByte → Bool} (t : MemTree)
+    (k d : Nat) (v : SByte) (ht : t.all p = true) (hv : p k v = true) :
+    (t.putDeep k d v).all p = true := by
+  induction t generalizing d with
+  | empty => simpa [MemTree.putDeep, MemTree.all] using hv
+  | leaf a b =>
+    simp only [MemTree.all] at ht
+    simp only [MemTree.putDeep]
+    split
+    · simpa [MemTree.all] using hv
+    · simp [MemTree.all, hv, ht]
+  | assoc xs =>
+    simp only [MemTree.putDeep, MemTree.all, List.all_cons, Bool.and_eq_true]
+    exact ⟨hv, ht⟩
+  | branch c0 c1 c2 c3 ih0 ih1 ih2 ih3 =>
+    simp only [MemTree.all, Bool.and_eq_true] at ht
+    simp only [MemTree.putDeep]
+    split <;> simp [MemTree.all, ht.1.1.1, ht.1.1.2, ht.1.2, ht.2,
+      ih0 (d * 4) ht.1.1.1, ih1 (d * 4) ht.1.1.2, ih2 (d * 4) ht.1.2, ih3 (d * 4) ht.2]
 
-private def msortAux : Nat → List (Nat × SByte) → List (Nat × SByte)
-  | 0, xs => xs
-  | _ + 1, [] => []
-  | _ + 1, [x] => [x]
-  | k + 1, xs =>
-    let len := xs.length
-    let half := len / 2
-    mergeSorted len (msortAux k (xs.take half)) (msortAux k (xs.drop half))
+private theorem MemTree.all_putAux {p : Nat → SByte → Bool} (fuel : Nat) (t : MemTree)
+    (k d : Nat) (v : SByte) (ht : t.all p = true) (hv : p k v = true) :
+    (t.putAux fuel k d v).all p = true := by
+  induction fuel generalizing t k d v with
+  | zero => exact MemTree.all_putDeep t k d v ht hv
+  | succ fuel ihf =>
+    cases t with
+    | empty => simpa [MemTree.putAux, MemTree.all] using hv
+    | leaf a b =>
+      simp only [MemTree.all] at ht
+      rw [MemTree.putAux]
+      split
+      · simpa [MemTree.all] using hv
+      · exact ihf _ _ _ _ (ihf _ _ _ _ (by simp [MemTree.all]) ht) hv
+    | assoc xs =>
+      simp only [MemTree.putAux, MemTree.all, List.all_cons, Bool.and_eq_true]
+      exact ⟨hv, ht⟩
+    | branch c0 c1 c2 c3 =>
+      simp only [MemTree.all, Bool.and_eq_true] at ht
+      simp only [MemTree.putAux]
+      split <;> simp [MemTree.all, ht.1.1.1, ht.1.1.2, ht.1.2, ht.2,
+        ihf _ _ _ _ ht.1.1.1 hv, ihf _ _ _ _ ht.1.1.2 hv, ihf _ _ _ _ ht.1.2 hv, ihf _ _ _ _ ht.2 hv]
 
-/-- Build a balanced `MemTree` from an association list (first entry wins on duplicate keys). -/
+theorem MemTree.all_put {p : Nat → SByte → Bool} {t : MemTree} {k : Nat} {v : SByte}
+    (ht : t.all p = true) (hv : p k v = true) : (t.put k v).all p = true :=
+  MemTree.all_putAux 16 t k 1 v ht hv
+
+theorem MemTree.all_putList {p : Nat → SByte → Bool} {t : MemTree} {l : List (Nat × SByte)}
+    (ht : t.all p = true) (hl : l.all (fun kv => p kv.1 kv.2) = true) :
+    (t.putList l).all p = true := by
+  induction l generalizing t with
+  | nil => exact ht
+  | cons hd tl ih =>
+    rcases hd with ⟨k, v⟩
+    simp only [List.all_cons, Bool.and_eq_true] at hl
+    exact ih (MemTree.all_put ht hl.1) hl.2
+
+/-- Build a balanced 4-way radix `MemTree` from an association list (first entry wins on
+duplicate keys, tail-recursive, zero sorting overhead). -/
 def MemTree.ofList (l : List (Nat × SByte)) : MemTree :=
-  let s := msortAux 20 l
-  (ofSortedAux s.length s).1
+  MemTree.empty.putList l.reverse
+
+theorem MemTree.all_ofList {p : Nat → SByte → Bool} {l : List (Nat × SByte)}
+    (hl : l.all (fun kv => p kv.1 kv.2) = true) : (MemTree.ofList l).all p = true :=
+  MemTree.all_putList rfl (by simpa [List.all_reverse] using hl)
 
 def SymRead (m : MemTree) (p : Nat) : Nat → Option (List SByte)
   | 0 => some []
@@ -1733,7 +1878,7 @@ theorem Matches.init {env : Nat → Nat} {b0 : C3.Board} {st : SymState}
     (hmem : ∀ a sb, st.mem.get a = some sb → ∃ by_, C3.byteAt b0 a = some by_ ∧ sb.ok env by_)
     (hdirty : st.dirty = .empty) :
     Matches env b0 b0 st :=
-  ⟨hhalted, htrap, hpc, hregs, rfl, rfl, hmem, fun _ _ => rfl, fun a sb h => by simp [hdirty, MemTree.get] at h⟩
+  ⟨hhalted, htrap, hpc, hregs, rfl, rfl, hmem, fun _ _ => rfl, fun a sb h => by simp [hdirty, MemTree.get, MemTree.getAux] at h⟩
 
 /-- Helper to read a 4-byte little-endian word from `Matches` whenever `st.mem` has 4 `.lit` bytes. -/
 theorem Matches.loadWord {env : Nat → Nat} {b0 b : C3.Board} {st : SymState}
