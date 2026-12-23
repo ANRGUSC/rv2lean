@@ -26,9 +26,10 @@ jobs:
       - name: Check the recorded ELF and application hashes
         run: |
           set -euo pipefail
+          mkdir check
           for z in out/*.zip; do unzip -q "$z" -d "check/$(basename "$z" .zip)"; done
           (cd check && find . -type f -print0 | sort -z | xargs -0 sha256sum) | tee out/SHA256SUMS.txt
-          while read -r h; do grep -q "^$h " out/SHA256SUMS.txt && echo "found $h"; done <<'EOF'
+          while read -r h; do grep -q "^$h " out/SHA256SUMS.txt || { echo "missing $h"; exit 1; }; echo "found $h"; done <<'EOF'
           d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02
           cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6
           1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b
@@ -42,3 +43,9 @@ jobs:
           printf '%s\n' 'Original ESP32-C3 firmware pairs from Actions run 50679508275, copied because the artifacts expire on 2027-01-04. Archive and file hashes were checked before upload. Keep as a draft: review the upstream licence terms before publishing.' > notes.md
           gh release create "$TAG" --draft --target main --title 'Original firmware pairs (archive, do not publish)' --notes-file notes.md out/*
           gh release view "$TAG" --json isDraft,assets --jq '{draft: .isDraft, assets: [.assets[] | {name, size, digest}]}'
+      - name: Download the saved copy and compare it
+        run: |
+          set -euo pipefail
+          mkdir back
+          gh release download "$TAG" --dir back
+          diff -r out back && echo "saved copy is identical"
