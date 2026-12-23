@@ -61,6 +61,8 @@ REQUIRED = (
     "EmonContinuity.first",
     "EmonContinuity.consecutive",
     "EmonContinuity.Checked.serviced",
+    "EmonResume.handoff",
+    "EmonResume.throughVersionCall",
     "EmonStream.pollCorrect",
     "EmonStream.drainCorrect",
     "EmonStream.reportsCorrect",
