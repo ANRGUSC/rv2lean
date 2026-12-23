@@ -120,6 +120,7 @@ roots = [
   "GatewayScheduleWitness",
   "GatewayService",
   "GatewayTraceBridge",
+  "GatewayTwoRecords",
   "TasmotaImage",
   "TasmotaLatest",
   "TasmotaMatrix",

@@ -46,6 +46,8 @@ REQUIRED = (
     "GatewayAdmissionInterleave.resume",
     "GatewayScheduleWitness.compiledSchedule",
     "GatewayScheduleDispatch.compiledDispatch",
+    "GatewayTwoRecords.compiledOrder",
+    "GatewayTwoRecords.onlyFront",
     "FirmwareBytes.word",
     "FirmwareBytes.atIndex",
     "FirmwareObservation.pair",

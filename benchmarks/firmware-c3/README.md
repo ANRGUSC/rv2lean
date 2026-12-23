@@ -103,7 +103,7 @@ They leave allocator success, stack ownership and task initialization open.
 
 | Claim | Checked evidence | Key obligations still open |
 |---|---|---|
-| GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean), [copy to reader](GatewayContentBytes.lean) and [a failed dispatch](GatewayScheduleDispatch.lean) | All caller, allocator, serialization, parser and scheduling paths |
+| GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean), [two distinct records from an empty queue](GatewayTwoRecords.lean), [copy to reader](GatewayContentBytes.lean) and [a failed dispatch](GatewayScheduleDispatch.lean) | All caller, allocator, serialization, parser and scheduling paths |
 | GW-ACCOUNT | [Every represented prefix](GatewayAdmissionSchedule.lean), delayed pre-lock checks, [an interrupted measurement](GatewayAdmissionInterleave.lean) and [a failed parse](GatewayScheduleWitness.lean) | Coherence of multiword reads and all task and memory handoffs |
 | TS-OFF | [Local command buffer through a single inactive GPIO5 write](Tasmota.md) from both initial power states, plus [eight token case combinations](TasmotaOffWitness.lean) at recognition | Other command forms, provisioning, callbacks, unaligned access and remaining states |
 | TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, plus [all 36 save decisions](TasmotaMatrix.lean) | Decide whether an NVS-only commit is a successful write under the claim. Verify the failure's occurrence, flash contract and omitted setup on the intended device |
@@ -171,6 +171,13 @@ example](GatewayContentHeap.lean) also exercises the unrolled path.
 [reader](GatewayContent.lean) have separate parametric proofs.
 [The guarded witness](GatewayAdmissionWitness.lean) follows a real copy,
 admission, removal, modeled parser error and linked no-dispatch result.
+
+[A two-record schedule](GatewayTwoRecords.lean) starts from an empty queue
+and has both records resident before the first removal. The payloads differ
+in one byte. `compiledOrder` removes and classifies them in admission order.
+`onlyFront` shows that no step of the schedule relation can remove the second
+record first. Both parses fail in this example, and the serializer, mutex,
+parser and task switches are the same models as in the single-record cases.
 
 The schedule requires coherent multiword distance samples, actual return
 states for modeled calls, serialized consumer behavior, preservation of
