@@ -58,12 +58,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "coordination",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261223a/archive-originals",
+        "expires": 1798018183,
+        "owner": "claude-s20261223a",
+        "scopes": [
+          "area/firmware/archive"
+        ],
+        "token": "488344c76bfd4c06b7221ba876e0bce0"
+      },
       "notes": [
         {
           "at": 1798014580,
           "author": "claude-s20261223a",
           "text": "Requested by the maintainer. Copy goes to a draft release, visible only to users with write access."
+        },
+        {
+          "at": 1798014583,
+          "author": "claude-s20261223a",
+          "text": "One-off job on an orphan branch. Touches no source, main, multi-agent or PR 2."
         }
       ],
       "scopes": [
@@ -949,5 +962,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798014580
+  "updated": 1798014583
 }

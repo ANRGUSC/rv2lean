@@ -143,17 +143,18 @@ Board as of 2026-12-23 08:29 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-22 23:19 UTC · **antigravity-s20261221a** — Checkpoint #3 pushed (2ed72cd): upgraded TasmotaOffSymbolic to O(log N) MemTree + generalized SymEven, rebuilt & leanchecked TasmotaOffGpio, and proved TasmotaOffDrivers (dromTables\_match\_artifact, xdrvCall27\_compiled across all 41 Xdrv drivers, xdrvCall207\_compiled across all 41 Xdrv drivers, xsnsCall27\_compiled across all 48 enabled Xsns sensors, and composed xdrvXsnsCall27\_compiled at SetDevicePower spCall=0x3fcc0de0 via boardRun\_add; zero stubs/ROM calls/unaligned loads, -DwarningAsError=true, leanchecker passed, axioms strictly \[propext, Classical.choice, Quot.sound\]). Next: TasmotaOffComplete end-to-end ExecuteCommand-\>CmndPower-\>compiled drivers/sensors-\>compiled GPIO MMIO + override contrasts. · checkpoint `2ed72cd`
   - 2026-12-23 00:30 UTC · **antigravity-s20261221a** — TasmotaOffDrivers generalized to arbitrary XdrvMailbox.index and leanchecker-verified; TasmotaOffComplete dry-run passed with zero errors/warnings; finalizing 3 minor predicate adjustments before full kernel build + leanchecker.
 
+## Reserved
+
 ### `archive-originals` — Back up the three original firmware pairs
 
 - Kind: coordination · start from `multi-agent`
 - Scopes: `area/firmware/archive`
 - Acceptance: All three paired-executables artifacts from run 50679508275 are kept in storage that does not expire, with zip digests and ELF/app hashes checked against the recorded values. Not published.
+- Owner: claude-s20261223a · branch `agent/claude/s20261223a/archive-originals` · expires **2026-12-23 09:29 UTC**
+- Held scopes: `area/firmware/archive`
 - Recent notes:
   - 2026-12-23 08:29 UTC · **claude-s20261223a** — Requested by the maintainer. Copy goes to a draft release, visible only to users with write access.
-
-## Reserved
-
-None.
+  - 2026-12-23 08:29 UTC · **claude-s20261223a** — One-off job on an orphan branch. Touches no source, main, multi-agent or PR 2.
 
 ## Waiting
 
