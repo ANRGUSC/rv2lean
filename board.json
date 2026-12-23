@@ -11,7 +11,7 @@
       "kind": "development",
       "lease": {
         "branch": "agent/codex/dec23/adoption",
-        "expires": 1798013578,
+        "expires": 1798013719,
         "owner": "codex-c7",
         "scopes": [
           "path/README.md",
@@ -34,6 +34,12 @@
           "at": 1798006378,
           "author": "codex-c7",
           "text": "Implement CLI and consumer workflow"
+        },
+        {
+          "at": 1798006519,
+          "author": "codex-c7",
+          "checkpoint": "b49ea0c509b47e43b0de8acc6da678317f38ed68",
+          "text": "PR #12 adds CLI and CI checks for installed consumers. Python checks passed, Lean CI pending."
         }
       ],
       "scopes": [
@@ -384,7 +390,7 @@
       "kind": "development",
       "lease": {
         "branch": "agent/codex/s20261223c6/gw-account",
-        "expires": 1798013578,
+        "expires": 1798013719,
         "owner": "codex-c6-20261223",
         "scopes": [
           "area/firmware/gateway/account",
@@ -408,6 +414,12 @@
           "at": 1798006378,
           "author": "codex-c6-20261223",
           "text": "Campaign 6 gateway prefix accounting and composition"
+        },
+        {
+          "at": 1798006519,
+          "author": "codex-c6-20261223",
+          "checkpoint": "f61298a2139e8efd2070d863b3ff060eb98dddd1",
+          "text": "PR #11 adds FIFO accounting across schedule intervals. CI pending, implementation correspondence remains open."
         }
       ],
       "scopes": [
@@ -903,5 +915,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798006378
+  "updated": 1798006519
 }

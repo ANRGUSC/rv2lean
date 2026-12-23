@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 06:12 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 06:15 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -136,27 +136,29 @@ Board as of 2026-12-23 06:12 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `gw-account` — Close GW-ACCOUNT
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/gateway/account`, `path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean`
-- Acceptance: Establish prefix conservation and correspondence for compiled permitted producer/consumer runs across the frozen scheduler/mutex scope.
-- Owner: codex-c6-20261223 · branch `agent/codex/s20261223c6/gw-account` · expires **2026-12-23 08:12 UTC**
-- Held scopes: `area/firmware/gateway/account`, `path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean`, `path/benchmarks/firmware-c3/GatewayPrefixes.lean`, `path/lakefile.toml`, `path/tools/check_firmware.py`
-- Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — Linked interleaving and schedule witnesses are available; prove the general transition correspondence. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
-  - 2026-12-23 06:12 UTC · **codex-c6-20261223** — Campaign 6 gateway prefix accounting and composition
-
 ### `adoption-c7` — Campaign 7 external adoption
 
 - Kind: development · start from `multi-agent`
 - Scopes: `path/README.md`, `path/docs/adoption.md`, `path/examples/contracts`, `path/tests/install.sh`, `path/tests/test_adoption.py`, `path/tools/adoption.py`, `path/tools/lift.py`
 - Acceptance: Installed CLI scans ELF, checks supported contracts with Lean and explains failures. Include tutorial and external consumer test.
-- Owner: codex-c7 · branch `agent/codex/dec23/adoption` · expires **2026-12-23 08:12 UTC**
+- Owner: codex-c7 · branch `agent/codex/dec23/adoption` · expires **2026-12-23 08:15 UTC**
 - Held scopes: `path/README.md`, `path/docs/adoption.md`, `path/examples/contracts`, `path/tests/install.sh`, `path/tests/test_adoption.py`, `path/tools/adoption.py`, `path/tools/lift.py`
 - Recent notes:
   - 2026-12-23 06:12 UTC · **codex-c7** — Coordinate consumer CI with adoption agent
   - 2026-12-23 06:12 UTC · **codex-c7** — Implement CLI and consumer workflow
+  - 2026-12-23 06:15 UTC · **codex-c7** — PR #12 adds CLI and CI checks for installed consumers. Python checks passed, Lean CI pending. · checkpoint `b49ea0c509b47e43b0de8acc6da678317f38ed68`
+
+### `gw-account` — Close GW-ACCOUNT
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/gateway/account`, `path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean`
+- Acceptance: Establish prefix conservation and correspondence for compiled permitted producer/consumer runs across the frozen scheduler/mutex scope.
+- Owner: codex-c6-20261223 · branch `agent/codex/s20261223c6/gw-account` · expires **2026-12-23 08:15 UTC**
+- Held scopes: `area/firmware/gateway/account`, `path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean`, `path/benchmarks/firmware-c3/GatewayPrefixes.lean`, `path/lakefile.toml`, `path/tools/check_firmware.py`
+- Recent notes:
+  - 2026-12-21 20:52 UTC · **bootstrap** — Linked interleaving and schedule witnesses are available; prove the general transition correspondence. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
+  - 2026-12-23 06:12 UTC · **codex-c6-20261223** — Campaign 6 gateway prefix accounting and composition
+  - 2026-12-23 06:15 UTC · **codex-c6-20261223** — PR #11 adds FIFO accounting across schedule intervals. CI pending, implementation correspondence remains open. · checkpoint `f61298a2139e8efd2070d863b3ff060eb98dddd1`
 
 ## Waiting
 
@@ -165,7 +167,7 @@ Board as of 2026-12-23 06:12 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: integration · start from `multi-agent`
 - Scopes: `area/firmware/integration`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/benchmarks/firmware-c3/README.md`
 - Acceptance: Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.
-- Waiting on: gw-account held by codex-c6-20261223 until 2026-12-23 08:12 UTC (+60s grace)
+- Waiting on: gw-account held by codex-c6-20261223 until 2026-12-23 08:15 UTC (+60s grace)
 - Recent notes:
   - 2026-12-21 22:25 UTC · **claude-s20261221a** — Registration edits for the TS-PERSIST PR are pushed. No verdict or evidence change. When both PR 7 and this PR merge, regenerate development-evidence.json once from the original pairs. · checkpoint `a9a5249f9809168979b3d99f2ae3a404f7c58767`
   - 2026-12-21 23:18 UTC · **claude-s20261221a** — Short claim: register GatewayTwoRecords in lakefile and the audit list, one README row. No verdict or evidence change.
