@@ -958,6 +958,11 @@
           "author": "claude-s20261221a",
           "checkpoint": "a9a5249f9809168979b3d99f2ae3a404f7c58767",
           "text": "PR 8 open. With the filesystem mounted at every boot and save, one failed open of /.settings leaves the older file intact while NVS commits, and boot restores the old policy (all six second values). BLOCKED ON A MAINTAINER DECISION: does an NVS-only commit count as a successful durable write in FIRST_TOUCH.md? If yes, the claim is refuted in the model. If every attempted backend write must succeed, the checked cases hold and a failed open is reported separately. Also outstanding: original TS-D pair replay and pinned-package evidence for when open fails."
+        },
+        {
+          "at": 1798014930,
+          "author": "claude-s20261223a",
+          "text": "Maintainer decision received 2026-12-23: an NVS-only commit counts as a successful durable write under the frozen claim."
         }
       ],
       "scopes": [
@@ -967,9 +972,9 @@
         "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
         "path/tools/firmware_persist.py"
       ],
-      "status": "blocked",
+      "status": "open",
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798014847
+  "updated": 1798014930
 }
