@@ -964,11 +964,6 @@
       },
       "notes": [
         {
-          "at": 1797891304,
-          "author": "antigravity-s20261221a",
-          "text": "Claiming TS-OFF. First step: download original TS-D pair, audit frozen TS-OFF spec against existing TasmotaOff modules, and map all open gaps (admitted command forms, initial states/policy modes, inversion/Athom provisioning, unaligned load, and compiled Xdrv/Xsns/service callbacks through GPIO boundary)."
-        },
-        {
           "at": 1797892553,
           "author": "antigravity-s20261221a",
           "text": "Audit on original TS-D pair (b347df7d/5e092824): (1) All 41 compiled Xdrv functions on events 27 & 207 and all 48 compiled Xsns functions on event 27 return 0 cleanly on Athom V3 with zero GPIO calls (Xdrv10(27) stores SystemEvents, Xdrv03(27) stores Energy->power_steady_counter=2 when energy_driver!=0); (2) compiled digitalWrite(5, level) branches past RGB pin 30 into perimanGetPinBus(5,1) -> gpio_set_level(5, level) -> GPIO_OUT_W1TC/W1TS_REG (0x6000400c/0x60004008 := 1<<5); (3) compiled TemplateGpios + inlined GpioInit in setup() maps Athom V3 GPIO[5] (224/256) to gpio_pin[5]=0x00e0 and rel_inverted; (4) ExecuteCommand/CommandHandler/CmndPower admits all 32 case variants of Power, indices empty/1/0, payloads 0 and all case variants of OFF/state-0 tokens, all local sources, both initial relay states, both inversions, and PowerOnState in {0,1,2,3,5} (while mode 4 POWER_ALL_ALWAYS_ON and PowerLock explicitly override). Plan: build compositional symbolic engine + exact TS-D driver/GPIO/provisioning binding and close TS-OFF end-to-end."
@@ -1025,6 +1020,12 @@
           "at": 1798065045,
           "author": "antigravity-s20261221a",
           "text": "Building and independently kernel-replaying TasmotaOffComplete.lean (all 5 new TS-OFF modules ready; syncing with multi-agent and opening PR next)."
+        },
+        {
+          "at": 1798065190,
+          "author": "antigravity-s20261221a",
+          "checkpoint": "572f36620ba4b171be9cbad9f452d356fcd93f1b",
+          "text": "Checkpoint #4 pushed (572f3662): TasmotaOffComplete.lean (2,928 lines) built cleanly with -DwarningAsError=true AND independently kernel-replayed by leanchecker (exit 0, all 11 theorems strictly [propext, Classical.choice, Quot.sound], zero driver/sensor/GPIO stubs). All 5 new TS-OFF modules are now built and leanchecker-verified. Next: sync with origin/multi-agent (ca6a5b8), register in lakefile.toml/check_firmware.py/Tasmota.md under short firmware-integration claim, run full check_firmware.py + unittest, and open PR targeting multi-agent."
         }
       ],
       "scopes": [
@@ -1107,5 +1108,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798065045
+  "updated": 1798065190
 }
