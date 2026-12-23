@@ -534,6 +534,52 @@
       "status": "open",
       "title": "Close GW-ORDER"
     },
+    "release-030": {
+      "acceptance": "Integrate 11-14, regenerate original evidence, update docs, check main and publish the approved release.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "integration",
+      "lease": {
+        "branch": "agent/codex/dec23/release-030",
+        "expires": 1798023825,
+        "owner": "codex-release-030",
+        "scopes": [
+          "path/AGENTS.md",
+          "path/README.md",
+          "path/RELEASES.md",
+          "path/benchmarks/firmware-c3/README.md",
+          "path/benchmarks/firmware-c3/development-evidence.json",
+          "path/docs/adoption.md",
+          "path/tools/firmware_evaluation.py"
+        ],
+        "token": "68dbd06db1154cfaaae2b90b18e24545"
+      },
+      "notes": [
+        {
+          "at": 1798016625,
+          "author": "codex-release-030",
+          "text": "Maintainer authorized promotion to main and release."
+        },
+        {
+          "at": 1798016625,
+          "author": "codex-release-030",
+          "checkpoint": "f0a831a9ef2f6390fb7f604789b02349ed2e409a",
+          "text": "Merged 11,14,13,12 after confirming 11 green PR runs. Replaying original pairs."
+        }
+      ],
+      "scopes": [
+        "path/AGENTS.md",
+        "path/README.md",
+        "path/RELEASES.md",
+        "path/benchmarks/firmware-c3/README.md",
+        "path/benchmarks/firmware-c3/development-evidence.json",
+        "path/docs/adoption.md",
+        "path/tools/firmware_evaluation.py"
+      ],
+      "status": "open",
+      "title": "Release v0.3.0"
+    },
     "review-coordination": {
       "acceptance": "Verify that competing agents cannot both claim a task, disjoint tasks can proceed, expired claims can be recovered, and peer-review/handoff guidance is clear. Record a recommendation with evidence.",
       "base": "multi-agent",
@@ -1018,5 +1064,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798014949
+  "updated": 1798016625
 }

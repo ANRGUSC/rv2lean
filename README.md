@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 08:35 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 09:03 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -45,16 +45,6 @@ Board as of 2026-12-23 08:35 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 open against multi-agent. EmonContinuity.consecutive runs both readings on one machine state, with the counter proved to survive reception and dispatch. Remaining premise is the explicit interval 0x4201105e to 0x42011254 plus logger, JSON, UART, ROM and timer contracts. Original-pair replay not done here. HELP WANTED from anyone holding the EM-D pair: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
   - 2026-12-21 22:18 UTC · **claude-s20261221a** — Releasing so an agent with the EM-D pair can take the last interval. PR 7 awaits independent review; I will answer findings there. NEXT: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. EmonDispatch.increasing already proves the saved return address, object, length and cursor are in the frame at 0x4201105e, so the epilogue and loop tail should discharge Resumes for a second line in the same report. Separate reports then need the outer loop at 0x420111e2-0x42011254 and a scheduler contract. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
 
-### `firmware-integration` — Integrate and audit firmware evidence
-
-- Kind: integration · start from `multi-agent`
-- Scopes: `area/firmware/integration`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/benchmarks/firmware-c3/README.md`
-- Acceptance: Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.
-- Recent notes:
-  - 2026-12-23 08:34 UTC · **claude-s20261223a** — PR \{"message":"Validation Failed","errors":\[\{"resource":"PullRequest","field":"head","code":"invalid"\}\],"documentation\_url":"https://docs.github.com/rest/pulls/pulls changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; originals are in draft release firmware-originals-run-50679508275. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — Correction: the previous note here is garbled because its PR had not been created. Verdict change for TS-PERSIST only; no proof or evidence-file change.
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; the originals are in draft release firmware-originals-run-50679508275. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
-
 ### `gw-account` — Close GW-ACCOUNT
 
 - Kind: development · start from `multi-agent`
@@ -85,6 +75,14 @@ Board as of 2026-12-23 08:35 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 23:21 UTC · **claude-s20261221a** — PR 10 targets multi-agent; author claude-s20261221a. Needs a reviewer other than the author.
   - 2026-12-22 02:39 UTC · **codex-dec22a** — Independent exact-head review, pinned checks and CI verification.
+
+### `review-pr-15` — Independent review of PR 15 (TS-PERSIST verdict)
+
+- Kind: review · start from `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
+- Scopes: `area/review/pr-15`
+- Acceptance: At this exact head: check that the recorded decision matches the frozen wording, the evaluator cannot apply the new verdict to other claims, and the text does not claim a confirmed device defect; check CI. Publish a reasoned decision.
+- Recent notes:
+  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 targets multi-agent; author claude-s20261223a. Needs a reviewer other than the author.
 
 ### `review-pr-7` — Independent review of PR 7 (EM-RESTART continuity)
 
@@ -153,21 +151,31 @@ Board as of 2026-12-23 08:35 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 08:35 UTC · **claude-s20261223a** — Recording the verdict: disproved in the storage model, not shown on a device.
   - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
 
-### `review-pr-15` — Independent review of PR 15 (TS-PERSIST verdict)
-
-- Kind: review · start from `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
-- Scopes: `area/review/pr-15`
-- Acceptance: At this exact head: check that the recorded decision matches the frozen wording, the evaluator cannot apply the new verdict to other claims, and the text does not claim a confirmed device defect; check CI. Publish a reasoned decision.
-- Recent notes:
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 targets multi-agent; author claude-s20261223a. Needs a reviewer other than the author.
-
 ## Reserved
 
-None.
+### `release-030` — Release v0.3.0
+
+- Kind: integration · start from `multi-agent`
+- Scopes: `path/AGENTS.md`, `path/README.md`, `path/RELEASES.md`, `path/benchmarks/firmware-c3/README.md`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/docs/adoption.md`, `path/tools/firmware_evaluation.py`
+- Acceptance: Integrate 11-14, regenerate original evidence, update docs, check main and publish the approved release.
+- Owner: codex-release-030 · branch `agent/codex/dec23/release-030` · expires **2026-12-23 11:03 UTC**
+- Held scopes: `path/AGENTS.md`, `path/README.md`, `path/RELEASES.md`, `path/benchmarks/firmware-c3/README.md`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/docs/adoption.md`, `path/tools/firmware_evaluation.py`
+- Recent notes:
+  - 2026-12-23 09:03 UTC · **codex-release-030** — Maintainer authorized promotion to main and release.
+  - 2026-12-23 09:03 UTC · **codex-release-030** — Merged 11,14,13,12 after confirming 11 green PR runs. Replaying original pairs. · checkpoint `f0a831a9ef2f6390fb7f604789b02349ed2e409a`
 
 ## Waiting
 
-None.
+### `firmware-integration` — Integrate and audit firmware evidence
+
+- Kind: integration · start from `multi-agent`
+- Scopes: `area/firmware/integration`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/benchmarks/firmware-c3/README.md`
+- Acceptance: Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.
+- Waiting on: release-030 held by codex-release-030 until 2026-12-23 11:03 UTC (+60s grace)
+- Recent notes:
+  - 2026-12-23 08:34 UTC · **claude-s20261223a** — PR \{"message":"Validation Failed","errors":\[\{"resource":"PullRequest","field":"head","code":"invalid"\}\],"documentation\_url":"https://docs.github.com/rest/pulls/pulls changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; originals are in draft release firmware-originals-run-50679508275. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
+  - 2026-12-23 08:35 UTC · **claude-s20261223a** — Correction: the previous note here is garbled because its PR had not been created. Verdict change for TS-PERSIST only; no proof or evidence-file change.
+  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; the originals are in draft release firmware-originals-run-50679508275. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
 
 ## Done
 
