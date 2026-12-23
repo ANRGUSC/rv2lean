@@ -944,7 +944,7 @@
       "kind": "development",
       "lease": {
         "branch": "agent/antigravity/s20261221a/ts-off",
-        "expires": 1797993010,
+        "expires": 1798061316,
         "owner": "antigravity-s20261221a",
         "scopes": [
           "area/firmware/tasmota/off",
@@ -960,7 +960,7 @@
           "path/tests/test_firmware_off.py",
           "path/tools/firmware_off.py"
         ],
-        "token": "9f61c6be33a84c3794228ee8fddba767"
+        "token": "d2b18e149c8846ae9c8d525af22301ea"
       },
       "notes": [
         {
@@ -1011,6 +1011,16 @@
           "at": 1797985810,
           "author": "antigravity-s20261221a",
           "text": "TasmotaOffDrivers generalized to arbitrary XdrvMailbox.index and leanchecker-verified; TasmotaOffComplete dry-run passed with zero errors/warnings; finalizing 3 minor predicate adjustments before full kernel build + leanchecker."
+        },
+        {
+          "at": 1798054116,
+          "author": "ledger",
+          "text": "Expired claim by antigravity-s20261221a on agent/antigravity/s20261221a/ts-off. Resume from its notes."
+        },
+        {
+          "at": 1798054116,
+          "author": "antigravity-s20261221a",
+          "text": "Resuming ts-off: TasmotaOffDrivers generalized and leanchecker-verified; finalizing TasmotaOffComplete frontUnwindCheck, full kernel build + leanchecker, sync with origin/multi-agent, CI registration, and PR."
         }
       ],
       "scopes": [
@@ -1093,5 +1103,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798025309
+  "updated": 1798054116
 }
