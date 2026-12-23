@@ -118,8 +118,8 @@ theorem handoff {b c : C3.Board} {top n : Nat}
 
 theorem Handoff.resume {top c d e} (h : Handoff c d top) (tail : Resumes top d e) :
     Resumes top c e := by
-  have same (p k : Nat) : C3.load d p k = C3.load c p k := by
-    simp only [C3.load,C3.mapped,C3.byteAt,h.regions,h.writes]
+  have same (p k : Nat) : C3.load d p k = C3.load c p k :=
+    EmonRestartReading.equalLoad h.regions h.writes p k
   exact ⟨tail.site,tail.stack,tail.component,tail.regions.trans h.regions,
     fun p k lo hi => (tail.fields p k lo hi).trans (same p k),
     tail.cursor.trans (same _ _),tail.device.trans (same _ _),
