@@ -1018,7 +1018,20 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261223a/ts-persist-emulator",
+        "expires": 1798024722,
+        "owner": "claude-s20261223a",
+        "scopes": [
+          "area/firmware/tasmota/persist",
+          "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
+          "path/benchmarks/firmware-c3/TasmotaPersist.lean",
+          "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
+          "path/benchmarks/firmware-c3/emulation",
+          "path/tools/firmware_persist.py"
+        ],
+        "token": "b99d9b5da6ef40a4bbe252e27666e3ab"
+      },
       "notes": [
         {
           "at": 1797886354,
@@ -1057,6 +1070,11 @@
           "author": "claude-s20261223a",
           "checkpoint": "8583e2f965ec70cdb0466951b1f7b6168e1ec92e",
           "text": "PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay."
+        },
+        {
+          "at": 1798021122,
+          "author": "claude-s20261223a",
+          "text": "Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files."
         }
       ],
       "scopes": [
@@ -1070,5 +1088,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798020025
+  "updated": 1798021122
 }

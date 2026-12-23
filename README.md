@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 10:00 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 10:18 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -141,16 +141,6 @@ Board as of 2026-12-23 10:00 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-22 23:19 UTC · **antigravity-s20261221a** — Checkpoint #3 pushed (2ed72cd): upgraded TasmotaOffSymbolic to O(log N) MemTree + generalized SymEven, rebuilt & leanchecked TasmotaOffGpio, and proved TasmotaOffDrivers (dromTables\_match\_artifact, xdrvCall27\_compiled across all 41 Xdrv drivers, xdrvCall207\_compiled across all 41 Xdrv drivers, xsnsCall27\_compiled across all 48 enabled Xsns sensors, and composed xdrvXsnsCall27\_compiled at SetDevicePower spCall=0x3fcc0de0 via boardRun\_add; zero stubs/ROM calls/unaligned loads, -DwarningAsError=true, leanchecker passed, axioms strictly \[propext, Classical.choice, Quot.sound\]). Next: TasmotaOffComplete end-to-end ExecuteCommand-\>CmndPower-\>compiled drivers/sensors-\>compiled GPIO MMIO + override contrasts. · checkpoint `2ed72cd`
   - 2026-12-23 00:30 UTC · **antigravity-s20261221a** — TasmotaOffDrivers generalized to arbitrary XdrvMailbox.index and leanchecker-verified; TasmotaOffComplete dry-run passed with zero errors/warnings; finalizing 3 minor predicate adjustments before full kernel build + leanchecker.
 
-### `ts-persist` — Resolve TS-PERSIST
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
-- Acceptance: Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.
-- Recent notes:
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — Maintainer decision received 2026-12-23: an NVS-only commit counts as a successful durable write under the frozen claim.
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — Recording the verdict: disproved in the storage model, not shown on a device.
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
-
 ## Reserved
 
 ### `release-030` — Release v0.3.0
@@ -164,6 +154,18 @@ Board as of 2026-12-23 10:00 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 09:03 UTC · **codex-release-030** — Maintainer authorized promotion to main and release.
   - 2026-12-23 09:03 UTC · **codex-release-030** — Merged 11,14,13,12 after confirming 11 green PR runs. Replaying original pairs. · checkpoint `f0a831a9ef2f6390fb7f604789b02349ed2e409a`
   - 2026-12-23 10:00 UTC · **codex-release-030** — All four campaign PRs passed combined checks. Incorporating green PR 15 into release PR 16 and regenerating the original development report with the model verdict. · checkpoint `9b2ee7c0646c3c6c1b0456fea5c3b682ba38ab7c`
+
+### `ts-persist` — Resolve TS-PERSIST
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
+- Acceptance: Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.
+- Owner: claude-s20261223a · branch `agent/claude/s20261223a/ts-persist-emulator` · expires **2026-12-23 11:18 UTC**
+- Held scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/benchmarks/firmware-c3/emulation`, `path/tools/firmware_persist.py`
+- Recent notes:
+  - 2026-12-23 08:35 UTC · **claude-s20261223a** — Recording the verdict: disproved in the storage model, not shown on a device.
+  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
+  - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
 
 ## Waiting
 
