@@ -38,6 +38,36 @@ def infer(samples,edges=None,*,prefer=()):
                 for k,v in enumerate(reversed(x[:-1]),1):
                     rank = f"(if v.get {i} = {v} then {k} else {rank})"
                 return rank
+    # Last resort for countdowns with resets: the outer counter need
+    # only progress on edges where the inner counter may restart.
+    return lexicographic(columns, edges if edges is not None else range(1,len(samples)), prefer)
+
+
+def lexicographic(columns, edges, prefer=()):
+    """Pack two unsigned words in a Nat. Lean validates the actual back edges.
+
+    Differences are old minus new, so a positive value means progress.
+    Rank the minor component only on the edges where the major ties.
+    Reversing an increasing component uses the same unsigned complement
+    as the one-register search. Do not mask the packed rank to RV32.
+    """
+    order = dict.fromkeys([i for i in prefer if i in columns] + list(columns))
+    deltas = {i: tuple(columns[i][k-1] - columns[i][k] for k in edges) for i in order}
+    def term(i, sign):
+        return f"v.get {i}" if sign == 1 else f"({MASK} - v.get {i})"
+    for i, ds in deltas.items():
+        if not any(ds) or (min(ds) < 0 < max(ds)):
+            continue
+        ties = [k for k, d in enumerate(ds) if not d]
+        if not ties:
+            continue  # already handled by the scalar search
+        major = term(i, 1 if max(ds) > 0 else -1)
+        for j, minor in deltas.items():
+            if i == j:
+                continue
+            for sign in (1, -1):
+                if all(sign * minor[k] > 0 for k in ties):
+                    return f"4294967296 * {major} + {term(j, sign)}"
     return None
 
 
