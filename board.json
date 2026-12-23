@@ -946,20 +946,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "agent/claude/s20261223a/ts-persist-verdict",
-        "expires": 1798018532,
-        "owner": "claude-s20261223a",
-        "scopes": [
-          "area/firmware/tasmota/persist",
-          "path/benchmarks/firmware-c3/Tasmota.md",
-          "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
-          "path/benchmarks/firmware-c3/TasmotaPersist.lean",
-          "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
-          "path/tools/firmware_persist.py"
-        ],
-        "token": "3a8ca8f987eb46daa088451a1a083dcc"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -992,6 +979,12 @@
           "at": 1798014932,
           "author": "claude-s20261223a",
           "text": "Recording the verdict: disproved in the storage model, not shown on a device."
+        },
+        {
+          "at": 1798014947,
+          "author": "claude-s20261223a",
+          "checkpoint": "8583e2f965ec70cdb0466951b1f7b6168e1ec92e",
+          "text": "PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay."
         }
       ],
       "scopes": [
@@ -1005,5 +998,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798014944
+  "updated": 1798014947
 }
