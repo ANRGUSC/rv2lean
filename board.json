@@ -540,21 +540,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": {
-        "branch": "agent/codex/dec23/release-030",
-        "expires": 1798027225,
-        "owner": "codex-release-030",
-        "scopes": [
-          "path/AGENTS.md",
-          "path/README.md",
-          "path/RELEASES.md",
-          "path/benchmarks/firmware-c3/README.md",
-          "path/benchmarks/firmware-c3/development-evidence.json",
-          "path/docs/adoption.md",
-          "path/tools/firmware_evaluation.py"
-        ],
-        "token": "68dbd06db1154cfaaae2b90b18e24545"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798016625,
@@ -572,6 +558,12 @@
           "author": "codex-release-030",
           "checkpoint": "9b2ee7c0646c3c6c1b0456fea5c3b682ba38ab7c",
           "text": "All four campaign PRs passed combined checks. Incorporating green PR 15 into release PR 16 and regenerating the original development report with the model verdict."
+        },
+        {
+          "at": 1798025309,
+          "author": "codex-release-030",
+          "checkpoint": "674022be51a0ec34b43f199c234813b130b8546e",
+          "text": "PR 16 merged including PR 15, main CI passed. Original image replay 51299284263 ran 66 tests. Released v0.3.0 with wheel, report and checksums. Three conditional, two path-restricted, TS-PERSIST disproved in model only."
         }
       ],
       "scopes": [
@@ -583,7 +575,7 @@
         "path/docs/adoption.md",
         "path/tools/firmware_evaluation.py"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Release v0.3.0"
     },
     "review-coordination": {
@@ -1101,5 +1093,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798021675
+  "updated": 1798025309
 }
