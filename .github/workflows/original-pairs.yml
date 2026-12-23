@@ -1,0 +1,36 @@
+name: Rebuild original firmware evidence
+on:
+  push:
+    branches: [agent/codex/dec23/release-030]
+    paths: ['.github/workflows/original-pairs.yml', 'tools/firmware_evaluation.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the original development pairs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for app in gateway tasmota emonwifi; do
+            gh run download 50679508275 --repo ANRGUSC/rv2lean --name "$app-c3-paired-executables" --dir "build/pairs/$app"
+          done
+      - name: Install dependencies
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          python3 -m pip install -r requirements.txt
+      - name: Audit and replay all three pairs
+        run: python3 tools/firmware_evaluation.py build/pairs > build/development-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: development-evidence
+          path: build/development-evidence.json
+          if-no-files-found: error
