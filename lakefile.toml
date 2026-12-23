@@ -111,6 +111,7 @@ roots = [
   "GatewayPayload",
   "GatewayPopCommit",
   "GatewayPrefixWitness",
+  "GatewayPrefixes",
   "GatewayPublish",
   "GatewayPublishFIFO",
   "GatewayPublishImage",
