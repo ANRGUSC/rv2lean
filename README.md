@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 06:15 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 06:16 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -141,12 +141,12 @@ Board as of 2026-12-23 06:15 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: development · start from `multi-agent`
 - Scopes: `path/README.md`, `path/docs/adoption.md`, `path/examples/contracts`, `path/tests/install.sh`, `path/tests/test_adoption.py`, `path/tools/adoption.py`, `path/tools/lift.py`
 - Acceptance: Installed CLI scans ELF, checks supported contracts with Lean and explains failures. Include tutorial and external consumer test.
-- Owner: codex-c7 · branch `agent/codex/dec23/adoption` · expires **2026-12-23 08:15 UTC**
+- Owner: codex-c7 · branch `agent/codex/dec23/adoption` · expires **2026-12-23 08:16 UTC**
 - Held scopes: `path/README.md`, `path/docs/adoption.md`, `path/examples/contracts`, `path/tests/install.sh`, `path/tests/test_adoption.py`, `path/tools/adoption.py`, `path/tools/lift.py`
 - Recent notes:
-  - 2026-12-23 06:12 UTC · **codex-c7** — Coordinate consumer CI with adoption agent
   - 2026-12-23 06:12 UTC · **codex-c7** — Implement CLI and consumer workflow
   - 2026-12-23 06:15 UTC · **codex-c7** — PR #12 adds CLI and CI checks for installed consumers. Python checks passed, Lean CI pending. · checkpoint `b49ea0c509b47e43b0de8acc6da678317f38ed68`
+  - 2026-12-23 06:16 UTC · **codex-c7** — Eight Python tests passed. C/Rust tutorials, downstream action and external wheel controls added. CI pending. · checkpoint `2276b5b16d55a8adec1e5c0d4bd0d43821510766`
 
 ### `gw-account` — Close GW-ACCOUNT
 
