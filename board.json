@@ -390,16 +390,19 @@
       "kind": "development",
       "lease": {
         "branch": "agent/codex/s20261223c6/gw-account",
-        "expires": 1798013719,
+        "expires": 1798013734,
         "owner": "codex-c6-20261223",
         "scopes": [
+          "area/extraction/ranking",
           "area/firmware/gateway/account",
           "path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean",
           "path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean",
           "path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean",
           "path/benchmarks/firmware-c3/GatewayPrefixes.lean",
           "path/lakefile.toml",
-          "path/tools/check_firmware.py"
+          "path/tests/test_firmware_ranking.py",
+          "path/tools/check_firmware.py",
+          "path/tools/deep.py"
         ],
         "token": "8b7637d4748a4ae4813f0dabd29f1619"
       },
@@ -420,6 +423,12 @@
           "author": "codex-c6-20261223",
           "checkpoint": "f61298a2139e8efd2070d863b3ff060eb98dddd1",
           "text": "PR #11 adds FIFO accounting across schedule intervals. CI pending, implementation correspondence remains open."
+        },
+        {
+          "at": 1798006534,
+          "author": "codex-c6-20261223",
+          "checkpoint": "f61298a2139e8efd2070d863b3ff060eb98dddd1",
+          "text": "Extend automatic loop ranking in an independent commit with regression tests."
         }
       ],
       "scopes": [
@@ -915,5 +924,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798006519
+  "updated": 1798006534
 }

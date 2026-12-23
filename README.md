@@ -154,11 +154,11 @@ Board as of 2026-12-23 06:15 UTC. Claims expire automatically; allow 60 seconds 
 - Scopes: `area/firmware/gateway/account`, `path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean`
 - Acceptance: Establish prefix conservation and correspondence for compiled permitted producer/consumer runs across the frozen scheduler/mutex scope.
 - Owner: codex-c6-20261223 · branch `agent/codex/s20261223c6/gw-account` · expires **2026-12-23 08:15 UTC**
-- Held scopes: `area/firmware/gateway/account`, `path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean`, `path/benchmarks/firmware-c3/GatewayPrefixes.lean`, `path/lakefile.toml`, `path/tools/check_firmware.py`
+- Held scopes: `area/extraction/ranking`, `area/firmware/gateway/account`, `path/benchmarks/firmware-c3/GatewayAdmissionInterleave.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionSchedule.lean`, `path/benchmarks/firmware-c3/GatewayAdmissionWitness.lean`, `path/benchmarks/firmware-c3/GatewayPrefixes.lean`, `path/lakefile.toml`, `path/tests/test_firmware_ranking.py`, `path/tools/check_firmware.py`, `path/tools/deep.py`
 - Recent notes:
-  - 2026-12-21 20:52 UTC · **bootstrap** — Linked interleaving and schedule witnesses are available; prove the general transition correspondence. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
   - 2026-12-23 06:12 UTC · **codex-c6-20261223** — Campaign 6 gateway prefix accounting and composition
   - 2026-12-23 06:15 UTC · **codex-c6-20261223** — PR #11 adds FIFO accounting across schedule intervals. CI pending, implementation correspondence remains open. · checkpoint `f61298a2139e8efd2070d863b3ff060eb98dddd1`
+  - 2026-12-23 06:15 UTC · **codex-c6-20261223** — Extend automatic loop ranking in an independent commit with regression tests. · checkpoint `f61298a2139e8efd2070d863b3ff060eb98dddd1`
 
 ## Waiting
 
