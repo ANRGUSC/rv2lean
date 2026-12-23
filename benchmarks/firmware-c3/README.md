@@ -108,7 +108,7 @@ They leave allocator success, stack ownership and task initialization open.
 | TS-OFF | [Local command buffer through a single inactive GPIO5 write](Tasmota.md) from both initial power states, plus [eight token case combinations](TasmotaOffWitness.lean) at recognition | Other command forms, provisioning, callbacks, unaligned access and remaining states |
 | TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, plus [all 36 save decisions](TasmotaMatrix.lean) | Decide whether an NVS-only commit is a successful write under the claim. Verify the failure's occurrence, flash contract and omitted setup on the intended device |
 | EM-CHANNEL | [Finite UART report partitions through JSON entry](EmonAvailability.lean), [three routed examples](EmonStream.md) and unsigned publication | General deserialization, other number formats, driver and ROM correspondence |
-| EM-RESTART | [Two MSG observations, timer capture and serviced UART command](FirmwareObservation.lean) for supported nonincreasing positive counters | Counter preservation between dispatches, earlier JSON effects, ABI and scheduler correspondence |
+| EM-RESTART | [Two MSG observations, timer capture and serviced UART command](FirmwareObservation.lean) for supported nonincreasing positive counters, and [counter preservation through reception and dispatch](EmonContinuity.lean) | The interval from the counter store to the next availability call, earlier JSON effects, ABI and scheduler correspondence |
 
 ## Gateway schedules and observable order
 
