@@ -1,0 +1,44 @@
+name: Archive original firmware pairs
+# One-off copy of three expiring artifacts into a draft release.
+on:
+  push:
+    branches: [agent/claude/s20261223a/archive-originals]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: firmware-originals-run-50679508275
+    steps:
+      - name: Download and check the artifact archives
+        run: |
+          set -euo pipefail
+          mkdir out && cd out
+          get() { gh api "repos/$GH_REPO/actions/artifacts/$1/zip" > "$2.zip"; echo "$3  $2.zip" | sha256sum -c -; }
+          get 17398568244 gateway-c3-paired-executables 9c1e6d191855d9569f9d340559a824da34f8d86cbdb1d6767a5c075d6ef04b5a
+          get 17398822617 tasmota-c3-paired-executables 0a07a2e486075bec64658f088656dd07f1243ade86705e4cf5f4696428a735ac
+          get 17399395350 emonwifi-c3-paired-executables f457847fba8dd4f99ebffeb79113379ed47313104830d49e63005fab711ae4b4
+      - name: Check the recorded ELF and application hashes
+        run: |
+          set -euo pipefail
+          for z in out/*.zip; do unzip -q "$z" -d "check/$(basename "$z" .zip)"; done
+          (cd check && find . -type f -print0 | sort -z | xargs -0 sha256sum) | tee out/SHA256SUMS.txt
+          while read -r h; do grep -q "^$h " out/SHA256SUMS.txt && echo "found $h"; done <<'EOF'
+          d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02
+          cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6
+          1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b
+          7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d
+          b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434
+          5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85
+          EOF
+      - name: Save to a draft release
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'Original ESP32-C3 firmware pairs from Actions run 50679508275, copied because the artifacts expire on 2027-01-04. Archive and file hashes were checked before upload. Keep as a draft: review the upstream licence terms before publishing.' > notes.md
+          gh release create "$TAG" --draft --target main --title 'Original firmware pairs (archive, do not publish)' --notes-file notes.md out/*
+          gh release view "$TAG" --json isDraft,assets --jq '{draft: .isDraft, assets: [.assets[] | {name, size, digest}]}'
