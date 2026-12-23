@@ -50,7 +50,7 @@ theorem runHistory (h s : Ledger Record) (es : List (Event Record)) :
   induction es generalizing s with
   | nil => rfl
   | cons e es ih =>
-    rw [GatewayLedger.run, stepHistory, GatewayLedger.run s]
+    simp only [GatewayLedger.run, stepHistory]
     cases step s e with
     | none => rfl
     | some u => exact ih u
@@ -69,7 +69,7 @@ private theorem runAppend (s : Ledger Record) (xs ys : List (Event Record)) :
   induction xs generalizing s with
   | nil => rfl
   | cons e xs ih =>
-    rw [List.cons_append, GatewayLedger.run, GatewayLedger.run s]
+    simp only [List.cons_append, GatewayLedger.run]
     cases step s e with
     | none => rfl
     | some u => exact ih u
