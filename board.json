@@ -99,15 +99,16 @@
       "depends_on": [],
       "kind": "development",
       "lease": {
-        "branch": "agent/codex-dec22a/bind",
-        "expires": 1797917955,
-        "owner": "codex-dec22a",
+        "branch": "agent/codex/s20261223c6/bind",
+        "expires": 1798013892,
+        "owner": "codex-c6-20261223",
         "scopes": [
           "area/firmware/emon/gap-windows",
+          "path/benchmarks/firmware-c3/EmonResume.lean",
           "path/benchmarks/firmware-c3/EmonStreamWindows.lean",
           "path/tools/firmware_stream.py"
         ],
-        "token": "a5bbd0b270914970ab53f85020826fc9"
+        "token": "1f2895506c634a069cb6800cae6253a8"
       },
       "notes": [
         {
@@ -119,6 +120,16 @@
           "at": 1797907155,
           "author": "codex-dec22a",
           "text": "Recovered original EM-D archive. Will regenerate and test the requested windows."
+        },
+        {
+          "at": 1798006692,
+          "author": "ledger",
+          "text": "Expired claim by codex-dec22a on agent/codex-dec22a/bind. Resume from its notes."
+        },
+        {
+          "at": 1798006692,
+          "author": "codex-c6-20261223",
+          "text": "Use original EM-D artifact pair to bind and mutation test execution windows."
         }
       ],
       "scopes": [
@@ -936,5 +947,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798006669
+  "updated": 1798006692
 }
