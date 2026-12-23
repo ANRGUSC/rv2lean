@@ -935,7 +935,20 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261223a/ts-persist-verdict",
+        "expires": 1798018532,
+        "owner": "claude-s20261223a",
+        "scopes": [
+          "area/firmware/tasmota/persist",
+          "path/benchmarks/firmware-c3/Tasmota.md",
+          "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
+          "path/benchmarks/firmware-c3/TasmotaPersist.lean",
+          "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
+          "path/tools/firmware_persist.py"
+        ],
+        "token": "3a8ca8f987eb46daa088451a1a083dcc"
+      },
       "notes": [
         {
           "at": 1797886354,
@@ -963,6 +976,11 @@
           "at": 1798014930,
           "author": "claude-s20261223a",
           "text": "Maintainer decision received 2026-12-23: an NVS-only commit counts as a successful durable write under the frozen claim."
+        },
+        {
+          "at": 1798014932,
+          "author": "claude-s20261223a",
+          "text": "Recording the verdict: disproved in the storage model, not shown on a device."
         }
       ],
       "scopes": [
@@ -976,5 +994,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798014930
+  "updated": 1798014932
 }
