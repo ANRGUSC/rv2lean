@@ -1,0 +1,45 @@
+name: Publish RV2Lean v0.3.0
+on:
+  push:
+    branches: [agent/codex/dec23/publish-030]
+    paths: ['.github/workflows/publish-030.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'ANRGUSC/rv2lean'
+    runs-on: ubuntu-24.04
+    env:
+      TARGET: 674022be51a0ec34b43f199c234813b130b8546e
+      GH_REPO: ANRGUSC/rv2lean
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 674022be51a0ec34b43f199c234813b130b8546e
+          persist-credentials: false
+      - name: Package the tested revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          python3 -m pip wheel --no-deps --wheel-dir dist .
+          test -f dist/rv2lean-0.3.0-py3-none-any.whl
+          cp benchmarks/firmware-c3/development-evidence.json dist/
+          (cd dist && sha256sum *.whl *.json > SHA256SUMS)
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("RELEASES.md")
+          notes = re.sub(r"\]\((?!https?://)", "](https://github.com/ANRGUSC/rv2lean/blob/v0.3.0/",p.read_text())
+          pathlib.Path("release-notes.md").write_text(notes.split("\n",1)[1].strip()+"\n")
+          PY
+      - name: Publish and verify the release and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/branches/main --jq .commit.sha)" = "$TARGET"
+          gh release create v0.3.0 --target "$TARGET" --title "RV2Lean v0.3.0" --notes-file release-notes.md dist/*
+          test "$(gh api repos/$GH_REPO/commits/v0.3.0 --jq .sha)" = "$TARGET"
+          gh release view v0.3.0 --json url,isDraft,isPrerelease,assets,tagName
+          gh release download v0.3.0 --dir check
+          (cd check && sha256sum -c SHA256SUMS && cmp development-evidence.json ../benchmarks/firmware-c3/development-evidence.json)
+
