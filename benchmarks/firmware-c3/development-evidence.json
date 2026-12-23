@@ -17,7 +17,7 @@
       ]
     },
     "EM-RESTART": {
-      "scope": "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. Requires active input, initialized memory, logger ABI and scheduler capture contracts. Earlier JSON effects and linked runtime correspondence remain open.",
+      "scope": "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. Requires active input, initialized memory, logger ABI and scheduler capture contracts. Version parsing, loop resumption and linked runtime correspondence remain open.",
       "status": "conditional",
       "theorems": [
         "EmonStartup.configured",
@@ -28,7 +28,10 @@
         "EmonEntry.Examples.serviced",
         "EmonHistory.serialized",
         "FirmwareObservation.pair",
-        "FirmwareObservation.servicedPair"
+        "FirmwareObservation.servicedPair",
+        "EmonContinuity.consecutive",
+        "EmonResume.handoff",
+        "EmonResume.throughVersionCall"
       ]
     },
     "GW-ACCOUNT": {
@@ -41,7 +44,9 @@
         "GatewayAdmissionInterleave.resume",
         "GatewayScheduleDispatch.compiledDispatch",
         "GatewayAdmissionWitness.compiledGuardedService",
-        "GatewayAdmissionRace.staleFull"
+        "GatewayAdmissionRace.staleFull",
+        "GatewayPrefixes.interval",
+        "GatewayPrefixes.crossCallback"
       ]
     },
     "GW-ORDER": {
@@ -54,7 +59,9 @@
         "GatewayContentBytes.loopToReader",
         "GatewayRecenter.serviceStep",
         "GatewayScheduleWitness.compiledSchedule",
-        "GatewayScheduleDispatch.compiledDispatch"
+        "GatewayScheduleDispatch.compiledDispatch",
+        "GatewayTwoRecords.compiledOrder",
+        "GatewayTwoRecords.onlyFront"
       ]
     },
     "TS-OFF": {
@@ -68,7 +75,7 @@
       ]
     },
     "TS-PERSIST": {
-      "scope": "Refuted in the storage model when a filesystem unavailable at the successful NVS save is readable after reset. Runtime reachability and omitted setup code remain open.",
+      "scope": "Refuted in the storage model when a filesystem unavailable at the successful NVS save is readable after reset, or when opening the mounted file for writing fails. Runtime reachability and omitted setup code remain open.",
       "status": "conditional",
       "theorems": [
         "TasmotaPersist.latestRefuted",
@@ -76,7 +83,9 @@
         "TasmotaPersist.failedCommit",
         "TasmotaPersist.completeRecord",
         "TasmotaPersist.Matrix.latestPolicyIff",
-        "TasmotaPersist.Matrix.saveDecision"
+        "TasmotaPersist.Matrix.saveDecision",
+        "TasmotaPersist.OpenFailure.mountedRefuted",
+        "TasmotaPersist.OpenFailure.bothWritten"
       ]
     }
   },
@@ -117,11 +126,11 @@
         "firmware_stream": {
           "app_sha256": "cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6",
           "application_guarantees_closed": 0,
-          "code_windows": 9,
+          "code_windows": 13,
           "elf_sha256": "d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02",
           "exact_pair": true,
           "gate": "stream-original",
-          "reference_lean_input_sha256": "feb0ee69f8a437c4fd17dc4df6997ded0013fe96cdf8f37f6bf1cfd5c98be1a0",
+          "reference_lean_input_sha256": "1eccb90458c8148c27ebaa8511d2798a21384c8dc34bac9c06bec500709f7f56",
           "startup_sha256": "10fa90b593586f8aaa7c5932f3f71b656782a8cb90daff1736714554a4322c43",
           "startup_windows": 2
         }
@@ -530,6 +539,7 @@
             "GatewayPayload.lean": "5acb3efc16ed79a80f22bb4d02f181349b02e298b596e8b0b4e978b746893f19",
             "GatewayPopCommit.lean": "2f71c7159c0433c70e1cd2c52da3de3ba07ed16342547a2d98b58edc5ffd32ff",
             "GatewayPrefixWitness.lean": "ed35904fba63a9fd53d4c89b748d842caffde8ab63f281eddba25e37b29c92c9",
+            "GatewayPrefixes.lean": "9a18b07124bec0e4939d20b2ac1ed744a67154631e2d3a7ded4cdfbb5d15012c",
             "GatewayPublish.lean": "4b4df347633f658ab51ea69f0b3a95028f72491c9523b3a0ae5e38474191b7d6",
             "GatewayPublishFIFO.lean": "d20ebf6d2e6f0fd78ae872b6373bd95d819004ad32281a49b6f76ad68c6129df",
             "GatewayPublishImage.lean": "98a1ad4ca4c26d48b97ccb79392d711e3ce3b6ffce19d1c8b477200ec1f1d0b5",
@@ -542,7 +552,8 @@
             "GatewayScheduleDispatch.lean": "16810d6c99b082a7f31635330582d246fc17a4dce16b4c8a223c4f9520749b8e",
             "GatewayScheduleWitness.lean": "e829f9d1ef58eca6cf5b360f81e89744bdf8070da45da904aa04fa0894ab7326",
             "GatewayService.lean": "a2d8b9abe240bc154bfe5ff36f5220ecbdf2e567305d7eacd90c59e4bfb1e89b",
-            "GatewayTraceBridge.lean": "6567c43ea1b64adc71c7673e052fa1831ba27a603e332226d5a9498e7b2ffb6a"
+            "GatewayTraceBridge.lean": "6567c43ea1b64adc71c7673e052fa1831ba27a603e332226d5a9498e7b2ffb6a",
+            "GatewayTwoRecords.lean": "244bd83078cad98b281453a05573a254f6e56e4d3125317e355f62fc98c3138e"
           },
           "schema": 1,
           "trust": "host ELF/BIN and symbol selection; Lean checks packet boundaries and image equality"
@@ -853,8 +864,12 @@
     "EmonBinary",
     "EmonBinary32",
     "EmonChannel",
+    "EmonContinuity",
+    "EmonDispatch",
     "EmonEntry",
     "EmonHistory",
+    "EmonOracle",
+    "EmonReceiveFrame",
     "EmonRefresh",
     "EmonRestartBridge",
     "EmonRestartCPU",
@@ -866,6 +881,7 @@
     "EmonRestartReading",
     "EmonRestartReturn",
     "EmonRestartScan",
+    "EmonResume",
     "EmonStartup",
     "EmonStartupWindows",
     "EmonStream",
@@ -923,6 +939,7 @@
     "GatewayPayload",
     "GatewayPopCommit",
     "GatewayPrefixWitness",
+    "GatewayPrefixes",
     "GatewayPublish",
     "GatewayPublishFIFO",
     "GatewayPublishImage",
@@ -936,6 +953,7 @@
     "GatewayScheduleWitness",
     "GatewayService",
     "GatewayTraceBridge",
+    "GatewayTwoRecords",
     "TasmotaImage",
     "TasmotaLatest",
     "TasmotaMatrix",
@@ -945,6 +963,7 @@
     "TasmotaOffImage",
     "TasmotaOffSteps",
     "TasmotaOffWitness",
+    "TasmotaOpenFailure",
     "TasmotaPersist",
     "TasmotaPersistImage",
     "TasmotaReplay"
@@ -990,8 +1009,12 @@
     "benchmarks/firmware-c3/EmonBinary.lean": "da174c79309dea5db98e4aa38ae9745b0719128fec4fe27d069a466a104fa140",
     "benchmarks/firmware-c3/EmonBinary32.lean": "2d35e2f293b1a6baf00981d531a2901a81ca0c4c65caa2d8eac272fe07800569",
     "benchmarks/firmware-c3/EmonChannel.lean": "cadd9a3979bbf1c65e6101399fc2047709641903b117a1b29b75a55ed32ece66",
+    "benchmarks/firmware-c3/EmonContinuity.lean": "a02fe51cfc00f65b8bc9b041bd65a0e0aa8f2836a7b0f36727ab13b987906f12",
+    "benchmarks/firmware-c3/EmonDispatch.lean": "192dc840d6c6f5f97bd82fd38c971e10c68529822bd1ea922e2a18b68e406c3a",
     "benchmarks/firmware-c3/EmonEntry.lean": "f95cb03c0867bf85577bd1a424b79c8fbf6f936535213ffb21b932c456ce8c57",
     "benchmarks/firmware-c3/EmonHistory.lean": "23f3ce62768952f3d6bd3ac4c53672ee33be4164af70c0f6e666f9eab23297f4",
+    "benchmarks/firmware-c3/EmonOracle.lean": "f475222fba30a9d6f6eaf61566b6a7e7200a0ce44b7ff2fd040aeaa54051c124",
+    "benchmarks/firmware-c3/EmonReceiveFrame.lean": "46140cacca8ee63e53bb0cb89e8aa6d68943439c02199a8cec34e751e65c2f85",
     "benchmarks/firmware-c3/EmonRefresh.lean": "7752f619d422a5275b3a27ee4916e9e92d4d1fcf7c331a3b60005c2d67cad72e",
     "benchmarks/firmware-c3/EmonRestartBridge.lean": "edf7de6dadf596099a5320475ce391a3159516cd75e93cc9f35aabd2a83d299c",
     "benchmarks/firmware-c3/EmonRestartCPU.lean": "288627bfdb6fe92bddaf5a3757c561d16fdb64c5a0b8c7ea006b73338364dbef",
@@ -1003,6 +1026,7 @@
     "benchmarks/firmware-c3/EmonRestartReading.lean": "267fd548cb067c6dd5ef1fadbdead2846d33b6613838d9ebac75ca234da74f53",
     "benchmarks/firmware-c3/EmonRestartReturn.lean": "4958d0fad319d4dd8a19644f064ab2cd62aa3a5ab3068457594eee36df3e97a0",
     "benchmarks/firmware-c3/EmonRestartScan.lean": "5aabb7f3cae52d459302064f3423e9f8a567a16f32e398fe18729a43f63d4339",
+    "benchmarks/firmware-c3/EmonResume.lean": "110fdcca8f747783043c3c24e5e28a142ef9be7413f497574737ccf98f81036c",
     "benchmarks/firmware-c3/EmonStartup.lean": "2af5484d0c76df4775c2549204ab7623b764ddf556955fda4be2d36d7e3e3cf7",
     "benchmarks/firmware-c3/EmonStartupWindows.lean": "10fa90b593586f8aaa7c5932f3f71b656782a8cb90daff1736714554a4322c43",
     "benchmarks/firmware-c3/EmonStream.lean": "74519249e822553689f24da075581aef6eec1569df81db1f17c7c373ac15bec7",
@@ -1013,7 +1037,7 @@
     "benchmarks/firmware-c3/EmonStreamParser.lean": "0dd25016375990bac4e82b24a59829d8514a48b673c0a0c4951b25375f611f2a",
     "benchmarks/firmware-c3/EmonStreamRoute.lean": "40fad7d68171715f50df0681f6306cbe566fe2ecaa8468d617c79681af6b932c",
     "benchmarks/firmware-c3/EmonStreamScalar.lean": "066c569eec86144c247aab0c56b37db451336251f92c7879bd34a2ba6d1a37c3",
-    "benchmarks/firmware-c3/EmonStreamWindows.lean": "feb0ee69f8a437c4fd17dc4df6997ded0013fe96cdf8f37f6bf1cfd5c98be1a0",
+    "benchmarks/firmware-c3/EmonStreamWindows.lean": "1eccb90458c8148c27ebaa8511d2798a21384c8dc34bac9c06bec500709f7f56",
     "benchmarks/firmware-c3/EmonTimerCallback.lean": "2ed746f39be0311ae7b24cce5ad23329eb0204a887a6f079ad9ec44740b34123",
     "benchmarks/firmware-c3/EmonTimerCore.lean": "4ac25e74ca973a61243e09945e8cd0af86fe9399c805216adc4d15417142f3e0",
     "benchmarks/firmware-c3/EmonTimerRequest.lean": "0fe3dbf6e8ae20a9334c15d6493ddb8f03b4c86d2747ab5824f4e49e991c1922",
@@ -1061,6 +1085,7 @@
     "benchmarks/firmware-c3/GatewayPayload.lean": "5acb3efc16ed79a80f22bb4d02f181349b02e298b596e8b0b4e978b746893f19",
     "benchmarks/firmware-c3/GatewayPopCommit.lean": "2f71c7159c0433c70e1cd2c52da3de3ba07ed16342547a2d98b58edc5ffd32ff",
     "benchmarks/firmware-c3/GatewayPrefixWitness.lean": "ed35904fba63a9fd53d4c89b748d842caffde8ab63f281eddba25e37b29c92c9",
+    "benchmarks/firmware-c3/GatewayPrefixes.lean": "9a18b07124bec0e4939d20b2ac1ed744a67154631e2d3a7ded4cdfbb5d15012c",
     "benchmarks/firmware-c3/GatewayPublish.lean": "4b4df347633f658ab51ea69f0b3a95028f72491c9523b3a0ae5e38474191b7d6",
     "benchmarks/firmware-c3/GatewayPublishFIFO.lean": "d20ebf6d2e6f0fd78ae872b6373bd95d819004ad32281a49b6f76ad68c6129df",
     "benchmarks/firmware-c3/GatewayPublishImage.lean": "98a1ad4ca4c26d48b97ccb79392d711e3ce3b6ffce19d1c8b477200ec1f1d0b5",
@@ -1074,6 +1099,7 @@
     "benchmarks/firmware-c3/GatewayScheduleWitness.lean": "e829f9d1ef58eca6cf5b360f81e89744bdf8070da45da904aa04fa0894ab7326",
     "benchmarks/firmware-c3/GatewayService.lean": "a2d8b9abe240bc154bfe5ff36f5220ecbdf2e567305d7eacd90c59e4bfb1e89b",
     "benchmarks/firmware-c3/GatewayTraceBridge.lean": "6567c43ea1b64adc71c7673e052fa1831ba27a603e332226d5a9498e7b2ffb6a",
+    "benchmarks/firmware-c3/GatewayTwoRecords.lean": "244bd83078cad98b281453a05573a254f6e56e4d3125317e355f62fc98c3138e",
     "benchmarks/firmware-c3/TasmotaImage.lean": "cb27b8a1515f2627dcb705f389f3c791edb904d281c1c53f95fae6488ff93588",
     "benchmarks/firmware-c3/TasmotaLatest.lean": "8a0c4fb13a09d5912cecb36cfe5cfb3b826cbc687663ee8aaaf69f27d6460671",
     "benchmarks/firmware-c3/TasmotaMatrix.lean": "b74d9ae09dec6f6a78c616c2000d9c4425f0dc4cadd2d8db197d84896a34f678",
@@ -1083,13 +1109,14 @@
     "benchmarks/firmware-c3/TasmotaOffImage.lean": "96f215dec76897c7b52b64e3455c55d708f85703a965547d890609ce8b6264be",
     "benchmarks/firmware-c3/TasmotaOffSteps.lean": "2fe721f1b51edef8c385e484d85e3478e5468cf1fc827dae8bb503eb64e946b3",
     "benchmarks/firmware-c3/TasmotaOffWitness.lean": "3777df17f22d1d0a4e97ef94f02de3bcb76e3982e2b03e295ff69bef2f485607",
+    "benchmarks/firmware-c3/TasmotaOpenFailure.lean": "fd52cf348222ba77cb10d7eed91e211c03f41435a1b13446df98c7ecc9a59492",
     "benchmarks/firmware-c3/TasmotaPersist.lean": "8fbb43a447b1594a41cd2bd5acfbb95f74b821997b3888a2ea083d321b498164",
     "benchmarks/firmware-c3/TasmotaPersistImage.lean": "4621f4f6bb27f63ed338adc0dd1dcd525e0d5c94b3b3df37b0522f3986b8845a",
     "benchmarks/firmware-c3/TasmotaReplay.lean": "f55588b805f2a629f5408ac0b9eae5d02d468690c8f9145788456c549f91da9f",
     "benchmarks/firmware-c3/candidates.json": "3f916e1c4bf0aab0ecae4e715bf7f347a535678ee5ad0c4a10ca757ad717daac",
     "benchmarks/firmware-c3/config/emonwifi-energy-adapter.yaml": "1849cd7ae04550679881161ccbb42f4bbc4905e1df30e41ee5ba8dd73b474506",
     "lake-manifest.json": "2c99330b403d5f97f2ea98ab8eadf90cb971f27309948c650f918423a81e67f6",
-    "lakefile.toml": "0c2e902884219459f052160dcc34d8de7cb66f9e7dab44df5489c4d9402e2433",
+    "lakefile.toml": "5e2bb2a4494e11bc5b386078af29357080855d06e3aa569ea6fa773fb6f90117",
     "lean-toolchain": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
     "requirements.txt": "de6d6fe84e1a0897cebba70972c1aa1f2f997887a20562083098957472912368",
     "tests/EmonBinary32Probe.lean": "cc7e0b3d5024af1f071d27b1a1ecac4cfb662fe0645956d0b3b2308463c4af1d",
@@ -1105,9 +1132,11 @@
     "tests/test_firmware_persist.py": "bc21708cbe4a6e286ae11f02574532342a9bbae2e0e7d450746db49d3236236c",
     "tests/test_firmware_preflight.py": "a55285bc7364cfbd0c04a7b52dac98f45566ac79a651b795c81b7b854975e944",
     "tests/test_firmware_probe.py": "303df25b39aa1dab7ed63b6ee0285fbddd2dd8edc38622bbefe6d5dbc21ea146",
-    "tests/test_firmware_stream.py": "a8bef11c1604ade72a8c2941e539fed827f5b964d35b2c5a80bc928591caa01d",
+    "tests/test_firmware_ranking.py": "5a548abc2bfa0194adde6e0cbb93a3f40d211ceca3772f80d924a5bb44e39179",
+    "tests/test_firmware_stream.py": "4b5728df82fb8f54bb37f5ef13815ddc76cf0a01db4d551e5bf296f1cce4e04f",
     "tests/test_firmware_tasmota.py": "b09e1942add3b0ce4b960e91239b128b9cecadecb26d21e1e34ebf51934f48cb",
     "tools/TasmotaOffProposer.lean": "25fb96a4baf9fde19bef857d9bb606c733af039260c6b9716804018a12f6b82a",
+    "tools/adoption.py": "556520dab207af2bf09aa003797c07f61126136994b5cf2317f17b0d37f02f86",
     "tools/analysis.py": "e5d0a672d578db3641ed5461e8a33c891540f18bacd3a59aaa949345d7b7e84e",
     "tools/boot_c3.py": "331f03934239a7a8ac7f0cafa90a396c3ce912b209eb04837336484a66bfaec4",
     "tools/branch_cover.py": "f179e2c53314dcd9daa9efce3221158941a3e2c90559c2292199c4ad3d80ac4f",
@@ -1115,10 +1144,10 @@
     "tools/budget.py": "08753d9cddddc1fb5898f79add484706108cfefeb46ef11b0a73c68009a9b16d",
     "tools/calls.py": "45dae2977142b77581ff8f9b0cdc71b407cf9d03203fa153b765b7a47813fbf1",
     "tools/cfg.py": "3d9bb762348f447f488a64a0ac6d4c6f321d0d71ce891094d6acfa48c74d0e2c",
-    "tools/check_firmware.py": "725ee590d4e1bb00104a167acab0b473064caf5477dccdb8dd4491ddfb5d7926",
+    "tools/check_firmware.py": "a5079ce2cc303fdbeff288b47f15e146a689af789a05accfd75aca6adac939e0",
     "tools/compose.py": "92d1eadd061ab13f24d0c1abd003a89ab24cb4d26e375e021c58bca7d1ef99f8",
     "tools/compressed.py": "4a86e22570919ac1e137bfbebb78f52058a1ce976a2f9e4f248f1440291637c5",
-    "tools/deep.py": "0142e9b317080b5c701c71b81e67464661b86ec7d7c433a1f896484296c186ab",
+    "tools/deep.py": "49bbcfb1347e478c478553e5445df374d62aa04a117b22788359a7384bc7e16f",
     "tools/discover.py": "73a915999451bfa82ea7e5bb4024107a6517fc2f351b9419c594910aa027b2e2",
     "tools/early.py": "1132ec2abbb809ad34fdfe5bd350744357dc615cbd338b114b017c91d24dd299",
     "tools/fast.py": "f1e5fad91b9d066e000784666a87d55570a00482a2bd09f37e7ee9330ec839d4",
@@ -1126,7 +1155,7 @@
     "tools/firmware.py": "18e284e66ba97a1c40c0b8d339ae436487b16e65f491639f44c576580f6963a4",
     "tools/firmware_edge.py": "9ceb6a2ab77597093bb5cbbce2f3b5f752ccc1546cc4dd45657e9643c334bc3e",
     "tools/firmware_emon.py": "aff830cd363eab2688a80d85bfbb215e8c56abd12eeea869273118d1d0eb6c57",
-    "tools/firmware_evaluation.py": "03313efcf58be4ff68e91309de3a98bf31c99a401138b8e6ea28550c8c861690",
+    "tools/firmware_evaluation.py": "86ebc51a303641ed18f8655cdfe0ef407d40cafd74afc2c65599f0fc9e132109",
     "tools/firmware_gateway_counter.py": "e7e851fe6cbc7670013822ed294f520c3882551dc5d2d35fcc554ca8a9cf8adf",
     "tools/firmware_gateway_publish.py": "4a507669a6934ff56e0a111568bfa4fa4006ac7fe0dc5711555002500821fd3e",
     "tools/firmware_gateway_queue.py": "71a06148b12e9bc50a3d7f6a473964f882b0ec1ae8fcaca65defbf47809c9795",
@@ -1137,12 +1166,12 @@
     "tools/firmware_persist.py": "aeb568d0945d35804fd3b02640f72daf2868d5e70cf64a81f2b767c7ccc72940",
     "tools/firmware_preflight.py": "8a29a1241ff286f1d9268a758793f802771b570b4ece861d2d5d71216d43c8f5",
     "tools/firmware_probe.py": "a00f1158b3eddf4ac35fe6e5d955117458f34fe7a23e94ef829a7cec7341d35f",
-    "tools/firmware_stream.py": "e7ead35c498df2bb78cce58329f5214b33d58a6385af3021b53330ed40d53bc2",
+    "tools/firmware_stream.py": "3492fb71781058dce798c62f70d21aff48bb93d432b6598f50a5692b0d740f00",
     "tools/firmware_tasmota.py": "f094214e253a17388a2ab3b074268517bc87f34ebf1ee0061c8191d3edc11ec9",
     "tools/flow.py": "69ef6a9707f5fd07f5fa34eaa3b571f395962ff5ef0cab3d0dc3980fb7cd70cd",
     "tools/idf.py": "762b475ba2fbc9dab4050b8356d860a13c94c1511c3cc934b9a4256c7645babb",
     "tools/inputs.py": "2c415588eeef7aee6e98cc6cd5d31ddea2be38eba62321a97cab84db99e589a6",
-    "tools/lift.py": "42e20dd7e936d578f6d0dbf32fc186cae1801d3575f318050280fcaf092bf5ce",
+    "tools/lift.py": "fac4a41c05c6393d74edd5aa67d747b9038b6a3f32ac51fbb4b7e82a6a5f90ea",
     "tools/nested.py": "44b5d8a848077e50de3550eaef16691767ad8cf3bdf31d2e5219866cd05f66cd",
     "tools/parts.py": "ca7768fa5e6656038164cb4341f6d29b2529d4137545c65bc9d89ca0197e5477",
     "tools/portfolio.py": "e2d52ab3bd34e6051cbe792218d8cfe5580dc32ff102a366e41cdef3e6722f3d",

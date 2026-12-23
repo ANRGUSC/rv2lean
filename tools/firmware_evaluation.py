@@ -34,14 +34,16 @@ ASSESSMENTS = {
         "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayContent.readerWindow",
                         "GatewayContentHeap.throughReader", "GatewayContentBytes.loopToReader",
                         "GatewayRecenter.serviceStep", "GatewayScheduleWitness.compiledSchedule",
-                        "GatewayScheduleDispatch.compiledDispatch"],
+                        "GatewayScheduleDispatch.compiledDispatch", "GatewayTwoRecords.compiledOrder",
+                        "GatewayTwoRecords.onlyFront"],
         "Ordered removals and classified attempts for represented schedules. "
         "Complete serializer, allocation, copy, parser and caller correspondence remains open."),
     "GW-ACCOUNT": (
         "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayAdmission.Rejected.sound",
                         "GatewayAdmissionSchedule.firstOperations", "GatewayAdmissionInterleave.resume",
                         "GatewayScheduleDispatch.compiledDispatch",
-                        "GatewayAdmissionWitness.compiledGuardedService", "GatewayAdmissionRace.staleFull"],
+                        "GatewayAdmissionWitness.compiledGuardedService", "GatewayAdmissionRace.staleFull",
+                        "GatewayPrefixes.interval", "GatewayPrefixes.crossCallback"],
         "Prefix conservation assumes coherent sampling, mutex and task correspondence, "
         "live storage frames and coverage of every intervening runtime path."),
     "TS-OFF": (
@@ -53,9 +55,10 @@ ASSESSMENTS = {
     "TS-PERSIST": (
         "conditional", ["TasmotaPersist.latestRefuted", "TasmotaPersist.sameCommittedBytes",
                         "TasmotaPersist.failedCommit", "TasmotaPersist.completeRecord",
-                        "TasmotaPersist.Matrix.latestPolicyIff", "TasmotaPersist.Matrix.saveDecision"],
+                        "TasmotaPersist.Matrix.latestPolicyIff", "TasmotaPersist.Matrix.saveDecision",
+                        "TasmotaPersist.OpenFailure.mountedRefuted", "TasmotaPersist.OpenFailure.bothWritten"],
         "Refuted in the storage model when a filesystem unavailable at the successful NVS "
-        "save is readable after reset. Runtime reachability and omitted setup code remain open."),
+        "save is readable after reset, or when opening the mounted file for writing fails. Runtime reachability and omitted setup code remain open."),
     "EM-CHANNEL": (
         "path-restricted", ["EmonStream.batchFixtureToJSON", "EmonStream.batchToJSON", "EmonStreamRoute.voltage",
                             "EmonStream.reportsToJSON", "EmonStreamRoute.shortCorrect",
@@ -68,10 +71,11 @@ ASSESSMENTS = {
                         "EmonTimer.Checked.nonvacuous", "EmonEntry.compiledFromCaller",
                         "EmonEntry.supportedObservation", "EmonEntry.Examples.serviced",
                         "EmonHistory.serialized", "FirmwareObservation.pair",
-                        "FirmwareObservation.servicedPair"],
+                        "FirmwareObservation.servicedPair", "EmonContinuity.consecutive",
+                        "EmonResume.handoff", "EmonResume.throughVersionCall"],
         "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. "
         "Requires active input, initialized memory, logger ABI and scheduler capture contracts. "
-        "Earlier JSON effects and linked runtime correspondence remain open."),
+        "Version parsing, loop resumption and linked runtime correspondence remain open."),
 }
 
 

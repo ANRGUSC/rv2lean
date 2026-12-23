@@ -111,14 +111,13 @@ Use the [full lifter](../README.md#try-it) for other proof profiles.
 ## Use in CI
 
 On a Linux runner that has checked out your project, installed Elan and
-Python 3.11+, and built your linked ELF, add the following step. Replace
-`FULL_COMMIT_SHA` with the reviewed RV2Lean revision containing the
+Python 3.11+, and built your linked ELF, add the following step. For reproducible deployments, pin the release commit SHA of the
 [composite action](../examples/contracts/action.yml).
 
 ```yaml
 - name: Prove unsigned maximum
   id: maximum
-  uses: ANRGUSC/rv2lean/examples/contracts@FULL_COMMIT_SHA
+  uses: ANRGUSC/rv2lean/examples/contracts@v0.3.0
   with:
     elf: build/firmware.elf
     symbol: bigger

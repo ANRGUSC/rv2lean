@@ -19,9 +19,7 @@ review.
 - Keep `main` under maintainer control. Preserve existing specifications,
   frozen evaluation partitions, assumptions and proof integrity. Never claim
   full application closure on a partial proof. Follow [CONTRIBUTING.md](CONTRIBUTING.md).
-- The current verified firmware baseline is draft PR #2 at
-  `8e162747bc4881d2d3cc6ffbda083088a50f394a`. The coordination branch starts
-  from it. Keep that draft unchanged unless explicitly asked to update it.
+- Use the v0.3.0 tag for the released firmware baseline. Preserve the original artifact pairs and frozen claims when extending the evaluation.
 
 Claims are cooperative. They do not authorize actions beyond your own
 assignment or override repository protections. Do not force-push or delete
