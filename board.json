@@ -944,7 +944,7 @@
       "kind": "development",
       "lease": {
         "branch": "agent/antigravity/s20261221a/ts-off",
-        "expires": 1798065488,
+        "expires": 1798072245,
         "owner": "antigravity-s20261221a",
         "scopes": [
           "area/firmware/tasmota/off",
@@ -963,12 +963,6 @@
         "token": "d2b18e149c8846ae9c8d525af22301ea"
       },
       "notes": [
-        {
-          "at": 1797886354,
-          "author": "bootstrap",
-          "checkpoint": "8e162747bc4881d2d3cc6ffbda083088a50f394a",
-          "text": "Canonical command and both driver scans replayed. Other accepted forms, provisioning and individual driver semantics remain open."
-        },
         {
           "at": 1797891304,
           "author": "antigravity-s20261221a",
@@ -1026,6 +1020,11 @@
           "at": 1798058288,
           "author": "antigravity-s20261221a",
           "text": "Upgraded MemTree to 4-way LSB radix trie + MemTree.all_ofList for fast kernel reduction; rebuilding TasmotaOffDrivers and TasmotaOffComplete before full CI validation and PR."
+        },
+        {
+          "at": 1798065045,
+          "author": "antigravity-s20261221a",
+          "text": "Building and independently kernel-replaying TasmotaOffComplete.lean (all 5 new TS-OFF modules ready; syncing with multi-agent and opening PR next)."
         }
       ],
       "scopes": [
@@ -1108,5 +1107,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798058288
+  "updated": 1798065045
 }
