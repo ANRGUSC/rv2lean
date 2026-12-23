@@ -230,7 +230,8 @@ pinned package. Its occurrence on the Athom device is not measured here.
 
 ### Verdict
 
-**Disproved in the storage model. Not shown on a device.** On 2026-12-23 the
+**Disproved in the storage model, and replayed in an emulator with an injected
+failure. Not shown on a device.** On 2026-12-23 the
 maintainer decided that a save which reaches only NVS is a successful durable
 write under the [frozen claim](FIRST_TOUCH.md). The claim asks for the latest
 durably committed policy and excludes only volatile acknowledgement. An NVS
@@ -251,6 +252,41 @@ replace the frozen claim. A narrower claim would need its own review.
 
 This is not a confirmed defect report. The failed open and the mount history
 are modeled replies, and neither is shown to occur on an Athom device. The
+[emulator replay](#emulator-replay) injects the failed open. The
 available partitions, API durability, checksum helper, memory preserved
 across omitted code and the reset-to-boot state also need independent
 validation.
+
+### Emulator replay
+
+On 2026-12-23 the original TS-D image (`firmware.bin` SHA-256 `5e092824...`)
+ran in Espressif QEMU 9.2.2 (`esp_develop_9.2.2_20250817`), with Relay1 on
+GPIO3. The policy changed from 1 (on at power-up) to 0 (off). One
+`lfs_file_opencfg` call then returned `LFS_ERR_NOMEM` during the save that
+carried policy 0. Power was cut by killing the emulator.
+
+| Run | After the power cut | NVS copy at the cut |
+|---|---|---|
+| Control, 3 of 3 | File, count 8, policy 0, relay off | count 8, policy 0 |
+| One failed open, 3 of 3 | File, count 7, **policy 1, relay on** | count 8, policy 0 |
+
+In the failing runs the firmware logged `TFS: Save failed`, and still reported
+policy 0 until the reset. Two further attempts were discarded because the
+emulated console stopped answering. In separate single runs, `Restart 1` also
+restored the old policy, and a later change to another setting rewrote the file
+and kept policy 0.
+
+No natural trigger was found. With all 80 file-system blocks in use the new
+policy survived, because the LittleFS port frees the old file's blocks when it
+opens the file for writing. It also survived with about 7 KB of heap free.
+Lower heap was not reached.
+
+Limits: the open failure is injected. Wi-Fi start-up was skipped once and then
+disabled in the settings, and the emulated watchdog was off. The bootloader
+and partition table come from the official 15.6.0 factory image, and the relay
+pin is not the Athom one. The replay is
+[`emulation/ts_persist_qemu.py`](emulation/ts_persist_qemu.py). It is not run
+in CI and is not part of the proof.
+
+The ESP8266 branch of `SettingsLoad` compares `save_flag` across the file and
+the flash copies and loads the newest valid one. The ESP32 branch does not.
