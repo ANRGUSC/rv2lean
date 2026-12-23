@@ -2,7 +2,8 @@
 
 The [frozen evaluation](FIRST_TOUCH.md) has six guarantees on three development
 images and six more on held-out builds. **No whole-application guarantee is
-closed.** All development claims have restricted or conditional evidence.
+closed.** Five development claims have restricted or conditional evidence.
+The sixth, TS-PERSIST, is [disproved in the storage model](Tasmota.md#verdict).
 Held-out images remain unexamined. A successful replay means the selected
 proofs and their input checks passed. It does not qualify a release.
 
@@ -106,7 +107,7 @@ They leave allocator success, stack ownership and task initialization open.
 | GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean), [two distinct records from an empty queue](GatewayTwoRecords.lean), [copy to reader](GatewayContentBytes.lean) and [a failed dispatch](GatewayScheduleDispatch.lean) | All caller, allocator, serialization, parser and scheduling paths |
 | GW-ACCOUNT | [Every represented prefix](GatewayAdmissionSchedule.lean), delayed pre-lock checks, [an interrupted measurement](GatewayAdmissionInterleave.lean) and [a failed parse](GatewayScheduleWitness.lean) | Coherence of multiword reads and all task and memory handoffs |
 | TS-OFF | [Local command buffer through a single inactive GPIO5 write](Tasmota.md) from both initial power states, plus [eight token case combinations](TasmotaOffWitness.lean) at recognition | Other command forms, provisioning, callbacks, unaligned access and remaining states |
-| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, plus [all 36 save decisions](TasmotaMatrix.lean) | Decide whether an NVS-only commit is a successful write under the claim. Verify the failure's occurrence, flash contract and omitted setup on the intended device |
+| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, plus [all 36 save decisions](TasmotaMatrix.lean) | **[Disproved in the storage model](Tasmota.md#verdict), not shown on a device.** The failure's occurrence, flash contract and omitted setup are unverified |
 | EM-CHANNEL | [Finite UART report partitions through JSON entry](EmonAvailability.lean), [three routed examples](EmonStream.md) and unsigned publication | General deserialization, other number formats, driver and ROM correspondence |
 | EM-RESTART | [Two MSG observations, timer capture and serviced UART command](FirmwareObservation.lean) for supported nonincreasing positive counters, and [counter preservation through reception and dispatch](EmonContinuity.lean) | The interval from the counter store to the next availability call, earlier JSON effects, ABI and scheduler correspondence |
 
