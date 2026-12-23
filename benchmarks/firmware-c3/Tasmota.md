@@ -164,10 +164,8 @@ try a file read before NVS. The save path calls the file helper, ignores
 its Boolean result and calls NVS. With no filesystem mounted,
 [the file helper](https://github.com/arendst/Tasmota/blob/db3ae7e0276fdc38b7aeb241a2a8e33d8ffd6892/tasmota/tasmota_xdrv_driver/xdrv_50_filesystem.ino#L429-L441)
 returns false before opening the file. This distinction affects the
-frozen claim. The example is in scope for a contract based on a successful
-durable NVS commit. It would fall outside a contract that treats a
-skipped file save returning false as a failed write. The release verdict
-stays conditional pending that interpretation and a reachability check.
+frozen claim. A successful NVS commit counts as a durable write under the
+[recorded decision](#verdict), so the example is in scope.
 
 ### Why a newer NVS policy can be missed in this model
 
@@ -230,21 +228,29 @@ returns an empty file when an allocation or `fopen` fails, for example when
 no descriptor is free. That link is the current upstream source, not the
 pinned package. Its occurrence on the Athom device is not measured here.
 
-**The verdict depends on how the frozen claim is read.** These readings need
-a maintainer decision, and this work does not change the claim or its status.
+### Verdict
 
-| Meaning of "a successful durable write" | Result in the storage model |
+**Disproved in the storage model. Not shown on a device.** On 2026-12-23 the
+maintainer decided that a save which reaches only NVS is a successful durable
+write under the [frozen claim](FIRST_TOUCH.md). The claim asks for the latest
+durably committed policy and excludes only volatile acknowledgement. An NVS
+commit survives reset. The claim text is unchanged.
+
+The other reading treats the skipped file save as a failed write and places
+the example outside the claim. It was not adopted. The firmware ignores that
+result and completes the NVS commit, and the protocol forbids narrowing an
+admitted domain silently.
+
+| Saves that succeed | Result in the storage model |
 |---|---|
-| Any backend completes a durable commit | Refuted, with the mount state fixed |
-| Every attempted backend write succeeds | Holds for the checked cases: policy 0 followed by any of six values, with either boot source |
+| NVS only | Refuted. Boot can select the older file, with a fixed or changed mount state |
+| File and NVS | Every checked case selects the new policy: policy 0 followed by any of six values, with either boot source |
 
-Under the second reading, a failed open is a failed write and must be
-reported separately, as the claim requires.
+The second row is a positive result for a narrower property. It does not
+replace the frozen claim. A narrower claim would need its own review.
 
-This result is conditional. The modeled allocation outcome, available
-partitions, API durability, checksum helper, preserved memory across omitted
-code, and the reset-to-boot state require independent validation. It does
-not establish that this mount history occurs on an Athom device. A release
-review needs to establish whether an NVS-only commit followed by a readable
-older file is reachable under the frozen settings and reset contract.
-Changing the contract to exclude that case would require a separate review.
+This is not a confirmed defect report. The failed open and the mount history
+are modeled replies, and neither is shown to occur on an Athom device. The
+available partitions, API durability, checksum helper, memory preserved
+across omitted code and the reset-to-boot state also need independent
+validation.

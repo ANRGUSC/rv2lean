@@ -62,9 +62,23 @@ class DevelopmentEvaluation(unittest.TestCase):
         self.assertEqual(set(records), {key for group in CASES.values() for key in group})
         self.assertIn("TasmotaPersist.latestRefuted", records["TS-PERSIST"]["theorems"])
         self.assertIn("EmonTimer.compiledRefresh", records["EM-RESTART"]["theorems"])
-        for row in records.values():
-            self.assertIn(row["status"], ("conditional", "path-restricted"))
+        self.assertEqual("disproved-in-model", records["TS-PERSIST"]["status"])
+        for claim, row in records.items():
+            if claim != "TS-PERSIST":
+                self.assertIn(row["status"], ("conditional", "path-restricted"))
             self.assertTrue(row["scope"])
+
+    def test_disproof_needs_a_listed_claim_and_its_refutations(self):
+        status, proofs, scope = ASSESSMENTS["TS-PERSIST"]
+        with patch.dict(ASSESSMENTS, {"TS-OFF": (status, proofs, scope)}):
+            with self.assertRaisesRegex(ValueError, "unreviewed verdict"):
+                reviewed_claims()
+        for theorem in ("TasmotaPersist.latestRefuted", "TasmotaPersist.OpenFailure.mountedRefuted"):
+            fewer = [name for name in proofs if name != theorem]
+            with self.subTest(theorem=theorem), \
+                    patch.dict(ASSESSMENTS, {"TS-PERSIST": (status, fewer, scope)}):
+                with self.assertRaisesRegex(ValueError, "without its refutation"):
+                    reviewed_claims()
 
     def test_rejects_missing_unaudited_and_promoted_claims(self):
         with patch.dict(ASSESSMENTS):
