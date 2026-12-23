@@ -129,6 +129,7 @@ roots = [
   "TasmotaOffImage",
   "TasmotaOffSteps",
   "TasmotaOffWitness",
+  "TasmotaOpenFailure",
   "TasmotaPersist",
   "TasmotaPersistImage",
   "TasmotaReplay",
