@@ -75,17 +75,18 @@
       ]
     },
     "TS-PERSIST": {
-      "scope": "Refuted in the storage model when a filesystem unavailable at the successful NVS save is readable after reset, or when opening the mounted file for writing fails. Runtime reachability and omitted setup code remain open.",
-      "status": "conditional",
+      "scope": "The storage model refutes the claim. After a skipped file save and a successful NVS commit, boot can select the older file, with or without a change of mount state. Occurrence on a device is not shown. If both saves succeed, the checked cases select the new policy. Omitted setup code and the storage contracts remain unvalidated.",
+      "status": "disproved-in-model",
       "theorems": [
         "TasmotaPersist.latestRefuted",
+        "TasmotaPersist.OpenFailure.mountedRefuted",
+        "TasmotaPersist.OpenFailure.staleFile",
+        "TasmotaPersist.OpenFailure.bothWritten",
         "TasmotaPersist.sameCommittedBytes",
         "TasmotaPersist.failedCommit",
         "TasmotaPersist.completeRecord",
         "TasmotaPersist.Matrix.latestPolicyIff",
-        "TasmotaPersist.Matrix.saveDecision",
-        "TasmotaPersist.OpenFailure.mountedRefuted",
-        "TasmotaPersist.OpenFailure.bothWritten"
+        "TasmotaPersist.Matrix.saveDecision"
       ]
     }
   },
@@ -95,7 +96,7 @@
     "GW-ACCOUNT": "conditional",
     "GW-ORDER": "conditional",
     "TS-OFF": "path-restricted",
-    "TS-PERSIST": "conditional"
+    "TS-PERSIST": "disproved-in-model"
   },
   "gate": "development-image-and-proof-replay",
   "held_out": {
@@ -1122,7 +1123,7 @@
     "tests/EmonBinary32Probe.lean": "cc7e0b3d5024af1f071d27b1a1ecac4cfb662fe0645956d0b3b2308463c4af1d",
     "tests/test_firmware_edges.py": "2d7d192152310e879559911371fdff0f9738929f3ef1e2c1f7242b31e36e1443",
     "tests/test_firmware_emon.py": "7a0c35b5880ac8e40e1b2efc3d5737a2211faa818ee1743cd764204ce900cd2e",
-    "tests/test_firmware_evaluation.py": "b580763ce8815ea90bfd0390afd6b933a7c98e45ec40fc2cd2a039f0fb1c2c19",
+    "tests/test_firmware_evaluation.py": "98ddb9fd454a6731722984ce530b5f211f927d6493282d00f8fc0cab01e1e0ac",
     "tests/test_firmware_gateway_publish.py": "390ff36613c2ffff8a3171d76ba816cff8d17da6d7d3b45b61007508b81aaff5",
     "tests/test_firmware_gateway_queue.py": "b367973529776c1b12d08ca4799f1e3368c5252bdac626dab2cba0ba68543b3c",
     "tests/test_firmware_gateway_replay.py": "217b6315304bf821c189cf46ec90aaf83b9d989754672aafccff4ba9b47223fe",
@@ -1155,7 +1156,7 @@
     "tools/firmware.py": "18e284e66ba97a1c40c0b8d339ae436487b16e65f491639f44c576580f6963a4",
     "tools/firmware_edge.py": "9ceb6a2ab77597093bb5cbbce2f3b5f752ccc1546cc4dd45657e9643c334bc3e",
     "tools/firmware_emon.py": "aff830cd363eab2688a80d85bfbb215e8c56abd12eeea869273118d1d0eb6c57",
-    "tools/firmware_evaluation.py": "86ebc51a303641ed18f8655cdfe0ef407d40cafd74afc2c65599f0fc9e132109",
+    "tools/firmware_evaluation.py": "87144e7d3014613cd42038d5c550b33e6aca6b05f2072265fa76d5b2c493115a",
     "tools/firmware_gateway_counter.py": "e7e851fe6cbc7670013822ed294f520c3882551dc5d2d35fcc554ca8a9cf8adf",
     "tools/firmware_gateway_publish.py": "4a507669a6934ff56e0a111568bfa4fa4006ac7fe0dc5711555002500821fd3e",
     "tools/firmware_gateway_queue.py": "71a06148b12e9bc50a3d7f6a473964f882b0ec1ae8fcaca65defbf47809c9795",
