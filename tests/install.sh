@@ -27,3 +27,36 @@ example (s : State) (x y z : Nat) :
   Consumer.scalar_correct x y z s
 LEAN
 lake env lean -DwarningAsError=true Proof.lean
+
+# Exercise the installed commands in a consumer directory without repository imports.
+cli="$tmp/venv/bin/rv2lean"
+"$tmp/venv/bin/python" "$repo/tests/test_adoption.py"
+cp "$repo/artifacts/c_bigger.elf" firmware.elf
+"$cli" doctor --prepare
+"$cli" scan firmware.elf --report inventory.json
+"$cli" verify firmware.elf --symbol bigger --contract 'result == max(a0, a1)' --report check.json
+"$tmp/venv/bin/python" - <<'PY'
+from pathlib import Path
+import hashlib
+import json
+
+scan = json.loads(Path("inventory.json").read_text())
+assert scan["status"] == "inventory", scan
+assert any(f["name"] == "bigger" and f["status"] == "candidate" for f in scan["functions"]), scan
+result = json.loads(Path("check.json").read_text())
+assert result["status"] == "verified" and result["symbol"] == "bigger", result
+assert result["sha256"] == hashlib.sha256(Path("firmware.elf").read_bytes()).hexdigest(), result
+PY
+
+# Reuse the path deliberately. A failed proof must not leave a green report.
+if "$cli" verify firmware.elf --symbol bigger --contract 'result == a0' --report check.json; then
+    echo 'Accepted a false contract for bigger(0, 1)' >&2
+    exit 1
+fi
+"$tmp/venv/bin/python" - <<'PY'
+from pathlib import Path
+import json
+
+result = json.loads(Path("check.json").read_text())
+assert result["status"] == "unproved", result
+PY
