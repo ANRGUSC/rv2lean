@@ -19,6 +19,16 @@ class Adoption(unittest.TestCase):
         self.assertEqual(adoption.inventory(ELF.read_bytes()), [
             dict(name="bigger", address="0x80010000", size=12, status="candidate")])
 
+    def test_multi_symbol(self):
+        rows = adoption.inventory((ROOT / "artifacts/c_caller.elf").read_bytes())
+        self.assertEqual([r["name"] for r in rows], ["caller", "square"])
+        self.assertTrue(all(r["status"] == "candidate" for r in rows))
+
+    def test_source_examples(self):
+        for suffix in ["c", "rs"]:
+            source = (ROOT / f"examples/contracts/bigger.{suffix}").read_text()
+            self.assertEqual(adoption.annotation(source, "bigger"), adoption.EXAMPLE)
+
     def test_grammar(self):
         self.assertEqual(adoption.predicate("result == max(a0, a1)"),
                          "(result = (max (mask x) (mask y)))")

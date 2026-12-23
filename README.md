@@ -8,6 +8,12 @@ and [collaboration guide](coordination/README.md). Coordinated changes and peer 
 
 **RV2Lean turns a function in a linked RV32IM or RV32IMC executable into a Lean 4 definition and a proof about its exact instruction bytes.** You can use one specification to check C, C++ and Rust binaries, even when their compilers use different control flow.
 
+**[Check a contract on your own ELF](docs/adoption.md)** with the installed CLI.
+Run `rv2lean scan firmware.elf` for an inventory, then check a property such as
+`rv2lean verify firmware.elf --symbol bigger --contract 'result == max(a0, a1)'`.
+The guide covers inline C/Rust annotations, proof replay, failure diagnostics
+and GitHub Actions.
+
 The contribution is the combination of automatic extraction from a linked RV32 ELF, readable functional summaries for supported code, and Lean proofs of execution, termination, the result and the memory frame under explicit assumptions. The [three-compiler nested-loop proof](benchmarks/Nested.lean) and [Espressif application proofs](benchmarks/esp32/Power.lean) demonstrate the distinction. The [related work](#how-rv2lean-builds-on-prior-work) includes earlier verified binary lifters and decompilers in several proof systems.
 
 **See the binary run on PicoRV32.** The [Verilog2Lean flagship demo](https://github.com/ANRGUSC/verilog2lean/tree/main/examples/picorv32) connects RV2Lean’s [three-instruction unsigned maximum](Generated/CBigger.lean) to the first 32-bit result stored by a synthesized processor circuit. Lean checks all 2⁶⁴ input pairs within 48 sampled states. The demo explains the pinned inputs, memory model and trusted synthesis steps.

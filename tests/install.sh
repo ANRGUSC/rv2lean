@@ -60,3 +60,23 @@ import json
 result = json.loads(Path("check.json").read_text())
 assert result["status"] == "unproved", result
 PY
+
+# Compare the two inline forms on the bundled C and Rust images.
+"$cli" scan firmware.elf --check-scalar --report checked.json
+for lang in c rust; do
+    ext=c
+    if [[ $lang == rust ]]; then ext=rs; fi
+    "$cli" verify "$repo/artifacts/${lang}_bigger.elf" --symbol bigger \
+        --contracts "$repo/examples/contracts/bigger.$ext" \
+        --output ContractCheck.lean --report inline.json
+    "$tmp/venv/bin/python" - <<'PY'
+from pathlib import Path
+import hashlib
+import json
+
+result = json.loads(Path("inline.json").read_text())
+assert result["status"] == "verified" and result["contract"] == "result == max(a0, a1)", result
+assert result["proof_sha256"] == hashlib.sha256(Path("ContractCheck.lean").read_bytes()).hexdigest()
+assert json.loads(Path("checked.json").read_text())["counts"] == {"scalar_checked": 1}
+PY
+done
