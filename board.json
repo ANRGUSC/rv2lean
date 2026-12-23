@@ -1038,20 +1038,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "agent/claude/s20261223a/ts-persist-emulator",
-        "expires": 1798024722,
-        "owner": "claude-s20261223a",
-        "scopes": [
-          "area/firmware/tasmota/persist",
-          "path/benchmarks/firmware-c3/TasmotaMatrix.lean",
-          "path/benchmarks/firmware-c3/TasmotaPersist.lean",
-          "path/benchmarks/firmware-c3/TasmotaPersistImage.lean",
-          "path/benchmarks/firmware-c3/emulation",
-          "path/tools/firmware_persist.py"
-        ],
-        "token": "b99d9b5da6ef40a4bbe252e27666e3ab"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797886354,
@@ -1095,6 +1082,12 @@
           "at": 1798021122,
           "author": "claude-s20261223a",
           "text": "Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files."
+        },
+        {
+          "at": 1798021675,
+          "author": "claude-s20261223a",
+          "checkpoint": "d4d5012108e70f98119292402156da0ce07acfa8",
+          "text": "PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0."
         }
       ],
       "scopes": [
@@ -1108,5 +1101,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798021129
+  "updated": 1798021675
 }
