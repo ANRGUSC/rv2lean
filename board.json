@@ -396,7 +396,7 @@
       "kind": "development",
       "lease": {
         "branch": "agent/codex/s20261223c6/gw-account",
-        "expires": 1798013734,
+        "expires": 1798013869,
         "owner": "codex-c6-20261223",
         "scopes": [
           "area/extraction/ranking",
@@ -435,6 +435,12 @@
           "author": "codex-c6-20261223",
           "checkpoint": "f61298a2139e8efd2070d863b3ff060eb98dddd1",
           "text": "Extend automatic loop ranking in an independent commit with regression tests."
+        },
+        {
+          "at": 1798006669,
+          "author": "codex-c6-20261223",
+          "checkpoint": "1202ba337b3ace44abd778eb2817e6188c9345b7",
+          "text": "Separate PR #13 on agent/codex/s20261223c6/ranking adds rank search and kernel-checked positive and negative fixtures. Python tests passed, CI pending."
         }
       ],
       "scopes": [
@@ -930,5 +936,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798006610
+  "updated": 1798006669
 }
