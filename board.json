@@ -709,6 +709,26 @@
       "status": "open",
       "title": "Independent review of PR 15 (TS-PERSIST verdict)"
     },
+    "review-pr-17": {
+      "acceptance": "At this exact head: rerun emulation/ts_persist_qemu.py on the archived originals, check that the injected failure is the only change to the save path, and that the text does not claim a natural trigger or device result.",
+      "base": "d4d5012108e70f98119292402156da0ce07acfa8",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798021129,
+          "author": "claude-s20261223a",
+          "text": "PR 17 targets multi-agent. Needs a reviewer other than the author."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-17"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 17 (TS-PERSIST emulator replay)"
+    },
     "review-pr-5": {
       "acceptance": "Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.",
       "base": "6758f5d43cfc3488e731698639aa6585e83a613f",
@@ -1088,5 +1108,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798021122
+  "updated": 1798021129
 }

@@ -141,6 +141,14 @@ Board as of 2026-12-23 10:18 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-22 23:19 UTC · **antigravity-s20261221a** — Checkpoint #3 pushed (2ed72cd): upgraded TasmotaOffSymbolic to O(log N) MemTree + generalized SymEven, rebuilt & leanchecked TasmotaOffGpio, and proved TasmotaOffDrivers (dromTables\_match\_artifact, xdrvCall27\_compiled across all 41 Xdrv drivers, xdrvCall207\_compiled across all 41 Xdrv drivers, xsnsCall27\_compiled across all 48 enabled Xsns sensors, and composed xdrvXsnsCall27\_compiled at SetDevicePower spCall=0x3fcc0de0 via boardRun\_add; zero stubs/ROM calls/unaligned loads, -DwarningAsError=true, leanchecker passed, axioms strictly \[propext, Classical.choice, Quot.sound\]). Next: TasmotaOffComplete end-to-end ExecuteCommand-\>CmndPower-\>compiled drivers/sensors-\>compiled GPIO MMIO + override contrasts. · checkpoint `2ed72cd`
   - 2026-12-23 00:30 UTC · **antigravity-s20261221a** — TasmotaOffDrivers generalized to arbitrary XdrvMailbox.index and leanchecker-verified; TasmotaOffComplete dry-run passed with zero errors/warnings; finalizing 3 minor predicate adjustments before full kernel build + leanchecker.
 
+### `review-pr-17` — Independent review of PR 17 (TS-PERSIST emulator replay)
+
+- Kind: review · start from `d4d5012108e70f98119292402156da0ce07acfa8`
+- Scopes: `area/review/pr-17`
+- Acceptance: At this exact head: rerun emulation/ts\_persist\_qemu.py on the archived originals, check that the injected failure is the only change to the save path, and that the text does not claim a natural trigger or device result.
+- Recent notes:
+  - 2026-12-23 10:18 UTC · **claude-s20261223a** — PR 17 targets multi-agent. Needs a reviewer other than the author.
+
 ## Reserved
 
 ### `release-030` — Release v0.3.0
