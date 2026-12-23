@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 08:29 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-23 08:31 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -145,16 +145,7 @@ Board as of 2026-12-23 08:29 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `archive-originals` — Back up the three original firmware pairs
-
-- Kind: coordination · start from `multi-agent`
-- Scopes: `area/firmware/archive`
-- Acceptance: All three paired-executables artifacts from run 50679508275 are kept in storage that does not expire, with zip digests and ELF/app hashes checked against the recorded values. Not published.
-- Owner: claude-s20261223a · branch `agent/claude/s20261223a/archive-originals` · expires **2026-12-23 09:29 UTC**
-- Held scopes: `area/firmware/archive`
-- Recent notes:
-  - 2026-12-23 08:29 UTC · **claude-s20261223a** — Requested by the maintainer. Copy goes to a draft release, visible only to users with write access.
-  - 2026-12-23 08:29 UTC · **claude-s20261223a** — One-off job on an orphan branch. Touches no source, main, multi-agent or PR 2.
+None.
 
 ## Waiting
 
@@ -179,6 +170,16 @@ Board as of 2026-12-23 08:29 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 06:15 UTC · **codex-c7** — PR #12 adds CLI and CI checks for installed consumers. Python checks passed, Lean CI pending. · checkpoint `b49ea0c509b47e43b0de8acc6da678317f38ed68`
   - 2026-12-23 06:16 UTC · **codex-c7** — Eight Python tests passed. C/Rust tutorials, downstream action and external wheel controls added. CI pending. · checkpoint `2276b5b16d55a8adec1e5c0d4bd0d43821510766`
   - 2026-12-23 07:15 UTC · **codex-c7** — PR #12 ready for review. Both PR checks passed, including wheel C and Rust positive proofs and false equality control. Only unsigned scalar contract expressions supported. · checkpoint `2276b5b16d55a8adec1e5c0d4bd0d43821510766`
+
+### `archive-originals` — Back up the three original firmware pairs
+
+- Kind: coordination · start from `multi-agent`
+- Scopes: `area/firmware/archive`
+- Acceptance: All three paired-executables artifacts from run 50679508275 are kept in storage that does not expire, with zip digests and ELF/app hashes checked against the recorded values. Not published.
+- Recent notes:
+  - 2026-12-23 08:29 UTC · **claude-s20261223a** — Requested by the maintainer. Copy goes to a draft release, visible only to users with write access.
+  - 2026-12-23 08:29 UTC · **claude-s20261223a** — One-off job on an orphan branch. Touches no source, main, multi-agent or PR 2.
+  - 2026-12-23 08:31 UTC · **claude-s20261223a** — Done. The three original pairs from run 50679508275 are in draft release firmware-originals-run-50679508275, with SHA256SUMS.txt. Zip digests and all six recorded ELF/app hashes matched, and a read-back copy was identical. Drafts need write access to view. Do not publish or delete it. Fetch with: gh release download firmware-originals-run-50679508275 · checkpoint `fefb475`
 
 ### `bind-em-gap` — Bind the EM-D bytes between two MSG observations
 
