@@ -81,9 +81,15 @@ accepted. Using it alone gives 93.7% of inputs.
 The first replay disagreed on 31 runs. Each jumped through a zero function
 pointer. The machine stops at PC 0, the return sentinel, so it reports a return
 where QEMU faults. [NullReturn.lean](../../tests/NullReturn.lean) proves
-`Correct` for the single instruction `jr t1` with `t1 = 0`. Generated code
-guards each indirect target, and no sampled certificate admits such a state.
-Hand-written proofs over `Returns`, `Total` or `Correct` have no such guard.
+`Correct` for the single instruction `jr t1` with `t1 = 0`.
+
+Generated certificates can have the same gap. They guard each indirect target,
+but the guard for a return compares it with 0, the sentinel itself. The
+generator certifies the handwritten program `mv ra, a1; ret`, and its entry
+conditions admit `a1 = 0`. No certificate in this study admitted a sampled state
+that jumps through a null pointer, and compilers are unlikely to emit that
+program. See [issue 20](https://github.com/ANRGUSC/rv2lean/issues/20) for the
+stronger definition that rejects it.
 
 ## Limits
 
