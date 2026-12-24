@@ -5,6 +5,7 @@ import RV2Lean.Windows
 import RV2Lean.Observation
 import RV2Lean.Counted
 import RV2Lean.Indexed
+import RV2Lean.Admission
 import Lean
 import RV2Lean.Wire
 import RV2Lean.ESP32C3
@@ -14,7 +15,8 @@ open Lean
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``RV2Lean.Flow.Arm.retain, ``RV2Lean.Flow.Arm.strict,
+  let mustExist := [``RV2Lean.Flow.Layout.admitted_iff, ``RV2Lean.Flow.Layout.admitted_inputs_iff,
+    ``RV2Lean.Flow.Layout.Cert.observable_total, ``RV2Lean.Flow.Arm.retain, ``RV2Lean.Flow.Arm.strict,
     ``RV2Lean.Flow.Arm.correct, ``RV2Lean.Flow.Arm.frame_union, ``RV2Lean.Flow.Layout.Cert.domain_frame,
     ``RV2Lean.Covers.step, ``RV2Lean.Flow.invariant, ``RV2Lean.Flow.Sound.iter, ``RV2Lean.Flow.Sound.seq,
     ``RV2Lean.Flow.Layout.strict, ``RV2Lean.Flow.Layout.preserve, ``RV2Lean.machine_at, ``RV2Lean.Flow.Layout.fill_safe, ``RV2Lean.Flow.Layout.counted, ``RV2Lean.Flow.Layout.fold_safe, ``RV2Lean.Flow.Layout.copy_safe,
