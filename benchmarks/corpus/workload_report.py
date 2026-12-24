@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Recompute the coverage comparison from the committed tables, without Lean."""
+import argparse
 import csv
 from pathlib import Path
 
@@ -12,17 +13,20 @@ def table(name):
 
 
 def main():
-    guided = table("workload-blind.csv")
-    for seed,name in (("0","admission-blind.csv"),("1","admission-blind-seed1.csv")):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("set",nargs="?",choices=("blind","dev"),default="blind")
+    which = p.parse_args().set
+    guided = table(f"workload-{which}.csv")
+    for seed,name in (("0",f"admission-{which}.csv"),("1",f"admission-{which}-seed1.csv")):
         extra = {(r["project"],r["symbol"]):r for r in guided if r["seed"] == seed}
         rows = []
         for r in table(name):
             if r["status"] != "measured": continue
             x = extra.get((r["project"],r["symbol"]))
             if x is None:
-                assert r["admitted"] == r["evaluated"], r
-                k = int(r["paths"])
-                rows.append((r,1,1,1,1,k,k,k))
+                # No guided attempt, so the adaptive certificate counts for both.
+                rate, path, k = float(r["rate"]), float(r["path_rate"]), int(r["paths_admitted"])
+                rows.append((r,rate,rate,path,path,int(r["paths"]),k,k))
             elif int(x["evaluated"]):
                 n = int(x["evaluated"])
                 rows.append((r,int(x["prior_admitted"])/n,int(x["either"])/n,float(x["prior_path_rate"]),

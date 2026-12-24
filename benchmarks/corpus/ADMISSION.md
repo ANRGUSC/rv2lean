@@ -6,7 +6,8 @@ an input satisfies the condition. This audit estimates that, then uses the
 result to build wider certificates.
 
 [Coverage, seed 0](admission-blind.csv) · [Coverage, seed 1](admission-blind-seed1.csv) ·
-[Guided comparison](workload-blind.csv) · [Audit](../../tools/admission.py) ·
+[Guided comparison](workload-blind.csv) ·
+Development set: [seed 0](admission-dev.csv), [seed 1](admission-dev-seed1.csv), [guided](workload-dev.csv) · [Audit](../../tools/admission.py) ·
 [Guided producer](../../tools/workload.py) · [Lean lemmas](../../RV2Lean/Admission.lean)
 
 ## Results
@@ -33,7 +34,41 @@ the inputs admitted by either theorem. The two theorems remain separate.
 
 **This is a development result.** The six projects were already disclosed, and
 the method was adjusted on some of these functions. A claim about new projects
-needs a new frozen split. The 800 development functions were not rerun.
+needs a new frozen split.
+
+## Development set, 555 of 800 functions
+
+The same settings were then applied to the [development manifest](dev.jsonl).
+The run stopped at a time limit after 555 functions, so this is a partial
+result.
+
+| Adaptive → with guided | Functions | Inputs covered | Path-weighted | Fully covered | Below half |
+|---|---:|---:|---:|---:|---:|
+| Seed 0 | 446 | 84.1% → **93.7%** | 74.3% → **87.2%** | 276 → 327 | 60 → 24 |
+| Seed 1 | 442 | 84.2% → **94.2%** | 75.0% → **88.2%** | 275 → 328 | 58 → 23 |
+| Restricted only, seed 0 | 153 | 65.3% → **85.4%** | 48.3% → **73.8%** | 47 → 78 | 48 → 21 |
+
+- **Not measured:** 109 of the 555 at seed 0. For 86 of them, 62 from LVGL, no
+  sampled input returned cleanly. Another 19 had no adaptive certificate, two
+  reached the evaluation limit and two failed in the audit.
+- **Project mix:** the finished part has all 240 LVGL functions but only half to
+  two thirds of most other projects. Weighting each project by its share of the
+  800 gives 83.9% → 93.6% at seed 0.
+- **Guided certificates:** 157 were built. All match their ELF bytes and use
+  standard axioms only. Three belong to functions without an adaptive
+  certificate. Each covers a single sampled path and adds nothing to closed
+  counts.
+- **Weaker alone:** six guided certificates admit fewer inputs than the adaptive
+  one. `lv_img_set_antialias` drops from 198 to 38 of 200. Keep both.
+- **Cause:** at seed 1, 38.3 of 41.0 functions of loss at refused paths come
+  from the producer's own narrowing, and 0.1 from unresolved indirect calls.
+- **Controls:** none of the 8,903 faulting or null-transfer states at seed 0, or
+  9,489 at seed 1, was admitted by an adaptive certificate. None of those
+  rechecked with guided certificates was admitted either.
+- **Emulator:** 2,220 runs on 555 development images matched QEMU.
+- **Build:** entry bytes match the manifest for 786 of all 800 functions.
+
+The adaptive producer is unchanged, so its closed counts cannot change here.
 
 ## Where inputs are lost
 
@@ -117,9 +152,11 @@ python3 "$d/workload.py" --audit build/seed0.csv --folder build/adaptive \
   --output-folder build/guided --output build/guided.csv
 python3 tests/admission_qemu.py "$d"/build/{webp,brotli,fixmath,protobuf,ogg,toml}/images/*.elf
 python3 "$d/workload_report.py"
+python3 "$d/workload_report.py" dev
 ```
 
-The last command checks the committed tables and needs no Lean. For one
+For the development set, build with [build_dev.py](build_dev.py) and pass
+`--manifest dev`. The last two commands check the committed tables and need no Lean. For one
 function, run
 
 ```sh

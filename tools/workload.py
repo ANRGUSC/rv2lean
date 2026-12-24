@@ -153,7 +153,7 @@ def build(raw, name, entry, states, output, *, size=None, seconds=120, steps=204
                     return dict(certificate="total "+("restricted-" if blocked else "")+kind+" + sparse state",
                                 paths=n,instructions=len(config["sparse_selection"]["addresses"]),
                                 blocked=blocked,rejected=log)
-                log.append(f"{n} paths: "+(trial.stdout+trial.stderr).strip().splitlines()[0][-160:])
+                log.append(f"{n} paths: "+((trial.stdout+trial.stderr).strip().splitlines() or [f"Lean exit {trial.returncode}"])[0][-160:])
     raise ValueError("; ".join(log)[-600:] or "no candidate")
 
 

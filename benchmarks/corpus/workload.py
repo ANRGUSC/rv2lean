@@ -82,6 +82,17 @@ def case(row, a):
     return rows
 
 
+def attempt(row, a):
+    """Keep one failed evaluation from discarding the other functions."""
+    try:
+        return case(row,a)
+    except ValueError as error:
+        print(row["project"],row["symbol"],"error",str(error)[:160],flush=True)
+        return [{**dict.fromkeys(COLUMNS,""),"project":row["project"],"symbol":row["symbol"],"status":"error",
+                 "seed":seed,"evaluated":0,"undecided":0,"controls":0,"controls_admitted":0,
+                 "reason":str(error).replace("\n"," ")[:160]} for seed in a.seed]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--audit",type=Path,required=True,help="coverage table naming the incomplete certificates")
@@ -106,7 +117,7 @@ def main():
     rows = [json.loads(x) for x in (HERE/(a.manifest+".jsonl")).read_text().splitlines()]
     rows = [r for r in rows if (r["project"],r["symbol"]) in want]
     with ThreadPoolExecutor(a.jobs) as pool:
-        done = [r for rs in pool.map(lambda r: case(r,a),rows) for r in rs]
+        done = [r for rs in pool.map(lambda r: attempt(r,a),rows) for r in rs]
     with a.output.open("w",newline="") as f:
         w = csv.DictWriter(f,COLUMNS,lineterminator="\n")
         w.writeheader()
