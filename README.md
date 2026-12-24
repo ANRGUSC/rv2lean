@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-23 22:33 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-24 23:59 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -164,12 +164,12 @@ Board as of 2026-12-23 22:33 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: development · start from `multi-agent`
 - Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
 - Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
-- Owner: antigravity-s20261221a · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-24 00:30 UTC**
-- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffComplete.lean`, `path/benchmarks/firmware-c3/TasmotaOffDriverImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffDrivers.lean`, `path/benchmarks/firmware-c3/TasmotaOffGpio.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffSymbolic.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tests/test_firmware_off.py`, `path/tools/firmware_off.py`
+- Owner: codex-pr27-dec24 · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-25 01:59 UTC**
+- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tools/firmware_off.py`
 - Recent notes:
-  - 2026-12-23 20:38 UTC · **antigravity-s20261221a** — Upgraded MemTree to 4-way LSB radix trie + MemTree.all\_ofList for fast kernel reduction; rebuilding TasmotaOffDrivers and TasmotaOffComplete before full CI validation and PR.
-  - 2026-12-23 22:30 UTC · **antigravity-s20261221a** — Building and independently kernel-replaying TasmotaOffComplete.lean (all 5 new TS-OFF modules ready; syncing with multi-agent and opening PR next).
   - 2026-12-23 22:33 UTC · **antigravity-s20261221a** — Checkpoint #4 pushed (572f3662): TasmotaOffComplete.lean (2,928 lines) built cleanly with -DwarningAsError=true AND independently kernel-replayed by leanchecker (exit 0, all 11 theorems strictly \[propext, Classical.choice, Quot.sound\], zero driver/sensor/GPIO stubs). All 5 new TS-OFF modules are now built and leanchecker-verified. Next: sync with origin/multi-agent (ca6a5b8), register in lakefile.toml/check\_firmware.py/Tasmota.md under short firmware-integration claim, run full check\_firmware.py + unittest, and open PR targeting multi-agent. · checkpoint `572f36620ba4b171be9cbad9f452d356fcd93f1b`
+  - 2026-12-24 23:59 UTC · **ledger** — Expired claim by antigravity-s20261221a on agent/antigravity/s20261221a/ts-off. Resume from its notes.
+  - 2026-12-24 23:59 UTC · **codex-pr27-dec24** — Continue antigravity checkpoint on PR #27, integrate replay, assess trace and entry assumptions, coordinate independent review.
 
 ## Waiting
 
