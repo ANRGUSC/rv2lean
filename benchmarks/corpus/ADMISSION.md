@@ -36,37 +36,36 @@ the inputs admitted by either theorem. The two theorems remain separate.
 the method was adjusted on some of these functions. A claim about new projects
 needs a new frozen split.
 
-## Development set, 555 of 800 functions
+## Development set, all 800 functions
 
-The same settings were then applied to the [development manifest](dev.jsonl).
-The run stopped at a time limit after 555 functions, so this is a partial
-result.
+The same settings were then applied to the whole
+[development manifest](dev.jsonl).
 
 | Adaptive → with guided | Functions | Inputs covered | Path-weighted | Fully covered | Below half |
 |---|---:|---:|---:|---:|---:|
-| Seed 0 | 446 | 84.1% → **93.7%** | 74.3% → **87.2%** | 276 → 327 | 60 → 24 |
-| Seed 1 | 442 | 84.2% → **94.2%** | 75.0% → **88.2%** | 275 → 328 | 58 → 23 |
-| Restricted only, seed 0 | 153 | 65.3% → **85.4%** | 48.3% → **73.8%** | 47 → 78 | 48 → 21 |
+| Seed 0 | 665 | 83.6% → **93.4%** | 75.5% → **87.7%** | 414 → 489 | 97 → 38 |
+| Seed 1 | 660 | 83.6% → **93.7%** | 76.0% → **88.4%** | 416 → 491 | 94 → 38 |
+| Restricted only, seed 0 | 211 | 64.0% → **84.5%** | 48.4% → **73.6%** | 62 → 105 | 72 → 30 |
 
-- **Not measured:** 109 of the 555 at seed 0. For 86 of them, 62 from LVGL, no
-  sampled input returned cleanly. Another 19 had no adaptive certificate, two
-  reached the evaluation limit and two failed in the audit.
-- **Project mix:** the finished part has all 240 LVGL functions but only a third
-  to two thirds of each other project. Weighting each project by its share of the
-  800 gives 83.9% → 93.6% at seed 0.
-- **Guided certificates:** 157 were built. All match their ELF bytes and use
+- **Not measured:** 135 of the 800 at seed 0. For 108 of them, 62 from LVGL, no
+  sampled input returned cleanly. Another 22 had no adaptive certificate, two
+  reached the evaluation limit and three failed in the audit.
+- **Guided certificates:** 227 were built. All match their ELF bytes and use
   standard axioms only. Three belong to functions without an adaptive
   certificate. Each covers a single sampled path and adds nothing to closed
   counts.
-- **Weaker alone:** six guided certificates admit fewer inputs than the adaptive
-  one. `lv_img_set_antialias` drops from 198 to 38 of 200. Keep both.
-- **Cause:** at seed 1, 38.3 of 41.0 functions of loss at refused paths come
+- **Weaker alone:** ten guided certificates admit fewer inputs than the adaptive
+  one. `ZSTD_CCtxParams_init_advanced` drops from 188 to 25 of 200. Keep both.
+- **Cause:** at seed 1, 53.8 of 58.7 functions of loss at refused paths come
   from the producer's own narrowing, and 0.1 from unresolved indirect calls.
-- **Controls:** none of the 8,903 faulting or null-transfer states at seed 0, or
-  9,489 at seed 1, was admitted by an adaptive certificate. None of those
+- **Controls:** none of the 12,843 faulting or null-transfer states at seed 0, or
+  13,667 at seed 1, was admitted by an adaptive certificate. None of those
   rechecked with guided certificates was admitted either.
-- **Emulator:** 2,220 runs on 555 development images matched QEMU.
-- **Build:** entry bytes match the manifest for 786 of all 800 functions.
+- **Emulator:** 3,310 runs on 799 development images matched QEMU. The remaining
+  image is too large for the sampled memory layout.
+- **Build:** entry bytes match the manifest for 786 of the 800 functions.
+- **Procedure:** the run was split into batches. Three functions affected by a
+  memory shortage were rerun alone. No setting changed between batches.
 
 The adaptive producer is unchanged, so its closed counts cannot change here.
 

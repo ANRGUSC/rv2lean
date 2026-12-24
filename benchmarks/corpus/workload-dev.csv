@@ -71,6 +71,8 @@ lvgl,lv_obj_set_style_bg_color,restricted-descriptors,,no new certificate,0,0,0,
 lvgl,lv_obj_set_style_bg_color,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 mbedtls,mbedtls_des_setkey_enc,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 mbedtls,mbedtls_des_setkey_enc,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTDMT_updateCParams_whileCompressing,,,error,0,0,0,,,,,,,,,,0,0,,,,,,ValueError: evaluator failed: 
+zstd,ZSTDMT_updateCParams_whileCompressing,,,error,1,0,0,,,,,,,,,,0,0,,,,,,ValueError: evaluator failed: 
 lvgl,lv_obj_set_grid_align,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 lvgl,lv_obj_set_grid_align,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 lvgl,lv_obj_set_style_border_color,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
@@ -355,6 +357,8 @@ mbedtls,mbedtls_ecp_write_key,fields,restricted-descriptors,checked,0,200,0,173,
 mbedtls,mbedtls_ecp_write_key,fields,restricted-descriptors,checked,1,200,0,183,186,187,7,6,6,7,0.7347,0.7866,20,0,7,85,2,3.3,19ab502cae1acfb393efbc084076879ec475ea7da5fe0c15a6d1855cd4bd3d36,
 mbedtls,psa_driver_wrapper_cipher_set_iv,descriptors,restricted-descriptors,checked,0,200,0,198,198,198,2,1,1,1,0.5,0.5,16,0,1,5,1,1.1,a6a17904d84ef1c570e9e1764b1802c8156ed3621b7f7ac01b76c1d2ee4cdf02,
 mbedtls,psa_driver_wrapper_cipher_set_iv,descriptors,restricted-descriptors,checked,1,200,0,198,198,198,2,1,1,1,0.5,0.5,20,0,1,5,1,1.1,a6a17904d84ef1c570e9e1764b1802c8156ed3621b7f7ac01b76c1d2ee4cdf02,
+zstd,ZSTD_compressBlock_deprecated,,,error,0,0,0,,,,,,,,,,0,0,,,,,,ValueError: linked image overlaps the sampled objects
+zstd,ZSTD_compressBlock_deprecated,,,error,1,0,0,,,,,,,,,,0,0,,,,,,ValueError: linked image overlaps the sampled objects
 lvgl,lv_meter_set_indicator_end_value,restricted-descriptors,restricted-descriptors,checked,0,200,0,1,185,186,7,1,3,4,0.1429,0.4571,20,0,9,485,28,15.2,b5b549f24aeae31a069c8f51bc121ad3ffa874179ae3cc1d854667957a57b34a,
 lvgl,lv_meter_set_indicator_end_value,restricted-descriptors,restricted-descriptors,checked,1,200,0,0,190,190,6,0,4,4,0.0,0.5,20,0,9,485,28,15.2,b5b549f24aeae31a069c8f51bc121ad3ffa874179ae3cc1d854667957a57b34a,
 lvgl,lv_timer_create_basic,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
@@ -381,6 +385,8 @@ lz4,LZ4_slideInputBufferHC,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,
 lz4,LZ4_slideInputBufferHC,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 lvgl,lv_meter_set_scale_ticks,restricted-descriptors,restricted-descriptors,checked,0,200,0,156,189,189,4,1,4,4,0.25,0.7361,20,0,4,85,3,3.5,c35ab14c6d16443f1daaf24c9856ca857d0c73915f9520c9e5cc5aa6d65a6136,
 lvgl,lv_meter_set_scale_ticks,restricted-descriptors,restricted-descriptors,checked,1,200,0,165,191,191,4,1,4,4,0.25,0.6875,20,0,4,85,3,3.5,c35ab14c6d16443f1daaf24c9856ca857d0c73915f9520c9e5cc5aa6d65a6136,
+mbedtls,psa_export_key_internal,,,error,0,0,0,,,,,,,,,,0,0,,,,,,evaluator recursion limit
+mbedtls,psa_export_key_internal,,,error,1,0,0,,,,,,,,,,0,0,,,,,,evaluator recursion limit
 lvgl,lv_obj_set_flex_flow,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 lvgl,lv_obj_set_flex_flow,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 lvgl,lv_theme_get_from_obj,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
@@ -551,3 +557,217 @@ lz4,LZ4_setCompressionLevel,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,
 lz4,LZ4_setCompressionLevel,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 lz4,LZ4_resetStream,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
 lz4,LZ4_resetStream,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_mergeBlockDelimiters,descriptors,descriptors,checked,0,200,0,115,155,155,10,4,10,10,0.3265,0.6325,20,0,8,31,0,3.0,10cfe58fbbf21b75df0436ba314cd1dd6d50bacfb1d8a9bb713ff07b6caaa69f,
+zstd,ZSTD_mergeBlockDelimiters,descriptors,descriptors,checked,1,200,0,109,164,164,10,4,8,8,0.3051,0.589,20,0,8,31,0,3.0,10cfe58fbbf21b75df0436ba314cd1dd6d50bacfb1d8a9bb713ff07b6caaa69f,
+zstd,ZSTD_decompressBegin_usingDDict,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_decompressBegin_usingDDict,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,lua_copy,restricted-descriptors,restricted-descriptors,checked,0,77,0,75,76,76,6,4,5,5,0.6667,0.8333,20,0,6,53,3,2.6,538d2359f224b128b435cdef0a05b565bd628ddc90b0e61729dbe88b3458a4aa,
+lua,lua_copy,restricted-descriptors,restricted-descriptors,checked,1,70,0,70,70,70,5,5,5,5,1.0,1.0,20,0,6,53,3,2.6,538d2359f224b128b435cdef0a05b565bd628ddc90b0e61729dbe88b3458a4aa,
+cJSON,cJSON_InsertItemInArray,fields,restricted-descriptors,checked,0,200,0,185,195,195,8,6,7,7,0.75,0.8462,20,0,7,40,2,2.3,30a3fa6ade13b2dae2fad2d6a904a2652137850d884ee42ab760b236e22575a9,
+cJSON,cJSON_InsertItemInArray,fields,restricted-descriptors,checked,1,200,0,184,196,196,8,6,7,7,0.75,0.8571,20,0,7,40,2,2.3,30a3fa6ade13b2dae2fad2d6a904a2652137850d884ee42ab760b236e22575a9,
+mbedtls,mbedtls_ssl_check_curve_tls_id,descriptors,,no new certificate,0,200,0,0,0,0,2,0,0,0,0.0,0.0,1,0,,,,1.7,,2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+mbedtls,mbedtls_ssl_check_curve_tls_id,descriptors,,no new certificate,1,200,0,0,0,0,1,0,0,0,0.0,0.0,5,0,,,,1.7,,2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+mbedtls,mbedtls_mpi_cmp_abs,fields,descriptors,checked,0,130,0,90,118,118,13,3,12,12,0.1103,0.765,20,0,9,46,0,3.9,79230c81e4a0f71c116e34b105fb32103e8782c3867d58a78212e7749012b368,
+mbedtls,mbedtls_mpi_cmp_abs,fields,descriptors,checked,1,179,0,103,152,152,15,3,12,12,0.0829,0.6057,20,0,9,46,0,3.9,79230c81e4a0f71c116e34b105fb32103e8782c3867d58a78212e7749012b368,
+lz4,LZ4_slideInputBuffer,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_slideInputBuffer,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,lua_tocfunction,descriptors,restricted-descriptors,checked,0,130,0,81,122,122,3,1,2,2,0.3333,0.6512,20,0,5,38,3,2.3,85f79c4cd5dbd8b1451a9cc4d60dc433fbe9642836e5b79ae327ebafe9b74f3b,
+lua,lua_tocfunction,descriptors,restricted-descriptors,checked,1,109,0,73,103,103,5,2,5,5,0.4,0.8306,20,0,5,38,3,2.3,85f79c4cd5dbd8b1451a9cc4d60dc433fbe9642836e5b79ae327ebafe9b74f3b,
+mbedtls,mbedtls_ccm_star_encrypt_and_tag,restricted-inputs,restricted-inputs,checked,0,200,0,198,198,198,3,2,2,2,0.6667,0.6667,0,0,4,103,1,3.8,aef9065744dc06bfc47754d740ab996cfcb34c95da043e00553d85292fef8e2f,
+mbedtls,mbedtls_ccm_star_encrypt_and_tag,restricted-inputs,restricted-inputs,checked,1,200,0,200,200,200,2,2,2,2,1.0,1.0,0,0,4,103,1,3.8,aef9065744dc06bfc47754d740ab996cfcb34c95da043e00553d85292fef8e2f,
+zstd,ZSTD_CCtxParams_init_advanced,inputs,restricted-inputs,checked,0,200,0,188,25,188,7,7,1,7,0.9766,0.9766,20,0,6,53,2,2.4,52c84286bd9f5c8b38b66e7e4af4ab5232d8a116216c98404adca6bc470623ac,
+zstd,ZSTD_CCtxParams_init_advanced,inputs,restricted-inputs,checked,1,200,0,187,25,187,8,8,1,8,0.9809,0.9809,20,0,6,53,2,2.4,52c84286bd9f5c8b38b66e7e4af4ab5232d8a116216c98404adca6bc470623ac,
+mbedtls,mbedtls_rsa_check_pubkey,descriptors,restricted-descriptors,checked,0,200,0,183,187,188,8,3,6,6,0.2614,0.6477,20,0,11,129,4,4.6,1010b387636471f2b8508cb6f2accba8e81f5e6f5b784da72f57ac6b03b1376f,
+mbedtls,mbedtls_rsa_check_pubkey,descriptors,restricted-descriptors,checked,1,200,0,163,172,172,8,2,4,4,0.25,0.3229,20,0,11,129,4,4.6,1010b387636471f2b8508cb6f2accba8e81f5e6f5b784da72f57ac6b03b1376f,
+zstd,ZSTD_ldm_skipRawSeqStoreBytes,fields,restricted-descriptors,checked,0,200,0,197,199,199,5,3,4,4,0.6,0.8,20,0,5,33,1,6.1,c1b48d8e0faa7015405f0ff5ce4ab812676d9e8a72ab9bb34db9160a5ed3ca4d,
+zstd,ZSTD_ldm_skipRawSeqStoreBytes,fields,restricted-descriptors,checked,1,200,0,185,187,187,5,3,4,4,0.6,0.64,20,0,5,33,1,6.1,c1b48d8e0faa7015405f0ff5ce4ab812676d9e8a72ab9bb34db9160a5ed3ca4d,
+lua,luaC_barrier_,restricted-descriptors,restricted-descriptors,checked,0,200,0,47,199,199,8,2,7,7,0.25,0.875,20,0,10,91,7,3.6,71ecfc3e605781683b5d382a030b4942898f01d72307ea8722046b45e6080f97,
+lua,luaC_barrier_,restricted-descriptors,restricted-descriptors,checked,1,200,0,35,199,199,9,2,8,8,0.2222,0.8889,20,0,10,91,7,3.6,71ecfc3e605781683b5d382a030b4942898f01d72307ea8722046b45e6080f97,
+cJSON,cJSON_HasObjectItem,restricted-descriptors,restricted-descriptors,checked,0,200,0,99,200,200,6,4,6,6,0.6667,1.0,20,0,7,54,2,2.6,c0aebff126c6f685b6bee7b40959fe67de68d8f149385f608afee52c808df1db,
+cJSON,cJSON_HasObjectItem,restricted-descriptors,restricted-descriptors,checked,1,200,0,99,199,199,7,3,6,6,0.4286,0.8571,20,0,7,54,2,2.6,c0aebff126c6f685b6bee7b40959fe67de68d8f149385f608afee52c808df1db,
+mbedtls,mbedtls_ssl_check_sig_hash,descriptors,descriptors,checked,0,168,0,111,132,132,5,1,5,5,0.2,0.6747,20,0,5,14,0,1.5,badcb65cd596d0df2f45b537411011799467c78f541962449a80aa593e9a80d7,
+mbedtls,mbedtls_ssl_check_sig_hash,descriptors,descriptors,checked,1,184,0,103,125,125,5,1,4,4,0.2,0.6129,20,0,5,14,0,1.5,badcb65cd596d0df2f45b537411011799467c78f541962449a80aa593e9a80d7,
+mbedtls,psa_driver_wrapper_export_key,,,error,0,0,0,,,,,,,,,,0,0,,,,,,evaluator recursion limit
+mbedtls,psa_driver_wrapper_export_key,,,error,1,0,0,,,,,,,,,,0,0,,,,,,evaluator recursion limit
+mbedtls,mbedtls_oid_get_oid_by_md,restricted-descriptors,restricted-descriptors,checked,0,200,0,0,200,200,1,0,1,1,0.0,1.0,2,0,2,17,1,1.7,0fd9f217b80868dec3e2c5d5bc9c91f33209487ac43f2c16336afc139e2d7975,
+mbedtls,mbedtls_oid_get_oid_by_md,restricted-descriptors,restricted-descriptors,checked,1,200,0,0,199,199,3,0,2,2,0.0,0.6667,0,0,2,17,1,1.7,0fd9f217b80868dec3e2c5d5bc9c91f33209487ac43f2c16336afc139e2d7975,
+mbedtls,mbedtls_mpi_lsb,restricted-descriptors,restricted-descriptors,checked,0,200,0,64,187,187,5,2,3,3,0.4,0.6,20,0,3,19,1,1.9,6687c0304a00262ad492dee6b678b795eedb9a52e5826a0b7c69cc05a2148a0c,
+mbedtls,mbedtls_mpi_lsb,restricted-descriptors,restricted-descriptors,checked,1,200,0,71,191,191,5,2,3,3,0.4,0.6,20,0,3,19,1,1.9,6687c0304a00262ad492dee6b678b795eedb9a52e5826a0b7c69cc05a2148a0c,
+mbedtls,mbedtls_aes_xts_init,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_aes_xts_init,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_CCtx_setParametersUsingCCtxParams,inputs,descriptors,checked,0,200,0,183,200,200,3,3,3,3,0.9453,1.0,20,0,3,26,0,2.3,4b7e9cfe026b051b463a37f01cfe349a74f39e3dbd25ad144a035650ece6088f,
+zstd,ZSTD_CCtx_setParametersUsingCCtxParams,inputs,descriptors,checked,1,200,0,178,200,200,3,3,3,3,0.9031,1.0,20,0,3,26,0,2.3,4b7e9cfe026b051b463a37f01cfe349a74f39e3dbd25ad144a035650ece6088f,
+mbedtls,mbedtls_x509_key_size_helper,restricted-descriptors,,no new certificate,0,200,0,0,0,0,13,0,0,0,0.0,0.0,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_x509_key_size_helper,restricted-descriptors,,no new certificate,1,200,0,0,0,0,14,0,0,0,0.0,0.0,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_mpi_write_binary_le,fields,descriptors,checked,0,200,0,78,95,95,7,5,6,6,0.573,0.6085,20,0,6,55,0,3.0,f0d6406e8df9f2396df8a5f378626e9d71205dccb4986ef2f248664a4884edb9,
+mbedtls,mbedtls_mpi_write_binary_le,fields,descriptors,checked,1,200,0,67,90,90,7,5,6,6,0.5731,0.6317,20,0,6,55,0,3.0,f0d6406e8df9f2396df8a5f378626e9d71205dccb4986ef2f248664a4884edb9,
+mbedtls,mbedtls_x509write_crt_set_validity,restricted-descriptors,restricted-descriptors,checked,0,200,0,66,115,115,2,1,2,2,0.5,0.6828,20,0,2,32,1,1.8,8213b2778c0c7c1d989ba8d172fec93611ffb951a4dde2fe56998362b23fd101,
+mbedtls,mbedtls_x509write_crt_set_validity,restricted-descriptors,restricted-descriptors,checked,1,200,0,63,116,116,2,1,2,2,0.5,0.6934,20,0,2,32,1,1.8,8213b2778c0c7c1d989ba8d172fec93611ffb951a4dde2fe56998362b23fd101,
+lz4,LZ4_resetStreamState,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_resetStreamState,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_DCtx_setFormat,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_DCtx_setFormat,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,psa_mac_abort,descriptors,restricted-descriptors,checked,0,200,0,198,198,198,3,2,2,2,0.6667,0.6667,16,0,2,22,1,1.5,824de8805293b97aa4bf0fce111fcc541ab6255b9a06f0d38ec1e5041d79b216,
+mbedtls,psa_mac_abort,descriptors,restricted-descriptors,checked,1,200,0,198,198,198,3,2,2,2,0.6667,0.6667,20,0,2,22,1,1.5,824de8805293b97aa4bf0fce111fcc541ab6255b9a06f0d38ec1e5041d79b216,
+mbedtls,mbedtls_ecp_curve_info_from_tls_id,descriptors,,no new certificate,0,200,0,1,0,1,3,1,0,1,0.3333,0.3333,0,0,,,,0.8,,2 paths: no accepting layout in budget screen
+mbedtls,mbedtls_ecp_curve_info_from_tls_id,descriptors,,no new certificate,1,200,0,2,0,2,3,1,0,1,0.3333,0.3333,0,0,,,,0.8,,2 paths: no accepting layout in budget screen
+cJSON,cJSON_DetachItemFromObjectCaseSensitive,restricted-descriptors,restricted-descriptors,checked,0,200,0,97,200,200,5,2,5,5,0.4,1.0,20,0,6,67,2,2.9,ed13d607cb6dc8e19ab405d234d665c8fccb30bacd168cd610bf3ddf2acf0e98,
+cJSON,cJSON_DetachItemFromObjectCaseSensitive,restricted-descriptors,restricted-descriptors,checked,1,200,0,95,199,199,6,2,5,5,0.3333,0.8333,20,0,6,67,2,2.9,ed13d607cb6dc8e19ab405d234d665c8fccb30bacd168cd610bf3ddf2acf0e98,
+zstd,ZSTD_getFrameContentSize,inputs,restricted-descriptors,checked,0,200,0,47,200,200,5,4,5,5,0.8,1.0,12,0,6,107,4,4.1,cd18726eef7df3d457074a9e920442700c267bbfb77072283f071d0a28498bc8,
+zstd,ZSTD_getFrameContentSize,inputs,restricted-descriptors,checked,1,200,0,51,200,200,6,5,6,6,0.8333,1.0,14,0,6,107,4,4.1,cd18726eef7df3d457074a9e920442700c267bbfb77072283f071d0a28498bc8,
+littlefs,lfs_getattr,restricted-descriptors,,no new certificate,0,200,0,50,0,50,13,1,0,1,0.0769,0.0769,22,0,,,,1.4,,tion; 6 paths: inner exits require a common continuation; 2 paths: inner exits require a common continuation; 1 paths: inner exits require a common continuation
+littlefs,lfs_getattr,restricted-descriptors,,no new certificate,1,200,0,61,0,61,15,1,0,1,0.0667,0.0667,21,0,,,,1.4,,tion; 6 paths: inner exits require a common continuation; 2 paths: inner exits require a common continuation; 1 paths: inner exits require a common continuation
+mbedtls,mbedtls_ssl_get_ciphersuite_name,descriptors,,no new certificate,0,200,0,0,0,0,2,0,0,0,0.0,0.0,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_ssl_get_ciphersuite_name,descriptors,,no new certificate,1,200,0,0,0,0,2,0,0,0,0.0,0.0,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_decompressBegin,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_decompressBegin,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_ldm_skipSequences,fields,restricted-descriptors,checked,0,200,0,198,199,199,5,3,4,4,0.6,0.8,20,0,5,35,1,2.6,7ff6c853cb56c40ae34ff99e572a6d841dcb5da647ca1ed253fea8a6389b20ba,
+zstd,ZSTD_ldm_skipSequences,fields,restricted-descriptors,checked,1,200,0,191,192,192,6,3,4,4,0.5,0.5333,20,0,5,35,1,2.6,7ff6c853cb56c40ae34ff99e572a6d841dcb5da647ca1ed253fea8a6389b20ba,
+mbedtls,mbedtls_chachapoly_starts,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_chachapoly_starts,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_ctr_drbg_update_ret,restricted-descriptors,restricted-descriptors,checked,0,200,0,174,200,200,2,1,2,2,0.5,1.0,0,0,2,62,3,2.5,5edc52686e6327540caeec6125a52a4ede48a812869d9be939ad688a718fe8ce,
+mbedtls,mbedtls_ctr_drbg_update_ret,restricted-descriptors,restricted-descriptors,checked,1,200,0,183,200,200,2,1,2,2,0.5,1.0,0,0,2,62,3,2.5,5edc52686e6327540caeec6125a52a4ede48a812869d9be939ad688a718fe8ce,
+littlefs,lfs_setattr,restricted-descriptors,restricted-descriptors,checked,0,200,0,165,174,174,10,1,2,2,0.1,0.2,21,0,2,174,11,6.4,31e66c407de09195810992d1d9330eac963d6ffce21e73af2078ead095c05e24,
+littlefs,lfs_setattr,restricted-descriptors,restricted-descriptors,checked,1,200,0,164,174,174,8,1,2,2,0.125,0.25,20,0,2,174,11,6.4,31e66c407de09195810992d1d9330eac963d6ffce21e73af2078ead095c05e24,
+lz4,LZ4_resetStreamHC,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_resetStreamHC,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_nextSrcSizeToDecompress,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_nextSrcSizeToDecompress,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_ecp_curve_info_from_grp_id,descriptors,descriptors,checked,0,200,0,2,200,200,2,1,2,2,0.1111,1.0,0,0,2,10,0,1.5,ec04b39b94b4444b406fd463d2a3642aa60d2c9e7b3c08c0c8549a282a5b0681,
+mbedtls,mbedtls_ecp_curve_info_from_grp_id,descriptors,descriptors,checked,1,200,0,1,200,200,3,1,3,3,0.3333,1.0,0,0,2,10,0,1.5,ec04b39b94b4444b406fd463d2a3642aa60d2c9e7b3c08c0c8549a282a5b0681,
+littlefs,lfs_crc,descriptors,descriptors,checked,0,200,0,96,98,98,3,1,3,3,0.3333,0.4477,20,0,3,23,0,1.8,b908eac750bc7e3d93829d02df6e5016cac8c868035d892a6d73c7620e65f73d,
+littlefs,lfs_crc,descriptors,descriptors,checked,1,200,0,83,85,85,3,1,2,2,0.3333,0.5,20,0,3,23,0,1.8,b908eac750bc7e3d93829d02df6e5016cac8c868035d892a6d73c7620e65f73d,
+zstd,HIST_count_simple,restricted-descriptors,descriptors,checked,0,164,0,1,147,147,9,1,9,9,0.037,0.8998,20,0,10,64,0,3.1,a062fcbe8869cbbb39e4f0d92048156c6bbffc26127531c7b0a3c57d822fb4aa,
+zstd,HIST_count_simple,restricted-descriptors,descriptors,checked,1,134,0,0,115,115,10,0,10,10,0.0,0.8788,20,0,10,64,0,3.1,a062fcbe8869cbbb39e4f0d92048156c6bbffc26127531c7b0a3c57d822fb4aa,
+zstd,ZSTD_XXH32_digest,restricted-descriptors,descriptors,checked,0,200,0,102,200,200,14,5,14,14,0.3571,1.0,16,0,15,87,0,4.1,1c07a0b9bffa1a57e228755259e5f910f68dc878871c1a0abb6cec47f2203f30,
+zstd,ZSTD_XXH32_digest,restricted-descriptors,descriptors,checked,1,200,0,101,200,200,13,5,13,13,0.3846,1.0,19,0,15,87,0,4.1,1c07a0b9bffa1a57e228755259e5f910f68dc878871c1a0abb6cec47f2203f30,
+lz4,LZ4_saveDict,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_saveDict,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_oid_get_sig_alg,descriptors,restricted-descriptors,checked,0,200,0,22,199,199,3,1,2,2,0.3333,0.6667,14,0,2,37,2,2.4,c4a4a2fda37f9d389c1ebbcdcdf12a60cde92b7a91617aef2d1184dd525b36a1,
+mbedtls,mbedtls_oid_get_sig_alg,descriptors,restricted-descriptors,checked,1,200,0,24,199,199,3,1,2,2,0.3333,0.6667,19,0,2,37,2,2.4,c4a4a2fda37f9d389c1ebbcdcdf12a60cde92b7a91617aef2d1184dd525b36a1,
+zstd,ZSTD_getDecompressedSize,inputs,restricted-descriptors,checked,0,200,0,47,200,200,5,4,5,5,0.8,1.0,12,0,6,106,4,3.7,f4faaebb399926e2551158f8107d24bbdb5b27b7bcbfef738be79d41b607a7c1,
+zstd,ZSTD_getDecompressedSize,inputs,restricted-descriptors,checked,1,200,0,51,200,200,6,5,6,6,0.8333,1.0,14,0,6,106,4,3.7,f4faaebb399926e2551158f8107d24bbdb5b27b7bcbfef738be79d41b607a7c1,
+mbedtls,psa_hash_clone,descriptors,restricted-descriptors,checked,0,200,0,199,199,199,4,3,3,3,0.75,0.75,20,0,3,27,3,1.7,740f279cdab7cea189fac468f85562d34ea5088062bb60d531d46f63aee86225,
+mbedtls,psa_hash_clone,descriptors,restricted-descriptors,checked,1,200,0,200,200,200,3,3,3,3,1.0,1.0,20,0,3,27,3,1.7,740f279cdab7cea189fac468f85562d34ea5088062bb60d531d46f63aee86225,
+lua,lua_topointer,descriptors,restricted-descriptors,checked,0,131,0,81,124,124,8,3,5,5,0.375,0.625,20,0,10,47,3,2.4,d6cba5b3b869e6287aee946950bed1bb37f7f96bbdba7d61840fc8b444190915,
+lua,lua_topointer,descriptors,restricted-descriptors,checked,1,105,0,70,102,102,9,4,8,8,0.4444,0.8889,20,0,10,47,3,2.4,d6cba5b3b869e6287aee946950bed1bb37f7f96bbdba7d61840fc8b444190915,
+zstd,ZSTD_estimateCStreamSize_usingCParams,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_estimateCStreamSize_usingCParams,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_arc4_setup,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_arc4_setup,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,lua_rawlen,restricted-descriptors,restricted-descriptors,checked,0,127,0,80,119,119,7,2,4,4,0.2857,0.5571,20,0,8,50,5,2.5,2191a91a51eacc7e2ee9d7a20a98d755c1980fdc69fb91c09e24fe5d6dd501ff,
+lua,lua_rawlen,restricted-descriptors,restricted-descriptors,checked,1,101,0,66,96,96,6,2,6,6,0.3333,0.8569,20,0,8,50,5,2.5,2191a91a51eacc7e2ee9d7a20a98d755c1980fdc69fb91c09e24fe5d6dd501ff,
+littlefs,lfs_dir_close,descriptors,descriptors,checked,0,200,0,161,183,183,3,2,3,3,0.6667,0.8547,20,0,3,9,0,1.3,0ebd2caaac1757b800d77abd011a51b154e359b4182d8199e969dd40f889da80,
+littlefs,lfs_dir_close,descriptors,descriptors,checked,1,200,0,161,175,175,4,2,3,3,0.5,0.5921,20,0,3,9,0,1.3,0ebd2caaac1757b800d77abd011a51b154e359b4182d8199e969dd40f889da80,
+lz4,LZ4_attach_HC_dictionary,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_attach_HC_dictionary,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,HUF_readStats,restricted-descriptors,restricted-descriptors,checked,0,200,0,174,174,174,8,4,4,4,0.5,0.5,20,0,7,177,2,5.5,b4e94a9fb9454629e75891cac93b496830bb8d5c8b1526f0f431563187e436fc,
+zstd,HUF_readStats,restricted-descriptors,restricted-descriptors,checked,1,200,0,169,170,170,7,4,5,5,0.5714,0.7143,20,0,7,177,2,5.5,b4e94a9fb9454629e75891cac93b496830bb8d5c8b1526f0f431563187e436fc,
+mbedtls,mbedtls_ctr_drbg_seed,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_ctr_drbg_seed,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,lua_setupvalue,restricted-descriptors,restricted-descriptors,checked,0,129,0,81,122,122,3,1,2,2,0.3333,0.6512,20,0,4,53,5,2.5,77ba58e46afc0a6f2430df8aaeabfeed9ac17f41c0134f075d7bc8f108594203,
+lua,lua_setupvalue,restricted-descriptors,restricted-descriptors,checked,1,109,0,73,103,103,3,1,3,3,0.3333,0.7188,20,0,4,53,5,2.5,77ba58e46afc0a6f2430df8aaeabfeed9ac17f41c0134f075d7bc8f108594203,
+nanopb,pb_skip_field,restricted-descriptors,restricted-descriptors,checked,0,200,0,139,198,198,6,1,5,5,0.1667,0.8333,21,0,5,56,6,2.8,ee5c332f9b8a55bc00f6641acdc1b5bde838b06339f265324c2bdf17a55dcb20,
+nanopb,pb_skip_field,restricted-descriptors,restricted-descriptors,checked,1,200,0,143,200,200,6,1,6,6,0.1667,1.0,24,0,5,56,6,2.8,ee5c332f9b8a55bc00f6641acdc1b5bde838b06339f265324c2bdf17a55dcb20,
+mbedtls,mbedtls_ecp_tls_write_point,descriptors,restricted-descriptors,checked,0,200,0,193,197,197,7,3,5,5,0.4286,0.6786,20,0,12,209,8,7.2,80242a3ce4eb3c355b6c4ff6ae285e1d77d173068a10b876665a0c78ecb8e3e6,
+mbedtls,mbedtls_ecp_tls_write_point,descriptors,restricted-descriptors,checked,1,200,0,192,196,196,8,4,6,6,0.4583,0.7083,20,0,12,209,8,7.2,80242a3ce4eb3c355b6c4ff6ae285e1d77d173068a10b876665a0c78ecb8e3e6,
+nanopb,pb_encode_tag_for_field,restricted-descriptors,restricted-descriptors,checked,0,200,0,145,40,145,9,9,2,9,0.821,0.821,20,0,5,86,4,5.6,ec2db1a16e5d57282d40e506c12a26ef7d1bc7065569ba00bb134e93a730fe79,
+nanopb,pb_encode_tag_for_field,restricted-descriptors,restricted-descriptors,checked,1,200,0,139,28,139,10,9,2,9,0.7053,0.7053,22,0,5,86,4,5.6,ec2db1a16e5d57282d40e506c12a26ef7d1bc7065569ba00bb134e93a730fe79,
+littlefs,lfs_fs_grow,restricted-descriptors,restricted-descriptors,checked,0,200,0,151,200,200,4,1,4,4,0.25,1.0,25,0,4,235,5,6.7,f25354165bfd52866ff366f1475ae75c7e61f995b5fd08cbaf640d0082c5eecb,
+littlefs,lfs_fs_grow,restricted-descriptors,restricted-descriptors,checked,1,200,0,155,200,200,4,1,4,4,0.25,1.0,21,0,4,235,5,6.7,f25354165bfd52866ff366f1475ae75c7e61f995b5fd08cbaf640d0082c5eecb,
+lua,luaV_modf,restricted-inputs,,no new certificate,0,200,0,67,0,67,34,1,0,1,0.0294,0.0294,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaV_modf,restricted-inputs,,no new certificate,1,200,0,81,0,81,35,1,0,1,0.0286,0.0286,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,HIST_countFast,restricted-descriptors,restricted-descriptors,checked,0,164,0,4,147,147,9,2,9,9,0.2222,0.8998,20,0,10,79,1,3.4,2a5a5a75cad9c46a0a4ac95eec3b59f5f082b155fa4dd36b984f03be1eb25073,
+zstd,HIST_countFast,restricted-descriptors,restricted-descriptors,checked,1,134,0,4,115,115,10,2,10,10,0.2,0.8788,20,0,10,79,1,3.4,2a5a5a75cad9c46a0a4ac95eec3b59f5f082b155fa4dd36b984f03be1eb25073,
+mbedtls,mbedtls_des3_set3key_dec,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_des3_set3key_dec,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_ecp_curve_info_from_name,descriptors,descriptors,checked,0,200,0,22,200,200,3,1,3,3,0.3333,1.0,13,0,3,30,0,3.0,d27ad11fe7611269ff29ee7368389431f2f99aaf32cfac65d418d62c6c8b9c6c,
+mbedtls,mbedtls_ecp_curve_info_from_name,descriptors,descriptors,checked,1,200,0,24,200,200,2,1,2,2,0.5,1.0,20,0,3,30,0,3.0,d27ad11fe7611269ff29ee7368389431f2f99aaf32cfac65d418d62c6c8b9c6c,
+mbedtls,mbedtls_ccm_star_auth_decrypt,restricted-inputs,restricted-inputs,checked,0,200,0,198,198,198,3,2,2,2,0.6667,0.6667,0,0,4,118,2,3.9,4b3da06b4134bec21629a58dd2892a94734839e874bc8526fb68e2cc83780e72,
+mbedtls,mbedtls_ccm_star_auth_decrypt,restricted-inputs,restricted-inputs,checked,1,200,0,200,200,200,2,2,2,2,1.0,1.0,0,0,4,118,2,3.9,4b3da06b4134bec21629a58dd2892a94734839e874bc8526fb68e2cc83780e72,
+mbedtls,psa_hash_abort,descriptors,restricted-descriptors,checked,0,200,0,198,198,198,3,2,2,2,0.6667,0.6667,16,0,2,18,1,1.4,eb4461d7107b851a0a536e624a2bee7b715977b24252e24455b858be27a9c342,
+mbedtls,psa_hash_abort,descriptors,restricted-descriptors,checked,1,200,0,198,198,198,3,2,2,2,0.6667,0.6667,20,0,2,18,1,1.4,eb4461d7107b851a0a536e624a2bee7b715977b24252e24455b858be27a9c342,
+mbedtls,mbedtls_ccm_encrypt_and_tag,restricted-descriptors,restricted-inputs,checked,0,200,0,0,198,198,4,0,3,3,0.0,0.75,0,0,5,106,1,3.6,53de975c5ac51f87102e874e396187ada11be9e129fe20d766d9edb27229d9a3,
+mbedtls,mbedtls_ccm_encrypt_and_tag,restricted-descriptors,restricted-inputs,checked,1,200,0,0,200,200,3,0,3,3,0.0,1.0,0,0,5,106,1,3.6,53de975c5ac51f87102e874e396187ada11be9e129fe20d766d9edb27229d9a3,
+mbedtls,mbedtls_ecp_tls_read_group_id,inputs,restricted-descriptors,checked,0,200,0,106,200,200,2,1,2,2,0.5,1.0,20,0,3,29,1,1.8,83cb478f9a772eb1edaf394f87ae89e21eb1261e95fcea867c20f5a9a1b1f020,
+mbedtls,mbedtls_ecp_tls_read_group_id,inputs,restricted-descriptors,checked,1,200,0,101,199,199,3,1,2,2,0.3333,0.6667,20,0,3,29,1,1.8,83cb478f9a772eb1edaf394f87ae89e21eb1261e95fcea867c20f5a9a1b1f020,
+mbedtls,mbedtls_psa_cipher_finish,restricted-descriptors,restricted-descriptors,checked,0,200,0,198,199,199,6,4,5,5,0.6667,0.8333,20,0,7,145,20,5.1,6b79857f5619551b7af3509c786202f34f2f0c6f9261bb2e1727eff8cbce40fb,
+mbedtls,mbedtls_psa_cipher_finish,restricted-descriptors,restricted-descriptors,checked,1,200,0,194,200,200,6,5,6,6,0.8333,1.0,20,0,7,145,20,5.1,6b79857f5619551b7af3509c786202f34f2f0c6f9261bb2e1727eff8cbce40fb,
+lz4,LZ4_attach_dictionary,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_attach_dictionary,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaH_getstr,restricted-descriptors,,no new certificate,0,111,0,11,0,11,12,1,0,1,0.0833,0.0833,20,0,,,,6.2,,ut in budget screen; 6 paths: no accepting layout in budget screen; 3 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+lua,luaH_getstr,restricted-descriptors,,no new certificate,1,72,0,6,0,6,12,1,0,1,0.0833,0.0833,20,0,,,,6.2,,ut in budget screen; 6 paths: no accepting layout in budget screen; 3 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+lua,luaF_freeproto,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,40,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaF_freeproto,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,40,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaS_hashlongstr,fields,descriptors,checked,0,200,0,123,200,200,4,4,4,4,0.825,1.0,20,0,4,25,0,1.7,5e28d9a8726484d50fec34c5c7f0da90ae0c154820d5c849efb08c1fd2ca5210,
+lua,luaS_hashlongstr,fields,descriptors,checked,1,200,0,102,200,200,4,4,4,4,0.7888,1.0,20,0,4,25,0,1.7,5e28d9a8726484d50fec34c5c7f0da90ae0c154820d5c849efb08c1fd2ca5210,
+zstd,ZSTD_CCtx_setFParams,inputs,descriptors,checked,0,200,0,184,200,200,2,2,2,2,0.9494,1.0,20,0,2,16,0,1.4,b8a0d37b449dee00279e05718e5cf5fdc740f242353b3643d59afbc65c07cc80,
+zstd,ZSTD_CCtx_setFParams,inputs,descriptors,checked,1,200,0,179,200,200,2,2,2,2,0.9295,1.0,20,0,2,16,0,1.4,b8a0d37b449dee00279e05718e5cf5fdc740f242353b3643d59afbc65c07cc80,
+mbedtls,mbedtls_pk_debug,restricted-descriptors,restricted-descriptors,checked,0,200,0,183,200,200,2,1,2,2,0.5,1.0,20,0,2,9,1,1.2,0dc243a56aceecc8c190e803fa69c4f2cab23e092a1e63eac974ab92aafac22e,
+mbedtls,mbedtls_pk_debug,restricted-descriptors,restricted-descriptors,checked,1,200,0,178,200,200,2,1,2,2,0.5,1.0,21,0,2,9,1,1.2,0dc243a56aceecc8c190e803fa69c4f2cab23e092a1e63eac974ab92aafac22e,
+lz4,LZ4F_compressFrameBound,restricted-descriptors,restricted-descriptors,checked,0,200,0,0,19,19,4,0,1,1,0.0,0.25,20,0,4,78,1,3.3,f9bea390a69c594fe2082e0a40bcafd66505eef1363bb7a0e75cc5306ad2f8f5,
+lz4,LZ4F_compressFrameBound,restricted-descriptors,restricted-descriptors,checked,1,200,0,0,27,27,4,0,1,1,0.0,0.25,20,0,4,78,1,3.3,f9bea390a69c594fe2082e0a40bcafd66505eef1363bb7a0e75cc5306ad2f8f5,
+mbedtls,mbedtls_asn1_find_named_data,descriptors,restricted-descriptors,checked,0,200,0,177,188,188,4,3,4,4,0.75,0.8696,20,0,5,31,1,1.9,8b884c60fe59b609fff6521f21a64f3956609ddcebcf07af055dc16d13f8cc8d,
+mbedtls,mbedtls_asn1_find_named_data,descriptors,restricted-descriptors,checked,1,200,0,179,185,185,5,3,4,4,0.6,0.66,20,0,5,31,1,1.9,8b884c60fe59b609fff6521f21a64f3956609ddcebcf07af055dc16d13f8cc8d,
+mbedtls,mbedtls_pk_sign,restricted-descriptors,restricted-descriptors,checked,0,200,0,197,195,197,4,4,3,4,0.85,0.85,20,0,5,70,2,2.9,66db60ce18f6bb839bdead9942d29f0c5095bb229aa60c659b9bda8b94209e6d,
+mbedtls,mbedtls_pk_sign,restricted-descriptors,restricted-descriptors,checked,1,200,0,194,192,194,3,3,2,3,0.75,0.75,20,0,5,70,2,2.9,66db60ce18f6bb839bdead9942d29f0c5095bb229aa60c659b9bda8b94209e6d,
+mbedtls,mbedtls_chachapoly_auth_decrypt,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+mbedtls,mbedtls_chachapoly_auth_decrypt,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,lua_upvalueid,descriptors,restricted-descriptors,checked,0,129,0,87,122,122,3,2,2,2,0.3798,0.6512,20,0,4,46,4,2.3,04409994409d815a0c4c36d1513f419d5b689d44fe4466900448037ddd6d4809,
+lua,lua_upvalueid,descriptors,restricted-descriptors,checked,1,109,0,77,103,103,3,2,3,3,0.375,0.7188,20,0,4,46,4,2.3,04409994409d815a0c4c36d1513f419d5b689d44fe4466900448037ddd6d4809,
+lz4,LZ4_resetStreamHC_fast,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_resetStreamHC_fast,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cJSON,cJSON_DetachItemFromObject,restricted-descriptors,restricted-descriptors,checked,0,200,0,99,200,200,5,3,5,5,0.6,1.0,20,0,7,74,3,3.0,5936fd6af5d2ee7ea40dadb9e28b5b32a00abf1409e6dcbf910e8ac93fe239f2,
+cJSON,cJSON_DetachItemFromObject,restricted-descriptors,restricted-descriptors,checked,1,200,0,99,199,199,7,3,6,6,0.4286,0.8571,20,0,7,74,3,3.0,5936fd6af5d2ee7ea40dadb9e28b5b32a00abf1409e6dcbf910e8ac93fe239f2,
+zstd,HUF_compress4X_repeat,restricted-inputs,restricted-inputs,checked,0,200,0,39,200,200,6,1,6,6,0.1667,1.0,1,0,6,66,1,2.4,90ea092ccd87b1b8f96737648295c3b3c30cf977d3d88f043b96d47964ae80ba,
+zstd,HUF_compress4X_repeat,restricted-inputs,restricted-inputs,checked,1,200,0,43,200,200,6,1,6,6,0.1667,1.0,0,0,6,66,1,2.4,90ea092ccd87b1b8f96737648295c3b3c30cf977d3d88f043b96d47964ae80ba,
+lua,luaE_freethread,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,40,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaE_freethread,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,37,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,lua_touserdata,descriptors,restricted-descriptors,checked,0,130,0,80,121,121,6,2,4,4,0.3333,0.6581,20,0,6,40,3,2.3,0eb4d1bead38eea66645700b2c9a676a7a2698a1b03b64dcd56b981f1126fa61,
+lua,lua_touserdata,descriptors,restricted-descriptors,checked,1,102,0,68,96,96,5,2,5,5,0.4,0.8293,20,0,6,40,3,2.3,0eb4d1bead38eea66645700b2c9a676a7a2698a1b03b64dcd56b981f1126fa61,
+lua,luaM_free_,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,40,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaM_free_,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,40,0,,,,0.0,,no sampled execution stays inside the discovered graph
+littlefs,lfs_file_rewind,restricted-descriptors,restricted-descriptors,checked,0,200,0,107,197,197,12,1,11,11,0.0833,0.9167,21,0,14,388,17,10.6,0002b124b16ae88000b7a46fa6c2d1b97307c6634d3e749fd48e9b6c0e4e6e4b,
+littlefs,lfs_file_rewind,restricted-descriptors,restricted-descriptors,checked,1,200,0,101,198,198,14,1,12,12,0.0714,0.8571,21,0,14,388,17,10.6,0002b124b16ae88000b7a46fa6c2d1b97307c6634d3e749fd48e9b6c0e4e6e4b,
+zstd,ZSTD_decompressBound,restricted-descriptors,restricted-descriptors,checked,0,200,0,0,197,197,6,0,5,5,0.0,0.8333,15,0,5,169,8,5.3,739c9bd26b3756dfdc768dc62c66e9ac627177f46b996e879d82e442a0cfe9fc,
+zstd,ZSTD_decompressBound,restricted-descriptors,restricted-descriptors,checked,1,200,0,0,199,199,6,0,5,5,0.0,0.8333,14,0,5,169,8,5.3,739c9bd26b3756dfdc768dc62c66e9ac627177f46b996e879d82e442a0cfe9fc,
+nanopb,pb_get_encoded_size,restricted-descriptors,,no new certificate,0,200,0,0,0,0,20,0,0,0,0.0,0.0,21,0,,,,23.9,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+nanopb,pb_get_encoded_size,restricted-descriptors,,no new certificate,1,200,0,0,0,0,22,0,0,0,0.0,0.0,20,0,,,,23.9,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+lua,lua_setlocal,descriptors,restricted-descriptors,checked,0,11,0,5,6,11,2,1,1,2,0.5,1.0,20,0,4,63,5,2.8,b53cdd608f8711b7b2079c7db3bbba753998adc06536d7a7ce69d4b962ffb5d0,
+lua,lua_setlocal,descriptors,restricted-descriptors,checked,1,9,0,8,2,9,2,1,2,2,0.5,1.0,20,0,4,63,5,2.8,b53cdd608f8711b7b2079c7db3bbba753998adc06536d7a7ce69d4b962ffb5d0,
+nanopb,pb_decode_ex,restricted-descriptors,restricted-descriptors,checked,0,200,0,30,103,103,15,1,2,2,0.0667,0.1333,40,0,7,252,16,9.8,84f23d8e73cb35629034ac8d68a09fe48bc4b8f0630af38501103a2919822f0a,
+nanopb,pb_decode_ex,restricted-descriptors,restricted-descriptors,checked,1,158,0,24,75,75,11,1,2,2,0.0909,0.1818,40,0,7,252,16,9.8,84f23d8e73cb35629034ac8d68a09fe48bc4b8f0630af38501103a2919822f0a,
+lua,luaH_getshortstr,restricted-descriptors,,no new certificate,0,117,0,88,0,88,2,1,0,1,0.4835,0.4835,20,0,,,,1.0,,2 paths: no accepting layout in budget screen
+lua,luaH_getshortstr,restricted-descriptors,,no new certificate,1,77,0,48,0,48,2,1,0,1,0.4528,0.4528,20,0,,,,1.0,,2 paths: no accepting layout in budget screen
+zstd,ZSTD_decompressBlock_deprecated,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_decompressBlock_deprecated,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_DCtx_setMaxWindowSize,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_DCtx_setMaxWindowSize,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaT_gettmbyobj,restricted-descriptors,restricted-descriptors,checked,0,109,0,53,5,58,2,1,1,1,0.2524,0.2762,20,0,2,18,2,1.6,bbb6d971ecb518392dbcad6573cf360551c620663853b60e2ab01838a09e2f14,
+lua,luaT_gettmbyobj,restricted-descriptors,restricted-descriptors,checked,1,75,0,33,5,38,2,1,2,2,0.226,0.7466,20,0,2,18,2,1.6,bbb6d971ecb518392dbcad6573cf360551c620663853b60e2ab01838a09e2f14,
+littlefs,lfs_fs_stat,restricted-descriptors,restricted-descriptors,checked,0,200,0,75,200,200,5,1,5,5,0.2,1.0,23,0,4,251,5,7.7,26f230845f7af28734fee51df0d7b5e136251485c549220cce028f1b148ac4d1,
+littlefs,lfs_fs_stat,restricted-descriptors,restricted-descriptors,checked,1,200,0,68,200,200,5,1,5,5,0.2,1.0,21,0,4,251,5,7.7,26f230845f7af28734fee51df0d7b5e136251485c549220cce028f1b148ac4d1,
+lua,luaE_shrinkCI,restricted-descriptors,restricted-descriptors,checked,0,120,0,103,120,120,2,1,2,2,0.5,1.0,20,0,2,17,1,1.5,36b4fc018ef3845cf6ddb79e0ffad4c219933175b70debc41747bda6dcee805a,
+lua,luaE_shrinkCI,restricted-descriptors,restricted-descriptors,checked,1,57,0,48,57,57,2,1,2,2,0.5,1.0,20,0,2,17,1,1.5,36b4fc018ef3845cf6ddb79e0ffad4c219933175b70debc41747bda6dcee805a,
+zstd,ZSTD_findFrameCompressedSize,descriptors,restricted-descriptors,checked,0,200,0,191,200,200,6,4,6,6,0.6667,1.0,15,0,6,155,5,5.1,a799cd8905364648c8b5472a8651904f94dbf7b034116d7c8ff5970023b233f6,
+zstd,ZSTD_findFrameCompressedSize,descriptors,restricted-descriptors,checked,1,200,0,192,200,200,7,5,7,7,0.7143,1.0,14,0,6,155,5,5.1,a799cd8905364648c8b5472a8651904f94dbf7b034116d7c8ff5970023b233f6,
+littlefs,lfs_stat,restricted-descriptors,restricted-descriptors,checked,0,200,0,93,93,93,10,1,1,1,0.1,0.1,21,0,1,149,9,6.3,02072d8f3a0b98d166fd69c7673bf261bb036aec8c6c532d9b67fc32ec9f329b,
+littlefs,lfs_stat,restricted-descriptors,restricted-descriptors,checked,1,200,0,94,94,94,12,1,1,1,0.0833,0.0833,20,0,1,149,9,6.3,02072d8f3a0b98d166fd69c7673bf261bb036aec8c6c532d9b67fc32ec9f329b,
+nanopb,pb_encode_svarint,restricted-descriptors,,no new certificate,0,200,0,1,0,1,13,1,0,1,0.0769,0.0769,20,0,,,,4.7,,ut in budget screen; 5 paths: no accepting layout in budget screen; 3 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+nanopb,pb_encode_svarint,restricted-descriptors,,no new certificate,1,200,0,1,0,1,15,1,0,1,0.0667,0.0667,23,0,,,,4.7,,ut in budget screen; 5 paths: no accepting layout in budget screen; 3 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cJSON,cJSONUtils_SortObjectCaseSensitive,restricted-descriptors,restricted-descriptors,checked,0,200,0,178,200,200,3,2,3,3,0.6667,1.0,20,0,4,59,5,2.7,a16832f68ba72c6ea23a65e1f8e314841fc36da363af03a48a1ea3a8f45e6694,
+cJSON,cJSONUtils_SortObjectCaseSensitive,restricted-descriptors,restricted-descriptors,checked,1,200,0,175,200,200,3,2,3,3,0.6667,1.0,20,0,4,59,5,2.7,a16832f68ba72c6ea23a65e1f8e314841fc36da363af03a48a1ea3a8f45e6694,
+lua,lua_getlocal,descriptors,restricted-descriptors,checked,0,52,0,5,47,52,3,1,2,3,0.3333,1.0,20,0,5,70,6,3.2,b0079a9ee3f33222e7b312099f9ce2127660879f7ab77a0374c826da90fc369e,
+lua,lua_getlocal,descriptors,restricted-descriptors,checked,1,37,0,8,30,37,3,1,3,3,0.3333,1.0,20,0,5,70,6,3.2,b0079a9ee3f33222e7b312099f9ce2127660879f7ab77a0374c826da90fc369e,
+lua,luaG_getfuncline,fields,descriptors,checked,0,200,0,181,199,199,9,4,9,9,0.4444,0.963,20,0,9,44,0,2.8,c1e838089dc8be3e68cc33e4caf9cc456d3d91c709f6f0508bae7b0506eaa97d,
+lua,luaG_getfuncline,fields,descriptors,checked,1,200,0,178,195,195,10,3,9,9,0.3,0.8,20,0,9,44,0,2.8,c1e838089dc8be3e68cc33e4caf9cc456d3d91c709f6f0508bae7b0506eaa97d,
+zstd,ZSTD_estimateCCtxSize,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_estimateCCtxSize,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+zstd,ZSTD_getDictID_fromFrame,inputs,restricted-descriptors,checked,0,200,0,47,200,200,5,4,5,5,0.8,1.0,12,0,6,117,3,4.4,82c80c0953c7832c0d3661756e3f045ad69464a592322547fb73aaec3c746ba0,
+zstd,ZSTD_getDictID_fromFrame,inputs,restricted-descriptors,checked,1,200,0,51,200,200,6,5,6,6,0.8333,1.0,14,0,6,117,3,4.4,82c80c0953c7832c0d3661756e3f045ad69464a592322547fb73aaec3c746ba0,
+cJSON,cJSON_Version,restricted-descriptors,,no new certificate,0,200,0,0,0,0,1,0,0,0,0.0,0.0,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cJSON,cJSON_Version,restricted-descriptors,,no new certificate,1,200,0,0,0,0,1,0,0,0,0.0,0.0,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lua,luaY_nvarstack,descriptors,restricted-descriptors,checked,0,200,0,199,199,199,2,1,1,1,0.5,0.5,20,0,1,11,1,1.4,b908354e3323594abd10993e03ffc88daac1516002592ae948b59bc4a1a35749,
+lua,luaY_nvarstack,descriptors,restricted-descriptors,checked,1,200,0,200,200,200,1,1,1,1,1.0,1.0,20,0,1,11,1,1.4,b908354e3323594abd10993e03ffc88daac1516002592ae948b59bc4a1a35749,
+lz4,LZ4_resetStream_fast,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lz4,LZ4_resetStream_fast,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
