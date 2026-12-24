@@ -51,8 +51,8 @@ result.
 - **Not measured:** 109 of the 555 at seed 0. For 86 of them, 62 from LVGL, no
   sampled input returned cleanly. Another 19 had no adaptive certificate, two
   reached the evaluation limit and two failed in the audit.
-- **Project mix:** the finished part has all 240 LVGL functions but only half to
-  two thirds of most other projects. Weighting each project by its share of the
+- **Project mix:** the finished part has all 240 LVGL functions but only a third
+  to two thirds of each other project. Weighting each project by its share of the
   800 gives 83.9% → 93.6% at seed 0.
 - **Guided certificates:** 157 were built. All match their ELF bytes and use
   standard axioms only. Three belong to functions without an adaptive
