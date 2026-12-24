@@ -123,8 +123,11 @@ class Device:
 
     def boot(self):
         """Boot and read (source, save count, policy, relay). Retry if the
-        emulated UART drops input; nothing has been changed at that point."""
+        emulated UART drops input. A boot can save settings, so each retry
+        starts from the same flash contents."""
+        initial = self.flash.read_bytes()
         for _ in range(8):
+            self.flash.write_bytes(initial)
             text = self.start() + self.read(4)
             try:
                 policy = self.send("PowerOnState", r'PowerOnState":\d', 4)
@@ -222,10 +225,18 @@ def main():
             p.error(f"{path}: sha256 {got}, expected {want}")
     args.out.mkdir(parents=True, exist_ok=True)
     base = args.out / "setup.bin"
-    make_flash(args, base)
-    dev = Device(args, base, args.out / "setup.log")
+    for attempt in range(6):
+        make_flash(args, base)
+        dev = Device(args, base, args.out / "setup.log")
+        try:
+            dev.start(SKIP_WIFI)
+            break
+        except TimeoutError:
+            print("setup: boot stalled, starting again", flush=True)
+            dev.power_cut()
+    else:
+        raise SystemExit("setup never booted")
     try:
-        dev.start(SKIP_WIFI)
         dev.read(4)
         for command, reply in (("SetOption65 1", "SetOption65"), ("PowerOnState 1", 'PowerOnState":1')):
             dev.send(command, 'RESULT = {"' + reply)
