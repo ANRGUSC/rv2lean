@@ -370,7 +370,20 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": null,
+      "lease": {
+        "branch": "agent/antigravity/s20261221a/ts-off",
+        "expires": 1798163998,
+        "owner": "codex-pr27-dec24",
+        "scopes": [
+          "area/firmware/integration",
+          "path/benchmarks/firmware-c3/README.md",
+          "path/benchmarks/firmware-c3/development-evidence.json",
+          "path/lakefile.toml",
+          "path/tools/check_firmware.py",
+          "path/tools/firmware_evaluation.py"
+        ],
+        "token": "d4ef1f3122924df6939d3b9e30bf238e"
+      },
       "notes": [
         {
           "at": 1797886354,
@@ -432,6 +445,11 @@
           "author": "claude-s20261223a",
           "checkpoint": "8583e2f965ec70cdb0466951b1f7b6168e1ec92e",
           "text": "PR 15 changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; the originals are in draft release firmware-originals-run-50679508275."
+        },
+        {
+          "at": 1798156798,
+          "author": "codex-pr27-dec24",
+          "text": "Continue antigravity checkpoint on PR #27, integrate replay, assess trace and entry assumptions, coordinate independent review."
         }
       ],
       "scopes": [
@@ -1102,5 +1120,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798156793
+  "updated": 1798156798
 }
