@@ -239,6 +239,10 @@ Each module exposes the following interface.
 
 * [`Total`](RV2Lean/Total.lean) and `C.Correct` require some finite execution returning at zero with the stated observation. The latter preserves all RAM and prior events. The IM scalar contract uses the inductive `Returns` relation.
 
+**The return address is fixed at zero.** `Correct`, `Total` and generated whole-function summaries start with `ra = 0` and stop at PC 0. Internal callee contracts already accept any aligned return address. A jump through a null pointer reaches the same PC and counts as a return. [Two short programs](tests/EveryCaller.lean) satisfy `Correct` this way. One is `mv ra, a1; ret` with `a1 = 0`, which the generator also certifies. Compilers are unlikely to emit it, but check handwritten assembly for it.
+
+[`EveryCaller`](RV2Lean/Caller.lean) removes this gap by requiring a return to every aligned address outside the program. It rejects both programs, holds for the compiled multiply-add and direct-call examples, and implies the existing statement when address 0 is outside the program. The generator does not produce it yet. See [issue 20](https://github.com/ANRGUSC/rv2lean/issues/20).
+
 ## Complete firmware evaluation
 
 The [RV2Lean 0.3 firmware campaign](benchmarks/firmware-c3/) tracks
