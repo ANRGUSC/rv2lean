@@ -1035,7 +1035,7 @@
       "kind": "development",
       "lease": {
         "branch": "agent/antigravity/s20261221a/ts-off",
-        "expires": 1798164060,
+        "expires": 1798167693,
         "owner": "codex-pr27-dec24",
         "scopes": [
           "area/firmware/tasmota/off",
@@ -1049,11 +1049,6 @@
         "token": "d9734701b3104fe39fa19bce7b7ecde1"
       },
       "notes": [
-        {
-          "at": 1798054116,
-          "author": "ledger",
-          "text": "Expired claim by antigravity-s20261221a on agent/antigravity/s20261221a/ts-off. Resume from its notes."
-        },
         {
           "at": 1798054116,
           "author": "antigravity-s20261221a",
@@ -1113,6 +1108,12 @@
           "author": "codex-pr27-dec24",
           "checkpoint": "62ef89bffba798e54cdc910d1722100d5f20ec53",
           "text": "69/69 firmware tests passed with original three development pairs, independently reproduced. Pinned TS-H first touch recorded in ts-h-first-touch-27, binding rejected, no TS-H certificate. Six PR checks green. Awaiting full proof replay and independent recommendation."
+        },
+        {
+          "at": 1798160493,
+          "author": "codex-pr27-dec24",
+          "checkpoint": "62ef89bffba798e54cdc910d1722100d5f20ec53",
+          "text": "All 20 local build jobs passed with Lean 4.35.0. All six new modules passed leanchecker. Independent reviewer replayed entry separately. Awaiting two GitHub proofs jobs."
         }
       ],
       "scopes": [
@@ -1195,5 +1196,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798159110
+  "updated": 1798160493
 }
