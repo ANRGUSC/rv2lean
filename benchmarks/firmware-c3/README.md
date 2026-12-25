@@ -50,14 +50,14 @@ and changes to the verdict outside the reviewed categories. It hashes the
 proofs, generators, mutation tests, frozen protocol and toolchain inputs.
 Replaying the earlier schema requires its original source revision.
 
-The [v0.3.0 replay](https://github.com/ANRGUSC/rv2lean/actions/runs/51299284263) used the original pairs from their first source, the artifacts of [Actions run 50679508275](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275). **Those artifacts expire on January 4, 2027.** The same three archives are kept as assets of release `firmware-originals-run-50679508275`. The release is a draft while the upstream licences are reviewed, so only people with write access to this repository can open it.
+The [v0.3.0 replay](https://github.com/ANRGUSC/rv2lean/actions/runs/51299284263) used the original pairs from their first source, the artifacts of [Actions run 50679508275](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275). **Those artifacts expire on January 4, 2027.** The same three archives are kept as assets of release `firmware-originals-run-50679508275`. The release is a draft, so only people with write access to this repository can open it.
 
 The [manual workflow](../../.github/workflows/original-pairs.yml) downloads the archives from that release, checks them against hashes written in the workflow, and repeats the replay. It has two inputs.
 
 - `mode` is `replay` by default, which requires an exact match with the recorded evidence. `record` runs the same checks without that comparison and uploads a new report for review as `development-evidence-new-record`.
 - `ref` selects the sources to check. Use `v0.3.0` to replay the evidence of that release.
 
-The firmware passes between two jobs of the workflow as an artifact that is deleted when the replay ends. To repeat a failed run, choose "Re-run all jobs".
+The workflow uploads the report only. The firmware never leaves its runner.
 
 To run the checks on your own machine, keep a local copy of the three pairs. With write access, or once the release is published, download them with GitHub CLI.
 
