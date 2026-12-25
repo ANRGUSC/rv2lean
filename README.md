@@ -158,14 +158,6 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — All 20 local build jobs passed with Lean 4.35.0. All six new modules passed leanchecker. Independent reviewer replayed entry separately. Awaiting two GitHub proofs jobs. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
   - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
 
-### `wider-certificates` — One joined, wider certificate per function (issues 19, 21, 22)
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/corpus/producer`, `path/RV2Lean/Admission.lean`, `path/tools/admission.py`, `path/tools/budget.py`, `path/tools/deep.py`, `path/tools/portfolio.py`, `path/tools/workload.py`
-- Acceptance: Adaptive and guided proofs join into one theorem that keeps both domains; the observable domain is exported with the old one proved included; gain measured on disclosed sets only; no loss on the 800 development functions.
-- Recent notes:
-  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Precedes a new held-out test.
-
 ## Reserved
 
 ### `controller` — Temporary integration controller
@@ -212,6 +204,17 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-25 22:32 UTC · **claude-s20261225-campaign** — Low heap should make the 659-byte file open fail while NVS still commits.
   - 2026-12-25 22:32 UTC · **claude-s20261225-campaign** — Started.
+
+### `wider-certificates` — One joined, wider certificate per function (issues 19, 21, 22)
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/corpus/producer`, `path/RV2Lean/Admission.lean`, `path/tools/admission.py`, `path/tools/budget.py`, `path/tools/deep.py`, `path/tools/portfolio.py`, `path/tools/workload.py`
+- Acceptance: Adaptive and guided proofs join into one theorem that keeps both domains; the observable domain is exported with the old one proved included; gain measured on disclosed sets only; no loss on the 800 development functions.
+- Owner: claude-s20261225-campaign · branch `agent/claude/s20261225-campaign/wider-certificates` · expires **2026-12-26 02:33 UTC**
+- Held scopes: `area/corpus/producer`, `path/RV2Lean/Admission.lean`, `path/tools/admission.py`, `path/tools/budget.py`, `path/tools/deep.py`, `path/tools/portfolio.py`, `path/tools/workload.py`
+- Recent notes:
+  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Precedes a new held-out test.
+  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Started.
 
 ## Waiting
 

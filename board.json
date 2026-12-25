@@ -1485,12 +1485,31 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261225-campaign/wider-certificates",
+        "expires": 1798252394,
+        "owner": "claude-s20261225-campaign",
+        "scopes": [
+          "area/corpus/producer",
+          "path/RV2Lean/Admission.lean",
+          "path/tools/admission.py",
+          "path/tools/budget.py",
+          "path/tools/deep.py",
+          "path/tools/portfolio.py",
+          "path/tools/workload.py"
+        ],
+        "token": "2e728157a468425ebc74f8cb4a5ab423"
+      },
       "notes": [
         {
           "at": 1798237991,
           "author": "claude-s20261225-campaign",
           "text": "Precedes a new held-out test."
+        },
+        {
+          "at": 1798237994,
+          "author": "claude-s20261225-campaign",
+          "text": "Started."
         }
       ],
       "scopes": [
@@ -1506,5 +1525,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798237991
+  "updated": 1798237994
 }
