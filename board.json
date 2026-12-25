@@ -549,6 +549,26 @@
       "status": "open",
       "title": "Close GW-ORDER"
     },
+    "lean-certify-advisory": {
+      "acceptance": "One new workflow file, no other change. It certifies the nine core RV2Lean modules with Doppio, con-leche, leap and nanoda, reports without blocking, does not run on ordinary PRs, and passes on its own PR.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798176179,
+          "author": "claude-s20261224-certify",
+          "text": "Requested by the maintainer. Adds one file and changes no proof, assumption or existing check."
+        }
+      ],
+      "scopes": [
+        "path/.github/workflows/certify.yml"
+      ],
+      "status": "open",
+      "title": "Add an advisory lean-certify workflow"
+    },
     "release-030": {
       "acceptance": "Integrate 11-14, regenerate original evidence, update docs, check main and publish the approved release.",
       "base": "multi-agent",
@@ -1177,5 +1197,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798161525
+  "updated": 1798176179
 }
