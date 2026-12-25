@@ -1,0 +1,53 @@
+{
+  "assumptions": [
+    {"id": "machine-model", "applies_to": "all proofs", "statement": "The machine is the local Lean RV32IM(C) model: immutable code and separate, bounded, zero-based little-endian data RAM.", "file": "README.md", "quote": "immutable code and separate, bounded, zero-based little-endian data RAM"},
+    {"id": "misaligned-access", "applies_to": "function proofs", "statement": "The base machine permits misaligned data access.", "file": "README.md", "quote": "Misaligned data access is permitted."},
+    {"id": "loader", "applies_to": "all proofs", "statement": "A loader puts the proved bytes at the proved addresses. The loader itself is not verified.", "file": "README.md", "quote": "A loader must supply the displayed bytes at the stated addresses and a compatible data environment."},
+    {"id": "source-language", "applies_to": "all proofs", "statement": "Compiler correctness, source semantics and the ELF-to-memory mapping are outside the theorems.", "file": "README.md", "quote": "Compiler correctness, source-language semantics and the ELF-to-memory mapping remain outside the theorem."},
+    {"id": "isa-correspondence", "applies_to": "all proofs", "statement": "Correspondence of the model with the full ISA is not proved.", "file": "README.md", "quote": "Full ISA correspondence and the external ELF loader remain outside the guarantee."},
+    {"id": "return-address-zero", "applies_to": "function proofs", "statement": "Whole-function summaries start with ra = 0 and stop at PC 0, so a jump through a null pointer also counts as a return.", "file": "README.md", "quote": "**The return address is fixed at zero.**"},
+    {"id": "entry-conditions", "applies_to": "closed summaries", "statement": "A closed summary holds only for inputs that satisfy its generated entry conditions, even when it has no explicit refusals.", "file": "benchmarks/corpus/ADVANCES.md", "quote": "Every closed proof still has a domain."},
+    {"id": "restricted", "applies_to": "restricted summaries", "statement": "A restricted summary also blocks named paths.", "file": "benchmarks/corpus/ADVANCES.md", "quote": "A refusal is an explicitly blocked path."},
+    {"id": "conditional-callers", "applies_to": "conditional results", "statement": "A conditional result needs a contract for a callback that the image does not supply. It is never counted as closed.", "file": "benchmarks/corpus/BLIND.md", "quote": "Its results require external contracts and do not contribute to the primary score."},
+    {"id": "no-functional-specification", "applies_to": "closed summaries", "statement": "Closed summaries do not show that a library function meets its intended specification.", "file": "benchmarks/corpus/ADVANCES.md", "quote": "No row establishes total correctness on all possible machine states or verifies the application's intended semantics."},
+    {"id": "sample-population", "applies_to": "function cohorts", "statement": "The samples are small, globally visible RV32IM C functions. They do not estimate coverage of arbitrary firmware.", "file": "benchmarks/corpus/BLIND.md", "quote": "This is a project-disjoint sample of small, globally visible RV32IM C functions."},
+    {"id": "input-distribution", "applies_to": "input coverage", "statement": "Coverage rates depend on the sampler's input distribution. API preconditions are not modeled.", "file": "benchmarks/corpus/ADMISSION.md", "quote": "The rates depend on this input distribution."},
+    {"id": "callback-inputs", "applies_to": "input coverage", "statement": "The sampler supplies no callable function pointers, so callback paths are mostly unmeasured.", "file": "benchmarks/corpus/ADMISSION.md", "quote": "The sampler supplies no callable function pointers"},
+    {"id": "lean-kernel", "applies_to": "all proofs", "statement": "leanchecker replays declarations with Lean's own kernel. It is an extra integrity check and not a second kernel.", "file": "docs/validation.md", "quote": "This is an additional integrity check using the same kernel."},
+    {"id": "gw-model", "applies_to": "GW-ORDER, GW-ACCOUNT", "statement": "The schedule theorem needs coherent multiword samples, actual return states for modeled calls and serialized consumer behavior.", "file": "benchmarks/firmware-c3/README.md", "quote": "The schedule requires coherent multiword distance samples, actual return"},
+    {"id": "gw-runtime", "applies_to": "GW-ORDER, GW-ACCOUNT", "statement": "No proof connects those assumptions to all runtime paths.", "file": "benchmarks/firmware-c3/README.md", "quote": "queue. These assumptions still require a correspondence proof for all"},
+    {"id": "firmware-placement", "applies_to": "all firmware claims", "statement": "Memory placements are checked on modeled allocations. Allocator success, stack ownership and task initialization are assumed.", "file": "benchmarks/firmware-c3/README.md", "quote": "They leave allocator success, stack ownership and task initialization open."},
+    {"id": "ts-off-entry", "applies_to": "TS-OFF", "statement": "Entry assumes a direct single relay, GPIO5 bus token 6 and the listed settings, callback state and permissions.", "file": "benchmarks/firmware-c3/Tasmota.md", "quote": "Entry assumes a direct single relay, GPIO5 bus token 6, a zero word at"},
+    {"id": "ts-off-boot", "applies_to": "TS-OFF", "statement": "Boot reachability, scheduling, interrupts and concurrent commands are outside the result.", "file": "benchmarks/firmware-c3/Tasmota.md", "quote": "at runtime although the image initializes them to one. Boot reachability,"},
+    {"id": "ts-off-services", "applies_to": "TS-OFF", "statement": "Freedom of the modeled services from GPIO side effects is a premise.", "file": "benchmarks/firmware-c3/Tasmota.md", "quote": "including freedom from GPIO side effects, remains an implementation premise."},
+    {"id": "ts-off-unaligned", "applies_to": "TS-OFF", "statement": "The replay assumes that one unaligned load succeeds.", "file": "benchmarks/firmware-c3/Tasmota.md", "quote": "read. The replay assumes that the load succeeds and assembles four"},
+    {"id": "ts-persist-model", "applies_to": "TS-PERSIST", "statement": "The disproof is in the storage model. The storage contracts and occurrence on hardware are not verified.", "file": "benchmarks/firmware-c3/README.md", "quote": "Occurrence on hardware, the flash contract and omitted setup remain unverified."},
+    {"id": "em-environment", "applies_to": "EM-CHANNEL, EM-RESTART", "statement": "The line logger and JSON handler are assumed to return under the calling convention and to leave the listed state unchanged.", "file": "benchmarks/firmware-c3/EmonEvidence.md", "quote": "also assumes that the line logger and"},
+    {"id": "em-resumes", "applies_to": "EM-RESTART", "statement": "Loop resumption between two lines is an open premise.", "file": "benchmarks/firmware-c3/EmonEvidence.md", "quote": "**`Resumes` is an open premise.**"},
+    {"id": "em-uart", "applies_to": "EM-RESTART", "statement": "The UART boundary is the call to write_array. No physical transmission is claimed.", "file": "benchmarks/firmware-c3/EmonEvidence.md", "quote": "There is no claim of physical transmission."}
+  ],
+  "tools": [
+    {"name": "lean", "role": "proof checker", "file": "lean-toolchain", "pattern": "leanprover/lean4:v([0-9.]+)"},
+    {"name": "clang, llvm, lld", "role": "corpus compiler", "file": "benchmarks/corpus/README.md", "pattern": "Clang, LLVM and LLD (\\S+),"},
+    {"name": "clang", "role": "compiler of the images rebuilt for the six-project and development coverage audits", "file": "benchmarks/corpus/ADMISSION.md", "pattern": "rebuilt with Clang ([0-9.]+) in place of"},
+    {"name": "clang", "role": "compiler of the unseen five-project images", "file": "benchmarks/corpus/UNSEEN-PROTOCOL.md", "pattern": "Built with Clang ([0-9.]+[0-9])"},
+    {"name": "gcc-riscv64-unknown-elf", "role": "libgcc and GCC probes", "file": "benchmarks/corpus/README.md", "pattern": "gcc-riscv64-unknown-elf (14\\S+) and"},
+    {"name": "picolibc-riscv64-unknown-elf", "role": "C library", "file": "benchmarks/corpus/README.md", "pattern": "picolibc-riscv64-unknown-elf (1\\.\\S+[0-9])\\."},
+    {"name": "rustc", "role": "Rust probes and bundled images", "file": "docs/validation.md", "pattern": "rustc ([0-9.]+) \\("},
+    {"name": "pyelftools", "role": "ELF parser", "file": "requirements.txt", "pattern": "pyelftools==([0-9.]+)"},
+    {"name": "qemu-user", "role": "emulator", "file": "docs/validation.md", "pattern": "QEMU user ([0-9.]+[0-9]) and"},
+    {"name": "spike", "role": "emulator, Git revision", "file": ".github/workflows/check.yml", "pattern": "SPIKE_SHA: ([0-9a-f]{40})"},
+    {"name": "sail-riscv", "role": "emulator, Git revision, local runs only", "file": "docs/upstream.lock", "pattern": "riscv/sail-riscv ([0-9a-f]{40})"},
+    {"name": "Espressif QEMU", "role": "TS-PERSIST emulator replay, not part of the gate", "file": "benchmarks/firmware-c3/Tasmota.md", "pattern": "Espressif QEMU [0-9.]+ \\(`(\\S+)`\\)"}
+  ],
+  "quoted_figures": [
+    {"about": "95% interval of the unseen primary measure. The resampling script and its seed are not in the repository.", "file": "benchmarks/corpus/UNSEEN-RESULTS.md", "quote": "Resampling the 173 functions gives a 95% interval of 34% to 65% for the primary"},
+    {"about": "Unseen protocol deviation: one function was stopped by hand.", "file": "benchmarks/corpus/UNSEEN-RESULTS.md", "quote": "`is_digital_silence` it ran for over an hour, past the stated 90 s. It was"},
+    {"about": "Unseen QEMU replay.", "file": "benchmarks/corpus/UNSEEN-RESULTS.md", "quote": "QEMU matched all 1,751 replayed runs on the 200 images."},
+    {"about": "Six-project QEMU replay.", "file": "benchmarks/corpus/ADMISSION.md", "quote": "of 1,892 runs on all 200 images"},
+    {"about": "Entry bytes of the rebuilt six-project images that match the input list.", "file": "benchmarks/corpus/ADMISSION.md", "quote": "the manifest for 193 of 200 functions. Full ELF hashes differ."},
+    {"about": "Entry bytes of the rebuilt development images that match the input list.", "file": "benchmarks/corpus/ADMISSION.md", "quote": "entry bytes match the manifest for 786 of the 800 functions."},
+    {"about": "Development QEMU replay.", "file": "benchmarks/corpus/ADMISSION.md", "quote": "3,310 runs on 799 development images matched QEMU."},
+    {"about": "Differential tests of the bundled images.", "file": "docs/validation.md", "quote": "1,440 vectors across Python, Lean, QEMU and Spike."}
+  ]
+}
