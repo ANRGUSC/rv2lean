@@ -127,6 +127,8 @@ roots = [
   "GatewayService",
   "GatewayTraceBridge",
   "GatewayTwoRecords",
+  "TasmotaHeapFailure",
+  "TasmotaHeapImage",
   "TasmotaImage",
   "TasmotaLatest",
   "TasmotaMatrix",
