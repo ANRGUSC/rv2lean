@@ -164,6 +164,33 @@
       "status": "done",
       "title": "Bind the EM-D bytes between two MSG observations"
     },
+    "claims-triage": {
+      "acceptance": "Every stated count matches a recomputed or CI source; TS-H first touch recorded; frozen protocol and v0.3.0 evidence untouched.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798237997,
+          "author": "claude-s20261225-campaign",
+          "text": "Includes the follow-ups from the PR 25 review."
+        }
+      ],
+      "scopes": [
+        "path/README.md",
+        "path/RELEASES.md",
+        "path/benchmarks/corpus/ADMISSION.md",
+        "path/benchmarks/firmware-c3/EmonEvidence.md",
+        "path/benchmarks/firmware-c3/OTHER_APP_REFINEMENT.md",
+        "path/benchmarks/firmware-c3/README.md",
+        "path/benchmarks/firmware-c3/Tasmota.md",
+        "path/docs"
+      ],
+      "status": "open",
+      "title": "Match documentation to evidence and triage the open issues"
+    },
     "controller": {
       "acceptance": "Record current integration decisions and release the role between batches.",
       "base": "multi-agent",
@@ -1525,5 +1552,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798237994
+  "updated": 1798237997
 }
