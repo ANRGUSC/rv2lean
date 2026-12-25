@@ -961,12 +961,26 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/codex/pr27-ts-h",
+        "expires": 1798164331,
+        "owner": "codex-pr27-dec24",
+        "scopes": [
+          "area/evaluation/ts-h",
+          "path/.github/workflows/firmware-candidates.yml"
+        ],
+        "token": "6cd07e9185a741e5ad00a4d192ffe7f3"
+      },
       "notes": [
         {
           "at": 1798157125,
           "author": "codex-pr27-dec24",
           "text": "User requested held-out validation. Isolated measurement branch, no evaluation verdict or partition change."
+        },
+        {
+          "at": 1798157131,
+          "author": "codex-pr27-dec24",
+          "text": "Prepare separate measurement. No holdout input before checker freeze."
         }
       ],
       "scopes": [
@@ -1143,5 +1157,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798157125
+  "updated": 1798157131
 }
