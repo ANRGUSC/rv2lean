@@ -372,7 +372,7 @@
       "kind": "integration",
       "lease": {
         "branch": "agent/antigravity/s20261221a/ts-off",
-        "expires": 1798164055,
+        "expires": 1798167703,
         "owner": "codex-pr27-dec24",
         "scopes": [
           "area/firmware/integration",
@@ -387,11 +387,6 @@
         "token": "d4ef1f3122924df6939d3b9e30bf238e"
       },
       "notes": [
-        {
-          "at": 1797891286,
-          "author": "claude-s20261221a",
-          "text": "Short claim: register four EM-RESTART modules in lakefile.toml, require their headline theorems in the audit, update one README row. No verdict, assessment or development-evidence.json change. Will release right after pushing."
-        },
         {
           "at": 1797891465,
           "author": "claude-s20261221a",
@@ -451,6 +446,11 @@
           "at": 1798156855,
           "author": "codex-pr27-dec24",
           "text": "Reserve CI budget and Tasmota documentation for full proof replay."
+        },
+        {
+          "at": 1798160503,
+          "author": "codex-pr27-dec24",
+          "text": "Holding shared registration for final audit result and integration."
         }
       ],
       "scopes": [
@@ -1196,5 +1196,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798160493
+  "updated": 1798160503
 }

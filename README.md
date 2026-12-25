@@ -154,12 +154,12 @@ Board as of 2026-12-25 01:01 UTC. Claims expire automatically; allow 60 seconds 
 - Kind: integration · start from `multi-agent`
 - Scopes: `area/firmware/integration`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/benchmarks/firmware-c3/README.md`
 - Acceptance: Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.
-- Owner: codex-pr27-dec24 · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-25 02:00 UTC**
+- Owner: codex-pr27-dec24 · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-25 03:01 UTC**
 - Held scopes: `area/firmware/integration`, `path/.github/workflows/check.yml`, `path/benchmarks/firmware-c3/README.md`, `path/benchmarks/firmware-c3/Tasmota.md`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`
 - Recent notes:
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; the originals are in draft release firmware-originals-run-50679508275. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
   - 2026-12-24 23:59 UTC · **codex-pr27-dec24** — Continue antigravity checkpoint on PR #27, integrate replay, assess trace and entry assumptions, coordinate independent review.
   - 2026-12-25 00:00 UTC · **codex-pr27-dec24** — Reserve CI budget and Tasmota documentation for full proof replay.
+  - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — Holding shared registration for final audit result and integration.
 
 ### `review-pr-27` — Independent review of TS-OFF PR #27
 
