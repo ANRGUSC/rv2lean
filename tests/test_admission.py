@@ -87,6 +87,15 @@ class Machine(unittest.TestCase):
         self.assertEqual((r["null_controls"],r["null_controls_admitted"]),(1,0))
 
 
+class Audit(unittest.TestCase):
+    def test_joined_axioms_are_complete_and_standard(self):
+        names = ("preserve","retain","domain_inhabited","transform_correct","transform_frame")
+        log = [f"'W.{n}' depends on axioms: [propext, Quot.sound]" for n in names]
+        a.axioms("\n".join(log),"W")
+        for bad in (log[1:],log[:-1]+["'W.transform_frame' depends on axioms: [propext, sorryAx]"]):
+            with self.assertRaises(ValueError): a.axioms("\n".join(bad),"W")
+
+
 class Dependencies(unittest.TestCase):
     def fields(self, ops, **options):
         """Words that decide a branch on one straight run."""

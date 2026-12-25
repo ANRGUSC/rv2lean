@@ -475,6 +475,8 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
             raise ValueError("; ".join(log)[-600:])
         if rows is None:
             rows = decide(joined)
+    # Lean does not read the ELF. Compare every selected instruction with it.
+    portfolio.authenticate(raw,joined,entry,len(sources)-1)
     best = [d["certificate"] for d in detail]
     kind = next((c for c in best if not c.startswith("total restricted-")),best[0])
     return joined, dict(certificate=kind,arms=detail,training=dict(states=len(states),prior=first,joined=sum(rows)),

@@ -294,6 +294,16 @@ def joined(code):
     return found and found[1]
 
 
+def axioms(log, name):
+    """The printed dependencies of every joined theorem, and nothing else."""
+    found = dict(re.findall(rf"'{name}\.(\w+)' (?:does not depend on any axioms|depends on axioms: \[([^\]]*)\])",log))
+    used = {x.strip() for deps in found.values() for x in deps.split(",") if x.strip()}
+    if not {"preserve","retain","domain_inhabited","transform_correct","transform_frame"} <= found.keys():
+        raise ValueError("incomplete joined certificate")
+    if not used <= {"propext","Classical.choice","Quot.sound"}:
+        raise ValueError("unexpected axioms "+", ".join(sorted(used)))
+
+
 def refusals(code):
     """Refused addresses of each arm. A state is lost only when all arms lose it."""
     parts = re.split(r"^def image : ",code,flags=re.M)[1:] if joined(code) else [code]
@@ -379,6 +389,8 @@ def evaluate(module, base, states, *, seconds=120, build_seconds=None, parts=Fal
                 raise ValueError("certificate check timed out") from None
             if built.returncode:
                 raise ValueError("certificate does not check: "+(built.stdout+built.stderr)[:400])
+            if joined(code):
+                axioms(built.stdout,name)
             if olean:
                 shutil.copyfile(folder/(name+".olean"),olean)
         (folder/"Check.lean").write_text(driver(code,name,parts))
