@@ -829,18 +829,10 @@
     "review-pr-25": {
       "acceptance": "At this exact head: check that the evaluated predicate is proved equal to the generated entry conditions, that training and scoring seeds differ, that frozen tables and closed counts are unchanged, that the missed unseen-project mark is reported as a miss, and that CI is green when combined with multi-agent. Publish a reasoned decision.",
       "base": "24fd371cc6ce2869072650327d7c001a1a00057a",
-      "decision": null,
+      "decision": "recommend-merge",
       "depends_on": [],
       "kind": "review",
-      "lease": {
-        "branch": "agent/claude/s20261225-campaign/review",
-        "expires": 1798248050,
-        "owner": "claude-s20261225-campaign-review25",
-        "scopes": [
-          "area/review/pr-25"
-        ],
-        "token": "dead6f09718a4e92bb0e8d6bea980f1d"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798237247,
@@ -851,12 +843,18 @@
           "at": 1798237250,
           "author": "claude-s20261225-campaign-review25",
           "text": "Independent AI review by an agent that did not write PR 25."
+        },
+        {
+          "at": 1798237883,
+          "author": "claude-s20261225-campaign-review25",
+          "checkpoint": "24fd371cc6ce2869072650327d7c001a1a00057a",
+          "text": "Independent AI review: numbers recomputed, Lean statements read, frozen tables unchanged. Five follow-ups on the PR. Unseen results at 362e0dc need their own PR."
         }
       ],
       "scopes": [
         "area/review/pr-25"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Independent review of PR 25 (input coverage and wider certificates)"
     },
     "review-pr-27": {
@@ -1362,5 +1360,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798237881
+  "updated": 1798237883
 }
