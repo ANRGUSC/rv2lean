@@ -746,12 +746,26 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "review/pr27-dec24b",
+        "expires": 1798164638,
+        "owner": "codex-review-pr27-dec24b",
+        "scopes": [
+          "area/review/pr-27"
+        ],
+        "token": "373c9880cf77433393fdd7758fd8b725"
+      },
       "notes": [
         {
           "at": 1798157410,
           "author": "codex-pr27-dec24",
           "text": "Review PR #27 targeting multi-agent, by antigravity-s20261221a and codex-pr27-dec24."
+        },
+        {
+          "at": 1798157438,
+          "author": "codex-review-pr27-dec24b",
+          "checkpoint": "62ef89bffba798e54cdc910d1722100d5f20ec53",
+          "text": "Independent source and exact-pair review of PR #27 at 62ef89b, base 011fadc. Checking trace, entry witnesses, service/coverage limits, CI and prior findings."
         }
       ],
       "scopes": [
@@ -1177,5 +1191,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798157410
+  "updated": 1798157438
 }

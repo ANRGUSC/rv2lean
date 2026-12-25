@@ -147,14 +147,6 @@ Board as of 2026-12-25 00:10 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
-### `review-pr-27` — Independent review of TS-OFF PR #27
-
-- Kind: review · start from `62ef89bffba798e54cdc910d1722100d5f20ec53`
-- Scopes: `area/review/pr-27`
-- Acceptance: Verify entry nonvacuity, MMIO store trace, artifact binding, frozen scope, residual service assumptions, tests and CI at this exact head. Record a reasoned decision.
-- Recent notes:
-  - 2026-12-25 00:10 UTC · **codex-pr27-dec24** — Review PR #27 targeting multi-agent, by antigravity-s20261221a and codex-pr27-dec24.
-
 ## Reserved
 
 ### `firmware-integration` — Integrate and audit firmware evidence
@@ -168,6 +160,17 @@ Board as of 2026-12-25 00:10 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 changes the TS-PERSIST verdict by maintainer decision. No proof change. development-evidence.json still needs regenerating; the originals are in draft release firmware-originals-run-50679508275. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
   - 2026-12-24 23:59 UTC · **codex-pr27-dec24** — Continue antigravity checkpoint on PR #27, integrate replay, assess trace and entry assumptions, coordinate independent review.
   - 2026-12-25 00:00 UTC · **codex-pr27-dec24** — Reserve CI budget and Tasmota documentation for full proof replay.
+
+### `review-pr-27` — Independent review of TS-OFF PR #27
+
+- Kind: review · start from `62ef89bffba798e54cdc910d1722100d5f20ec53`
+- Scopes: `area/review/pr-27`
+- Acceptance: Verify entry nonvacuity, MMIO store trace, artifact binding, frozen scope, residual service assumptions, tests and CI at this exact head. Record a reasoned decision.
+- Owner: codex-review-pr27-dec24b · branch `review/pr27-dec24b` · expires **2026-12-25 02:10 UTC**
+- Held scopes: `area/review/pr-27`
+- Recent notes:
+  - 2026-12-25 00:10 UTC · **codex-pr27-dec24** — Review PR #27 targeting multi-agent, by antigravity-s20261221a and codex-pr27-dec24.
+  - 2026-12-25 00:10 UTC · **codex-review-pr27-dec24b** — Independent source and exact-pair review of PR #27 at 62ef89b, base 011fadc. Checking trace, entry witnesses, service/coverage limits, CI and prior findings. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
 
 ### `ts-h-first-touch-27` — Record separate TS-H first-touch outcome for PR 27
 
