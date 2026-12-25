@@ -378,7 +378,7 @@ class Search:
         return None
 
 
-def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, targets=(), seconds=90, total=300, arms=4, steps=2048):
+def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, targets=(), seconds=90, total=300, arms=4, steps=2048, olean=None):
     """Join the prior certificate with arms for the training states it misses.
 
     `prior` is None or (name, source, certificate label). Returns the joined
@@ -389,12 +389,15 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
     base = program.base
     if states is None:
         states = training(program,entry,seed=seed,steps=steps)
+    if not states and not prior:
+        raise ValueError("no sampled input returns")
     names, sources, rows, detail = [], [], [False]*len(states), []
     with tempfile.TemporaryDirectory(dir=ROOT) as folder:
         folder = Path(folder)
         def decide(source):
             (folder/"Joined.lean").write_text(source)
-            decided = admission.evaluate(folder/"Joined.lean",base,states,seconds=seconds,build_seconds=2*total)
+            if olean: olean.unlink(missing_ok=True)
+            decided = admission.evaluate(folder/"Joined.lean",base,states,seconds=seconds,build_seconds=2*total,olean=olean)
             return [w for _,w in decided]+[False]*(len(states)-len(decided))
         if prior:
             names, sources = [prior[0]], [prior[1]]

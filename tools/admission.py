@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -354,11 +355,12 @@ def packed(states):
                     for s in states)
 
 
-def evaluate(module, base, states, *, seconds=120, build_seconds=None, parts=False):
+def evaluate(module, base, states, *, seconds=120, build_seconds=None, parts=False, olean=None):
     """Recheck the certificate, prove `faithful`, then decide every state.
 
     A row holds the published and the observable answer. With `parts`, a joined
-    certificate gives both for its first arm and then for the whole.
+    certificate gives both for its first arm and then for the whole. `olean` is a
+    path: a first call stores the compiled module there and later ones reuse it.
     """
     code = module.read_text()
     name = joined(code) or re.search(r"^namespace ([A-Z][A-Za-z0-9_]*)$",code,re.M)[1]
@@ -367,13 +369,18 @@ def evaluate(module, base, states, *, seconds=120, build_seconds=None, parts=Fal
         lean, env = environment(folder)
         (folder/(name+".lean")).write_text(code)
         limits = ["-j1","-M6144","-s131072"]
-        try:
-            built = subprocess.run([lean,*limits,"-DwarningAsError=true","-o",folder/(name+".olean"),folder/(name+".lean")],
-                                   cwd=folder,env=env,capture_output=True,text=True,timeout=build_seconds)
-        except subprocess.TimeoutExpired:
-            raise ValueError("certificate check timed out") from None
-        if built.returncode:
-            raise ValueError("certificate does not check: "+(built.stdout+built.stderr)[:400])
+        if olean and olean.exists():
+            shutil.copyfile(olean,folder/(name+".olean"))
+        else:
+            try:
+                built = subprocess.run([lean,*limits,"-DwarningAsError=true","-o",folder/(name+".olean"),folder/(name+".lean")],
+                                       cwd=folder,env=env,capture_output=True,text=True,timeout=build_seconds)
+            except subprocess.TimeoutExpired:
+                raise ValueError("certificate check timed out") from None
+            if built.returncode:
+                raise ValueError("certificate does not check: "+(built.stdout+built.stderr)[:400])
+            if olean:
+                shutil.copyfile(folder/(name+".olean"),olean)
         (folder/"Check.lean").write_text(driver(code,name,parts))
         (folder/"base").write_bytes(base)
         (folder/"states").write_bytes(packed(states))

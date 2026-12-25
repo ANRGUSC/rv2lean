@@ -44,6 +44,7 @@ def case(row, a):
     name = "C"+row["sha256"][:12]
     elf = HERE/"build"/row["project"]/"images"/(row["symbol"]+".elf")
     prior, module, report = a.folder/(name+".lean"), a.output_folder/(name+"Wide.lean"), a.output_folder/(name+".json")
+    compiled = a.output_folder/(name+"Wide.olean")
     raw = elf.read_bytes()
     entry = int.from_bytes(raw[24:28],"little")
     program = admission.Program(raw)
@@ -57,7 +58,7 @@ def case(row, a):
         start = time.monotonic()
         given = (name,prior.read_text(),json.loads(prior.with_suffix(".json").read_text())["certificate"]) if prior.exists() else None
         try:
-            code, result = workload.widen(raw,name+"Wide",entry,given,seed=a.train,seconds=a.seconds,total=a.total,arms=a.arms)
+            code, result = workload.widen(raw,name+"Wide",entry,given,seed=a.train,seconds=a.seconds,total=a.total,arms=a.arms,olean=compiled)
             module.write_text(code)
         except (ValueError,subprocess.SubprocessError) as error:
             result = dict(error=str(error)[-600:])
@@ -73,14 +74,18 @@ def case(row, a):
                    closed_arms=sum(not k.startswith("restricted") for k in kinds),
                    trained=f"{result['training']['joined']}/{result['training']['states']}",
                    joined_sha256=hashlib.sha256(module.read_bytes()).hexdigest())
-    samples = [admission.collect(program,entry,seed=seed,samples=a.samples) for seed in a.seed]
+    samples = [([],[],{})]*len(a.seed)
+    if out["reason"] == "no sampled input returns":
+        out["status"] = "no clean run"
+    else:
+        samples = [admission.collect(program,entry,seed=seed,samples=a.samples) for seed in a.seed]
     states = [s for good,bad,_ in samples for s in good+bad]
     if prior.exists() and module.exists() and re.sub(r"^import .+\n","",prior.read_text(),flags=re.M) not in module.read_text():
         raise ValueError("the joined module does not contain the adaptive certificate")
     # The joined module contains the adaptive source unchanged as its first arm,
     # so one checked module answers for both. A missing certificate admits nothing.
     if states and module.exists():
-        decided = admission.evaluate(module,program.base,states,seconds=a.audit_seconds,parts=True)
+        decided = admission.evaluate(module,program.base,states,seconds=a.audit_seconds,parts=True,olean=compiled)
         old = [d[:2] if prior.exists() else (False,False) for d in decided]
         new = [d[2:] for d in decided]
     elif states and prior.exists():
@@ -105,6 +110,7 @@ def case(row, a):
             "observable_paths":reached(2),"joined_paths":reached(3),"prior_path_rate":rate(1),"observable_path_rate":rate(2),
             "joined_path_rate":rate(3),"controls":len(negative),"controls_admitted":sum(any(old[i]) or any(new[i]) for i in negative)})
         at += len(good)+len(bad)
+    compiled.unlink(missing_ok=True)
     return rows
 
 
