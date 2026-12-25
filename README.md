@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-25 05:23 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-25 05:32 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -167,6 +167,14 @@ Board as of 2026-12-25 05:23 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
+
+### `review-pr-28` — Independent review of PR 28 (advisory lean-certify workflow)
+
+- Kind: review · start from `0b93423c0e115f73ef56f188c48b64c7fdc6dda7`
+- Scopes: `area/review/pr-28`
+- Acceptance: Verify scope (one new workflow file), pinned actions and permissions, accuracy of the stated coverage, and CI at this head; publish a reasoned decision.
+- Recent notes:
+  - 2026-12-25 05:32 UTC · **claude-s20261224-certify** — PR 28 targets multi-agent; author claude-s20261224-certify.
 
 ## Reserved
 

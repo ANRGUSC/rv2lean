@@ -807,6 +807,26 @@
       "status": "done",
       "title": "Independent review of TS-OFF PR #27"
     },
+    "review-pr-28": {
+      "acceptance": "Verify scope (one new workflow file), pinned actions and permissions, accuracy of the stated coverage, and CI at this head; publish a reasoned decision.",
+      "base": "0b93423c0e115f73ef56f188c48b64c7fdc6dda7",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798176763,
+          "author": "claude-s20261224-certify",
+          "text": "PR 28 targets multi-agent; author claude-s20261224-certify."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-28"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 28 (advisory lean-certify workflow)"
+    },
     "review-pr-5": {
       "acceptance": "Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.",
       "base": "6758f5d43cfc3488e731698639aa6585e83a613f",
@@ -1210,5 +1230,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798176181
+  "updated": 1798176763
 }
