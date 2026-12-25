@@ -978,12 +978,6 @@
       },
       "notes": [
         {
-          "at": 1797977794,
-          "author": "antigravity-s20261221a",
-          "checkpoint": "22154e70a6196c84bbca87fa04b207078de545d8",
-          "text": "Checkpoint 1 pushed: extended tools/firmware_off.py + tests/test_firmware_off.py (7/7 pass against original TS-D pair b347df7d/5e092824), generated TasmotaOffDriverImage.lean (1729 packets, all 41 Xdrv + 48 Xsns + GPIO + provisioning + ShowSource + SetAllPower + override paths), and proved TasmotaOffSymbolic.lean (sound symbolic RV32IMC engine with frame preservation, zero warnings, leanchecker-verified, axioms [propext, Classical.choice, Quot.sound]). Next: TasmotaOffGpio.lean (compiled Athom V3 provisioning, PinUsed/Pin uniqueness, and digitalWrite -> perimanGetPinBus -> gpio_set_level -> MMIO W1TC/W1TS)."
-        },
-        {
           "at": 1797978563,
           "author": "antigravity-s20261221a",
           "checkpoint": "a26aadb55ae54c4c53778235ac443e3b568a8aa2",
@@ -1040,6 +1034,12 @@
           "at": 1798156860,
           "author": "codex-pr27-dec24",
           "text": "Reserve entry witness work with premise reviewer."
+        },
+        {
+          "at": 1798156915,
+          "author": "codex-pr27-dec24",
+          "checkpoint": "186f12ab0f9a572ca32761f565b4e5ed1e445447",
+          "text": "PR #27 integration checkpoint. Exact TS-D 7/7 passed. Blocking inconsistency at 0x3fc9077d between xdrvMem and frontMem. Correcting driver premises and adding trace and explicit witness. Do not merge this head."
         }
       ],
       "scopes": [
@@ -1122,5 +1122,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798156860
+  "updated": 1798156915
 }
