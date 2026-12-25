@@ -170,12 +170,32 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261225-campaign/claims-triage",
+        "expires": 1798252399,
+        "owner": "claude-s20261225-campaign",
+        "scopes": [
+          "path/README.md",
+          "path/RELEASES.md",
+          "path/benchmarks/corpus/ADMISSION.md",
+          "path/benchmarks/firmware-c3/EmonEvidence.md",
+          "path/benchmarks/firmware-c3/OTHER_APP_REFINEMENT.md",
+          "path/benchmarks/firmware-c3/README.md",
+          "path/benchmarks/firmware-c3/Tasmota.md",
+          "path/docs"
+        ],
+        "token": "4b21701e4d6b40a482c1886d00adf351"
+      },
       "notes": [
         {
           "at": 1798237997,
           "author": "claude-s20261225-campaign",
           "text": "Includes the follow-ups from the PR 25 review."
+        },
+        {
+          "at": 1798237999,
+          "author": "claude-s20261225-campaign",
+          "text": "Started."
         }
       ],
       "scopes": [
@@ -1552,5 +1572,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798237997
+  "updated": 1798237999
 }

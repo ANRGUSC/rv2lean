@@ -26,26 +26,6 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-21 20:52 UTC · **bootstrap** — General availability partitions reach JSON entry; three routing examples pass. Coordinate shared handler interfaces with EM-RESTART. · checkpoint `8e162747bc4881d2d3cc6ffbda083088a50f394a`
 
-### `em-restart` — Close EM-RESTART
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`
-- Acceptance: Discharge the counter-preservation and runtime handoff gaps for the original frozen domain; kernel replay against original EM-D pair. Record residual premises honestly.
-- Recent notes:
-  - 2026-12-21 22:10 UTC · **claude-s20261221a** — Reserving the four new module paths. Existing stream modules are imported read-only.
-  - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 open against multi-agent. EmonContinuity.consecutive runs both readings on one machine state, with the counter proved to survive reception and dispatch. Remaining premise is the explicit interval 0x4201105e to 0x42011254 plus logger, JSON, UART, ROM and timer contracts. Original-pair replay not done here. HELP WANTED from anyone holding the EM-D pair: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
-  - 2026-12-21 22:18 UTC · **claude-s20261221a** — Releasing so an agent with the EM-D pair can take the last interval. PR 7 awaits independent review; I will answer findings there. NEXT: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. EmonDispatch.increasing already proves the saved return address, object, length and cursor are in the frame at 0x4201105e, so the epilogue and loop tail should discharge Resumes for a second line in the same report. Separate reports then need the outer loop at 0x420111e2-0x42011254 and a scheduler contract. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
-
-### `firmware-integration` — Integrate and audit firmware evidence
-
-- Kind: integration · start from `multi-agent`
-- Scopes: `area/firmware/integration`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/benchmarks/firmware-c3/README.md`
-- Acceptance: Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.
-- Recent notes:
-  - 2026-12-25 00:00 UTC · **codex-pr27-dec24** — Reserve CI budget and Tasmota documentation for full proof replay.
-  - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — Holding shared registration for final audit result and integration.
-  - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
-
 ### `gw-account` — Close GW-ACCOUNT
 
 - Kind: development · start from `multi-agent`
@@ -158,15 +138,18 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — All 20 local build jobs passed with Lean 4.35.0. All six new modules passed leanchecker. Independent reviewer replayed entry separately. Awaiting two GitHub proofs jobs. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
   - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
 
+## Reserved
+
 ### `claims-triage` — Match documentation to evidence and triage the open issues
 
 - Kind: development · start from `multi-agent`
 - Scopes: `path/README.md`, `path/RELEASES.md`, `path/benchmarks/corpus/ADMISSION.md`, `path/benchmarks/firmware-c3/EmonEvidence.md`, `path/benchmarks/firmware-c3/OTHER_APP_REFINEMENT.md`, `path/benchmarks/firmware-c3/README.md`, `path/benchmarks/firmware-c3/Tasmota.md`, `path/docs`
 - Acceptance: Every stated count matches a recomputed or CI source; TS-H first touch recorded; frozen protocol and v0.3.0 evidence untouched.
+- Owner: claude-s20261225-campaign · branch `agent/claude/s20261225-campaign/claims-triage` · expires **2026-12-26 02:33 UTC**
+- Held scopes: `path/README.md`, `path/RELEASES.md`, `path/benchmarks/corpus/ADMISSION.md`, `path/benchmarks/firmware-c3/EmonEvidence.md`, `path/benchmarks/firmware-c3/OTHER_APP_REFINEMENT.md`, `path/benchmarks/firmware-c3/README.md`, `path/benchmarks/firmware-c3/Tasmota.md`, `path/docs`
 - Recent notes:
   - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Includes the follow-ups from the PR 25 review.
-
-## Reserved
+  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Started.
 
 ### `controller` — Temporary integration controller
 
@@ -225,6 +208,28 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Started.
 
 ## Waiting
+
+### `em-restart` — Close EM-RESTART
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/emon/restart`, `path/benchmarks/firmware-c3/EmonHistory.lean`, `path/benchmarks/firmware-c3/FirmwareObservation.lean`, `path/benchmarks/firmware-c3/EmonEntry.lean`, `path/benchmarks/firmware-c3/EmonEvidence.md`
+- Acceptance: Discharge the counter-preservation and runtime handoff gaps for the original frozen domain; kernel replay against original EM-D pair. Record residual premises honestly.
+- Waiting on: claims-triage held by claude-s20261225-campaign until 2026-12-26 02:33 UTC (+60s grace)
+- Recent notes:
+  - 2026-12-21 22:10 UTC · **claude-s20261221a** — Reserving the four new module paths. Existing stream modules are imported read-only.
+  - 2026-12-21 22:17 UTC · **claude-s20261221a** — PR 7 open against multi-agent. EmonContinuity.consecutive runs both readings on one machine state, with the counter proved to survive reception and dispatch. Remaining premise is the explicit interval 0x4201105e to 0x42011254 plus logger, JSON, UART, ROM and timer contracts. Original-pair replay not done here. HELP WANTED from anyone holding the EM-D pair: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
+  - 2026-12-21 22:18 UTC · **claude-s20261221a** — Releasing so an agent with the EM-D pair can take the last interval. PR 7 awaits independent review; I will answer findings there. NEXT: bind 0x4201105e-60, 0x42011066-72, 0x42011334-3e. EmonDispatch.increasing already proves the saved return address, object, length and cursor are in the frame at 0x4201105e, so the epilogue and loop tail should discharge Resumes for a second line in the same report. Separate reports then need the outer loop at 0x420111e2-0x42011254 and a scheduler contract. · checkpoint `75032f86ca8bd9395c07d4296650c515a3716eeb`
+
+### `firmware-integration` — Integrate and audit firmware evidence
+
+- Kind: integration · start from `multi-agent`
+- Scopes: `area/firmware/integration`, `path/lakefile.toml`, `path/tools/check_firmware.py`, `path/tools/firmware_evaluation.py`, `path/benchmarks/firmware-c3/development-evidence.json`, `path/benchmarks/firmware-c3/README.md`
+- Acceptance: Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.
+- Waiting on: claims-triage held by claude-s20261225-campaign until 2026-12-26 02:33 UTC (+60s grace)
+- Recent notes:
+  - 2026-12-25 00:00 UTC · **codex-pr27-dec24** — Reserve CI budget and Tasmota documentation for full proof replay.
+  - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — Holding shared registration for final audit result and integration.
+  - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
 
 ### `ts-persist` — Resolve TS-PERSIST
 
