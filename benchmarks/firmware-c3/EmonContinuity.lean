@@ -75,6 +75,16 @@ def prefixBytes : Bool → List Nat
 
 theorem prefixWidth (json : Bool) : (prefixBytes json).length = width json := by cases json <;> rfl
 
+/-- The instructions from the dispatch site into the JSON handler. They set only
+argument, temporary and link registers. -/
+structure Handed (b c : C3.Board) : Prop where
+  link : read c.cpu 1 = 0x42011320
+  receiver : read c.cpu 10 = obj
+  pointer : read c.cpu 11 = line
+  regs : ∀ r ∈ ([2,8,9,18,19,20,21,22,23,24,25,26,27] : List Reg), read c.cpu r = read b.cpu r
+  regions : c.regions = b.regions
+  writes : c.writes = b.writes
+
 /-- An execution from the availability call to dispatch. Each stage is a
 successful run of linked instructions or a call in the environment. -/
 def Arrival (env : Environment) (b : C3.Board) (batches : List (List Nat)) (last : List Nat)
@@ -84,7 +94,8 @@ def Arrival (env : Environment) (b : C3.Board) (batches : List (List Nat)) (last
     C3.run EmonStreamWindows.ingest (env.log call) [.run,.run] = some back ∧
     match json with
     | false => d = back
-    | true => ∃ entry, Path back entry ∧ Point entry 0x42010ef0 ∧ d = env.json entry
+    | true => ∃ entry, Path back entry ∧ Point entry 0x42010ef0 ∧ Handed back entry ∧
+        d = env.json entry
 
 /-- The state at dispatch in terms of the received line. -/
 structure Arrived (b d : C3.Board) (top : Nat) (json : Bool) (bs : List Nat) : Prop where
@@ -175,7 +186,7 @@ private theorem jsonCall {b : C3.Board} {top n : Nat} (at' : Point b 0x4201130a)
     (ptr : read b.cpu 19 = line) (brace : C3.load b line 1 = some 123) :
     ∃ c, Path b c ∧ Point c 0x42010ef0 ∧ read c.cpu 1 = 0x42011320 ∧ read c.cpu 10 = obj ∧
       read c.cpu 11 = line ∧ read c.cpu 2 = top ∧ read c.cpu 8 = obj ∧ read c.cpu 9 = n ∧
-      read c.cpu 19 = line ∧ c.regions = b.regions ∧ c.writes = b.writes := by
+      read c.cpu 19 = line ∧ c.regions = b.regions ∧ c.writes = b.writes ∧ Handed b c := by
   have ok := at'.ready
   let c1 := EmonRestartCPU.get b 14 123 line 1 0x4201130e
   let c2 := EmonRestartCPU.reg c1 15 123 0x42011312
@@ -204,20 +215,35 @@ private theorem jsonCall {b : C3.Board} {top n : Nat} (at' : Point b 0x4201130a)
         show (0x42010ef0:Nat) % 2 = 0 by decide,ite_true,Option.map_some]
       rfl)
   exact ⟨c7,.seq p1 (.seq p2 (.seq p3 (.seq p4 (.seq p5 (.seq p6 p7))))),⟨rfl,ok⟩,
-    rfl,rfl,rfl,sp,base,len,ptr,rfl,rfl⟩
+    rfl,rfl,rfl,sp,base,len,ptr,rfl,rfl,rfl,rfl,rfl,(by
+      intro r hr
+      simp only [List.mem_cons,List.not_mem_nil,or_false] at hr
+      rcases hr with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl),rfl,rfl⟩
 
 private theorem prefixSmall (json : Bool) : ∀ x ∈ prefixBytes json, x < 256 := by
   cases json <;> decide
 
+/-- The loop at an availability call with the bytes prev already assembled. -/
+structure PollAt (b : C3.Board) (prev : List Nat) (top pending : Nat) : Prop where
+  ready : Ready b prev pending
+  site : b.cpu.pc = 0x42011254
+  slot : C3.load b (uartDispatch+12) 4 = some 0x4201808c
+  stack : read b.cpu 2 = top
+  config : Config b top
+  unhooked : C3.load b (obj+16) 4 = some 0
+  buffer : C3.mapped b line 4 false = true
+
 /-- Reception of any supported line under any sequence of availability
 reports reaches the dispatch site with the exact line. The counter and the
-rest of the component are those of the starting board. -/
-theorem observe {b : C3.Board} {top pending : Nat} (env : Environment) (s : Stack top)
-    (start : Poll b top pending) (json : Bool) (bs : List Nat)
+rest of the component are those of the starting board. The first bytes of
+the line may have been assembled before this board. -/
+theorem observeFrom {b : C3.Board} {prev : List Nat} {top pending : Nat} (env : Environment)
+    (s : Stack top) (start : PollAt b prev top pending) (json : Bool) (bs : List Nat)
     (batches : List (List Nat)) (last : List Nat)
     (word : ∀ xs ∈ batches, xs.length < modulus) (finalWord : last.length+1 < modulus)
-    (valid : Eligible (batches.flatten ++ last))
-    (text : payload (batches.flatten ++ last) = prefixBytes json ++ bs) :
+    (old : ∀ x ∈ prev, x < 256) (regular : ∀ x ∈ batches.flatten ++ last, x < 256 ∧ x ≠ 10)
+    (fits : width json + bs.length ≤ 1024)
+    (text : prev ++ payload (batches.flatten ++ last) = prefixBytes json ++ bs) :
     ∃ d, Arrival env b batches last json d ∧ Arrived b d top json bs := by
   have hi := s.below
   have lo := s.above
@@ -229,11 +255,15 @@ theorem observe {b : C3.Board} {top pending : Nat} (env : Environment) (s : Stac
   have spb : reg b 2 = top := start.stack
   have slot : PollSlot b := ⟨by rw [spb]; omega,start.slot⟩
   let xs := prefixBytes json ++ bs
-  have size : xs.length ≤ 1024 := by have := valid.bounded; rw [text] at this; exact this
+  have size : xs.length ≤ 1024 := by
+    change (prefixBytes json ++ bs).length ≤ 1024
+    rw [List.length_append,prefixWidth]; exact fits
   have small : ∀ x ∈ xs, x < 256 := by
     intro x hx
-    have : x ∈ payload (batches.flatten ++ last) := by rw [text]; exact hx
-    exact (valid.regular x (List.mem_filter.mp this).1).1
+    have : x ∈ prev ++ payload (batches.flatten ++ last) := by rw [text]; exact hx
+    rcases List.mem_append.mp this with h|h
+    · exact old x h
+    · exact (regular x (List.mem_filter.mp h).1).1
   have nonempty : xs.length ≠ 0 := by
     change (prefixBytes json ++ bs).length ≠ 0
     rw [List.length_append,prefixWidth]; cases json <;> simp [width] <;> omega
@@ -241,10 +271,10 @@ theorem observe {b : C3.Board} {top pending : Nat} (env : Environment) (s : Stac
     change (prefixBytes json ++ bs).length = _
     rw [List.length_append,prefixWidth]
   obtain ⟨full,run,done,raw⟩ := reportsCorrect batches start.ready start.site slot word finalWord
-    valid.regular (by simpa using valid.bounded)
-  have kept := reportsKept batches start.ready start.site slot word finalWord valid.regular
-    (by simpa using valid.bounded) run
-  rw [List.nil_append,text] at done
+    regular (by rw [text]; exact size)
+  have kept := reportsKept batches start.ready start.site slot word finalWord regular
+    (by rw [text]; exact size) run
+  rw [text] at done
   change Complete full xs at done
   have free (p n : Nat) (h : (p+n ≤ line ∨ count+2 ≤ p) ∧ (p+n ≤ top ∨ top+64 ≤ p)) :
       C3.load full p n = C3.load b p n :=
@@ -287,7 +317,7 @@ theorem observe {b : C3.Board} {top pending : Nat} (env : Environment) (s : Stac
       inputs loads,carriedBack⟩
     exact (keep _ _ (.inl (by omega))).trans (firstWord done map 77 83 71 58 bs rfl)
   | true =>
-    obtain ⟨entry,path,pt,ra,a0,a1,sp',b',n',p',re,we⟩ :=
+    obtain ⟨entry,path,pt,ra,a0,a1,sp',b',n',p',re,we,handed⟩ :=
       jsonCall atSite spBack base len ptr (loads 0 (by omega))
     have r := env.parsed pt ra a0 a1
     have seven : width true = 7 := rfl
@@ -304,11 +334,24 @@ theorem observe {b : C3.Board} {top pending : Nat} (env : Environment) (s : Stac
       · exact (back' _ _ (.inl (by omega))).trans carriedBack.cleared
     have pcd := r.resume
     rw [ra] at pcd
-    refine ⟨d,⟨full,call,back,run,ask,resumed,entry,path,pt,rfl⟩,
+    refine ⟨d,⟨full,call,back,run,ask,resumed,entry,path,pt,handed,rfl⟩,
       ⟨pcd,r.stack.trans sp',r.component.trans b',(r.length.trans n').trans total,r.pointer.trans p'⟩,
       configured carried,⟨?_,all 4 (by omega),all 5 (by omega),all 6 (by omega)⟩,inputs all,carried⟩
     exact (back' _ _ (.inl (by omega))).trans ((keep _ _ (.inl (by omega))).trans
       (firstWord done map 123 34 77 83 (71::34::58::bs) rfl))
+
+/-- Reception that starts with an empty line. -/
+theorem observe {b : C3.Board} {top pending : Nat} (env : Environment) (s : Stack top)
+    (start : Poll b top pending) (json : Bool) (bs : List Nat)
+    (batches : List (List Nat)) (last : List Nat)
+    (word : ∀ xs ∈ batches, xs.length < modulus) (finalWord : last.length+1 < modulus)
+    (valid : Eligible (batches.flatten ++ last))
+    (text : payload (batches.flatten ++ last) = prefixBytes json ++ bs) :
+    ∃ d, Arrival env b batches last json d ∧ Arrived b d top json bs :=
+  observeFrom env s ⟨start.ready,start.site,start.slot,start.stack,start.config,start.unhooked,
+    start.buffer⟩ json bs batches last word finalWord (by simp) valid.regular
+    (by have := valid.bounded; rwa [text,List.length_append,prefixWidth] at this)
+    (by rw [List.nil_append]; exact text)
 
 /-- The remaining interval, from the successor of the counter store to the
 next availability call. The tracked component words from the UART pointer
@@ -442,6 +485,7 @@ theorem consecutive {b : C3.Board} {top pending old : Nat} (env : Environment) (
   exact ⟨f,arrival',restart s env.calls bs fits h.site h.config h.head h.input counter
     (EmonRestartLedger.parsed_counter_fits_u32 prior) positive nonincreasing⟩
 
+#print axioms observeFrom
 #print axioms observe
 #print axioms first
 #print axioms consecutive
