@@ -381,29 +381,8 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": {
-        "branch": "agent/antigravity/s20261221a/ts-off",
-        "expires": 1798167703,
-        "owner": "codex-pr27-dec24",
-        "scopes": [
-          "area/firmware/integration",
-          "path/.github/workflows/check.yml",
-          "path/benchmarks/firmware-c3/README.md",
-          "path/benchmarks/firmware-c3/Tasmota.md",
-          "path/benchmarks/firmware-c3/development-evidence.json",
-          "path/lakefile.toml",
-          "path/tools/check_firmware.py",
-          "path/tools/firmware_evaluation.py"
-        ],
-        "token": "d4ef1f3122924df6939d3b9e30bf238e"
-      },
+      "lease": null,
       "notes": [
-        {
-          "at": 1797891465,
-          "author": "claude-s20261221a",
-          "checkpoint": "75032f86ca8bd9395c07d4296650c515a3716eeb",
-          "text": "Shared-file edits for PR 7 are pushed (lakefile roots, audit list, one README row). No verdict or assessment change. development-evidence.json was NOT edited and is stale once PR 7 merges: regenerate it from the original pairs."
-        },
         {
           "at": 1797891830,
           "author": "claude-s20261221a",
@@ -462,6 +441,12 @@
           "at": 1798160503,
           "author": "codex-pr27-dec24",
           "text": "Holding shared registration for final audit result and integration."
+        },
+        {
+          "at": 1798161519,
+          "author": "codex-pr27-dec24",
+          "checkpoint": "1d2fae2ca792c621fb9fb0606662709ed84ba18f",
+          "text": "Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately."
         }
       ],
       "scopes": [
@@ -1205,5 +1190,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798161512
+  "updated": 1798161519
 }
