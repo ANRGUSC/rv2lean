@@ -6,11 +6,13 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 import admission as a
+import budget
 
 
 class Machine(unittest.TestCase):
@@ -80,6 +82,32 @@ class Machine(unittest.TestCase):
         self.assertEqual(r["causes"],{"admitted":1,"unlisted memory word":1,"refused path":1,"checker precision":1})
         self.assertEqual((r["rate"],r["observable_rate"],r["paths"],r["path_rate"]),(.25,.5,3,round(.5/3,4)))
         self.assertEqual((r["null_controls"],r["null_controls_admitted"]),(1,0))
+
+
+class Deadlines(unittest.TestCase):
+    def test_timeout_stops_the_whole_process_group(self):
+        """`lake env lean` is a child of lake, so killing lake alone leaks it."""
+        with tempfile.TemporaryDirectory() as folder:
+            mark = Path(folder)/"pid"
+            with self.assertRaises(subprocess.TimeoutExpired):
+                budget.bounded(["sh","-c",f"sleep 60 & echo $! > {mark}; wait"],1)
+            child = int(mark.read_text())
+            for _ in range(50):
+                state = subprocess.run(["ps","-o","stat=","-p",str(child)],capture_output=True,text=True).stdout.strip()
+                if not state or state.startswith("Z"): break
+                time.sleep(.1)
+            self.assertTrue(not state or state.startswith("Z"),state)
+
+    def test_output_and_status_pass_through(self):
+        r = budget.bounded(["sh","-c","echo out; echo err >&2; exit 3"],10)
+        self.assertEqual((r.returncode,r.stdout,r.stderr),(3,"out\n","err\n"))
+
+    def test_slow_preview_is_rejected(self):
+        report = {"_preview":""}
+        attempt = ("inputs","def witnessRegs := 0\nset_option maxRecDepth 1\ntheorem witness_ok : true = true := rfl",{})
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(ValueError,"preview screening timed out"):
+                budget.screen(report,[attempt],Path(folder)/"X.lean",["sh","-c","sleep 60","x"],seconds=1)
 
 
 @unittest.skipUnless(all(map(shutil.which,("lake","clang-19","ld.lld-19"))),"needs Lean, Clang 19 and LLD 19")

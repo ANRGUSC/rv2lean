@@ -135,15 +135,14 @@ def build(raw, name, entry, states, output, *, size=None, seconds=120, steps=204
                 log.append(f"{n} paths: {attempts}")
                 continue
             try:
-                attempts = budget.screen(config,attempts,candidate,cmd) if "_preview" in config else attempts
+                attempts = budget.screen(config,attempts,candidate,cmd,seconds=seconds) if "_preview" in config else attempts
             except ValueError as error:
                 log.append(f"{n} paths: {error}")
                 continue
             for kind,code,plan in attempts[:2]:
                 candidate.write_text(code)
                 try:
-                    trial = subprocess.run(cmd[:-1]+["-j1","-M6144","-s65536",cmd[-1]],cwd=ROOT,
-                                           capture_output=True,text=True,timeout=seconds)
+                    trial = budget.bounded(cmd[:-1]+["-j1","-M6144","-s65536",cmd[-1]],seconds)
                 except subprocess.TimeoutExpired:
                     log.append(f"{n} paths: Lean timeout")
                     break
@@ -164,7 +163,7 @@ def main():
     p.add_argument("--address",type=lambda n:int(n,0),help="default: ELF entry")
     p.add_argument("--samples",type=int,default=200)
     p.add_argument("--seed",type=int,default=101,help="audit the result with a different seed")
-    p.add_argument("--seconds",type=int,default=120,help="limit for each Lean check")
+    p.add_argument("--seconds",type=int,default=120,help="limit for each preview screen and each Lean check")
     p.add_argument("--report",type=Path)
     a = p.parse_args()
     if a.output.suffix != ".lean" or not re.fullmatch("[A-Z][A-Za-z0-9_]*",a.output.stem):

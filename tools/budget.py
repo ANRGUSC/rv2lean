@@ -46,6 +46,18 @@ def measure(command, log, seconds, *, env=None, sample=None):
                 rss_kib=usage.ru_maxrss//(1024 if sys.platform=="darwin" else 1))
 
 
+def bounded(command, seconds, *, cwd=ROOT):
+    """Like `subprocess.run`, but a timeout also stops Lean under `lake env`."""
+    proc = subprocess.Popen(command,cwd=cwd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=seconds)
+    except BaseException:
+        os.killpg(proc.pid,signal.SIGKILL)
+        proc.communicate()
+        raise
+    return subprocess.CompletedProcess(command,proc.returncode,out,err)
+
+
 def attempt(elf, module, selection, flags, seconds):
     report, log = module.with_suffix(".json"), module.with_suffix(".log")
     for path in (module,report):
@@ -336,12 +348,13 @@ def adaptive(args):
         print(f"checked {output} ({data['certificate']})")
 
 
-def screen(report, attempts, candidate, cmd, cache=None):
+def screen(report, attempts, candidate, cmd, cache=None, seconds=None):
     """Untrusted fast rejection. Never pass this temporary module to the caller.
 
     Evaluate only the generated layout functions before asking Lean to elaborate
     large instruction proofs. Inconclusive screens fall back to the full checks.
     Every accepted candidate must still prove witness_ok by kernel reduction.
+    Callers without an outer deadline pass `seconds`.
     """
     preview = report.pop("_preview")
     source = """import RV2Lean.Sparse
@@ -371,8 +384,12 @@ structure Preview where
         results = path.read_text().splitlines()
         report["screen_reused"] = True
     else:
-        probe = subprocess.run(cmd[:-1]+["-j1",*limits,cmd[-1]], cwd=ROOT,
-                               capture_output=True,text=True)
+        command = cmd[:-1]+["-j1",*limits,cmd[-1]]
+        try:
+            probe = (subprocess.run(command,cwd=ROOT,capture_output=True,text=True) if seconds is None
+                     else bounded(command,seconds))
+        except subprocess.TimeoutExpired:
+            raise ValueError("preview screening timed out") from None
         results = [] if probe.returncode else probe.stdout.splitlines()
     if len(results)!=len(attempts) or set(results)-{"true","false"}:
         report["screen"] = "inconclusive"
