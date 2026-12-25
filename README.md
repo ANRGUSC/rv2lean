@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-25 00:01 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-25 00:04 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -169,9 +169,9 @@ Board as of 2026-12-25 00:01 UTC. Claims expire automatically; allow 60 seconds 
 - Owner: codex-pr27-dec24 · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-25 02:01 UTC**
 - Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffEntry.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tools/firmware_off.py`
 - Recent notes:
-  - 2026-12-24 23:59 UTC · **codex-pr27-dec24** — Continue antigravity checkpoint on PR #27, integrate replay, assess trace and entry assumptions, coordinate independent review.
   - 2026-12-25 00:01 UTC · **codex-pr27-dec24** — Reserve entry witness work with premise reviewer.
   - 2026-12-25 00:01 UTC · **codex-pr27-dec24** — PR #27 integration checkpoint. Exact TS-D 7/7 passed. Blocking inconsistency at 0x3fc9077d between xdrvMem and frontMem. Correcting driver premises and adding trace and explicit witness. Do not merge this head. · checkpoint `186f12ab0f9a572ca32761f565b4e5ed1e445447`
+  - 2026-12-25 00:04 UTC · **codex-pr27-dec24** — Exact GPIO trace and corrected one-device driver state, energy driver 2 and ELF/BIN GPIO pointer chain. Eight TS-D tests passed. Entry witness and kernel replay pending. · checkpoint `d9784762ab51e7f5621549a19a0ca41557f526c5`
 
 ## Waiting
 
