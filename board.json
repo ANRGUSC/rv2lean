@@ -405,6 +405,28 @@
       "status": "open",
       "title": "Close EM-RESTART"
     },
+    "em-restart-tail": {
+      "acceptance": "Version parser exit, loop tail, loop exit and re-entry follow linked instructions between two MSG observations; bytes bound; claim stays conditional on logger and JSON.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798237986,
+          "author": "claude-s20261225-campaign",
+          "text": "Only two byte ranges are unbound today."
+        }
+      ],
+      "scopes": [
+        "path/benchmarks/firmware-c3/EmonLoopReentry.lean",
+        "path/benchmarks/firmware-c3/EmonVersionTail.lean",
+        "path/tools/firmware_stream.py"
+      ],
+      "status": "open",
+      "title": "Remove the Resumes premise from EM-RESTART"
+    },
     "firmware-integration": {
       "acceptance": "Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.",
       "base": "multi-agent",
@@ -1443,5 +1465,5 @@
       "title": "Replay the TS-PERSIST counterexample without fault injection"
     }
   },
-  "updated": 1798237984
+  "updated": 1798237986
 }

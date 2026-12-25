@@ -158,6 +158,14 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — All 20 local build jobs passed with Lean 4.35.0. All six new modules passed leanchecker. Independent reviewer replayed entry separately. Awaiting two GitHub proofs jobs. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
   - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
 
+### `em-restart-tail` — Remove the Resumes premise from EM-RESTART
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/benchmarks/firmware-c3/EmonLoopReentry.lean`, `path/benchmarks/firmware-c3/EmonVersionTail.lean`, `path/tools/firmware_stream.py`
+- Acceptance: Version parser exit, loop tail, loop exit and re-entry follow linked instructions between two MSG observations; bytes bound; claim stays conditional on logger and JSON.
+- Recent notes:
+  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Only two byte ranges are unbound today.
+
 ## Reserved
 
 ### `controller` — Temporary integration controller
