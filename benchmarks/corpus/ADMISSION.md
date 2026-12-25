@@ -60,10 +60,21 @@ The same settings were then applied to the whole
 - **Not measured:** 135 of the 800 at seed 0. For 108 of them, 62 from LVGL, no
   sampled input returned cleanly. Another 22 had no adaptive certificate, two
   reached the evaluation limit and three failed in the audit.
-- **Guided certificates:** 227 were built. All match their ELF bytes and use
-  standard axioms only. Three belong to functions without an adaptive
-  certificate. Each covers a single sampled path and adds nothing to closed
-  counts.
+- **Guided certificates:** 227 were reported built, and all were reported to
+  match their ELF bytes and use standard axioms only. The
+  [table](workload-dev.csv) has 224. Four further functions have an `error` row,
+  which replaces the build result. One failed before any build, because its image
+  overlaps the sampled objects. The other three failed in evaluation, which comes
+  after the build, and account for the difference if their builds succeeded. The
+  table does not record that. Three of the 224 belong to functions without an
+  adaptive certificate. Each covers a single sampled path and adds nothing to
+  closed counts.
+- **Dropped at seed 1:** `psa_export_key_internal` and
+  `psa_driver_wrapper_export_key` from Mbed TLS were measured at seed 1, each on
+  one input that its adaptive certificate admits. The guided comparison then hit
+  the evaluator's recursion limit on both, so they are left out. That is why the
+  seed 1 row has 660 functions and [its table](admission-dev-seed1.csv) has 662
+  measured. At seed 0 they are two of the three that failed in the audit.
 - **Weaker alone:** ten guided certificates admit fewer inputs than the adaptive
   one. `ZSTD_CCtxParams_init_advanced` drops from 188 to 25 of 200. Keep both.
 - **Cause:** at seed 1, 53.8 of 58.7 functions of loss at refused paths come
@@ -117,6 +128,11 @@ accepted. Using it alone gives 93.7% of inputs.
   matched a0, the sampled objects and writable data exactly.
 - States that fault, or jump through a null pointer, serve as controls. None of
   the 2,745 in seed 0 or 2,972 in seed 1 was admitted.
+- **What the null-transfer control misses.** The emulator starts with `ra = 0`
+  and counts every `ret` that reaches address 0 as a clean return. It flags a
+  jump to 0 only through another instruction. So it cannot see `mv ra, a1; ret`
+  with `a1 = 0`, the case described below. The QEMU replay can, because its stub
+  supplies a nonzero return address, but it runs only a sample of the inputs.
 - All 57 guided modules were compared with their ELF bytes and depend only on
   `propext`, `Classical.choice` and `Quot.sound`.
 
@@ -131,9 +147,13 @@ Generated certificates can have the same gap. They guard each indirect target,
 but the guard for a return compares it with 0, the sentinel itself. The
 generator certifies the handwritten program `mv ra, a1; ret`, and its entry
 conditions admit `a1 = 0`. No certificate in this study admitted a sampled state
-that jumps through a null pointer, and compilers are unlikely to emit that
-program. See [issue 20](https://github.com/ANRGUSC/rv2lean/issues/20) for the
-stronger definition that rejects it.
+that the control flags, and compilers are unlikely to emit that program.
+
+[`EveryCaller`](../../RV2Lean/Caller.lean) is a stronger statement that requires
+a return to every aligned address outside the program. [Lean proves](../../tests/EveryCaller.lean)
+that it rejects both programs and holds for two compiled C functions. The
+generator does not produce it, so no certificate counted here has that form. See
+[issue 20](https://github.com/ANRGUSC/rv2lean/issues/20).
 
 ## Limits
 

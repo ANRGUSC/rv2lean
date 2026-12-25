@@ -143,18 +143,24 @@ proves that the counter survives reception.
   run that uses only listed loads is a fetched path on every board where
   those loads hold. Stores and unlisted loads are rejected.
 
-**`Resumes` is an open premise.** It covers the interval from `0x4201105e` to
-the next availability call. It requires the component words from offset 8
-through 31, a zero cursor, the UART vtable pointer and the DROM constants to
-be unchanged, with the loop's stack and object registers restored. The old
-line bytes, the stack contents and all other memory are unconstrained. The
-code in this interval is not bound yet. The missing ranges are the halfword
-at `0x4201105e`, the bytes from `0x42011066` up to `0x42011072` (the target
-of the parser's failure branch, expected to be the epilogue), the bytes from
-`0x42011334` up to `0x4201133e` after the handler's return address, and the
-outer loop outside the current windows. The first three are needed to follow
-a second line within the same report without a scheduler premise. Separate
-reports also need the outer loop and a scheduler contract.
+**`Resumes` is an open premise.** In `consecutive` it covers the interval from
+`0x4201105e` to the next availability call. It requires the component words
+from offset 8 through 31, a zero cursor, the UART vtable pointer and the DROM
+constants to be unchanged, with the loop's stack and object registers restored.
+The old line bytes, the stack contents and all other memory are unconstrained.
+
+[EmonResume](EmonResume.lean) shortens that interval. `handoff` follows eleven
+linked instructions: the jump at `0x4201105e`, the epilogue at `0x42011066` with
+its four stack reloads, stack adjustment and return, and the four instructions
+at `0x42011334` that call `parse_version_line_` at `0x420110ac`. They change no memory, so the stored
+counter is kept. `throughVersionCall` restates the theorem for two observations
+with `Resumes` starting at that call.
+
+The remaining interval holds the body of the version parser, the rest of the line
+loop and any scheduling between reports. The parser's body is not bound. The outer
+loop from `0x420111e2` up to `0x42011254` is bound as `loopEntry`, but no theorem
+executes it. A second line within the same report needs the parser and the loop
+tail. Separate reports also need the outer loop and a scheduler contract.
 
 The [environment](EmonContinuity.lean) also assumes that the line logger and
 the JSON handler return under the calling convention and leave the component,

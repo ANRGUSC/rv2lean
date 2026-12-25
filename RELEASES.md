@@ -1,3 +1,24 @@
+# Unreleased
+
+Changes since v0.3.0 on the `multi-agent` branch, up to `e447549`. The v0.3.0 text below is unchanged. Still no full application guarantee is closed.
+
+## Firmware
+
+- **Tasmota OFF command** ([PR 27](https://github.com/ANRGUSC/rv2lean/pull/27)). The proof now runs from `ExecuteCommand` through the compiled driver and sensor callbacks to exactly one modeled GPIO register write. It covers ten command and source cases, with a joint entry state for each of 400 combinations. Service calls are modeled. Boot reachability, other spellings, scheduling and the physical relay stay open, and TS-OFF stays path-restricted.
+- **First held-out comparison** ([run 51691752540](https://github.com/ANRGUSC/rv2lean/actions/runs/51691752540)). The checker, frozen at `62ef89b`, rejected the held-out Tasmota image TS-H at read-only data. No certificate transferred. The other held-out images are untouched.
+- **Tasmota power-on policy in an emulator** ([PR 17](https://github.com/ANRGUSC/rv2lean/pull/17)). The original image restored the older policy in 3 of 3 runs after one injected file-open failure, and the new policy in 3 of 3 controls. No natural trigger was found, and this is not a device result.
+
+The firmware gate now audits 6,402 theorem declarations across 113 modules and has 69 tests, 10 of which skip in CI without the original images ([log](https://github.com/ANRGUSC/rv2lean/actions/runs/51751480215)). The recorded [development report](benchmarks/firmware-c3/development-evidence.json) is still the one for v0.3.0. Its sources have since changed, so an exact replay needs the v0.3.0 tag.
+
+## Certificates
+
+- **Return address** ([PR 26](https://github.com/ANRGUSC/rv2lean/pull/26)). `Correct` and `Total` fix the return address at 0, so a jump through a null pointer also counts as a return. The documentation says so. The new `EveryCaller` requires a return to every aligned address outside the program. The generator does not produce it yet, and no published claim changes.
+- **Input coverage** ([PR 25](https://github.com/ANRGUSC/rv2lean/pull/25)). [The audit](benchmarks/corpus/ADMISSION.md) measures how many sampled inputs a certificate admits, and `tools/workload.py` builds additional certificates from sampled runs. On six disclosed projects mean coverage goes from 90.8% to 97.6%. On five unseen projects it goes from 84.6% to 92.1%, which removes 48.8% of the uncovered share and [misses the pass mark of 50%](https://github.com/ANRGUSC/rv2lean/blob/362e0dc2bd951a7818cc9193ae0196e60e4d0ee1/benchmarks/corpus/UNSEEN-RESULTS.md). Closed counts do not change.
+
+## Checking
+
+- **Independent proof checkers** ([PR 28](https://github.com/ANRGUSC/rv2lean/pull/28), [PR 30](https://github.com/ANRGUSC/rv2lean/pull/30)). A workflow rechecks the whole `RV2Lean` library with four other checkers through [lean-certify](https://github.com/ANRGUSC/lean-certify). Weekly and manual runs fail unless everything is certified. On a pull request the verdict is only reported. The weekly run starts from `main`, which so far has the version of PR 28 that covers nine modules and is advisory. Generated certificates and firmware proofs are not covered.
+
 # RV2Lean v0.3.0
 
 ## Check an inline contract against a linked binary
