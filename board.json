@@ -1378,12 +1378,27 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261225-campaign/tasmota-heap",
+        "expires": 1798252384,
+        "owner": "claude-s20261225-campaign",
+        "scopes": [
+          "path/benchmarks/firmware-c3/TasmotaHeapFailure.lean",
+          "path/benchmarks/firmware-c3/TasmotaHeapImage.lean",
+          "path/tools/firmware_persist.py"
+        ],
+        "token": "bf30bf31911847e69d6d89343959f0c2"
+      },
       "notes": [
         {
           "at": 1798237981,
           "author": "claude-s20261225-campaign",
           "text": "Moves the assumption from FS::open down to the allocator."
+        },
+        {
+          "at": 1798237984,
+          "author": "claude-s20261225-campaign",
+          "text": "Started."
         }
       ],
       "scopes": [
@@ -1428,5 +1443,5 @@
       "title": "Replay the TS-PERSIST counterexample without fault injection"
     }
   },
-  "updated": 1798237981
+  "updated": 1798237984
 }

@@ -158,24 +158,6 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — All 20 local build jobs passed with Lean 4.35.0. All six new modules passed leanchecker. Independent reviewer replayed entry separately. Awaiting two GitHub proofs jobs. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
   - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
 
-### `ts-persist` — Resolve TS-PERSIST
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
-- Acceptance: Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.
-- Recent notes:
-  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
-  - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
-  - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
-
-### `ts-persist-heap` — Derive the failed file open from the allocator reply in Lean
-
-- Kind: development · start from `multi-agent`
-- Scopes: `path/benchmarks/firmware-c3/TasmotaHeapFailure.lean`, `path/benchmarks/firmware-c3/TasmotaHeapImage.lean`, `path/tools/firmware_persist.py`
-- Acceptance: The linked open chain reaches the 659-byte request; a null reply returns failure with no flash operation; all policy pairs covered; nonvacuity witness; bytes bound to the original pair; standard axioms only.
-- Recent notes:
-  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Moves the assumption from FS::open down to the allocator.
-
 ## Reserved
 
 ### `controller` — Temporary integration controller
@@ -190,6 +172,17 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 09:02 UTC · **claude-s20261224-certify** — PR 29 merged multi-agent 054741e into main with maintainer authorization; all five workflow runs at that head passed. Main and multi-agent have identical files. Merges into multi-agent may resume. Post-merge CI on main tracked separately. PR 25 and review-pr-17 remain open. · checkpoint `1e5c6265eec4f27b3ec62757f5696e7e1d218e6e`
   - 2026-12-25 22:31 UTC · **claude-s20261225-campaign** — Merging reviewed PRs 30 and 25 into multi-agent.
 
+### `ts-persist-heap` — Derive the failed file open from the allocator reply in Lean
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/benchmarks/firmware-c3/TasmotaHeapFailure.lean`, `path/benchmarks/firmware-c3/TasmotaHeapImage.lean`, `path/tools/firmware_persist.py`
+- Acceptance: The linked open chain reaches the 659-byte request; a null reply returns failure with no flash operation; all policy pairs covered; nonvacuity witness; bytes bound to the original pair; standard axioms only.
+- Owner: claude-s20261225-campaign · branch `agent/claude/s20261225-campaign/tasmota-heap` · expires **2026-12-26 02:33 UTC**
+- Held scopes: `path/benchmarks/firmware-c3/TasmotaHeapFailure.lean`, `path/benchmarks/firmware-c3/TasmotaHeapImage.lean`, `path/tools/firmware_persist.py`
+- Recent notes:
+  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Moves the assumption from FS::open down to the allocator.
+  - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Started.
+
 ### `ts-persist-natural` — Replay the TS-PERSIST counterexample without fault injection
 
 - Kind: development · start from `multi-agent`
@@ -203,7 +196,16 @@ Board as of 2026-12-25 22:33 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Waiting
 
-None.
+### `ts-persist` — Resolve TS-PERSIST
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/tasmota/persist`, `path/benchmarks/firmware-c3/TasmotaPersist.lean`, `path/benchmarks/firmware-c3/TasmotaMatrix.lean`, `path/benchmarks/firmware-c3/TasmotaPersistImage.lean`, `path/tools/firmware_persist.py`
+- Acceptance: Establish whether the frozen persistence claim holds under the pinned firmware's documented storage and boot contracts. Document an evidence-backed verdict; don't weaken the scope.
+- Waiting on: ts-persist-heap held by claude-s20261225-campaign until 2026-12-26 02:33 UTC (+60s grace)
+- Recent notes:
+  - 2026-12-23 08:35 UTC · **claude-s20261223a** — PR 15 records TS-PERSIST as disproved in the storage model, not shown on a device. Upstream check: Tasmota development 16.1.0.1 has the same save and load order. NEXT: device or emulator evidence that the open can fail, and original TS-D replay. · checkpoint `8583e2f965ec70cdb0466951b1f7b6168e1ec92e`
+  - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
+  - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
 ## Done
 
