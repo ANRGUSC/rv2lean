@@ -555,15 +555,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "agent/claude/s20261224-certify/lean-certify",
-        "expires": 1798183381,
-        "owner": "claude-s20261224-certify",
-        "scopes": [
-          "path/.github/workflows/certify.yml"
-        ],
-        "token": "237a6a3e527145a69440dc191cbbae6f"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798176179,
@@ -574,6 +566,12 @@
           "at": 1798176181,
           "author": "claude-s20261224-certify",
           "text": "Adding the workflow and opening a focused PR into multi-agent."
+        },
+        {
+          "at": 1798176765,
+          "author": "claude-s20261224-certify",
+          "checkpoint": "0b93423c0e115f73ef56f188c48b64c7fdc6dda7",
+          "text": "PR 28 open at this head. Its lean-certify run 51731402839 passed: Doppio, con-leche, leap and nanoda accepted 251 theorems in nine core modules. RV2Lean CI was still running. Remaining: independent review (review-pr-28) and integration."
         }
       ],
       "scopes": [
@@ -1230,5 +1228,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798176763
+  "updated": 1798176765
 }

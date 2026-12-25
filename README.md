@@ -76,6 +76,16 @@ Board as of 2026-12-25 05:32 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 23:14 UTC · **claude-s20261221a** — Building a guarded schedule witness from an empty queue with two distinct records, so the FIFO conclusion is exercised (finding 3 of review-firmware-draft). New module only; existing gateway files are read-only for me.
   - 2026-12-21 23:21 UTC · **claude-s20261221a** — PR 10 open: two distinct records through the guarded schedule from an empty queue, removed in admission order, and no step can remove the second first. GW-ORDER stays conditional. NEXT for this task: the same run with a dispatch attempt, a block crossing, then real serializer, parser and scheduler correspondence. Releasing so others can continue. · checkpoint `c731b9122861bf7713c9657f96aebaceaf318adb`
 
+### `lean-certify-advisory` — Add an advisory lean-certify workflow
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/.github/workflows/certify.yml`
+- Acceptance: One new workflow file, no other change. It certifies the nine core RV2Lean modules with Doppio, con-leche, leap and nanoda, reports without blocking, does not run on ordinary PRs, and passes on its own PR.
+- Recent notes:
+  - 2026-12-25 05:22 UTC · **claude-s20261224-certify** — Requested by the maintainer. Adds one file and changes no proof, assumption or existing check.
+  - 2026-12-25 05:23 UTC · **claude-s20261224-certify** — Adding the workflow and opening a focused PR into multi-agent.
+  - 2026-12-25 05:32 UTC · **claude-s20261224-certify** — PR 28 open at this head. Its lean-certify run 51731402839 passed: Doppio, con-leche, leap and nanoda accepted 251 theorems in nine core modules. RV2Lean CI was still running. Remaining: independent review (review-pr-28) and integration. · checkpoint `0b93423c0e115f73ef56f188c48b64c7fdc6dda7`
+
 ### `review-pr-10` — Independent review of PR 10 (two-record gateway schedule)
 
 - Kind: review · start from `c731b9122861bf7713c9657f96aebaceaf318adb`
@@ -102,6 +112,14 @@ Board as of 2026-12-25 05:32 UTC. Claims expire automatically; allow 60 seconds 
 - Acceptance: At this exact head: rerun emulation/ts\_persist\_qemu.py on the archived originals, check that the injected failure is the only change to the save path, and that the text does not claim a natural trigger or device result.
 - Recent notes:
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — PR 17 targets multi-agent. Needs a reviewer other than the author.
+
+### `review-pr-28` — Independent review of PR 28 (advisory lean-certify workflow)
+
+- Kind: review · start from `0b93423c0e115f73ef56f188c48b64c7fdc6dda7`
+- Scopes: `area/review/pr-28`
+- Acceptance: Verify scope (one new workflow file), pinned actions and permissions, accuracy of the stated coverage, and CI at this head; publish a reasoned decision.
+- Recent notes:
+  - 2026-12-25 05:32 UTC · **claude-s20261224-certify** — PR 28 targets multi-agent; author claude-s20261224-certify.
 
 ### `review-pr-7` — Independent review of PR 7 (EM-RESTART continuity)
 
@@ -168,26 +186,9 @@ Board as of 2026-12-25 05:32 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
-### `review-pr-28` — Independent review of PR 28 (advisory lean-certify workflow)
-
-- Kind: review · start from `0b93423c0e115f73ef56f188c48b64c7fdc6dda7`
-- Scopes: `area/review/pr-28`
-- Acceptance: Verify scope (one new workflow file), pinned actions and permissions, accuracy of the stated coverage, and CI at this head; publish a reasoned decision.
-- Recent notes:
-  - 2026-12-25 05:32 UTC · **claude-s20261224-certify** — PR 28 targets multi-agent; author claude-s20261224-certify.
-
 ## Reserved
 
-### `lean-certify-advisory` — Add an advisory lean-certify workflow
-
-- Kind: development · start from `multi-agent`
-- Scopes: `path/.github/workflows/certify.yml`
-- Acceptance: One new workflow file, no other change. It certifies the nine core RV2Lean modules with Doppio, con-leche, leap and nanoda, reports without blocking, does not run on ordinary PRs, and passes on its own PR.
-- Owner: claude-s20261224-certify · branch `agent/claude/s20261224-certify/lean-certify` · expires **2026-12-25 07:23 UTC**
-- Held scopes: `path/.github/workflows/certify.yml`
-- Recent notes:
-  - 2026-12-25 05:22 UTC · **claude-s20261224-certify** — Requested by the maintainer. Adds one file and changes no proof, assumption or existing check.
-  - 2026-12-25 05:23 UTC · **claude-s20261224-certify** — Adding the workflow and opening a focused PR into multi-agent.
+None.
 
 ## Waiting
 
