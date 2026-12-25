@@ -82,10 +82,17 @@ def main() -> None:
         audit = {"schema": 1,
                  "lean": one(r"version ([0-9.]+)", run("lake", "env", "lean", "--version"))[1],
                  "firmware": firmware_audit(record, messages), "library": library_audit()}
-        (ROOT / freeze.FIRMWARE).write_bytes(record)
-        (ROOT / freeze.AUDIT).write_text(json.dumps(audit, indent=1) + "\n")
-        (ROOT / freeze.MANIFEST).write_text(freeze.text(freeze.build(ROOT, "HEAD")))
-    except (freeze.Mismatch, OSError, ValueError) as error:
+        outputs = [ROOT / p for p in (freeze.FIRMWARE, freeze.AUDIT, freeze.MANIFEST)]
+        before = {p: p.read_bytes() if p.exists() else None for p in outputs}
+        try:
+            outputs[0].write_bytes(record)
+            outputs[1].write_text(json.dumps(audit, indent=1) + "\n")
+            outputs[2].write_text(freeze.text(freeze.build(ROOT, "HEAD")))
+        except BaseException:
+            for p, data in before.items():
+                p.unlink(missing_ok=True) if data is None else p.write_bytes(data)
+            raise
+    except (freeze.Mismatch, KeyError, OSError, ValueError) as error:
         sys.exit(f"regeneration rejected: {error}")
     print(f"firmware record SHA-256 {audit['firmware']['evidence_sha256']}")
 

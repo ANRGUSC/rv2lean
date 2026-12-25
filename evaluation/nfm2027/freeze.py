@@ -62,6 +62,9 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+CACHE: dict = {}  # commits are immutable, so their files can be kept
+
+
 class Source:
     """Files of one checkout, tied to one commit of its repository."""
 
@@ -69,6 +72,9 @@ class Source:
         self.root, self.repo = Path(root), Path(repo or root)
         self.commit = self.git("rev-parse", "--verify", "--quiet", commit + "^{commit}").decode().strip()
         self.records: dict[str, bytes] = {}
+        self.blobs, self.trees = CACHE.setdefault(str(self.repo.resolve()), ({}, {}))
+        if self.commit not in self.trees:
+            self.load(self.commit)
 
     def git(self, *args: str) -> bytes:
         r = subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True)
@@ -78,10 +84,26 @@ class Source:
         return r.stdout
 
     def at(self, path: str, commit: str | None = None) -> bytes:
-        return self.git("show", f"{commit or self.commit}:{path}")
+        commit = commit or self.commit
+        if (commit, path) not in self.blobs:
+            self.blobs[commit, path] = self.git("show", f"{commit}:{path}")
+        return self.blobs[commit, path]
+
+    def load(self, commit: str) -> None:
+        """Read the whole commit at once. One process per file would take minutes in the tests."""
+        paths = self.git("ls-tree", "-r", "-z", "--name-only", commit).decode().rstrip("\0").split("\0")
+        r = subprocess.run(["git", "-C", str(self.repo), "cat-file", "--batch"], check=True, capture_output=True,
+                           input="".join(f"{commit}:{p}\n" for p in paths).encode())
+        data, at = r.stdout, 0
+        for p in paths:
+            end = data.index(b"\n", at)
+            size = int(data[at:end].split()[2])
+            self.blobs[commit, p] = data[end + 1:end + 1 + size]
+            at = end + size + 2
+        self.trees[commit] = paths
 
     def tree(self) -> list[str]:
-        return self.git("ls-tree", "-r", "-z", "--name-only", self.commit).decode().rstrip("\0").split("\0")
+        return self.trees[self.commit]
 
     def record(self, path: str) -> bytes:
         """A result file. The checkout must hold exactly the committed bytes."""
