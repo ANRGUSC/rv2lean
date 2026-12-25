@@ -135,6 +135,7 @@ roots = [
   "TasmotaOffComplete",
   "TasmotaOffDriverImage",
   "TasmotaOffDrivers",
+  "TasmotaOffEntry",
   "TasmotaOffFrame",
   "TasmotaOffGpio",
   "TasmotaOffImage",

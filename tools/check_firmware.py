@@ -120,6 +120,8 @@ REQUIRED = (
     "TasmotaOff.Complete.getStateNumber_all_9_synonyms",
     "TasmotaOff.Complete.showSource_boundary_sources",
     "TasmotaOff.Complete.executeCommand_off_complete",
+    "TasmotaOff.Entry.entry_exists",
+    "TasmotaOff.Entry.executeCommand_witness",
     "TasmotaOff.Complete.executeCommand_aligned_zero_unaligned",
     "TasmotaOff.command",
     "TasmotaOff.callbackEffects",
@@ -220,7 +222,7 @@ run_meta do
 def replay_batches(names: list[str]) -> list[list[str]]:
     """Bound peak memory per process and make long kernel checks visible in CI."""
     large = {"TasmotaMatrix", "TasmotaOffCheckpoints", "EmonStreamRoute",
-             "TasmotaOffComplete", "TasmotaOffDrivers"}
+             "TasmotaOffComplete", "TasmotaOffDrivers", "TasmotaOffEntry"}
     batches = [[name] for name in names if name in large]
     rest = [name for name in names if name not in large]
     batches.extend(rest[i:i+8] for i in range(0, len(rest), 8))
@@ -243,7 +245,7 @@ def main() -> None:
         subprocess.run(["lake", *args], cwd=ROOT, env=env, check=True)
 
     # Keep the large instruction replays out of each other's peak memory.
-    for target in ("TasmotaOffComplete", "TasmotaOffWitness", "EmonStreamRoute", "TasmotaMatrix"):
+    for target in ("TasmotaOffEntry", "TasmotaOffWitness", "EmonStreamRoute", "TasmotaMatrix"):
         run("build", target)
     run("build", "Firmware")
     with tempfile.TemporaryDirectory() as tmp:
