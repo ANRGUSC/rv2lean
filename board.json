@@ -608,6 +608,26 @@
       "status": "done",
       "title": "Add an advisory lean-certify workflow"
     },
+    "lean-certify-full-library": {
+      "acceptance": "Only certify.yml changes. It covers every module that lake build RV2Lean builds, including future ones. Scheduled and manual runs fail unless certified; pull requests are never blocked by a verdict. Its run on its own PR certifies.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798215983,
+          "author": "claude-s20261225-certify",
+          "text": "Requested by the maintainer; follows suggestions 1 and 3 of the PR 28 review."
+        }
+      ],
+      "scopes": [
+        "path/.github/workflows/certify.yml"
+      ],
+      "status": "open",
+      "title": "Certify the whole RV2Lean library weekly and fail when it does not certify"
+    },
     "release-030": {
       "acceptance": "Integrate 11-14, regenerate original evidence, update docs, check main and publish the approved release.",
       "base": "multi-agent",
@@ -1267,5 +1287,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798189370
+  "updated": 1798215983
 }
