@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-25 00:21 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-25 00:38 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -171,6 +171,7 @@ Board as of 2026-12-25 00:21 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-25 00:10 UTC · **codex-pr27-dec24** — Review PR #27 targeting multi-agent, by antigravity-s20261221a and codex-pr27-dec24.
   - 2026-12-25 00:10 UTC · **codex-review-pr27-dec24b** — Independent source and exact-pair review of PR #27 at 62ef89b, base 011fadc. Checking trace, entry witnesses, service/coverage limits, CI and prior findings. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
+  - 2026-12-25 00:38 UTC · **codex-review-pr27-dec24b** — Independent review at 62ef89b vs 011fadc: original development pairs passed 69/69 firmware tests, TS-D driver hash de9b128b, TasmotaOffEntry leanchecker exit 0, TS-H rejection at 0x3c1e77ac reproduced. Corrected shared device count, active energy ID, GPIO pointer chain and bus token. Reviewed exactly one modeled GPIO-page store and 400 joint entry witnesses. Finite commands, external service behavior, unaligned access and boot assumptions remain explicit. Waiting for final CI before decision. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
 
 ### `ts-off` — Close TS-OFF
 

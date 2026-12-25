@@ -766,6 +766,12 @@
           "author": "codex-review-pr27-dec24b",
           "checkpoint": "62ef89bffba798e54cdc910d1722100d5f20ec53",
           "text": "Independent source and exact-pair review of PR #27 at 62ef89b, base 011fadc. Checking trace, entry witnesses, service/coverage limits, CI and prior findings."
+        },
+        {
+          "at": 1798159110,
+          "author": "codex-review-pr27-dec24b",
+          "checkpoint": "62ef89bffba798e54cdc910d1722100d5f20ec53",
+          "text": "Independent review at 62ef89b vs 011fadc: original development pairs passed 69/69 firmware tests, TS-D driver hash de9b128b, TasmotaOffEntry leanchecker exit 0, TS-H rejection at 0x3c1e77ac reproduced. Corrected shared device count, active energy ID, GPIO pointer chain and bus token. Reviewed exactly one modeled GPIO-page store and 400 joint entry witnesses. Finite commands, external service behavior, unaligned access and boot assumptions remain explicit. Waiting for final CI before decision."
         }
       ],
       "scopes": [
@@ -1189,5 +1195,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798158096
+  "updated": 1798159110
 }
