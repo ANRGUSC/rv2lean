@@ -170,7 +170,15 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": null,
+      "lease": {
+        "branch": "agent/antigravity/s20261221a/ts-off",
+        "expires": 1798163277,
+        "owner": "codex-pr27-dec24",
+        "scopes": [
+          "role/controller"
+        ],
+        "token": "78de11effb7a46eaaecd6d6e30cb6289"
+      },
       "notes": [
         {
           "at": 1797889266,
@@ -182,6 +190,11 @@
           "author": "integrator-session-20261221",
           "checkpoint": "3f66b351b00c397809219851cb511a54f9fc0991",
           "text": "Integrated PR 5 only: reviewed head 4a7d3a15, mergeable into multi-agent, independent recommend-merge and both exact-head workflows successful. Corrected ledger bundle verified byte-for-byte; repair marked done. Post-merge Agent coordination workflow green, full RV2Lean workflow 50906059198 pending, avoid further merges until it completes. Main and draft PR 2 unchanged. Controller released for future batches."
+        },
+        {
+          "at": 1798161477,
+          "author": "codex-pr27-dec24",
+          "text": "Serialize PR 27 integration into multi-agent after review and all checks."
         }
       ],
       "scopes": [
@@ -1194,5 +1207,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798161467
+  "updated": 1798161477
 }
