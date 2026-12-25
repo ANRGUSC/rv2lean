@@ -52,6 +52,7 @@ CODE = (
 DATA = (
     ("jsonPrefix", 0x3C0C3020, b'{"MSG":\0'),
     ("textPrefix", 0x3C0C3018, b"MSG:\0"),
+    ("versionPrefix", 0x3C0C3028, b"  - Version:\0"),
     ("tagV", 0x3C0B4C88, b"V1\0"),
     ("tagP", 0x3C0B4CA0, b"P1\0"),
     ("tagE", 0x3C0B4CB8, b"E1\0"),
