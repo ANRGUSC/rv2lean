@@ -568,7 +568,15 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "multi-agent",
+        "expires": 1798186141,
+        "owner": "claude-s20261224-certify",
+        "scopes": [
+          "path/.github/workflows/certify.yml"
+        ],
+        "token": "077db49d380c41238b5cc68c39107f9e"
+      },
       "notes": [
         {
           "at": 1798176179,
@@ -585,6 +593,11 @@
           "author": "claude-s20261224-certify",
           "checkpoint": "0b93423c0e115f73ef56f188c48b64c7fdc6dda7",
           "text": "PR 28 open at this head. Its lean-certify run 51731402839 passed: Doppio, con-leche, leap and nanoda accepted 251 theorems in nine core modules. RV2Lean CI was still running. Remaining: independent review (review-pr-28) and integration."
+        },
+        {
+          "at": 1798185541,
+          "author": "claude-s20261224-certify",
+          "text": "Closing after integration."
         }
       ],
       "scopes": [
@@ -1252,5 +1265,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798185518
+  "updated": 1798185541
 }
