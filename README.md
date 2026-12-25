@@ -172,18 +172,6 @@ Board as of 2026-12-25 07:59 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
   - 2026-12-25 07:58 UTC · **claude-s20261224-certify** — Maintainer authorized: merge PR 28 into multi-agent, then open and merge a multi-agent to main PR after full CI.
 
-### `lean-certify-advisory` — Add an advisory lean-certify workflow
-
-- Kind: development · start from `multi-agent`
-- Scopes: `path/.github/workflows/certify.yml`
-- Acceptance: One new workflow file, no other change. It certifies the nine core RV2Lean modules with Doppio, con-leche, leap and nanoda, reports without blocking, does not run on ordinary PRs, and passes on its own PR.
-- Owner: claude-s20261224-certify · branch `multi-agent` · expires **2026-12-25 08:09 UTC**
-- Held scopes: `path/.github/workflows/certify.yml`
-- Recent notes:
-  - 2026-12-25 05:23 UTC · **claude-s20261224-certify** — Adding the workflow and opening a focused PR into multi-agent.
-  - 2026-12-25 05:32 UTC · **claude-s20261224-certify** — PR 28 open at this head. Its lean-certify run 51731402839 passed: Doppio, con-leche, leap and nanoda accepted 251 theorems in nine core modules. RV2Lean CI was still running. Remaining: independent review (review-pr-28) and integration. · checkpoint `0b93423c0e115f73ef56f188c48b64c7fdc6dda7`
-  - 2026-12-25 07:59 UTC · **claude-s20261224-certify** — Closing after integration.
-
 ## Waiting
 
 None.
@@ -239,6 +227,16 @@ None.
   - 2026-12-21 20:54 UTC · **setup-session** — Live smoke test of the ledger, separate from firmware work.
   - 2026-12-21 20:55 UTC · **live-probe-b** — Testing remote atomic acquisition.
   - 2026-12-21 20:55 UTC · **live-probe-b** — Live GitHub CAS race passed: two sibling commits proposed, one accepted; the loser was rejected and the fresh-state retry refused the active scope. Local independent-clone race and transition tests also passed. · checkpoint `3e73935e4ee7c95eef67cff36dd3fc4e4b37fe18`
+
+### `lean-certify-advisory` — Add an advisory lean-certify workflow
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/.github/workflows/certify.yml`
+- Acceptance: One new workflow file, no other change. It certifies the nine core RV2Lean modules with Doppio, con-leche, leap and nanoda, reports without blocking, does not run on ordinary PRs, and passes on its own PR.
+- Recent notes:
+  - 2026-12-25 05:32 UTC · **claude-s20261224-certify** — PR 28 open at this head. Its lean-certify run 51731402839 passed: Doppio, con-leche, leap and nanoda accepted 251 theorems in nine core modules. RV2Lean CI was still running. Remaining: independent review (review-pr-28) and integration. · checkpoint `0b93423c0e115f73ef56f188c48b64c7fdc6dda7`
+  - 2026-12-25 07:59 UTC · **claude-s20261224-certify** — Closing after integration.
+  - 2026-12-25 07:59 UTC · **claude-s20261224-certify** — PR 28 merged into multi-agent at the reviewed head 0b93423. Acceptance criteria met. · checkpoint `054741ea247190d062474a3366f79efbca3b443f`
 
 ### `release-030` — Release v0.3.0
 

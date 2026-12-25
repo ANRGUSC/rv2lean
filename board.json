@@ -568,15 +568,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "multi-agent",
-        "expires": 1798186141,
-        "owner": "claude-s20261224-certify",
-        "scopes": [
-          "path/.github/workflows/certify.yml"
-        ],
-        "token": "077db49d380c41238b5cc68c39107f9e"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798176179,
@@ -598,12 +590,18 @@
           "at": 1798185541,
           "author": "claude-s20261224-certify",
           "text": "Closing after integration."
+        },
+        {
+          "at": 1798185543,
+          "author": "claude-s20261224-certify",
+          "checkpoint": "054741ea247190d062474a3366f79efbca3b443f",
+          "text": "PR 28 merged into multi-agent at the reviewed head 0b93423. Acceptance criteria met."
         }
       ],
       "scopes": [
         "path/.github/workflows/certify.yml"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Add an advisory lean-certify workflow"
     },
     "release-030": {
@@ -1265,5 +1263,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798185541
+  "updated": 1798185543
 }
