@@ -88,15 +88,11 @@ class Deadlines(unittest.TestCase):
     def test_timeout_stops_the_whole_process_group(self):
         """`lake env lean` is a child of lake, so killing lake alone leaks it."""
         with tempfile.TemporaryDirectory() as folder:
-            mark = Path(folder)/"pid"
+            mark = Path(folder)/"survived"
             with self.assertRaises(subprocess.TimeoutExpired):
-                budget.bounded(["sh","-c",f"sleep 60 & echo $! > {mark}; wait"],1)
-            child = int(mark.read_text())
-            for _ in range(50):
-                state = subprocess.run(["ps","-o","stat=","-p",str(child)],capture_output=True,text=True).stdout.strip()
-                if not state or state.startswith("Z"): break
-                time.sleep(.1)
-            self.assertTrue(not state or state.startswith("Z"),state)
+                budget.bounded(["sh","-c",'(sleep 2; : > "$1") & wait',"sh",str(mark)],.5)
+            time.sleep(2.5)
+            self.assertFalse(mark.exists())
 
     def test_output_and_status_pass_through(self):
         r = budget.bounded(["sh","-c","echo out; echo err >&2; exit 3"],10)
