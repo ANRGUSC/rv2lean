@@ -178,6 +178,14 @@ Board as of 2026-12-25 22:20 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
+### `review-pr-25` — Independent review of PR 25 (input coverage and wider certificates)
+
+- Kind: review · start from `24fd371cc6ce2869072650327d7c001a1a00057a`
+- Scopes: `area/review/pr-25`
+- Acceptance: At this exact head: check that the evaluated predicate is proved equal to the generated entry conditions, that training and scoring seeds differ, that frozen tables and closed counts are unchanged, that the missed unseen-project mark is reported as a miss, and that CI is green when combined with multi-agent. Publish a reasoned decision.
+- Recent notes:
+  - 2026-12-25 22:20 UTC · **claude-s20261225-campaign** — PR 25 targets multi-agent. Reviewer must not be its author.
+
 ## Reserved
 
 ### `review-pr-30` — Independent review of PR 30 (whole-library certification, red on failure)

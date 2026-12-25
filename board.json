@@ -826,6 +826,26 @@
       "status": "open",
       "title": "Independent review of PR 17 (TS-PERSIST emulator replay)"
     },
+    "review-pr-25": {
+      "acceptance": "At this exact head: check that the evaluated predicate is proved equal to the generated entry conditions, that training and scoring seeds differ, that frozen tables and closed counts are unchanged, that the missed unseen-project mark is reported as a miss, and that CI is green when combined with multi-agent. Publish a reasoned decision.",
+      "base": "24fd371cc6ce2869072650327d7c001a1a00057a",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798237247,
+          "author": "claude-s20261225-campaign",
+          "text": "PR 25 targets multi-agent. Reviewer must not be its author."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-25"
+      ],
+      "status": "open",
+      "title": "Independent review of PR 25 (input coverage and wider certificates)"
+    },
     "review-pr-27": {
       "acceptance": "Verify entry nonvacuity, MMIO store trace, artifact binding, frozen scope, residual service assumptions, tests and CI at this exact head. Record a reasoned decision.",
       "base": "62ef89bffba798e54cdc910d1722100d5f20ec53",
@@ -1331,5 +1351,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798237238
+  "updated": 1798237247
 }
