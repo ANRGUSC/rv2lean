@@ -1478,7 +1478,33 @@
       ],
       "status": "open",
       "title": "Replay the TS-PERSIST counterexample without fault injection"
+    },
+    "wider-certificates": {
+      "acceptance": "Adaptive and guided proofs join into one theorem that keeps both domains; the observable domain is exported with the old one proved included; gain measured on disclosed sets only; no loss on the 800 development functions.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798237991,
+          "author": "claude-s20261225-campaign",
+          "text": "Precedes a new held-out test."
+        }
+      ],
+      "scopes": [
+        "area/corpus/producer",
+        "path/RV2Lean/Admission.lean",
+        "path/tools/admission.py",
+        "path/tools/budget.py",
+        "path/tools/deep.py",
+        "path/tools/portfolio.py",
+        "path/tools/workload.py"
+      ],
+      "status": "open",
+      "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798237989
+  "updated": 1798237991
 }
