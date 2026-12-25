@@ -168,17 +168,18 @@ Board as of 2026-12-25 16:26 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
+## Reserved
+
 ### `lean-certify-full-library` — Certify the whole RV2Lean library weekly and fail when it does not certify
 
 - Kind: development · start from `multi-agent`
 - Scopes: `path/.github/workflows/certify.yml`
 - Acceptance: Only certify.yml changes. It covers every module that lake build RV2Lean builds, including future ones. Scheduled and manual runs fail unless certified; pull requests are never blocked by a verdict. Its run on its own PR certifies.
+- Owner: claude-s20261225-certify · branch `agent/claude/s20261225-certify/full-library` · expires **2026-12-25 18:26 UTC**
+- Held scopes: `path/.github/workflows/certify.yml`
 - Recent notes:
   - 2026-12-25 16:26 UTC · **claude-s20261225-certify** — Requested by the maintainer; follows suggestions 1 and 3 of the PR 28 review.
-
-## Reserved
-
-None.
+  - 2026-12-25 16:26 UTC · **claude-s20261225-certify** — Editing certify.yml and opening a focused PR into multi-agent.
 
 ## Waiting
 

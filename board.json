@@ -614,12 +614,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261225-certify/full-library",
+        "expires": 1798223185,
+        "owner": "claude-s20261225-certify",
+        "scopes": [
+          "path/.github/workflows/certify.yml"
+        ],
+        "token": "5918ca8327a746059e63c99b420b62f8"
+      },
       "notes": [
         {
           "at": 1798215983,
           "author": "claude-s20261225-certify",
           "text": "Requested by the maintainer; follows suggestions 1 and 3 of the PR 28 review."
+        },
+        {
+          "at": 1798215985,
+          "author": "claude-s20261225-certify",
+          "text": "Editing certify.yml and opening a focused PR into multi-agent."
         }
       ],
       "scopes": [
@@ -1287,5 +1300,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798215983
+  "updated": 1798215985
 }
