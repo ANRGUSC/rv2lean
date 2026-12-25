@@ -61,6 +61,77 @@ end Combined
 """+"".join("#print axioms Combined."+s+"\n" for s in
             ("preserve","retain","strict","transform_correct","transform_frame"))
 
+def join(sources, names, output):
+    """Join witnessed certificates of one entry on their observable domains.
+
+    `sources[0]` keeps priority. Every source text is emitted unchanged, so its
+    published theorem still holds beside the joined one. The only premises of
+    the joined theorems are the instruction bytes of the arms.
+    """
+    require(len(sources)==len(names)==len(set(names)) and names and output not in names,"arms need distinct names")
+    arms, premises = [], []
+    for i,(src,ns) in enumerate(zip(sources,names)):
+        require("theorem transform_frame " in src and "theorem domain_inhabited " in src and "def layoutCheck " in src,
+                "expected witnessed layout certificate")
+        sparse = "def image : Sparse.Code where" in src
+        require(sparse or "def image : Image where" in src,"unsupported instruction image")
+        fields = (f"{ns}.fieldAddresses" if "def fieldAddresses : Flow.Layout.Descriptors" in src else
+                  f"(fun r _ => {ns}.fieldAddresses r)" if "def fieldAddresses (r : Reg → Nat) : List Nat" in src else None)
+        require(fields or "def fieldAddresses" not in src,"unsupported descriptor layout")
+        arms.append((f"arm{i}",ns,fields))
+        premises.append((f"l{i}",("Sparse.Loaded " if sparse else "Covers ")+ns+".image rom"))
+    entry = names[0]+".image.entry"
+    state = lambda fields,v: v if fields else f"{v}.regs {v}.ram.length"
+    text = "".join(f"""def {a} : Flow.Arm {entry} :=
+  ⟨{ns}.structured, {ns}.layoutCheck, {fields or "(fun _ _ => [])"}, {"Sparse.machine" if p.startswith("Sparse") else "machine"} {ns}.image, {ns}.structured_sound⟩
+""" for (a,ns,fields),(_,p) in zip(arms,premises))
+    given = " ".join(f"({h} : {p})" for h,p in premises)
+    loaded = "(Flow.Arm.loaded_nil rom)"
+    for h,_ in reversed(premises):
+        loaded = f"(Flow.Arm.loaded_cons {h}.step {loaded})"
+    first, fields = names[0], arms[0][2]
+    text += f"""def arms : List (Flow.Arm {entry}) := [{", ".join(a for a,_,_ in arms)}]
+
+/-- Some arm accepts some finite list of initial words. -/
+def entryConditions (v : Flow.Values) := Flow.Arm.Covered arms v
+def transform (v : Flow.Values) := Flow.Arm.pick arms v
+
+"""
+    for i,(a,ns,f) in enumerate(arms):
+        text += f"""theorem preserve{i or ""} (v : Flow.Values) (h : {ns}.entryConditions {state(f,"v")}) : entryConditions v :=
+  Flow.Arm.covered_of_accepts (as := arms) (a := {a}) (by simp [arms]) h
+
+"""
+    text += f"""theorem retain (v : Flow.Values) (h : {first}.entryConditions {state(fields,"v")}) :
+    transform v = {first}.transform v h :=
+  Flow.Arm.pick_first arm0 _ v h
+
+theorem domain_inhabited : ∃ v, entryConditions v := by
+  obtain ⟨v,h⟩ := {first}.domain_inhabited
+  exact ⟨v,preserve v h⟩
+
+theorem transform_correct (rom : Image) {given}
+    (v : Flow.Values) (h : entryConditions v) :
+    Total (machine rom) (v.atPC {entry})
+      ((transform v).get 10) (transform v).ram (transform v).log :=
+  Flow.Arm.covered_total rom {loaded} v h
+
+/-- Any accepted observation of any arm bounds the memory that can change. -/
+theorem transform_frame (rom : Image) {given}
+    (v : Flow.Values) (link : v.get 1 = 0) (a : Flow.Arm {entry}) (mem : a ∈ arms) (ps : List Nat)
+    (ok : a.cert.accepts (Flow.Layout.observe ps v) = true) (i : Nat)
+    (sep : Flow.Layout.Outside (a.cert.writes (Flow.Layout.observe ps v)) i) :
+    (transform v).ram[i]? = v.ram[i]? :=
+  Flow.Arm.covered_frame rom {loaded} v link mem ps ok i sep
+"""
+    imports = "".join(dict.fromkeys(re.findall(r"^import .+\n","\n".join(sources),re.M)))
+    body = re.sub(r"^import .+\n","","\n".join(sources),flags=re.M)
+    audited = ["preserve"+str(i or "") for i in range(len(arms))]+["retain","domain_inhabited","transform_correct","transform_frame"]
+    return (f"{imports}import RV2Lean.Joined\n{body}\n-- Joined certificate: {len(arms)} arm{'s'*(len(arms)>1)}\n"
+            f"namespace {output}\nopen RV2Lean Machine.RiscV\n{text}end {output}\n"
+            +"".join(f"#print axioms {output}.{t}\n" for t in audited))
+
+
 def authenticate(raw,text,address,dual):
     """Compare every selection to the one executable segment, including entry."""
     from realize import image
