@@ -34,6 +34,86 @@ machine states and do not execute task startup or context switches.
 
 ## TS-OFF from the local command buffer
 
+### Compiled dispatch and the GPIO store trace
+
+[The composed proof](TasmotaOffComplete.lean) starts at `ExecuteCommand`
+and returns to its caller. It uses the [compiled callbacks](TasmotaOffDrivers.lean)
+for 41 drivers and 48 enabled sensors on event 27 (`FUNC_SET_POWER`) and
+41 drivers on event 207 (`FUNC_SET_DEVICE_POWER`). It follows the compiled
+[GPIO implementation](TasmotaOffGpio.lean) down to a word store.
+The original checkpoint proof below remains a separate, narrower result.
+
+For every state satisfying the entry premises, `executeCommand_off_complete`
+requires the CPU store log filtered to stores overlapping the GPIO page
+`[0x60004000, 0x60005000)` to grow by exactly one event. It stores the mask
+`0x20` at `0x6000400c` (clear GPIO5) or, with inverted polarity, at
+`0x60004008` (set GPIO5). This rules out intervening modeled CPU writes on
+that page even if a later store restores the original contents. The observation
+ends at MMIO. No claim about relay contacts follows.
+
+The ten alternatives in `OffCmd` include nine source-0 inputs and one
+source-1 input. Six combine `Power`, `Power1` or `Power0` with `OFF` or `0`.
+The remaining source-0 inputs are `pOwEr1 oFf`, `Power1 Close` and
+`Power1    OFF` with four spaces. Source 1 repeats `Power1 OFF`.
+The latter starts with a command buffer, after any network processing.
+The canonical local input required by [the refinement note](OTHER_APP_REFINEMENT.md)
+is included. These cases cover both initial relay states, both polarities,
+policy values 0, 1, 2, 3 and 5, and energy driver 0 or 2. Separate parser
+lemmas do not extend the composed result to every possible spelling,
+whitespace pattern or source. Lock and always-on contrasts start at
+`CmndPower`. The lock case for index 0 covers an initially on relay.
+
+**Joint feasibility.** [The entry witness](TasmotaOffEntry.lean) constructs
+one board per parameter combination satisfying the command, driver, sensor,
+register, stack and permission assumptions simultaneously. All 400 combinations
+use a shared byte value at each address within a given board. For example,
+both the command and driver read one device at `0x3fc9077d`. Contradictory
+values here would make the conditional command theorem vacuous. This witness
+establishes feasibility in the model.
+
+**Entry and service assumptions.** Setup and pin lookup have separate lemmas.
+Entry assumes a direct single relay, GPIO5 bus token 6, a zero word at
+`settings + 0x5bc`, the specified callback state, memory permissions,
+stack and buffer layout. In particular the bytes at `0x3fc8cc40`, `0x3fc8cc51`,
+`0x3fc8cc56`, `0x3fc8cc5d`, `0x3fc8cc70` and `0x3fc8cc78` are assumed zero
+at runtime although the image initializes them to one. Boot reachability,
+task scheduling, interrupts and concurrent commands are outside this result.
+The ordinary command path permits the unaligned load at `0x4038ae74`.
+The four-space variant has a separate strict-alignment proof.
+
+The 20 service PCs are disjoint from the extracted instruction windows.
+That check says nothing about the fidelity of their contracts. The
+`tsStepWith` model uses bounded string and memory operations, single-digit
+decimal conversion and a shift helper. It assumes successful allocation
+at `0x3fca1000`, an empty SettingsText result, an X placeholder for the
+fallback topic, and a short inline string for EscapeJSONString. Nine calls
+in `zeroServicePcs`, including logging, publishing, time, free and response
+operations, return zero without memory effects. Service writes modeled
+outside the CPU event log are confined to DRAM. Actual service behavior,
+including freedom from GPIO side effects, remains an implementation premise.
+
+**Reproduction.** Use the original TS-D pair from run 50679508275.
+
+| File | SHA-256 |
+| --- | --- |
+| firmware.elf | `b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434` |
+| firmware.bin | `5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85` |
+
+From the repository root, set `RV2LEAN_TASMOTA_PAIR` to their directory.
+
+```sh
+python3 tools/firmware_off.py "$RV2LEAN_TASMOTA_PAIR/firmware.elf" "$RV2LEAN_TASMOTA_PAIR/firmware.bin"
+python3 -m unittest discover -s tests -p test_firmware_off.py
+RV2LEAN_REPLAY_JOBS=3 python3 tools/check_firmware.py
+```
+
+The extractor checks the initialized pointer chain
+`0x3fc8d178 → 0x3fc8cd10 → 0x60004000` in both images. A comparison build
+cannot substitute for the original pair. The frozen evidence verdict remains
+path-restricted. Held-out TS-H has no certificate from this work.
+
+### Earlier checkpoint proof
+
 [The command theorem](TasmotaOffWitness.lean) starts with the actual eleven
 bytes of `Power1 OFF` including NUL. The index and payload fields are initially
 `0xffffffff`. The two replays start with the relay on and off. Both reach
@@ -230,7 +310,8 @@ pinned package. Its occurrence on the Athom device is not measured here.
 
 ### Verdict
 
-**Disproved in the storage model. Not shown on a device.** On 2026-12-23 the
+**Disproved in the storage model, and replayed in an emulator with an injected
+failure. Not shown on a device.** On 2026-12-23 the
 maintainer decided that a save which reaches only NVS is a successful durable
 write under the [frozen claim](FIRST_TOUCH.md). The claim asks for the latest
 durably committed policy and excludes only volatile acknowledgement. An NVS
@@ -251,6 +332,41 @@ replace the frozen claim. A narrower claim would need its own review.
 
 This is not a confirmed defect report. The failed open and the mount history
 are modeled replies, and neither is shown to occur on an Athom device. The
+[emulator replay](#emulator-replay) injects the failed open. The
 available partitions, API durability, checksum helper, memory preserved
 across omitted code and the reset-to-boot state also need independent
 validation.
+
+### Emulator replay
+
+On 2026-12-23 the original TS-D image (`firmware.bin` SHA-256 `5e092824...`)
+ran in Espressif QEMU 9.2.2 (`esp_develop_9.2.2_20250817`), with Relay1 on
+GPIO3. The policy changed from 1 (on at power-up) to 0 (off). One
+`lfs_file_opencfg` call then returned `LFS_ERR_NOMEM` during the save that
+carried policy 0. Power was cut by killing the emulator.
+
+| Run | After the power cut | NVS copy at the cut |
+|---|---|---|
+| Control, 3 of 3 | File, count 8, policy 0, relay off | count 8, policy 0 |
+| One failed open, 3 of 3 | File, count 7, **policy 1, relay on** | count 8, policy 0 |
+
+In the failing runs the firmware logged `TFS: Save failed`, and still reported
+policy 0 until the reset. Two further attempts were discarded because the
+emulated console stopped answering. In separate single runs, `Restart 1` also
+restored the old policy, and a later change to another setting rewrote the file
+and kept policy 0.
+
+No natural trigger was found. With all 80 file-system blocks in use the new
+policy survived, because the LittleFS port frees the old file's blocks when it
+opens the file for writing. It also survived with about 7 KB of heap free.
+Lower heap was not reached.
+
+Limits: the open failure is injected. Wi-Fi start-up was skipped once and then
+disabled in the settings, and the emulated watchdog was off. The bootloader
+and partition table come from the official 15.6.0 factory image, and the relay
+pin is not the Athom one. The replay is
+[`emulation/ts_persist_qemu.py`](emulation/ts_persist_qemu.py). It is not run
+in CI and is not part of the proof.
+
+The ESP8266 branch of `SettingsLoad` compares `save_flag` across the file and
+the flash copies and loads the newest valid one. The ESP32 branch does not.

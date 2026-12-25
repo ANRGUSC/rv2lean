@@ -8,6 +8,7 @@ import RV2Lean.Indexed
 import Lean
 import RV2Lean.Wire
 import RV2Lean.ESP32C3
+import RV2Lean.Caller
 import Advanced
 open Lean
 
@@ -16,6 +17,7 @@ set_option maxHeartbeats 8000000 in
 run_meta do
   let mustExist := [``RV2Lean.Flow.Arm.retain, ``RV2Lean.Flow.Arm.strict,
     ``RV2Lean.Flow.Arm.correct, ``RV2Lean.Flow.Arm.frame_union, ``RV2Lean.Flow.Layout.Cert.domain_frame,
+    ``RV2Lean.EveryCaller.total, ``RV2Lean.EveryCaller.correct, ``RV2Lean.Caller.of_image, ``RV2Lean.strays,
     ``RV2Lean.Covers.step, ``RV2Lean.Flow.invariant, ``RV2Lean.Flow.Sound.iter, ``RV2Lean.Flow.Sound.seq,
     ``RV2Lean.Flow.Layout.strict, ``RV2Lean.Flow.Layout.preserve, ``RV2Lean.machine_at, ``RV2Lean.Flow.Layout.fill_safe, ``RV2Lean.Flow.Layout.counted, ``RV2Lean.Flow.Layout.fold_safe, ``RV2Lean.Flow.Layout.copy_safe,
     ``RV2Lean.Flow.Layout.Matches.forward, ``RV2Lean.Flow.Layout.Matches.assemble,
