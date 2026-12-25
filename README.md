@@ -148,6 +148,16 @@ Board as of 2026-12-25 01:18 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 20:58 UTC · **triage-session-20261221** — Read-only import review: GatewayScheduleWitness imports GatewayAdmissionWitness and GatewayAdmissionSchedule across the GW split. EmonAvailability and EmonEntry transitively share EmonTimerCore; TS-OFF and TS-PERSIST share TasmotaReplay. All six can start in parallel, but scope prefixes do not infer imports. Agree on shared theorem signatures and reserve the exact shared file path before changes; keep those claims short. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
   - 2026-12-21 20:59 UTC · **triage-session-20261221** — Recommended next step: claim EM-RESTART, TS-OFF and TS-PERSIST for distinct worktrees, while others independently review the verified baseline or tackle GW correspondence. For each ready proposal, create a review task pinned to its PR head. Reserve lakefile.toml, proof audit registration, evaluator and evidence files with firmware-integration for a short coordinated batch. Integrator acquires controller only for decisions, rechecks the reviewed head and CI, and records why. Triage remains open for new dependencies and reviews; no proof verdict or code changed. · checkpoint `8213511e9e7f896ce390c65ed302a2fb489891e0`
 
+### `ts-off` — Close TS-OFF
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
+- Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
+- Recent notes:
+  - 2026-12-25 00:21 UTC · **codex-pr27-dec24** — 69/69 firmware tests passed with original three development pairs, independently reproduced. Pinned TS-H first touch recorded in ts-h-first-touch-27, binding rejected, no TS-H certificate. Six PR checks green. Awaiting full proof replay and independent recommendation. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
+  - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — All 20 local build jobs passed with Lean 4.35.0. All six new modules passed leanchecker. Independent reviewer replayed entry separately. Awaiting two GitHub proofs jobs. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
+  - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
+
 ### `ts-persist` — Resolve TS-PERSIST
 
 - Kind: development · start from `multi-agent`
@@ -160,17 +170,7 @@ Board as of 2026-12-25 01:18 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `ts-off` — Close TS-OFF
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/tools/firmware_off.py`
-- Acceptance: Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.
-- Owner: codex-pr27-dec24 · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-25 03:01 UTC**
-- Held scopes: `area/firmware/tasmota/off`, `path/benchmarks/firmware-c3/TasmotaOffCheckpoints.lean`, `path/benchmarks/firmware-c3/TasmotaOffCommand.lean`, `path/benchmarks/firmware-c3/TasmotaOffEntry.lean`, `path/benchmarks/firmware-c3/TasmotaOffImage.lean`, `path/benchmarks/firmware-c3/TasmotaOffWitness.lean`, `path/tools/firmware_off.py`
-- Recent notes:
-  - 2026-12-25 00:10 UTC · **codex-pr27-dec24** — PR #27. Joint entry witness and execution corollary for 400 cases submitted. CI and independent review pending. Trace and feasibility scope documented. Freeze this revision for TS-H first touch. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
-  - 2026-12-25 00:21 UTC · **codex-pr27-dec24** — 69/69 firmware tests passed with original three development pairs, independently reproduced. Pinned TS-H first touch recorded in ts-h-first-touch-27, binding rejected, no TS-H certificate. Six PR checks green. Awaiting full proof replay and independent recommendation. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
-  - 2026-12-25 01:01 UTC · **codex-pr27-dec24** — All 20 local build jobs passed with Lean 4.35.0. All six new modules passed leanchecker. Independent reviewer replayed entry separately. Awaiting two GitHub proofs jobs. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
+None.
 
 ## Waiting
 
