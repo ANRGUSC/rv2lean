@@ -257,6 +257,18 @@ def _check_drom_map(regions, mapping):
         require(matches == [data], f"OFF literal mismatch at {addr:#x}")
 
 
+# GPIO driver context -> _gpio_hal -> ESP32-C3 GPIO register block.
+GPIO_CONTEXT, GPIO_HAL, GPIO_BASE = 0x3fc8d178, 0x3fc8cd10, 0x60004000
+
+
+def check_gpio_data(regions):
+    for addr, target in ((GPIO_CONTEXT, GPIO_HAL), (GPIO_HAL, GPIO_BASE)):
+        matches = [buf[addr-base:addr-base+4] for base, size, writable, buf in regions
+                   if writable and base <= addr and addr + 4 <= base + size]
+        require(matches == [target.to_bytes(4, "little")],
+                f"OFF GPIO pointer mismatch at {addr:#x}")
+
+
 def extract_drivers(raw, binary, *, compare_build=False):
     hashes = (None, None) if compare_build else (ELF_SHA256, APP_SHA256)
     identity = preflight(raw, binary, *hashes)
@@ -277,7 +289,11 @@ def extract_drivers(raw, binary, *, compare_build=False):
     section, = [s for s in identity["executable_sections"]
                 if int(s["address"], 16) <= entry < int(s["address"], 16) + s["size"]]
     pos = section["elf_offset"] + entry - int(section["address"], 16)
-    _check_drom_map(inspect(binary, raw, entry, (entry, None, None, raw[pos:pos+2]), {}), drom_all)
+    segments = inspect(binary, raw, entry, (entry, None, None, raw[pos:pos+2]), {})
+    _check_drom_map(segments, drom_all)
+    check_gpio_data(segments)
+    check_gpio_data([(s["sh_addr"], s["sh_size"], True, s.data()) for s in elf.iter_sections()
+                     if s["sh_type"] == "SHT_PROGBITS" and s["sh_flags"] & 7 == 3])
     for name, addr in DRIVER_BOUNDARIES.items():
         require(symbols.select(name)[0] == addr, f"OFF driver boundary changed for {name}")
     chunks = []
@@ -304,6 +320,9 @@ def render_drivers(chunks, drom_all):
         "-- https://github.com/arendst/Tasmota/tree/db3ae7e0276fdc38b7aeb241a2a8e33d8ffd6892",
         f"-- ELF {ELF_SHA256}", f"-- BIN {APP_SHA256}", "",
         "namespace TasmotaOff", "open RV2Lean", "",
+        f"def linkedGpioContext : Nat := {GPIO_CONTEXT:#x}",
+        f"def linkedGpioHal : Nat := {GPIO_HAL:#x}",
+        f"def linkedGpioBase : Nat := {GPIO_BASE:#x}", "",
         "def driverDrom : List DataSegment := [",
     ]
     for addr in sorted(drom_all):

@@ -11,6 +11,16 @@ from firmware_tasmota import WINDOWS
 
 
 class CommandTest(unittest.TestCase):
+    def test_gpio_pointer_chain(self):
+        context = (0x3fc8d178, 4, True, bytes.fromhex("10cdc83f"))
+        hal = (0x3fc8cd10, 4, True, bytes.fromhex("00400060"))
+        off.check_gpio_data([context, hal])
+        for bad in ([(*context[:3], bytes.fromhex("80d1c83f")), hal],
+                    [context, (*hal[:3], bytes(4))], [context], [context, hal, hal],
+                    [context, (hal[0], 4, False, hal[3])]):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "GPIO pointer"):
+                off.check_gpio_data(bad)
+
     def test_literals(self):
         regions = [(p, len(v), False, v) for p, v in off.DROM.items()]
         off.literals(regions)

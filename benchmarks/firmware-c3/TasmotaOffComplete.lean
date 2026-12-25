@@ -1,24 +1,29 @@
 import TasmotaOffDrivers
 
 /-!
-TS-D complete end-to-end verification of the frozen `TS-OFF` guarantee against the linked
-RV32IMC instruction windows (`TasmotaOff.fullCode`, verified against the original TS-D
-ELF/BIN pair `b347df7d...` / `5e092824...`) on ANY `C3.Board`.
+Conditional TS-D verification of ten OFF command/source cases against the linked
+RV32IMC instruction windows (`TasmotaOff.fullCode`, TS-D ELF/BIN pair
+`b347df7d...` / `5e092824...`). The theorems start at explicit entry states with
+register, byte and permission premises. They do not establish boot reachability,
+interrupt behavior, or physical relay behavior.
 
-This module defines ONE unified concrete execution relation `tsStepWith` / `tsRunWith` over
-`TasmotaOff.fullCode` with **ZERO driver stubs, ZERO sensor stubs, and ZERO GPIO stubs**
-— abstracting ONLY genuine external runtime/ROM/allocator/logging/MQTT boundaries — and
-proves:
+`tsStepWith` / `tsRunWith` execute the driver, sensor and GPIO code and model
+20 services, including logging, allocation, ROM helpers and MQTT publication.
+The service effects and exceptional unaligned load rule are assumptions.
+`gpioTrace` filters the board CPU event history for stores that overlap the
+GPIO page. The normal OFF path extends that history by exactly one 32-bit
+store of 0x20. No assumption is made about the initial register contents
+at either GPIO output address.
 
 1. **Stage A (`cmndPower_off_complete`)**: compiled `CmndPower` -> `ExecuteCommandPower` /
    `SetAllPower` -> `_SendDeviceGroupMessage` -> `SetDevicePower` -> **ALL 41 compiled `Xdrv`
    drivers + ALL 48 enabled compiled `Xsns` sensors** (`XdrvXsnsCall(27)` and `XdrvCall(207)`)
    -> **compiled `DigitalWrite` -> `PinUsed` -> `Pin` -> `digitalWrite` -> `perimanGetPinBus`
-   -> `gpio_set_level` -> ESP32-C3 hardware MMIO (`GPIO_OUT_W1TC_REG` / `GPIO_OUT_W1TS_REG`)**
+   -> `gpio_set_level` -> modeled ESP32-C3 MMIO (`GPIO_OUT_W1TC_REG` / `GPIO_OUT_W1TS_REG`)**
    -> `DomoticzUpdatePowerState` -> `SetPulseTimer` -> `MqttPublishPowerState` -> `ResponseClear`
    -> return, quantified over `index0 : Bool` (`Power`/`Power1` vs `Power0`), `wasOn : Bool`,
    `inverted : Bool`, ALL five non-always-on policy modes `pos ∈ {0, 1, 2, 3, 5}`,
-   `energyOn : Bool`, and ANY `C3.Board`.
+   `energyOn : Bool`, and any `C3.Board` satisfying the entry assumptions.
 
 2. **Stage B (Override Contrasts)**:
    - `cmndPower_alwaysOn_override`: `Settings->poweronstate = 4` (`POWER_ALL_ALWAYS_ON`)
@@ -29,26 +34,28 @@ proves:
    - `cmndPower_powerLock_override_power0`: `Settings->powerlock = 1` on `Power0 OFF` with
      `wasOn = true` preserves `TasmotaGlobal.power = 1` and re-asserts the ON MMIO register.
 
-3. **Stage C (Exhaustive Parser & Source Coverage)**:
+3. **Stage C (Parser cases and representative sources)**:
    - `strcasecmp_power_all_32_cases`: all 32 ASCII case variants of `"Power"` match `"Power"`.
    - `getStateNumber_off_all_8_cases`: all 8 ASCII case variants of `"OFF"` return `0`.
    - `getStateNumber_all_9_synonyms`: all 9 state-0 synonyms in `kStateText` return `0`.
    - `showSource_boundary_sources`: compiled `ShowSource` (`GetTextIndexed` over `kCommandSource`)
      across boundary & representative sources (`SRC_MQTT=1`, `SRC_SERIAL=6`, `SRC_WEBCONSOLE=9`,
-     `SRC_TELNET=34`) with zero GPIO/MMIO writes.
+     `SRC_TELNET=34`) with memory preserved outside the modeled stack.
 
 4. **Stage D (`executeCommand_off_complete` & `executeCommand_aligned_zero_unaligned`)**:
    ONE unbroken `tsRun` from `ExecuteCommand` (`0x42006ef0`) through `ShowSource` ->
    `CommandHandler` -> `DecodeCommand` -> `CmndPower` -> all 41 compiled drivers + 48
    enabled compiled sensors -> compiled GPIO MMIO -> compiled `ResponseData`/`ResponseLength`
-   -> caller return (`mask (env 1)`), quantified over 10 admitted local OFF commands
+   -> caller return (`mask (env 1)`), quantified over 10 OFF command/source pairs
    (`Power1 OFF`, `Power OFF`, `Power0 OFF`, `Power1 0`, `Power 0`, `Power0 0`, `pOwEr1 oFf`,
-   `Power1 Close`, 4-space aligned `Power1    OFF` with zero unaligned loads, and `SRC_MQTT=1`),
-   `wasOn`, `inverted`, all 5 normal policy modes `pos`, `energyOn`, and ANY `C3.Board`.
+   `Power1 Close`, 4-space aligned `Power1    OFF` with zero unaligned loads, and `Power1 OFF` with `SRC_MQTT=1`),
+   `wasOn`, `inverted`, all 5 normal policy modes `pos`, `energyOn`, and any `C3.Board` satisfying the entry assumptions.
 -/
 namespace TasmotaOff.Complete
 open RV2Lean Machine.RiscV Tasmota TasmotaOff.Symbolic TasmotaOff.Gpio TasmotaOff.Drivers
 
+-- Serialize large kernel reductions to bound peak memory during CI.
+set_option Elab.async false
 set_option maxRecDepth 65536
 set_option maxHeartbeats 24000000
 
@@ -58,7 +65,7 @@ set_option maxHeartbeats 24000000
 
 def reqAddr : Nat := 0x3fca0000
 def heapAddr : Nat := 0x3fca1000
-def busHandle : Nat := 0x3fc97000
+def busHandle : Nat := gpio5BusHandle
 
 /-- Stack pointer at `CmndPower` entry (`0x420016ba`) aligned so `SetDevicePower` calls
 `XdrvXsnsCall(27)` and `XdrvCall(207)` at `spCall = 0x3fcc0de0` for BOTH `Power`/`Power1`
@@ -139,7 +146,7 @@ def zeroServicePcs : List Nat := [
   0x420016a6  -- ResponseClear
 ]
 
-/-- All 20 genuine external runtime/ROM/allocator/logging/MQTT boundary PCs.
+/-- The 20 modeled runtime, ROM, allocator, logging and MQTT service PCs.
 ZERO driver (`Xdrv*`), ZERO sensor (`Xsns*`), and ZERO GPIO (`DigitalWrite`/`digitalWrite`/
 `perimanGetPinBus`/`gpio_set_level`) addresses appear here. -/
 def allServicePcs : List Nat :=
@@ -646,7 +653,7 @@ private theorem writeList_sound {env : Nat → Nat} {b0 : C3.Board} (hperm : Per
     let st' : SymState := {st with mem := st.mem.put addr (.lit (C3.tx val)),
                                    dirty := st.dirty.put addr (.lit (C3.tx val))}
     have hm' : Matches env b0 b' st' := by
-      refine ⟨hm.halted, hm.trap, hm.pc, hm.regs, hm.regions, hm.io, ?_, ?_, ?_⟩
+      refine ⟨hm.halted, hm.trap, hm.pc, hm.regs, hm.regions, hm.io, ?_, ?_, hm.trace, ?_⟩
       · intro a sb hlu
         simp only [st', MemTree.get_put] at hlu
         by_cases ha : (a == addr) = true
@@ -680,7 +687,7 @@ private theorem regRet_matches {env : Nat → Nat} {b0 b : C3.Board} {st : SymSt
   have hbra : read b.cpu 1 = mask ra := by have := hm.regs 1; rw [hra] at this; exact this
   refine ⟨by unfold Machine.RiscV.write; simp [hm.halted],
           by unfold Machine.RiscV.write; simp [hm.trap],
-          by simp [SPC.ok, hbra], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+          by simp [SPC.ok, hbra], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.trace, hm.dirtyMem⟩
   intro r; unfold SymState.rd SymState.wr
   by_cases hr0 : r = 0
   · subst hr0; simp [SVal.ok, Machine.RiscV.read, mask]
@@ -745,7 +752,7 @@ theorem symTsStepWith_sound {u : Nat → Bool} {env : Nat → Nat} {b0 b : C3.Bo
       · simp [lshrdi3Step, hm.halted, hm.trap, hbpc, hba0, hba1, hba2, guard]
       · refine ⟨by unfold Machine.RiscV.write; simp [hm.halted],
                 by unfold Machine.RiscV.write; simp [hm.trap],
-                by simp [SPC.ok, hbra], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+                by simp [SPC.ok, hbra], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.trace, hm.dirtyMem⟩
         intro r; unfold SymState.rd SymState.wr
         by_cases hr0 : r = 0
         · subst hr0; simp [SVal.ok, Machine.RiscV.read, mask]
@@ -1093,7 +1100,7 @@ def cmndThreePhaseCheck (p1 p5 : Nat) (index0 : Bool) (targetReg expPwr : Nat)
   match symTsRunWith noUnaligned p1 init with
   | none => false
   | some st1 =>
-    atCallback 0x4200df72 0x4200e82c 27 st1 &&
+    decide (st1.gpio = some []) && atCallback 0x4200df72 0x4200e82c 27 st1 &&
     st1.mem.all (fun a _ =>
       !(spDrv - 400 ≤ a && a < spCall - 400) &&
       !(systemEventsAddr ≤ a && a < systemEventsAddr + 4) && a != energySteadyCounterAddr) &&
@@ -1101,12 +1108,12 @@ def cmndThreePhaseCheck (p1 p5 : Nat) (index0 : Bool) (targetReg expPwr : Nat)
     match symTsRunWith noUnaligned 4 (afterCallback st1 0x4200e82c) with
     | none => false
     | some st3 =>
-      atCallback 0x4207ae66 0x4200e83c 207 st3 &&
+      decide (st3.gpio = some []) && atCallback 0x4207ae66 0x4200e83c 207 st3 &&
       st3.dirty.all (fun a _ => 0x3fc8fa34 ≤ a && a < 0x3fc8fa50) &&
       match symTsRunWith noUnaligned p5 (afterCallback st3 0x4200e83c) with
       | none => false
       | some st5 =>
-        st5.pc == .sym 1 &&
+        decide (st5.gpio = some [.store targetReg 4 0x20]) && st5.pc == .sym 1 &&
         spLitEq (st5.rd 2) (spCmd index0) &&
         st5.rd 3 == .lit gpVal &&
         st5.rd 8 == .sym 8 && st5.rd 9 == .sym 9 &&
@@ -1254,7 +1261,7 @@ private theorem afterCallback_nonCallee (st : SymState) (retPc : Nat) {r : Reg}
 
 /-- Reusable soundness theorem splicing ANY kernel-checked 3-phase `CmndPower` execution with
 the REAL compiled `xdrvXsnsCall27_compiled` (all 41 `Xdrv` + all 48 enabled `Xsns`) AND
-`xdrvCall207_compiled` (all 41 `Xdrv`) into ONE unbroken `tsRunWith u` on ANY `C3.Board`. -/
+`xdrvCall207_compiled` (all 41 `Xdrv`) into ONE unbroken `tsRunWith u` on any `C3.Board` satisfying the entry assumptions. -/
 theorem cmnd_of_threePhase {u : Nat → Bool}
     (hu_spec : ∀ pc, u pc = true → pc = 0x4038ae74)
     {p1 p5 : Nat} {index0 energyOn : Bool} {targetReg expPwr : Nat} {init : SymState}
@@ -1280,6 +1287,7 @@ theorem cmnd_of_threePhase {u : Nat → Bool}
       read b5.cpu 3 = mask gpVal ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b5.cpu r = mask (env r.val)) ∧
+      gpioTrace b5 = gpioTrace b0 ++ [.store targetReg 4 0x20] ∧
       C3.load b5 targetReg 4 = some 0x20 ∧
       C3.load b5 (globalBase + 0xb4) 4 = some expPwr ∧
       (∀ i < 4, C3.byteAt b5 (otherReg + i) = C3.byteAt b0 (otherReg + i)) ∧
@@ -1292,13 +1300,13 @@ theorem cmnd_of_threePhase {u : Nat → Bool}
   | some st1 =>
     rw [hrun1] at hcheck
     simp only [Bool.and_eq_true] at hcheck
-    obtain ⟨⟨⟨hat1, hst1NoDrv⟩, hdirty1⟩, hrest1⟩ := hcheck
+    obtain ⟨⟨⟨⟨hgpio1, hat1⟩, hst1NoDrv⟩, hdirty1⟩, hrest1⟩ := hcheck
     cases hrun3 : symTsRunWith noUnaligned 4 (afterCallback st1 0x4200e82c) with
     | none => rw [hrun3] at hrest1; simp at hrest1
     | some st3 =>
       rw [hrun3] at hrest1
       simp only [Bool.and_eq_true] at hrest1
-      obtain ⟨⟨hat3, hdirty3⟩, hrest3⟩ := hrest1
+      obtain ⟨⟨⟨hgpio3, hat3⟩, hdirty3⟩, hrest3⟩ := hrest1
       cases hrun5 : symTsRunWith noUnaligned p5 (afterCallback st3 0x4200e83c) with
       | none => rw [hrun5] at hrest3; simp at hrest3
       | some st5 =>
@@ -1394,7 +1402,7 @@ theorem cmnd_of_threePhase {u : Nat → Bool}
                 (fun _ v => match v with | .sym _ _ => false | _ => true) = true := by
               apply MemTree.all_ofList; cases energyOn <;> decide +kernel
             have := MemTree.all_get hnosym hget; simp at this
-        obtain ⟨b2, hbr2, hh2, ht2, hpc2, hr2_2, hr3_2, hr10_2, hcal2, hframe2, _⟩ :=
+        obtain ⟨b2, hbr2, hh2, ht2, hpc2, hr2_2, hr3_2, hr10_2, htrace2, hcal2, hframe2, _⟩ :=
           xdrvXsnsCall27_compiled energyOn hperm1 hevenD hm1.halted hm1.trap
             (by have := hm1.pc; rw [hpc1] at this; exact this)
             hregsD (fun a hlo hhi => hstackB1 a (by omega) hhi) hxdrv1 hxsns1
@@ -1543,7 +1551,7 @@ theorem cmnd_of_threePhase {u : Nat → Bool}
                 apply MemTree.all_ofList; cases energyOn <;> decide +kernel
               have := MemTree.all_get hnosym hget; simp at this
           · rfl
-        obtain ⟨b4, hbr4, hh4, ht4, hpc4, hr2_4, hr3_4, hr10_4, hcal4, hframe4⟩ :=
+        obtain ⟨b4, hbr4, hh4, ht4, hpc4, hr2_4, hr3_4, hr10_4, htrace4, hcal4, hframe4⟩ :=
           xdrvCall207_compiled energyOn hperm3 hevenD2 hinit4
         have hts4 : tsRunWith u (xdrv207Steps energyOn) b3 = some b4 :=
           boardRun_to_tsRunWith hu_spec hbr4
@@ -1604,7 +1612,7 @@ theorem cmnd_of_threePhase {u : Nat → Bool}
           dsimp only [Option.bind]; rw [hts4]
           dsimp only [Option.bind]; exact hts5
         simp only [Bool.and_eq_true, beq_iff_eq] at hrest3
-        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpc5, hr2_5⟩, hr3_5⟩, hr8_5⟩, hr9_5⟩, hr18_5⟩, hr19_5⟩,
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hgpio5, hpc5⟩, hr2_5⟩, hr3_5⟩, hr8_5⟩, hr9_5⟩, hr18_5⟩, hr19_5⟩,
           hr20_5⟩, hr21_5⟩, hr22_5⟩, hr23_5⟩, hr24_5⟩, hr25_5⟩, hr26_5⟩, hr27_5⟩,
           hmT0⟩, hmT1⟩, hmT2⟩, hmT3⟩, hmP0⟩, hmP1⟩, hmP2⟩, hmP3⟩, hdirty5⟩ := hrest3
         have hframeAll : ∀ a, cmndCompleteDirtyOk index0 energyOn targetReg a = false →
@@ -1632,7 +1640,11 @@ theorem cmnd_of_threePhase {u : Nat → Bool}
           obtain ⟨hmod, d, hd, hbounds, _⟩ := hmw; exact ⟨hmod, d, hd, hbounds⟩
         have hpwrMap : C3.mapped b4 (globalBase + 0xb4) 4 false = true :=
           (hperm4 (globalBase + 0xb4) 4 false (by decide)).2
-        refine ⟨b5, hrunAll, hm5.halted, hm5.trap, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hframeAll⟩
+        have htrace : gpioTrace b5 = gpioTrace b0 ++ [.store targetReg 4 0x20] := by
+          rw [hm5.trace _ (of_decide_eq_true hgpio5), htrace4,
+            hm3.trace _ (of_decide_eq_true hgpio3), htrace2, hm1.trace _ (of_decide_eq_true hgpio1)]
+          simp
+        refine ⟨b5, hrunAll, hm5.halted, hm5.trap, ?_, ?_, ?_, ?_, htrace, ?_, ?_, ?_, hframeAll⟩
         · have := hm5.pc; rw [hpc5] at this; exact this
         · exact spLitEq_ok hm5 hr2_5
         · have := hm5.regs 3; rw [hr3_5] at this; exact this
@@ -1685,7 +1697,7 @@ theorem cmndPower_off_check (index0 wasOn inverted : Bool) (pos : NormalPos) :
 `PG03V3-US16A-TAS` profile over ALL `index0` (`Power`/`Power1` and `Power0`), BOTH initial
 states (`wasOn = false` and `wasOn = true`), BOTH inversion modes (`inverted = false` and
 `inverted = true`), ALL 5 non-always-on policy modes (`pos ∈ {0, 1, 2, 3, 5}`), BOTH energy
-driver states (`energyOn = false` and `energyOn = true`), and ANY `C3.Board`, with ZERO
+driver states (`energyOn = false` and `energyOn = true`), and any `C3.Board` satisfying the entry assumptions, with ZERO
 driver, sensor, or GPIO stubs! -/
 theorem cmndPower_off_complete {u : Nat → Bool}
     (hu_spec : ∀ pc, u pc = true → pc = 0x4038ae74)
@@ -1709,6 +1721,7 @@ theorem cmndPower_off_complete {u : Nat → Bool}
       read b1.cpu 3 = mask gpVal ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store targetReg 4 0x20] ∧
       C3.load b1 targetReg 4 = some 0x20 ∧
       C3.load b1 (globalBase + 0xb4) 4 = some 0 ∧
       (∀ i < 4, C3.byteAt b1 (otherReg + i) = C3.byteAt b0 (otherReg + i)) ∧
@@ -1760,21 +1773,22 @@ theorem cmndPower_alwaysOn_override (index0 wasOn inverted energyOn : Bool)
     let inactiveReg := if inverted then gpioW1TS else gpioW1TC
     ∃ b1, tsRun (alwaysOnSteps index0 wasOn inverted energyOn) b0 = some b1 ∧
       b1.cpu.pc = mask (env 1) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store activeReg 4 0x20] ∧
       C3.load b1 activeReg 4 = some 0x20 ∧
       C3.load b1 (globalBase + 0xb4) 4 = some 1 ∧
       (∀ i < 4, C3.byteAt b1 (inactiveReg + i) = C3.byteAt b0 (inactiveReg + i)) := by
   have htgt : (if inverted then gpioW1TC else gpioW1TS) = gpioW1TC ∨
       (if inverted then gpioW1TC else gpioW1TS) = gpioW1TS := by
     cases inverted <;> simp
-  obtain ⟨b1, hrun, _, _, hpc, _, _, _, hld, hpwr, hoth, _⟩ :=
+  obtain ⟨b1, hrun, _, _, hpc, _, _, _, htrace, hld, hpwr, hoth, _⟩ :=
     cmnd_of_threePhase (fun _ h => eq_of_beq h) htgt (by omega)
       (cmndPower_alwaysOn_check index0 wasOn inverted)
       hperm heven hinit hstack hxdrv27 hxsns27 hxdrv207
-  refine ⟨b1, hrun, hpc, hld, hpwr, ?_⟩
+  refine ⟨b1, hrun, hpc, htrace, hld, hpwr, ?_⟩
   cases inverted <;> simpa [gpioW1TS, gpioW1TC] using hoth
 
 def powerLockP1PostOk (wasOn : Bool) (st : SymState) : Bool :=
-  st.pc == .sym 1 &&
+  decide (st.gpio = some []) && st.pc == .sym 1 &&
   st.rd 2 == .lit (spCmd false) &&
   st.rd 3 == .lit gpVal &&
   st.mem.get (globalBase + 0xb4) == some (.lit (C3.tx (if wasOn then 1 else 0))) &&
@@ -1798,6 +1812,7 @@ theorem cmndPower_powerLock_override_power1 (wasOn inverted : Bool)
     (hinit : Matches env b0 b0 (cmndInit false wasOn inverted 3 1)) :
     ∃ b1, tsRun 119 b0 = some b1 ∧
       b1.cpu.pc = mask (env 1) ∧
+      gpioTrace b1 = gpioTrace b0 ∧
       C3.load b1 (globalBase + 0xb4) 4 = some (if wasOn then 1 else 0) ∧
       (∀ i < 4, C3.byteAt b1 (gpioW1TS + i) = C3.byteAt b0 (gpioW1TS + i) ∧
                 C3.byteAt b1 (gpioW1TC + i) = C3.byteAt b0 (gpioW1TC + i)) := by
@@ -1807,10 +1822,11 @@ theorem cmndPower_powerLock_override_power1 (wasOn inverted : Bool)
   obtain ⟨b1, hts0, hm1⟩ := symTsRunWith_sound hperm heven hinit hrun
   have hts : tsRun 119 b0 = some b1 := tsRunWith_noUnaligned_to (fun _ h => eq_of_beq h) hts0
   simp only [powerLockP1PostOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨hpc, _⟩, _⟩, hp0⟩, hp1⟩, hp2⟩, hp3⟩, hdirty⟩ := hok
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hgpio, hpc⟩, _⟩, _⟩, hp0⟩, hp1⟩, hp2⟩, hp3⟩, hdirty⟩ := hok
   have hpwrMap : C3.mapped b0 (globalBase + 0xb4) 4 false = true :=
     (hperm (globalBase + 0xb4) 4 false (by decide)).2
-  refine ⟨b1, hts, by have := hm1.pc; rw [hpc] at this; exact this, ?_, fun i hi => ⟨?_, ?_⟩⟩
+  refine ⟨b1, hts, by have := hm1.pc; rw [hpc] at this; exact this,
+    by simpa using hm1.trace _ (of_decide_eq_true hgpio), ?_, fun i hi => ⟨?_, ?_⟩⟩
   · have hld := hm1.loadWord hpwrMap hp0 hp1 hp2 hp3
     have h0 : (C3.tx 0).val = 0 := rfl
     have h1 : (C3.tx 1).val = 1 := rfl
@@ -1855,21 +1871,22 @@ theorem cmndPower_powerLock_override_power0 (inverted energyOn : Bool)
     let steps := 99 + xdrvXsns27Steps energyOn + 4 + xdrv207Steps energyOn + (if inverted then 397 else 396)
     ∃ b1, tsRun steps b0 = some b1 ∧
       b1.cpu.pc = mask (env 1) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store activeReg 4 0x20] ∧
       C3.load b1 activeReg 4 = some 0x20 ∧
       C3.load b1 (globalBase + 0xb4) 4 = some 1 ∧
       (∀ i < 4, C3.byteAt b1 (inactiveReg + i) = C3.byteAt b0 (inactiveReg + i)) := by
   have htgt : (if inverted then gpioW1TC else gpioW1TS) = gpioW1TC ∨
       (if inverted then gpioW1TC else gpioW1TS) = gpioW1TS := by
     cases inverted <;> simp
-  obtain ⟨b1, hrun, _, _, hpc, _, _, _, hld, hpwr, hoth, _⟩ :=
+  obtain ⟨b1, hrun, _, _, hpc, _, _, _, htrace, hld, hpwr, hoth, _⟩ :=
     cmnd_of_threePhase (fun _ h => eq_of_beq h) htgt (by omega)
       (cmndPower_powerLock_power0_check inverted)
       hperm heven hinit hstack hxdrv27 hxsns27 hxdrv207
-  refine ⟨b1, hrun, hpc, hld, hpwr, ?_⟩
+  refine ⟨b1, hrun, hpc, htrace, hld, hpwr, ?_⟩
   cases inverted <;> simpa [gpioW1TS, gpioW1TC] using hoth
 
 -- =========================================================================
--- 4. Stage C: Exhaustive Case-Insensitive Parser & Source Coverage
+-- 4. Stage C: Case-insensitive parser cases and representative sources
 -- =========================================================================
 
 def caseChar (upper : Bool) (lo : Nat) : Nat := if upper then lo - 32 else lo
@@ -1899,7 +1916,7 @@ theorem strcasecmp_power_all_32_check (c0 c1 c2 c3 c4 : Bool) :
   cases c0 <;> cases c1 <;> cases c2 <;> cases c3 <;> cases c4 <;> decide +kernel
 
 /-- **Stage C.1**: Compiled `strcasecmp` (`0x4214d1d2`) returns `0` (exact match) on ALL 32
-ASCII case combinations of `"Power"` vs `"Power"` with ZERO memory writes on ANY `C3.Board`. -/
+ASCII case combinations of `"Power"` vs `"Power"` with memory preserved on any `C3.Board` satisfying the entry assumptions. -/
 theorem strcasecmp_power_all_32_cases (c0 c1 c2 c3 c4 : Bool)
     {env : Nat → Nat} {b0 : C3.Board}
     (hperm : PermOk b0 tsPerm) (heven : SymEven env)
@@ -1935,7 +1952,7 @@ theorem getStateNumber_off_all_8_check (c0 c1 c2 : Bool) :
   cases c0 <;> cases c1 <;> cases c2 <;> decide +kernel
 
 /-- **Stage C.2**: Compiled `GetStateNumber` (`0x42001532`) returns `0` (`POWER_OFF`) on ALL 8
-ASCII case variants of `"OFF"` with ZERO non-stack writes on ANY `C3.Board`. -/
+ASCII case variants of `"OFF"` with non-stack memory preserved on any `C3.Board` satisfying the entry assumptions. -/
 theorem getStateNumber_off_all_8_cases (c0 c1 c2 : Bool)
     {env : Nat → Nat} {b0 : C3.Board}
     (hperm : PermOk b0 tsPerm) (heven : SymEven env)
@@ -1981,7 +1998,7 @@ theorem getStateNumber_all_9_synonyms_check (syn : State0Synonym) :
 
 /-- **Stage C.3**: Compiled `GetStateNumber` (`0x42001532`) returns `0` (`POWER_OFF`) on ALL 9
 state-0 synonyms in `kStateText` (`OFF`, `Off`, `FALSE`, `False`, `STOP`, `Stop`, `Celsius`,
-`DOWN`, `Close`) with ZERO non-stack writes on ANY `C3.Board`. -/
+`DOWN`, `Close`) with non-stack memory preserved on any `C3.Board` satisfying the entry assumptions. -/
 theorem getStateNumber_all_9_synonyms (syn : State0Synonym)
     {env : Nat → Nat} {b0 : C3.Board}
     (hperm : PermOk b0 tsPerm) (heven : SymEven env)
@@ -2027,7 +2044,7 @@ theorem showSource_boundary_check (src : SourceSample) :
   cases src <;> decide +kernel
 
 /-- **Stage C.4**: Compiled `ShowSource` (`0x4207b252`, `GetTextIndexed` over `kCommandSource`)
-returns cleanly with ZERO non-stack or GPIO/MMIO writes across boundary and representative
+returns with all non-stack bytes preserved across boundary and representative
 command sources (`SRC_MQTT = 1`, `SRC_SERIAL = 6`, `SRC_WEBCONSOLE = 9`, `SRC_TELNET = 34`). -/
 theorem showSource_boundary_sources (src : SourceSample)
     {env : Nat → Nat} {b0 : C3.Board}
@@ -2161,7 +2178,7 @@ def frontUnwindCheck (u : Nat → Bool) (cmd : OffCmd) : Bool :=
   match symTsRunWith u cmd.frontSteps (frontInit cmd) with
   | none => false
   | some stF =>
-    stF.pc == .lit 0x420016ba &&
+    decide (stF.gpio = some []) && stF.pc == .lit 0x420016ba &&
     stF.rd 1 == .lit 0x4200151c &&
     stF.rd 2 == .lit (spCmd idx0) &&
     stF.rd 3 == .lit gpVal &&
@@ -2188,7 +2205,7 @@ def frontUnwindCheck (u : Nat → Bool) (cmd : OffCmd) : Bool :=
     match symTsRunWith u 94 (afterCmnd idx0 stF) with
     | none => false
     | some stU =>
-      stU.pc == .sym 1 &&
+      decide (stU.gpio = some []) && stU.pc == .sym 1 &&
       stU.rd 2 == .lit (spExec idx0) &&
       stU.rd 3 == .lit gpVal &&
       stU.rd 8 == .sym 8 && stU.rd 9 == .sym 9 &&
@@ -2438,6 +2455,7 @@ private theorem executeCommand_of_check {u : Nat → Bool}
       read b1.cpu 3 = mask gpVal ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store targetReg 4 0x20] ∧
       C3.load b1 targetReg 4 = some 0x20 ∧
       C3.load b1 (globalBase + 0xb4) 4 = some 0 ∧
       (∀ i < 4, C3.byteAt b1 (otherReg + i) = C3.byteAt b0 (otherReg + i)) := by
@@ -2448,7 +2466,7 @@ private theorem executeCommand_of_check {u : Nat → Bool}
   | some stF =>
     rw [hrunF] at hfu
     simp only [Bool.and_eq_true] at hfu
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpcF, hraF⟩, hspF⟩, hgpF⟩, hm36⟩, hm37⟩, hm38⟩, hm39⟩, hm3a⟩, hm3b⟩,
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hgpioF, hpcF⟩, hraF⟩, hspF⟩, hgpF⟩, hm36⟩, hm37⟩, hm38⟩, hm39⟩, hm3a⟩, hm3b⟩,
       hm40⟩, hm41⟩, hm42⟩, hm43⟩, hg8c⟩, hg8d⟩, hg8e⟩, hg8f⟩, hdirtyF⟩, hmemFno⟩, hrestF⟩ := hfu
     cases hrunU : symTsRunWith u 94 (afterCmnd cmd.index0 stF) with
     | none => rw [hrunU] at hrestF; simp at hrestF
@@ -2622,7 +2640,7 @@ private theorem executeCommand_of_check {u : Nat → Bool}
               (fun _ v => match v with | .sym _ _ => false | _ => true) = true := by
             apply MemTree.all_ofList; cases energyOn <;> decide +kernel
           have := MemTree.all_get hnosym hget; simp at this
-      obtain ⟨bC, htsC, hhC, htC, hpcC, hr2C, hr3C, hcalC, hldTgtC, hldPwrC, hothC, hframeC⟩ :=
+      obtain ⟨bC, htsC, hhC, htC, hpcC, hr2C, hr3C, hcalC, htraceC, hldTgtC, hldPwrC, hothC, hframeC⟩ :=
         cmndPower_off_complete hu_spec cmd.index0 wasOn inverted pos energyOn hpermF hevenC hinitC
           (fun a hlo hhi => hstackBF a hlo (by
             simp only [spExec, spCmd, spCall] at hhi ⊢
@@ -2791,7 +2809,7 @@ private theorem executeCommand_of_check {u : Nat → Bool}
         dsimp only [Option.bind]
         exact htsU
       simp only [Bool.and_eq_true, beq_iff_eq] at hrestF
-      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpcU, hr2U⟩, hr3U⟩, hr8U⟩, hr9U⟩, hr18U⟩, hr19U⟩, hr20U⟩, hr21U⟩,
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hgpioU, hpcU⟩, hr2U⟩, hr3U⟩, hr8U⟩, hr9U⟩, hr18U⟩, hr19U⟩, hr20U⟩, hr21U⟩,
         hr22U⟩, hr23U⟩, hr24U⟩, hr25U⟩, hr26U⟩, hr27U⟩, hdirtyU⟩ := hrestF
       have hframeU_mmio : ∀ i < 4,
           C3.byteAt bU (gpioW1TS + i) = C3.byteAt bC (gpioW1TS + i) ∧
@@ -2817,9 +2835,13 @@ private theorem executeCommand_of_check {u : Nat → Bool}
             have h := MemTree.all_get hdirtyU hlu
             simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff,
               decide_eq_false_iff_not] at h; omega
+      have htrace : gpioTrace bU = gpioTrace b0 ++
+          [.store (if inverted then gpioW1TS else gpioW1TC) 4 0x20] := by
+        rw [hmU.trace _ (of_decide_eq_true hgpioU), htraceC, hmF.trace _ (of_decide_eq_true hgpioF)]
+        simp
       refine ⟨bU, hrunAll, hmU.halted, hmU.trap, ?_, ?_, ?_,
         calleeRegs_of_matches hmU hr8U hr9U hr18U hr19U hr20U hr21U hr22U hr23U hr24U hr25U hr26U hr27U,
-        ?_, ?_, ?_⟩
+        htrace, ?_, ?_, ?_⟩
       · have := hmU.pc; rw [hpcU] at this; exact this
       · have := hmU.regs 2; rw [hr2U] at this; exact this
       · have := hmU.regs 3; rw [hr3U] at this; exact this
@@ -2845,11 +2867,11 @@ private theorem executeCommand_of_check {u : Nat → Bool}
 -> `CmndPower` -> `ExecuteCommandPower`/`SetAllPower` -> `SetDevicePower` -> **ALL 41
 compiled `Xdrv` drivers + ALL 48 enabled compiled `Xsns` sensors** -> **compiled
 `DigitalWrite` -> `PinUsed` -> `Pin` -> `digitalWrite` -> `perimanGetPinBus` ->
-`gpio_set_level` -> ESP32-C3 hardware MMIO (`GPIO_OUT_W1TC_REG` / `GPIO_OUT_W1TS_REG`)** ->
+`gpio_set_level` -> modeled ESP32-C3 MMIO (`GPIO_OUT_W1TC_REG` / `GPIO_OUT_W1TS_REG`)** ->
 compiled `ResponseData`/`ResponseLength` -> caller return (`mask (env 1)`), quantified over
-all 10 admitted local OFF commands (`cmd : OffCmd`), both initial states (`wasOn`), both
+all 10 OFF command/source pairs (`cmd : OffCmd`), both initial states (`wasOn`), both
 inversion modes (`inverted`), all 5 normal policy modes (`pos ∈ {0, 1, 2, 3, 5}`), both
-energy-driver modes (`energyOn`), and ANY `C3.Board`! -/
+energy-driver modes (`energyOn`), and any `C3.Board` satisfying the entry assumptions. -/
 theorem executeCommand_off_complete (cmd : OffCmd) (wasOn inverted : Bool)
     (pos : NormalPos) (energyOn : Bool)
     {env : Nat → Nat} {b0 : C3.Board}
@@ -2874,6 +2896,7 @@ theorem executeCommand_off_complete (cmd : OffCmd) (wasOn inverted : Bool)
       read b1.cpu 3 = mask gpVal ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store targetReg 4 0x20] ∧
       C3.load b1 targetReg 4 = some 0x20 ∧
       C3.load b1 (globalBase + 0xb4) 4 = some 0 ∧
       (∀ i < 4, C3.byteAt b1 (otherReg + i) = C3.byteAt b0 (otherReg + i)) :=
@@ -2904,14 +2927,15 @@ theorem executeCommand_aligned_zero_unaligned (wasOn inverted : Bool)
     ∃ b1, tsRunWith noUnaligned (completeOffSteps .power1_aligned wasOn inverted pos energyOn) b0 = some b1 ∧
       b1.cpu.halted = false ∧ b1.cpu.trap = none ∧
       b1.cpu.pc = mask (env 1) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store targetReg 4 0x20] ∧
       C3.load b1 targetReg 4 = some 0x20 ∧
       C3.load b1 (globalBase + 0xb4) 4 = some 0 ∧
       (∀ i < 4, C3.byteAt b1 (otherReg + i) = C3.byteAt b0 (otherReg + i)) := by
-  obtain ⟨b1, hrun, hh, ht, hpc, _, _, _, hld, hpwr, hoth⟩ :=
+  obtain ⟨b1, hrun, hh, ht, hpc, _, _, _, htrace, hld, hpwr, hoth⟩ :=
     executeCommand_of_check (fun _ h => by simp [noUnaligned] at h) .power1_aligned
       wasOn inverted pos energyOn frontUnwind_aligned_noUnaligned_check
       hperm heven hfront hcmndMem hstack hxdrv27 hxsns27 hxdrv207
-  exact ⟨b1, hrun, hh, ht, hpc, hld, hpwr, hoth⟩
+  exact ⟨b1, hrun, hh, ht, hpc, htrace, hld, hpwr, hoth⟩
 
 #print axioms frontDrom_match_artifact
 #print axioms cmndPower_off_complete

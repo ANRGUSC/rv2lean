@@ -42,13 +42,14 @@ set_option maxHeartbeats 4000000
 -- =========================================================================
 
 def gpVal : Nat := 0x3fc8d400
-def gpioContextPtr : Nat := 0x3fc8d178   -- gp - 648
-def gpioHalDevPtr : Nat := 0x3fc8d180    -- pointed to by gpio_context; holds 0x60004000
-def gpioRegBase : Nat := 0x60004000
+def gpioContextPtr : Nat := TasmotaOff.linkedGpioContext   -- gp - 648
+def gpioHalDevPtr : Nat := TasmotaOff.linkedGpioHal    -- pointed to by gpio_context; holds 0x60004000
+def gpioRegBase : Nat := TasmotaOff.linkedGpioBase
 def gpioW1TS : Nat := 0x60004008         -- GPIO_OUT_W1TS_REG (set output bits)
 def gpioW1TC : Nat := 0x6000400c         -- GPIO_OUT_W1TC_REG (clear output bits)
 def perimanPin5Type : Nat := 0x3fc9631c  -- pins[5].type (ESP32_BUS_TYPE_GPIO = 1)
 def perimanPin5Bus : Nat := 0x3fc96324   -- pins[5].bus (non-null bus handle)
+def gpio5BusHandle : Nat := 5 + 1  -- pinMode passes pin + 1 to perimanSetPinBus
 def gpioPinArray : Nat := globalBase + 0xe8     -- 0x3fc906b4 (22 × uint16)
 def gpioPinTemp : Nat := globalBase + 0x114     -- 0x3fc906e0 (22 × uint16)
 def relInvertedAddr : Nat := globalBase + 0xbc  -- 0x3fc90688
@@ -176,7 +177,7 @@ private theorem symLshrdi3_sound {env : Nat → Nat} {b0 b : C3.Board} {st st' :
   have h11z : (11 : Reg) ≠ 0 := by decide
   refine ⟨{b with cpu := {write (write b.cpu 10 0x1ffff) 11 0 with pc := read b.cpu 1}}, ?_, ?_⟩
   · simp [lshrdi3Step, hm.halted, hm.trap, hbpc, hb0, hb1, hb2, guard]
-  · refine ⟨?_, ?_, ?_, ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+  · refine ⟨?_, ?_, ?_, ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.trace, hm.dirtyMem⟩
     · simp [Machine.RiscV.write, hm.halted]
     · simp [Machine.RiscV.write, hm.trap]
     · simp [SPC.ok, hbra]
@@ -286,6 +287,7 @@ def digitalWriteSteps (level : Bool) : Nat := if level then 120 else 121
 (`level = true`), and writes nothing outside `[sp0 - 192, sp0)` and that 4-byte MMIO word. -/
 def digitalWritePostOk (sp0 : Nat) (level : Bool) (st : SymState) : Bool :=
   let targetReg := if level then gpioW1TS else gpioW1TC
+  decide (st.gpio = some [.store targetReg 4 0x20]) &&
   st.pc == .sym 1 &&
   st.rd 2 == .lit sp0 &&
   st.rd 3 == .lit gpVal &&
@@ -303,7 +305,7 @@ def digitalWritePostOk (sp0 : Nat) (level : Bool) (st : SymState) : Bool :=
     (sp0 - 192 ≤ a && a < sp0) || (targetReg ≤ a && a < targetReg + 4)
 
 /-- Reusable theorem lifting a kernel-checked `digitalWrite(5, level)` symbolic trace to
-ANY `C3.Board` at stack pointer `sp0 ≤ 0x3fce0000`. -/
+a matching `C3.Board` at stack pointer `sp0 ≤ 0x3fce0000`. -/
 theorem digitalWrite_at_sp {sp0 busHandle : Nat} {level : Bool}
     (hsp : sp0 ≤ 0x3fce0000)
     (hcheck : (symGpioRun (digitalWriteSteps level) (digitalWriteInit sp0 busHandle level)).map
@@ -320,6 +322,7 @@ theorem digitalWrite_at_sp {sp0 busHandle : Nat} {level : Bool}
       read b1.cpu 3 = mask gpVal ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store targetReg 4 0x20] ∧
       C3.load b1 targetReg 4 = some 0x20 ∧
       (∀ a, ¬(sp0 - 192 ≤ a ∧ a < sp0) → ¬(targetReg ≤ a ∧ a < targetReg + 4) →
         C3.byteAt b1 a = C3.byteAt b0 a) ∧
@@ -329,7 +332,7 @@ theorem digitalWrite_at_sp {sp0 busHandle : Nat} {level : Bool}
   obtain ⟨st1, hrun, hok⟩ := hcheck
   obtain ⟨b1, hbrun, hm1⟩ := symGpioRun_sound hperm heven hinit hrun
   simp only [digitalWritePostOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpc, hr2⟩, hr3⟩, hr8⟩, hr9⟩, hr18⟩, hr19⟩, hr20⟩, hr21⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hgpio, hpc⟩, hr2⟩, hr3⟩, hr8⟩, hr9⟩, hr18⟩, hr19⟩, hr20⟩, hr21⟩,
     hr22⟩, hr23⟩, hr24⟩, hr25⟩, hr26⟩, hr27⟩, hm0⟩, hm1_⟩, hm2⟩, hm3⟩, hdirtyAll⟩ := hok
   have htargetMapped : C3.mapped b0 (if level then gpioW1TS else gpioW1TC) 4 false = true := by
     have h4 : tsPerm (if level then gpioW1TS else gpioW1TC) 4 true = true := by
@@ -353,7 +356,8 @@ theorem digitalWrite_at_sp {sp0 busHandle : Nat} {level : Bool}
       rcases hall with h1 | h2
       · exact absurd h1 hns
       · exact absurd h2 hnt
-  refine ⟨b1, hbrun, hm1.halted, hm1.trap, ?_, ?_, ?_, ?_, ?_, hframe, ?_⟩
+  refine ⟨b1, hbrun, hm1.halted, hm1.trap, ?_, ?_, ?_, ?_,
+    hm1.trace _ (of_decide_eq_true hgpio), ?_, hframe, ?_⟩
   · have := hm1.pc; rw [hpc] at this; exact this
   · have := hm1.regs 2; rw [hr2] at this; exact this
   · have := hm1.regs 3; rw [hr3] at this; exact this
@@ -382,15 +386,15 @@ theorem digitalWrite_at_sp {sp0 busHandle : Nat} {level : Bool}
 
 /-- Kernel-checked `digitalWrite(5, level)` symbolic trace at `sp = 0x3fcc1000`. -/
 theorem digitalWrite_check (level : Bool) :
-    (symGpioRun (digitalWriteSteps level) (digitalWriteInit sp 0x3fc96001 level)).map
+    (symGpioRun (digitalWriteSteps level) (digitalWriteInit sp gpio5BusHandle level)).map
       (digitalWritePostOk sp level) = some true := by
   cases level <;> decide +kernel
 
 /-- Compiled `digitalWrite(5, level)` -> `perimanGetPinBus(5, 1)` -> `gpio_set_level(5, level)`
-through the ESP32-C3 hardware MMIO register (`W1TC` for `false`, `W1TS` for `true`) on ANY board. -/
+through the ESP32-C3 hardware MMIO register (`W1TC` for `false`, `W1TS` for `true`) on a board meeting the entry conditions. -/
 theorem digitalWrite_to_mmio (level : Bool) {env : Nat → Nat} {b0 : C3.Board}
     (hperm : PermOk b0 tsPerm) (heven : SymEven env)
-    (hinit : Matches env b0 b0 (digitalWriteInit sp 0x3fc96001 level)) :
+    (hinit : Matches env b0 b0 (digitalWriteInit sp gpio5BusHandle level)) :
     let targetReg := if level then gpioW1TS else gpioW1TC
     let otherReg := if level then gpioW1TC else gpioW1TS
     ∃ b1, gpioRun (digitalWriteSteps level) b0 = some b1 ∧
@@ -400,6 +404,7 @@ theorem digitalWrite_to_mmio (level : Bool) {env : Nat → Nat} {b0 : C3.Board}
       read b1.cpu 3 = mask gpVal ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
+      gpioTrace b1 = gpioTrace b0 ++ [.store targetReg 4 0x20] ∧
       C3.load b1 targetReg 4 = some 0x20 ∧
       (∀ a, ¬(sp - 192 ≤ a ∧ a < sp) → ¬(targetReg ≤ a ∧ a < targetReg + 4) →
         C3.byteAt b1 a = C3.byteAt b0 a) ∧
@@ -503,7 +508,7 @@ private theorem writeBytes_sound {env : Nat → Nat} {b0 b : C3.Board} {st : Sym
     let st' : SymState := {st with mem := st.mem.put (dst + k) (.lit (C3.tx val)),
                                    dirty := st.dirty.put (dst + k) (.lit (C3.tx val))}
     have hm' : Matches env b0 b' st' := by
-      refine ⟨hm.halted, hm.trap, hm.pc, hm.regs, hm.regions, hm.io, ?_, ?_, ?_⟩
+      refine ⟨hm.halted, hm.trap, hm.pc, hm.regs, hm.regions, hm.io, ?_, ?_, hm.trace, ?_⟩
       · intro a sb hlu
         simp only [st', MemTree.get_put] at hlu
         by_cases ha : (a == dst + k) = true
@@ -611,7 +616,7 @@ private theorem symMemset_sound {env : Nat → Nat} {b0 b : C3.Board} {st st' : 
     writeBytes_sound (val := mask val) hperm hm hlo (mask len) hhi
   refine ⟨{b1 with cpu := {write b1.cpu 10 (mask dst) with pc := read b.cpu 1}}, ?_, ?_⟩
   · simp [memsetStep, hm.halted, hm.trap, hbpc, hbdst, hbval, hblen, hl64, hlo, hhi, guard, hwb]
-  · refine ⟨?_, ?_, ?_, ?_, hreg, hio, hmem1, hfr1, hdm1⟩
+  · refine ⟨?_, ?_, ?_, ?_, hreg, hio, hmem1, hfr1, by simpa only [gpioTrace, hcpu, write_events] using hm.trace, hdm1⟩
     · simp [Machine.RiscV.write, hcpu, hm.halted]
     · simp [Machine.RiscV.write, hcpu, hm.trap]
     · simp [SPC.ok, hbra]
@@ -649,7 +654,7 @@ private theorem symPinStateDecline_sound {env : Nat → Nat} {b0 b : C3.Board} {
   refine ⟨{b with cpu := {write b.cpu 10 0 with pc := read b.cpu 1}}, ?_, ?_⟩
   · rcases hbpc with h | h <;> simp [pinStateDeclineStep, hm.halted, hm.trap, h, hb10, guard]
   · refine ⟨by simp [Machine.RiscV.write, hm.halted], by simp [Machine.RiscV.write, hm.trap],
-      by simp [SPC.ok, hbra], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+      by simp [SPC.ok, hbra], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.trace, hm.dirtyMem⟩
     intro r
     unfold SymState.rd SymState.wr Machine.RiscV.read Machine.RiscV.write
     by_cases hr0 : r = 0
@@ -760,7 +765,7 @@ theorem athom_setup_check (inverted : Bool) :
 
 /-- Compiled Athom V3 provisioning (`TemplateGpios` + inlined `GpioInit`, `0x42005ad0..0x42005b86`)
 produces the exact `TasmotaGlobal.gpio_pin[0..21]` map (`GPIO5 = 0x00e0 Relay1`, no other
-relay channel) and `rel_inverted` / `ledlnk_inverted` flags on ANY `C3.Board`. -/
+relay channel) and `rel_inverted` / `ledlnk_inverted` flags on any board meeting the entry conditions. -/
 theorem athom_gpio_provisioning (inverted : Bool) {env : Nat → Nat} {b0 : C3.Board}
     (hperm : PermOk b0 tsPerm) (heven : SymEven env)
     (hinit : Matches env b0 b0 (athomSetupInit inverted)) :

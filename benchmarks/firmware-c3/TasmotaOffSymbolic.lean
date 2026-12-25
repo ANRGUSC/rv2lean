@@ -493,12 +493,30 @@ def packSVal (n : Nat) (v : SVal) : List SByte :=
 def placeBytes (p : Nat) (bs : List SByte) : List (Nat × SByte) :=
   bs.zipIdx.map fun (b, i) => (p + i, b)
 
+/-- Observe every machine store intersecting the ESP32-C3 GPIO block,
+including sub-word stores. The initial event history is unrestricted. -/
+def gpioStore : Event → Bool
+  | .store p n _ => p < 0x60005000 && 0x60004000 < p + n
+  | _ => false
+
+def gpioTrace (b : C3.Board) : List Event := b.cpu.events.filter gpioStore
+
+/-- A nonliteral GPIO store invalidates the certificate permanently.
+Unrelated memory stores leave the trace unchanged. -/
+def recordStore (prev : Option (List Event)) (p n : Nat) (v : SVal) : Option (List Event) :=
+  if gpioStore (.store p n 0) then
+    match v with
+    | .lit x => prev.map (· ++ [.store p n (mask x)])
+    | _ => none
+  else prev
+
 /-- Symbolic execution state. -/
 structure SymState where
   pc : SPC
   regs : RegTree SVal
   mem : MemTree
   dirty : MemTree := .empty
+  gpio : Option (List Event) := some []
 
 def SymState.rd (st : SymState) (r : Reg) : SVal :=
   if r = 0 then .lit 0 else st.regs.get r
@@ -622,19 +640,19 @@ def symExecStd (perm : Nat → Nat → Bool → Bool) (pc w : Nat) (i : Instr) (
     let p := addrLit va imm
     guard (perm p 1 true)
     let upd := placeBytes p (packSVal 1 (st.rd x))
-    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd}
+    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd, gpio := recordStore st.gpio p 1 (st.rd x)}
   | .sh a x imm =>
     let .lit va := st.rd a | none
     let p := addrLit va imm
     guard (perm p 2 true)
     let upd := placeBytes p (packSVal 2 (st.rd x))
-    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd}
+    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd, gpio := recordStore st.gpio p 2 (st.rd x)}
   | .sw a x imm =>
     let .lit va := st.rd a | none
     let p := addrLit va imm
     guard (perm p 4 true)
     let upd := placeBytes p (packSVal 4 (st.rd x))
-    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd}
+    return {st with pc := fall, mem := st.mem.putList upd, dirty := st.dirty.putList upd, gpio := recordStore st.gpio p 4 (st.rd x)}
   | .jal d imm =>
     let tgt := unsigned (Int.ofNat pc + imm)
     guard (tgt % 2 == 0)
@@ -768,11 +786,40 @@ structure Matches (env : Nat → Nat) (b0 b : C3.Board) (st : SymState) : Prop w
   io : b.io = b0.io
   mem : ∀ a sb, st.mem.get a = some sb → ∃ by_, C3.byteAt b a = some by_ ∧ sb.ok env by_
   frame : ∀ a, st.dirty.get a = none → C3.byteAt b a = C3.byteAt b0 a
+  trace : ∀ xs, st.gpio = some xs → gpioTrace b = gpioTrace b0 ++ xs
   dirtyMem : ∀ a sb, st.dirty.get a = some sb → st.mem.get a = some sb
 
 -- =========================================================================
 -- Soundness lemmas
 -- =========================================================================
+
+theorem write_events (s : State) (r : Reg) (v : Nat) :
+    (write s r v).events = s.events := by
+  unfold write
+  split <;> rfl
+
+private theorem store_trace {env : Nat → Nat} {b0 b : C3.Board} {st : SymState}
+    (hm : Matches env b0 b st) (p n v : Nat) {sv : SVal} (hv : sv.ok env v)
+    (xs : List Event) (hx : recordStore st.gpio p n sv = some xs) :
+    (b.cpu.events ++ [Event.store p n v]).filter gpioStore = gpioTrace b0 ++ xs := by
+  rw [List.filter_append]
+  unfold recordStore at hx
+  split at hx
+  · rename_i hp
+    have ht : gpioStore (.store p n v) = true := hp
+    cases sv with
+    | sym _ | unk => contradiction
+    | lit x =>
+      obtain ⟨prev, he, rfl⟩ := Option.map_eq_some_iff.mp hx
+      change v = mask x at hv
+      change gpioTrace b ++ _ = _
+      rw [hm.trace _ he, List.append_assoc]
+      simp only [List.filter, ht]; rw [hv]
+  · rename_i hp
+    have ht : ¬gpioStore (.store p n v) = true := hp
+    change gpioTrace b ++ _ = _
+    rw [hm.trace _ hx]
+    simp [List.filter, ht]
 
 private theorem mask_mask (v : Nat) : mask (mask v) = mask v := by
   simp [mask, modulus]
@@ -1381,7 +1428,9 @@ private theorem symExecALU_sound
     refine ⟨{b with cpu := {write b.cpu d v with pc := mask (b.cpu.pc + w)}},
       by rw [hcm, hce]; rfl, ?_⟩
     refine ⟨by simp [write_halted, hm.halted], by simp [write_trap, hm.trap],
-      by simp [SPC.ok, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+      by simp [SPC.ok, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame,
+      by simpa only [gpioTrace, C.fall, write_events, List.filter_append, List.filter,
+          gpioStore, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hm.trace, hm.dirtyMem⟩
     intro r
     have := regs_after_wr (pc' := .lit (mask (pc + w))) (d := d) hm.regs hv r
     simpa [Machine.RiscV.read] using this
@@ -1469,7 +1518,9 @@ private theorem finishLoad_sound {perm : Nat → Nat → Bool → Bool}
       simp [C3.readMem, haddr, hld]
     refine ⟨_, by rw [hExec, hrm], ?_⟩
     refine ⟨by simp [C.fall, write_halted, hm.halted], by simp [C.fall, write_trap, hm.trap],
-      by simp [SPC.ok, C.fall, write_pc, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+      by simp [SPC.ok, C.fall, write_pc, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame,
+      by simpa only [gpioTrace, C.fall, write_events, List.filter_append, List.filter,
+          gpioStore, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hm.trace, hm.dirtyMem⟩
     have hv := unpack_sound hn hlen hok (symRead_len hbs)
     dsimp only at hv
     rw [← hext] at hv
@@ -1488,7 +1539,7 @@ private theorem finishStore_sound {perm : Nat → Nat → Bool → Bool}
       let p := addrLit va imm
       guard (perm p n true)
       let upd := placeBytes p (packSVal n (st.rd x))
-      return {st with pc := .lit (mask (pc + w)), mem := st.mem.putList upd, dirty := st.dirty.putList upd}) = some st') :
+      return {st with pc := .lit (mask (pc + w)), mem := st.mem.putList upd, dirty := st.dirty.putList upd, gpio := recordStore st.gpio p n (st.rd x)}) = some st') :
     ∃ b', C3.execute b w i = some b' ∧ Matches env b0 b' st' := by
   cases ha : st.rd a with
   | sym _ => simp [ha] at hcase
@@ -1509,7 +1560,8 @@ private theorem finishStore_sound {perm : Nat → Nat → Bool → Bool}
       simp [C3.writeMem, haddr, hst]
     refine ⟨_, by rw [hExec, hwm], ?_⟩
     refine ⟨by simp [C.fall, hm.halted], by simp [C.fall, hm.trap],
-      by simp [SPC.ok, C.fall, hbpc], ?_, hm.regions, hm.io, hmem', hframe', hdirty'⟩
+      by simp [SPC.ok, C.fall, hbpc], ?_, hm.regions, hm.io, hmem', hframe',
+        store_trace hm (addrLit va imm) n _ (hm.regs x), hdirty'⟩
     intro r
     exact hm.regs r
 
@@ -1522,7 +1574,8 @@ private theorem finishBranch_sound {env : Nat → Nat} {b0 b : C3.Board} {st st'
     ∃ b', C3.execute b w i = some b' ∧ Matches env b0 b' st' := by
   subst hst
   refine ⟨_, by rw [hExec]; rfl, ?_⟩
-  refine ⟨?_, ?_, ?_, ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+  refine ⟨?_, ?_, ?_, ?_, hm.regions, hm.io, hm.mem, hm.frame,
+    by simp only [gpioTrace, branch, C.fall]; split <;> exact hm.trace, hm.dirtyMem⟩
   · simp only [branch, C.fall]; split <;> exact hm.halted
   · simp only [branch, C.fall]; split <;> exact hm.trap
   · simp only [branch, C.fall, SPC.ok, hbpc]
@@ -1545,7 +1598,9 @@ private theorem finishALU_sound {env : Nat → Nat} {b0 b : C3.Board} {st st' : 
   subst hst
   refine ⟨_, hExec, ?_⟩
   refine ⟨by simp [write_halted, hm.halted], by simp [write_trap, hm.trap],
-    by simp [SPC.ok, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+    by simp [SPC.ok, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame,
+      by simpa only [gpioTrace, C.fall, write_events, List.filter_append, List.filter,
+          gpioStore, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hm.trace, hm.dirtyMem⟩
   intro r
   have := regs_after_wr (pc' := .lit (mask (pc + w))) (d := d) hm.regs hv r
   simpa [Machine.RiscV.read] using this
@@ -1583,7 +1638,9 @@ private theorem symExecStd_sound {perm : Nat → Nat → Bool → Bool}
     refine ⟨{b with cpu := {write b.cpu d (pc + w) with pc := unsigned (Int.ofNat pc + imm)}},
       by simp [C3.execute, C.execute, C.jumpTo, hbpc, hmod], ?_⟩
     refine ⟨by simp [write_halted, hm.halted], by simp [write_trap, hm.trap],
-      by simp [SPC.ok], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+      by simp [SPC.ok], ?_, hm.regions, hm.io, hm.mem, hm.frame,
+      by simpa only [gpioTrace, C.fall, write_events, List.filter_append, List.filter,
+          gpioStore, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hm.trace, hm.dirtyMem⟩
     intro r
     have := regs_after_wr (pc' := .lit (unsigned (Int.ofNat pc + imm))) hm.regs
       (d := d) (v := pc + w) (sv := .lit (pc + w)) rfl r
@@ -1601,7 +1658,9 @@ private theorem symExecStd_sound {perm : Nat → Nat → Bool → Bool}
       refine ⟨{b with cpu := {write b.cpu d (pc + w) with pc := addrLit va imm &&& 0xfffffffe}},
         by simp [C3.execute, C.execute, C.jumpTo, hbpc, haddr, hmod], ?_⟩
       refine ⟨by simp [write_halted, hm.halted], by simp [write_trap, hm.trap],
-        by simp [SPC.ok], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+        by simp [SPC.ok], ?_, hm.regions, hm.io, hm.mem, hm.frame,
+      by simpa only [gpioTrace, C.fall, write_events, List.filter_append, List.filter,
+          gpioStore, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hm.trace, hm.dirtyMem⟩
       intro r
       have := regs_after_wr (pc' := .lit (addrLit va imm &&& 0xfffffffe)) hm.regs
         (d := d) (v := pc + w) (sv := .lit (pc + w)) rfl r
@@ -1646,7 +1705,9 @@ private theorem symExecStd_sound {perm : Nat → Nat → Bool → Bool}
       refine ⟨{b with cpu := {write b.cpu 0 (pc + w) with pc := mask (env 1)}},
         by simp [C3.execute, C.execute, C.jumpTo, hbpc, haddr, hand, hevId], ?_⟩
       refine ⟨by simp [write_halted, hm.halted], by simp [write_trap, hm.trap],
-        by simp [SPC.ok], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+        by simp [SPC.ok], ?_, hm.regions, hm.io, hm.mem, hm.frame,
+      by simpa only [gpioTrace, C.fall, write_events, List.filter_append, List.filter,
+          gpioStore, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hm.trace, hm.dirtyMem⟩
       intro r
       have hr := hm.regs r
       simpa only [Machine.RiscV.write, ↓reduceIte, Machine.RiscV.read, SymState.rd] using hr
@@ -1829,7 +1890,9 @@ theorem symStep_sound {code : Nat → Option C.Image} {perm : Nat → Nat → Bo
                 simp [boardStep, hbpc, hcode, hcondB, hready, hbaseT, hfetch, guard]
               refine ⟨_, by rw [hstep, hwr], ?_⟩
               refine ⟨by simp [C.fall, write_halted, hm.halted], by simp [C.fall, write_trap, hm.trap],
-                by simp [SPC.ok, C.fall, write_pc, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame, hm.dirtyMem⟩
+                by simp [SPC.ok, C.fall, write_pc, hbpc], ?_, hm.regions, hm.io, hm.mem, hm.frame,
+      by simpa only [gpioTrace, C.fall, write_events, List.filter_append, List.filter,
+          gpioStore, Bool.false_eq_true, ↓reduceIte, List.append_nil] using hm.trace, hm.dirtyMem⟩
               have hok4 : ∀ i (hi : i < 4), ∃ sb, bs[i]? = some sb ∧ sb.ok env ([r0, r1, r2, r3][i]'(by omega)) := by
                 intro i hi
                 have hlenBs := symRead_len hbs
@@ -1876,9 +1939,10 @@ theorem Matches.init {env : Nat → Nat} {b0 : C3.Board} {st : SymState}
     (hpc : st.pc.ok env b0.cpu.pc)
     (hregs : ∀ r : Reg, (st.rd r).ok env (read b0.cpu r))
     (hmem : ∀ a sb, st.mem.get a = some sb → ∃ by_, C3.byteAt b0 a = some by_ ∧ sb.ok env by_)
-    (hdirty : st.dirty = .empty) :
+    (hdirty : st.dirty = .empty) (htrace : st.gpio = some [] := by rfl) :
     Matches env b0 b0 st :=
-  ⟨hhalted, htrap, hpc, hregs, rfl, rfl, hmem, fun _ _ => rfl, fun a sb h => by simp [hdirty, MemTree.get, MemTree.getAux] at h⟩
+  ⟨hhalted, htrap, hpc, hregs, rfl, rfl, hmem, fun _ _ => rfl,
+    by intro xs hx; rw [htrace] at hx; cases hx; simp, fun a sb h => by simp [hdirty, MemTree.get, MemTree.getAux] at h⟩
 
 /-- Helper to read a 4-byte little-endian word from `Matches` whenever `st.mem` has 4 `.lit` bytes. -/
 theorem Matches.loadWord {env : Nat → Nat} {b0 b : C3.Board} {st : SymState}

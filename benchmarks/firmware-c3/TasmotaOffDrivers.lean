@@ -5,17 +5,17 @@ TS-D compiled driver and sensor dispatch verification (all 41 `Xdrv` + all 48 `X
 
 This module discharges the driver- and sensor-callback gap completely against the linked
 TS-D RV32IMC instruction windows (`TasmotaOff.fullCode`, verified against the original
-TS-D ELF/BIN pair) on ANY `C3.Board`, with **ZERO stubs, ZERO service calls, ZERO ROM
+TS-D ELF/BIN pair) on any `C3.Board` satisfying the stated entry conditions, with **ZERO stubs, ZERO service calls, ZERO ROM
 calls, and ZERO unaligned loads**:
 
-1. **`xdrvCall27_compiled (energyOn : Bool)`**: compiled `XdrvCall(27)` (`FUNC_SET_DEVICE_POWER`)
+1. **`xdrvCall27_compiled (energyOn : Bool)`**: compiled `XdrvCall(27)` (`FUNC_SET_POWER`)
    at `spDrv = 0x3fcc0dd0` executes all 41 compiled `Xdrv` functions in `kXdrvFuncPtr` table
-   order on the configured Athom V3 profile (`energy_driver = 0` or `1`), returns `0`,
+   order on the configured Athom V3 profile (`energy_driver = 0` or `2`), returns `0`,
    preserves `sp`, `gp`, and all callee-saved registers `s0..s11`, performs **ZERO GPIO/MMIO
    writes**, and writes ONLY `SystemEvents` (`0x3fc92dfc`, 4B = `0`, in `Xdrv10`) plus
    `Energy->power_steady_counter` (`0x3fca24ab`, 1B = `2`, in `Xdrv03`) when `energyOn = true`.
 
-2. **`xdrvCall207_compiled (energyOn : Bool)`**: compiled `XdrvCall(207)` (`FUNC_SET_POWER`)
+2. **`xdrvCall207_compiled (energyOn : Bool)`**: compiled `XdrvCall(207)` (`FUNC_SET_DEVICE_POWER`)
    at `spCall = 0x3fcc0de0` executes all 41 compiled `Xdrv` functions in table order, returns
    `0`, preserves `sp`, `gp`, `s0..s11`, and writes **ZERO non-stack RAM or GPIO/MMIO bytes**.
 
@@ -33,6 +33,8 @@ calls, and ZERO unaligned loads**:
 namespace TasmotaOff.Drivers
 open RV2Lean Machine.RiscV Tasmota TasmotaOff.Symbolic TasmotaOff.Gpio
 
+-- Serialize large kernel reductions to bound peak memory during CI.
+set_option Elab.async false
 set_option maxRecDepth 65536
 set_option maxHeartbeats 20000000
 
@@ -92,15 +94,17 @@ def energyDriverAddr : Nat := 0x3fc90778
 def systemEventsAddr : Nat := 0x3fc92dfc
 def energySteadyCounterAddr : Nat := energyStructBase + 1195 -- 0x3fca24ab
 
-/-- Active Athom V3 RAM + DROM state for all 41 compiled `Xdrv` drivers. -/
+/-- Active Athom V3 RAM + DROM state for all 41 compiled `Xdrv` drivers.
+The single device count at `globalBase + 0x1b1` must agree with both command stages.
+That branch in Xdrv20 reads the setting at offset 0x5bc. -/
 def xdrvMem (sp0 : Nat) (energyOn : Bool) : List (Nat × SByte) :=
   unkRegion (sp0 - 400) 400 ++
   athomGpioPinBytes ++
   wordLit 0x3fc9ba48 settings ++
   unkRegion 0x3fc8fa38 4 ++
   byteLit 0x3fc90755 0 ++ byteLit 0x3fc90767 0 ++
-  byteLit energyDriverAddr (if energyOn then 1 else 0) ++
-  byteLit 0x3fc9077a 0 ++ byteLit 0x3fc9077d 0 ++ byteLit 0x3fc90783 0 ++
+  byteLit energyDriverAddr (if energyOn then 2 else 0) ++
+  byteLit 0x3fc9077a 0 ++ byteLit 0x3fc9077d 1 ++ byteLit 0x3fc90783 0 ++
   wordLit 0x3fc924b0 0 ++ unkRegion systemEventsAddr 4 ++
   byteLit 0x3fc93a81 0 ++ byteLit 0x3fc93f20 0 ++ byteLit 0x3fc947f8 0 ++
   byteLit 0x3fc94b7e 0 ++ byteLit 0x3fc94b98 0 ++
@@ -110,6 +114,7 @@ def xdrvMem (sp0 : Nat) (energyOn : Bool) : List (Nat × SByte) :=
   wordLit 0x3fc9bbe8 0 ++ wordLit 0x3fc9bbec 0 ++ byteLit 0x3fc9bbfd 0 ++
   wordLit 0x3fc9bc08 0 ++ wordLit 0x3fc9bc20 0 ++ wordLit 0x3fc9bc2c 0 ++ byteLit 0x3fc9bcb0 0 ++
   wordLit (settings + 0x10) 0 ++ wordLit (settings + 0x3a0) 0 ++
+  wordLit (settings + 0x5bc) 0 ++
   wordLit (settings + 0xef8) 0 ++ wordLit (settings + 0xfa0) 0 ++
   wordLit (settings + 0xff0) 0 ++ wordLit (settings + 0xff4) 0 ++
   xdrvTableBytes
@@ -120,7 +125,7 @@ def xsnsMem (sp0 : Nat) (energyOn : Bool) : List (Nat × SByte) :=
   unkRegion (sp0 - 176) 176 ++
   athomGpioPinBytes ++
   wordLit 0x3fc9ba48 settings ++
-  byteLit 0x3fc90755 0 ++ byteLit energyDriverAddr (if energyOn then 1 else 0) ++
+  byteLit 0x3fc90755 0 ++ byteLit energyDriverAddr (if energyOn then 2 else 0) ++
   byteLit 0x3fc94d8e 0 ++ byteLit 0x3fc953af 0 ++
   byteLit 0x3fc9bb84 0 ++ byteLit 0x3fc9bde8 0 ++ wordLit 0x3fc9bdf4 0 ++
   byteLit 0x3fc9be80 0 ++ wordLit 0x3fc9be88 0 ++ wordLit 0x3fc9be90 0 ++
@@ -154,13 +159,13 @@ def xsnsInit (sp0 ev : Nat) (energyOn : Bool) : SymState :=
     mem := MemTree.ofList (xsnsMem sp0 energyOn)
     dirty := .empty }
 
-def xdrv27Steps (energyOn : Bool) : Nat := if energyOn then 2888 else 2872
-def xdrv207Steps (energyOn : Bool) : Nat := if energyOn then 2871 else 2860
+def xdrv27Steps (energyOn : Bool) : Nat := if energyOn then 2902 else 2886
+def xdrv207Steps (energyOn : Bool) : Nat := if energyOn then 2885 else 2874
 def xsns27Steps (energyOn : Bool) : Nat := if energyOn then 4482 else 4475
 
 /-- Common callee-saved + return-0 check parameterized by an allowed-dirty-address predicate. -/
 def callbackPostOk (sp0 : Nat) (allowedDirty : Nat → Bool) (st : SymState) : Bool :=
-  st.pc == .sym 1 &&
+  decide (st.gpio = some []) && st.pc == .sym 1 &&
   st.rd 2 == .lit sp0 &&
   st.rd 3 == .lit gpVal &&
   st.rd 8 == .sym 8 && st.rd 9 == .sym 9 &&
@@ -183,7 +188,7 @@ def xdrv207DirtyOk (sp0 : Nat) (a : Nat) : Bool :=
 def xsns27DirtyOk (sp0 : Nat) (a : Nat) : Bool :=
   sp0 - 176 ≤ a && a < sp0
 
-/-- Generic soundness lift from any kernel-checked callback trace to ANY `C3.Board`. -/
+/-- Generic soundness lift from any kernel-checked callback trace to any `C3.Board` satisfying the stated entry conditions. -/
 theorem callback_of_check {sp0 steps : Nat} {allowedDirty : Nat → Bool} {init : SymState}
     (hcheck : (symRun TasmotaOff.fullCode tsPerm noUnaligned steps init).map
       (callbackPostOk sp0 allowedDirty) = some true)
@@ -196,6 +201,7 @@ theorem callback_of_check {sp0 steps : Nat} {allowedDirty : Nat → Bool} {init 
       read b1.cpu 2 = mask sp0 ∧
       read b1.cpu 3 = mask gpVal ∧
       read b1.cpu 10 = 0 ∧
+      gpioTrace b1 = gpioTrace b0 ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
       (∀ a, allowedDirty a = false → C3.byteAt b1 a = C3.byteAt b0 a) := by
@@ -203,9 +209,9 @@ theorem callback_of_check {sp0 steps : Nat} {allowedDirty : Nat → Bool} {init 
   obtain ⟨st1, hrun, hok⟩ := hcheck
   obtain ⟨b1, hbrun, hm1⟩ := symRun_sound hperm heven hinit hrun
   simp only [callbackPostOk, Bool.and_eq_true, beq_iff_eq] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpc, hr2⟩, hr3⟩, hr8⟩, hr9⟩, hr10⟩, hr18⟩, hr19⟩, hr20⟩, hr21⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hgpio, hpc⟩, hr2⟩, hr3⟩, hr8⟩, hr9⟩, hr10⟩, hr18⟩, hr19⟩, hr20⟩, hr21⟩,
     hr22⟩, hr23⟩, hr24⟩, hr25⟩, hr26⟩, hr27⟩, hdirty⟩ := hok
-  refine ⟨b1, hbrun, hm1.halted, hm1.trap, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨b1, hbrun, hm1.halted, hm1.trap, ?_, ?_, ?_, ?_, by simpa using hm1.trace _ (of_decide_eq_true hgpio), ?_, ?_⟩
   · have := hm1.pc; rw [hpc] at this; exact this
   · have := hm1.regs 2; rw [hr2] at this; exact this
   · have := hm1.regs 3; rw [hr3] at this; exact this
@@ -234,7 +240,7 @@ theorem callback_of_check {sp0 steps : Nat} {allowedDirty : Nat → Bool} {init 
       rw [hna] at htr; contradiction
 
 -- =========================================================================
--- 1. All 41 compiled Xdrv functions on event 27 (FUNC_SET_DEVICE_POWER)
+-- 1. All 41 compiled Xdrv functions on event 27 (FUNC_SET_POWER)
 -- =========================================================================
 
 theorem xdrvCall27_check (energyOn : Bool) :
@@ -254,14 +260,15 @@ theorem xdrvCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.Board
       read b1.cpu 2 = mask spDrv ∧
       read b1.cpu 3 = mask gpVal ∧
       read b1.cpu 10 = 0 ∧
+      gpioTrace b1 = gpioTrace b0 ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
       (∀ a, xdrv27DirtyOk spDrv energyOn a = false → C3.byteAt b1 a = C3.byteAt b0 a) ∧
       (∀ i < 4, C3.byteAt b1 (gpioW1TS + i) = C3.byteAt b0 (gpioW1TS + i) ∧
                 C3.byteAt b1 (gpioW1TC + i) = C3.byteAt b0 (gpioW1TC + i)) := by
-  obtain ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, hcallee, hframe⟩ :=
+  obtain ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, htrace, hcallee, hframe⟩ :=
     callback_of_check (xdrvCall27_check energyOn) hperm heven hinit
-  refine ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, hcallee, hframe, fun i hi => ⟨?_, ?_⟩⟩
+  refine ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, htrace, hcallee, hframe, fun i hi => ⟨?_, ?_⟩⟩
   · apply hframe
     have hi4 : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
     rcases hi4 with rfl | rfl | rfl | rfl <;> cases energyOn <;> decide
@@ -270,7 +277,7 @@ theorem xdrvCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.Board
     rcases hi4 with rfl | rfl | rfl | rfl <;> cases energyOn <;> decide
 
 -- =========================================================================
--- 2. All 41 compiled Xdrv functions on event 207 (FUNC_SET_POWER)
+-- 2. All 41 compiled Xdrv functions on event 207 (FUNC_SET_DEVICE_POWER)
 -- =========================================================================
 
 theorem xdrvCall207_check (energyOn : Bool) :
@@ -290,16 +297,17 @@ theorem xdrvCall207_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.Boar
       read b1.cpu 2 = mask spCall ∧
       read b1.cpu 3 = mask gpVal ∧
       read b1.cpu 10 = 0 ∧
+      gpioTrace b1 = gpioTrace b0 ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
       (∀ a, ¬(spCall - 400 ≤ a ∧ a < spCall) → C3.byteAt b1 a = C3.byteAt b0 a) := by
-  obtain ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, hcallee, hframe⟩ :=
+  obtain ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, htrace, hcallee, hframe⟩ :=
     callback_of_check (xdrvCall207_check energyOn) hperm heven hinit
-  refine ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, hcallee, fun a ha => hframe a ?_⟩
+  refine ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, htrace, hcallee, fun a ha => hframe a ?_⟩
   simp only [xdrv207DirtyOk, Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
 
 -- =========================================================================
--- 3. All 48 compiled Xsns functions ENABLED on event 27 (FUNC_SET_DEVICE_POWER)
+-- 3. All 48 compiled Xsns functions ENABLED on event 27 (FUNC_SET_POWER)
 -- =========================================================================
 
 theorem xsnsCall27_check (energyOn : Bool) :
@@ -319,12 +327,13 @@ theorem xsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.Board
       read b1.cpu 2 = mask spDrv ∧
       read b1.cpu 3 = mask gpVal ∧
       read b1.cpu 10 = 0 ∧
+      gpioTrace b1 = gpioTrace b0 ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
       (∀ a, ¬(spDrv - 176 ≤ a ∧ a < spDrv) → C3.byteAt b1 a = C3.byteAt b0 a) := by
-  obtain ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, hcallee, hframe⟩ :=
+  obtain ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, htrace, hcallee, hframe⟩ :=
     callback_of_check (xsnsCall27_check energyOn) hperm heven hinit
-  refine ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, hcallee, fun a ha => hframe a ?_⟩
+  refine ⟨b1, hrun, hh, ht, hpc, hr2, hr3, hr10, htrace, hcallee, fun a ha => hframe a ?_⟩
   simp only [xsns27DirtyOk, Bool.and_eq_false_iff, decide_eq_false_iff_not]; omega
 
 -- =========================================================================
@@ -350,7 +359,7 @@ def savedFrameBytes : List (Nat × SByte) :=
 theorem xdrvXsnsPrologue_check :
     (symRun TasmotaOff.fullCode tsPerm noUnaligned 10 xdrvXsnsPrologueInit).map
       (fun st =>
-        st.pc == .lit 0x4207ae66 &&
+        decide (st.gpio = some []) && st.pc == .lit 0x4207ae66 &&
         st.rd 1 == .lit 0x4200df80 &&
         st.rd 2 == .lit spDrv &&
         st.rd 3 == .lit gpVal &&
@@ -379,7 +388,7 @@ def xdrvXsnsMidInit : SymState :=
 
 theorem xdrvXsnsMid_check :
     (symRun TasmotaOff.fullCode tsPerm noUnaligned 2 xdrvXsnsMidInit).map (fun st =>
-      st.pc == .lit 0x4207af08 && st.rd 1 == .lit 0x4200df86 &&
+      decide (st.gpio = some []) && st.pc == .lit 0x4207af08 && st.rd 1 == .lit 0x4200df86 &&
       st.rd 2 == .lit spDrv && st.rd 3 == .lit gpVal && st.rd 8 == .lit 27 &&
       st.rd 9 == .sym 9 && st.rd 10 == .lit 27 &&
       st.rd 18 == .sym 18 && st.rd 19 == .sym 19 && st.rd 20 == .sym 20 &&
@@ -408,7 +417,7 @@ def xdrvXsns27Steps (energyOn : Bool) : Nat :=
   10 + xdrv27Steps energyOn + 2 + xsns27Steps energyOn + 8
 
 /-- Composed end-to-end `XdrvXsnsCall(27)` (`0x4200df72`) theorem at `spCall` over ALL 41
-compiled `Xdrv` drivers AND ALL 48 enabled compiled `Xsns` sensors on ANY `C3.Board`, via
+compiled `Xdrv` drivers AND ALL 48 enabled compiled `Xsns` sensors on any `C3.Board` satisfying the stated entry conditions, via
 `boardRun_add`. -/
 theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.Board}
     (hperm : PermOk b0 tsPerm) (heven : SymEven env)
@@ -426,6 +435,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
       read b1.cpu 2 = mask spCall ∧
       read b1.cpu 3 = mask gpVal ∧
       read b1.cpu 10 = 0 ∧
+      gpioTrace b1 = gpioTrace b0 ∧
       (∀ r ∈ ([8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27] : List Reg),
         read b1.cpu r = mask (env r.val)) ∧
       (∀ a, xdrv27DirtyOk spDrv energyOn a = false → ¬(spDrv ≤ a ∧ a < spCall) →
@@ -457,7 +467,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
     · rfl
   obtain ⟨bP, hbrunP, hmP⟩ := symRun_sound hperm heven hinitP hrunP
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at hokP
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpcP, hr1P⟩, hr2P⟩, hr3P⟩, hr8P⟩, hr9P⟩, hr10P⟩, hr18P⟩, hr19P⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hgpioP, hpcP⟩, hr1P⟩, hr2P⟩, hr3P⟩, hr8P⟩, hr9P⟩, hr10P⟩, hr18P⟩, hr19P⟩,
     hr20P⟩, hr21P⟩, hr22P⟩, hr23P⟩, hr24P⟩, hr25P⟩, hr26P⟩, hr27P⟩, hsavedP⟩, hdirtyP⟩ := hokP
   have hframeP : ∀ a, ¬(spDrv ≤ a ∧ a < spCall) → C3.byteAt bP a = C3.byteAt b0 a := by
     intro a hna; apply hmP.frame
@@ -516,7 +526,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
         | _ + 32 => omega
     · dsimp only [xdrvInit]; exact hmemD_ok
     · rfl
-  obtain ⟨bD, hbrunD, hhD, htD, hpcD, hr2D, hr3D, _, hcalD, hframeD, _⟩ :=
+  obtain ⟨bD, hbrunD, hhD, htD, hpcD, hr2D, hr3D, _, htraceD, hcalD, hframeD, _⟩ :=
     xdrvCall27_compiled energyOn hpermP heven1 hinitD
   have hcheckD := xdrvCall27_check energyOn
   rw [Option.map_eq_some_iff] at hcheckD
@@ -560,7 +570,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
     · rfl
   obtain ⟨bM, hbrunM, hmM⟩ := symRun_sound hpermD heven hinitM hrunM
   simp only [Bool.and_eq_true, beq_iff_eq] at hokM
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hpcM, hr1M⟩, hr2M⟩, hr3M⟩, hr8M⟩, hr9M⟩, hr10M⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hgpioM, hpcM⟩, hr1M⟩, hr2M⟩, hr3M⟩, hr8M⟩, hr9M⟩, hr10M⟩,
     hr18M⟩, hr19M⟩, hr20M⟩, hr21M⟩, hr22M⟩, hr23M⟩, hr24M⟩, hr25M⟩, hr26M⟩, hr27M⟩, hdirtyM⟩ := hokM
   have hframeM : ∀ a, C3.byteAt bM a = C3.byteAt bD a := by
     intro a; apply hmM.frame; simp [hdirtyM, MemTree.get, MemTree.getAux]
@@ -629,7 +639,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
         | _ + 32 => omega
     · dsimp only [xsnsInit]; exact hmemS_ok
     · rfl
-  obtain ⟨bS, hbrunS, hhS, htS, hpcS, hr2S, hr3S, hr10S, hcalS, hframeS⟩ :=
+  obtain ⟨bS, hbrunS, hhS, htS, hpcS, hr2S, hr3S, hr10S, htraceS, hcalS, hframeS⟩ :=
     xsnsCall27_compiled energyOn hpermM heven2 hinitS
   have hregS : bS.regions = b0.regions := by
     have hcheck := xsnsCall27_check energyOn
@@ -688,7 +698,7 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
       refine ⟨by_, ?_, hokP_⟩
       rw [hframeS a hnaS, hframeM a, hframeD a hnaD]; exact hbyP
     · rfl
-  obtain ⟨bE, hbrunE, hhE, htE, hpcE, hr2E, hr3E, hr10E, hcalE, hframeE⟩ :=
+  obtain ⟨bE, hbrunE, hhE, htE, hpcE, hr2E, hr3E, hr10E, htraceE, hcalE, hframeE⟩ :=
     callback_of_check xdrvXsnsEpilogue_check hpermS heven hinitE
   -- Compose all 5 phases via boardRun_add
   have hrunAll : boardRun TasmotaOff.fullCode noUnaligned (xdrvXsns27Steps energyOn) b0 = some bE := by
@@ -706,7 +716,11 @@ theorem xdrvXsnsCall27_compiled (energyOn : Bool) {env : Nat → Nat} {b0 : C3.B
         unfold xdrv27DirtyOk; rw [h1]; simp
       rw [htrue] at hnaD; contradiction
     rw [hframeE a rfl, hframeS a hnaS, hframeM a, hframeD a hnaD, hframeP a hnaP]
-  refine ⟨bE, hrunAll, hhE, htE, hpcE, hr2E, hr3E, hr10E, hcalE, hframeAll, fun i hi => ⟨?_, ?_⟩⟩
+  have htraceAll : gpioTrace bE = gpioTrace b0 := by
+    rw [htraceE, htraceS, hmM.trace _ (of_decide_eq_true hgpioM), htraceD,
+      hmP.trace _ (of_decide_eq_true hgpioP)]
+    simp
+  refine ⟨bE, hrunAll, hhE, htE, hpcE, hr2E, hr3E, hr10E, htraceAll, hcalE, hframeAll, fun i hi => ⟨?_, ?_⟩⟩
   · apply hframeAll
     · have hi4 : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
       rcases hi4 with rfl | rfl | rfl | rfl <;> cases energyOn <;> decide
