@@ -995,16 +995,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "agent/codex/pr27-ts-h",
-        "expires": 1798164331,
-        "owner": "codex-pr27-dec24",
-        "scopes": [
-          "area/evaluation/ts-h",
-          "path/.github/workflows/firmware-candidates.yml"
-        ],
-        "token": "6cd07e9185a741e5ad00a4d192ffe7f3"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798157125,
@@ -1015,13 +1006,19 @@
           "at": 1798157131,
           "author": "codex-pr27-dec24",
           "text": "Prepare separate measurement. No holdout input before checker freeze."
+        },
+        {
+          "at": 1798158091,
+          "author": "codex-pr27-dec24",
+          "checkpoint": "80df279c2e32134738f1588d11d6b5be03352a52",
+          "text": "TS-H first touch with frozen 62ef89b at run 51691752540 artifact 17812110515. Pinned image built, executable sections at 0x40380000 and 0x42000020 differ from TS-D. Comparison rejected changed read-only data at 0x3c1e77ac, reproduced locally. TS-H unresolved. No tuning or certificate transfer."
         }
       ],
       "scopes": [
         "area/evaluation/ts-h",
         "path/.github/workflows/firmware-candidates.yml"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Record separate TS-H first-touch outcome for PR 27"
     },
     "ts-off": {
@@ -1191,5 +1188,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798157438
+  "updated": 1798158091
 }

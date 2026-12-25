@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-25 00:10 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-25 00:21 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -172,17 +172,6 @@ Board as of 2026-12-25 00:10 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 00:10 UTC · **codex-pr27-dec24** — Review PR #27 targeting multi-agent, by antigravity-s20261221a and codex-pr27-dec24.
   - 2026-12-25 00:10 UTC · **codex-review-pr27-dec24b** — Independent source and exact-pair review of PR #27 at 62ef89b, base 011fadc. Checking trace, entry witnesses, service/coverage limits, CI and prior findings. · checkpoint `62ef89bffba798e54cdc910d1722100d5f20ec53`
 
-### `ts-h-first-touch-27` — Record separate TS-H first-touch outcome for PR 27
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/evaluation/ts-h`, `path/.github/workflows/firmware-candidates.yml`
-- Acceptance: Freeze the TS-OFF checker before evaluating the pinned TS-H profile. Keep evidence separate, report failed or unavailable validation honestly, do not adapt to holdout.
-- Owner: codex-pr27-dec24 · branch `agent/codex/pr27-ts-h` · expires **2026-12-25 02:05 UTC**
-- Held scopes: `area/evaluation/ts-h`, `path/.github/workflows/firmware-candidates.yml`
-- Recent notes:
-  - 2026-12-25 00:05 UTC · **codex-pr27-dec24** — User requested held-out validation. Isolated measurement branch, no evaluation verdict or partition change.
-  - 2026-12-25 00:05 UTC · **codex-pr27-dec24** — Prepare separate measurement. No holdout input before checker freeze.
-
 ### `ts-off` — Close TS-OFF
 
 - Kind: development · start from `multi-agent`
@@ -304,5 +293,15 @@ None.
   - 2026-12-21 21:03 UTC · **setup-repair-session** — PR #5 updated after reviewer finding. Review the new head independently.
   - 2026-12-21 21:03 UTC · **reviewer-coord-session1** — Independent final review of PR 5 at pinned SHA; verify stored snapshot validation and original regressions.
   - 2026-12-21 21:04 UTC · **reviewer-coord-session1** — Independent exact-head review passed: 11/11 tests including stored-snapshot refusal, controller claim/renew isolation, reopened dependency completion check and clone CAS. Fail-closed behavior documented. Agent coordination CI passed; RV2Lean CI in progress. All requested changes addressed. Recommend merge into multi-agent only after ALL required checks succeed at this exact head and under controller lease; posted PR review. · checkpoint `4a7d3a15e8db80f79d13ddf1b363ede05c8930fe`
+
+### `ts-h-first-touch-27` — Record separate TS-H first-touch outcome for PR 27
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/evaluation/ts-h`, `path/.github/workflows/firmware-candidates.yml`
+- Acceptance: Freeze the TS-OFF checker before evaluating the pinned TS-H profile. Keep evidence separate, report failed or unavailable validation honestly, do not adapt to holdout.
+- Recent notes:
+  - 2026-12-25 00:05 UTC · **codex-pr27-dec24** — User requested held-out validation. Isolated measurement branch, no evaluation verdict or partition change.
+  - 2026-12-25 00:05 UTC · **codex-pr27-dec24** — Prepare separate measurement. No holdout input before checker freeze.
+  - 2026-12-25 00:21 UTC · **codex-pr27-dec24** — TS-H first touch with frozen 62ef89b at run 51691752540 artifact 17812110515. Pinned image built, executable sections at 0x40380000 and 0x42000020 differ from TS-D. Comparison rejected changed read-only data at 0x3c1e77ac, reproduced locally. TS-H unresolved. No tuning or certificate transfer. · checkpoint `80df279c2e32134738f1588d11d6b5be03352a52`
 
 Every change is recorded in this branch's Git history. Never merge this state branch into a code branch.
