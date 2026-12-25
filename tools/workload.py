@@ -67,7 +67,8 @@ def traces(program, found, states, steps, *, limit=FIELDS):
                 last[0] = pc
             def follow(**options):
                 return probe.search(found,tuple(s["start"][10:18]),0,patches,steps,record=True,sp=admission.SP,
-                                    field_limit=limit if not k else probe.SIZE,visit=observe,**options)
+                                    field_limit=limit if not k else probe.SIZE,visit=observe,
+                                    shadow={} if limit > FIELDS else None,**options)
             plan = follow()
             if not plan and limit > FIELDS:
                 # Long pointer chains exceed the symbolic descriptor depth.

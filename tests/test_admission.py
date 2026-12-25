@@ -6,6 +6,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import time
 import unittest
 
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 import admission as a
 import budget
+import probe
 import workload
 
 
@@ -83,6 +85,26 @@ class Machine(unittest.TestCase):
         self.assertEqual(r["causes"],{"admitted":1,"unlisted memory word":1,"refused path":1,"checker precision":1})
         self.assertEqual((r["rate"],r["observable_rate"],r["paths"],r["path_rate"]),(.25,.5,3,round(.5/3,4)))
         self.assertEqual((r["null_controls"],r["null_controls_admitted"]),(1,0))
+
+
+class Dependencies(unittest.TestCase):
+    def fields(self, ops, **options):
+        """Words that decide a branch on one straight run."""
+        pcs = [4096+4*i for i in range(len(ops))]
+        graph = SimpleNamespace(pc=pcs,index={pc:i for i,pc in enumerate(pcs)},entry=0,refused={},indirect={},
+                                ops=[SimpleNamespace(op=op,args=args) for op,args in ops])
+        return probe.search(graph,(256,0,0,0,0,0,0,0),0,{},64,**options)["fields"]
+
+    def test_byte_reloaded_from_a_stored_word(self):
+        ops = [("lw",(11,10,12)),("sw",(2,11,-8)),("lbu",(12,2,-6)),("beq",(12,0,4)),("jalr",(0,1,0))]
+        self.assertEqual(self.fields(ops),[])
+        self.assertEqual(self.fields(ops,shadow={}),["(addImm (mask (r 10)) (12))"])
+
+    def test_word_reloaded_around_a_stored_byte(self):
+        # Only byte 1 is overwritten. The word depends on it and on bytes 0, 2 and 3.
+        ops = [("lbu",(11,10,40)),("sb",(10,11,1)),("lw",(12,10,0)),("beq",(12,0,4)),("jalr",(0,1,0))]
+        self.assertEqual(self.fields(ops),[])
+        self.assertEqual(self.fields(ops,shadow={}),sorted(f"(addImm (mask (r 10)) ({k}))" for k in (0,2,3,40)))
 
 
 class Deadlines(unittest.TestCase):
