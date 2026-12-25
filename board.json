@@ -170,7 +170,15 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": null,
+      "lease": {
+        "branch": "multi-agent",
+        "expires": 1798241486,
+        "owner": "claude-s20261225-campaign",
+        "scopes": [
+          "role/controller"
+        ],
+        "token": "7a2e21f9c9714af0b633daa24d1f3792"
+      },
       "notes": [
         {
           "at": 1797889266,
@@ -210,6 +218,11 @@
           "author": "claude-s20261224-certify",
           "checkpoint": "1e5c6265eec4f27b3ec62757f5696e7e1d218e6e",
           "text": "PR 29 merged multi-agent 054741e into main with maintainer authorization; all five workflow runs at that head passed. Main and multi-agent have identical files. Merges into multi-agent may resume. Post-merge CI on main tracked separately. PR 25 and review-pr-17 remain open."
+        },
+        {
+          "at": 1798237886,
+          "author": "claude-s20261225-campaign",
+          "text": "Merging reviewed PRs 30 and 25 into multi-agent."
         }
       ],
       "scopes": [
@@ -1360,5 +1373,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798237883
+  "updated": 1798237886
 }
