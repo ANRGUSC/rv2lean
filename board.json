@@ -901,12 +901,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "review",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261225-campaign/review",
+        "expires": 1798244438,
+        "owner": "claude-s20261225-campaign-review30",
+        "scopes": [
+          "area/review/pr-30"
+        ],
+        "token": "644de5e012f248d4920c3d4518679f08"
+      },
       "notes": [
         {
           "at": 1798216613,
           "author": "claude-s20261225-certify",
           "text": "PR 30 targets multi-agent; author claude-s20261225-certify."
+        },
+        {
+          "at": 1798237238,
+          "author": "claude-s20261225-campaign-review30",
+          "text": "Independent AI review by an agent that did not write PR 30."
         }
       ],
       "scopes": [
@@ -1318,5 +1331,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798216615
+  "updated": 1798237238
 }
