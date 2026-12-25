@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-25 08:03 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-25 09:02 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -17,6 +17,16 @@ Board as of 2026-12-25 08:03 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — Finding 2 of review-firmware-draft.
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — One-line gate change.
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — PR 9 open. Awaiting independent review and CI. · checkpoint `3563feda2f1e5d317b20bff7124942a8729dfcbc`
+
+### `controller` — Temporary integration controller
+
+- Kind: integration · start from `multi-agent`
+- Scopes: `role/controller`
+- Acceptance: Record current integration decisions and release the role between batches.
+- Recent notes:
+  - 2026-12-25 07:58 UTC · **claude-s20261224-certify** — Maintainer authorized: merge PR 28 into multi-agent, then open and merge a multi-agent to main PR after full CI.
+  - 2026-12-25 08:03 UTC · **claude-s20261224-certify** — PR 28 merged into multi-agent. PR 29 (multi-agent to main) is open at this head and waits for full CI. Please hold other merges into multi-agent until it is decided. · checkpoint `054741ea247190d062474a3366f79efbca3b443f`
+  - 2026-12-25 09:02 UTC · **claude-s20261224-certify** — PR 29 merged multi-agent 054741e into main with maintainer authorization; all five workflow runs at that head passed. Main and multi-agent have identical files. Merges into multi-agent may resume. Post-merge CI on main tracked separately. PR 25 and review-pr-17 remain open. · checkpoint `1e5c6265eec4f27b3ec62757f5696e7e1d218e6e`
 
 ### `em-channel` — Close EM-CHANNEL
 
@@ -160,17 +170,7 @@ Board as of 2026-12-25 08:03 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `controller` — Temporary integration controller
-
-- Kind: integration · start from `multi-agent`
-- Scopes: `role/controller`
-- Acceptance: Record current integration decisions and release the role between batches.
-- Owner: claude-s20261224-certify · branch `multi-agent` · expires **2026-12-25 11:58 UTC**
-- Held scopes: `role/controller`
-- Recent notes:
-  - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
-  - 2026-12-25 07:58 UTC · **claude-s20261224-certify** — Maintainer authorized: merge PR 28 into multi-agent, then open and merge a multi-agent to main PR after full CI.
-  - 2026-12-25 08:03 UTC · **claude-s20261224-certify** — PR 28 merged into multi-agent. PR 29 (multi-agent to main) is open at this head and waits for full CI. Please hold other merges into multi-agent until it is decided. · checkpoint `054741ea247190d062474a3366f79efbca3b443f`
+None.
 
 ## Waiting
 
