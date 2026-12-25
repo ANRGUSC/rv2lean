@@ -138,7 +138,7 @@ class Certificates(unittest.TestCase):
         obj = cls.dir/"x.o"
         subprocess.run(["clang-19","--target=riscv32-unknown-elf","-march=rv32im","-mabi=ilp32","-Os","-ffreestanding",
                         "-ffunction-sections","-c",ROOT/"tests/admission.c","-o",obj],check=True)
-        for name in ("walk","pick","forward","token","stride"):
+        for name in ("walk","pick","forward","token","stride","scale","rare"):
             subprocess.run(["ld.lld-19","-m","elf32lriscv","--gc-sections","--build-id=none","-Ttext=0x20000",
                             "-u",name,"-e",name,obj,"-o",cls.dir/(name+".elf")],check=True)
         subprocess.run(["lake","build","RV2Lean.Joined","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
@@ -217,6 +217,19 @@ class Certificates(unittest.TestCase):
         self.assertEqual((r["observable"],r["fault_controls_admitted"]),(80,0),r)
         self.assertTrue(report["certificate"].startswith("total restricted"))
         self.assertFalse(report["joined"]["certificate"].startswith("total restricted"),report["joined"])
+
+    def test_measure_avoids_registers_unknown_at_entry(self):
+        code,report = workload.widen((self.dir/"scale.elf").read_bytes(),"Scale",0x20000)
+        self.assertEqual((report["certificate"],report["training"]["joined"]),
+                         ("total inputs + sparse state",report["training"]["states"]),report)
+        for rank in report["arms"][0]["ranks"].values():
+            self.assertNotIn("v.get 5",rank)
+
+    def test_unsampled_loop_keeps_its_static_measure(self):
+        raw = (self.dir/"rare.elf").read_bytes()
+        _,report = workload.widen(raw,"Rare",0x20000)
+        ranks = report["arms"][0]["ranks"].values()
+        self.assertTrue(ranks and "v.get 0" not in ranks,report)
 
     def test_null_tail_call_is_a_model_return(self):
         """Pin the known boundary. Changing the return sentinel must update this proof."""

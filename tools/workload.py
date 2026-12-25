@@ -45,7 +45,33 @@ def graph(raw, entry, size=None, targets=()):
     return info, span, found
 
 
-def traces(program, found, states, steps, *, limit=FIELDS):
+class Unknown:
+    """Registers that still hold a caller's value. The checker knows the ABI
+    arguments, the stack pointer and the exposed words, and nothing else."""
+
+    def __init__(self):
+        self.regs, self.cells = set(range(3,10)) | set(range(18,32)), set()
+
+    def step(self, ins, reg):
+        op, a = ins.op, ins.args
+        if op in admission.BRANCH: return
+        if op in lift.STORE:
+            p = reg[a[0]]+a[2] & admission.MASK
+            cells = range(p,p+lift.STORE[op])
+            if a[1] in self.regs: self.cells.update(cells)
+            else: self.cells.difference_update(cells)
+            return
+        if op in lift.LOAD:
+            p = reg[a[1]]+a[2] & admission.MASK
+            lost = not self.cells.isdisjoint(range(p,p+lift.LOAD[op]))
+        elif op in ("jal","jalr","lui","auipc"): lost = False
+        else: lost = a[1] in self.regs or not (op.endswith("i") or op == "sltiu") and a[2] in self.regs
+        if a[0]:
+            if lost: self.regs.add(a[0])
+            else: self.regs.discard(a[0])
+
+
+def traces(program, found, states, steps, *, limit=FIELDS, unknown=None):
     """Replay one state per distinct path through the producer's own probe."""
     groups = {}
     for s in states:
@@ -61,10 +87,13 @@ def traces(program, found, states, steps, *, limit=FIELDS):
             initial[admission.ARENA:admission.ARENA+len(s["arena"])] = s["arena"]
             initial[admission.SP:admission.SP+len(s["stack"])] = s["stack"]
             patches = {q:initial[q] for p in s["reads"] for q in range(p,p+4)}
-            trail, last = [], [None]
+            trail, last, open_ = [], [None], [Unknown()]
             def observe(pc,ins,reg,mem):
                 trail.append((pc,last[0],tuple(reg)))
                 last[0] = pc
+                if unknown is not None:
+                    unknown.setdefault(pc,set()).update(open_[0].regs)
+                    open_[0].step(ins,reg)
             def follow(**options):
                 return probe.search(found,tuple(s["start"][10:18]),0,patches,steps,record=True,sp=admission.SP,
                                     field_limit=limit if not k else probe.SIZE,visit=observe,
@@ -73,7 +102,7 @@ def traces(program, found, states, steps, *, limit=FIELDS):
             if not plan and limit > FIELDS:
                 # Long pointer chains exceed the symbolic descriptor depth.
                 trail.clear()
-                last[0] = None
+                last[0], open_[0] = None, Unknown()
                 plan = follow(literal_fields=True)
             if not plan:
                 if k: continue
@@ -279,7 +308,8 @@ class Search:
             yield f"{n} paths", None, [s for g in groups[:n] for s in g]
 
     def candidate(self, name, label, keep, train):
-        plans, samples, incoming = traces(self.program,self.found,train,self.steps,limit=probe.SIZE)
+        unknown = {}
+        plans, samples, incoming = traces(self.program,self.found,train,self.steps,limit=probe.SIZE,unknown=unknown)
         if not plans:
             raise ValueError("no sampled execution stays inside the discovered graph")
         if keep is None:
@@ -287,7 +317,7 @@ class Search:
         if len(keep) > budget.EXPANDED_SELECTION:
             raise ValueError("selection is too large")
         config = dict(self.info,expanded=True,sparse=True,refine=True,witnessed=True,rank_solver=True,
-                      _executed=sorted(keep),_samples=samples,_incoming=incoming)
+                      _executed=sorted(keep),_samples=samples,_incoming=incoming,_unknown=unknown)
         code = lift.generate(self.raw,name,report=config,selection=self.span,auto=True)
         rows = rehearse(config["_preview"],self.program.base,self.states,self.seconds)
         return SimpleNamespace(label=label,config=config,code=code,plans=plans,rows=rows,

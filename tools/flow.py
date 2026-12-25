@@ -328,6 +328,7 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         self.rank_solver = bool((report or {}).get("rank_solver"))
         self.incoming = (report or {}).pop("_incoming",None)
         self.samples = (report or {}).pop("_samples",None)
+        self.unknown = (report or {}).pop("_unknown",{})
         # Screen larger witness obligations before building instruction proofs.
         # Keep tiny or acyclic first-pass programs on the direct path.
         if not self.linked and report:
@@ -559,7 +560,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                                if self.op[j].op == "lw" and self.op[j].args[0] == self.op[j].args[1]]
                     if self.samples is not None:
                         from deep import infer
-                        rank = infer(self.samples.get(pc,[]))
+                        rank = infer(self.samples.get(pc,[]),skip=self.unknown.get(pc,()))
                     else:
                         rank = None
                     if not rank and not cursors and self.incoming is None:
@@ -567,20 +568,22 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                         break
                     if not rank and cursors:
                         rank = f"v.get {cursors[0]}"
-                if self.incoming is not None:
+                latches = {self.addr[j] for j in sub.latches}
+                edges = [j for j,q in enumerate((self.incoming or {}).get(pc,())) if j and q in latches]
+                if self.incoming is not None and (edges or not rank or not self.unknown):
+                    # With complete traces, a loop that never repeated keeps its
+                    # static measure. Otherwise a zero rank would forbid repeats.
                     from deep import infer
-                    latches = {self.addr[j] for j in sub.latches}
-                    edges = [j for j,q in enumerate(self.incoming[pc]) if j and q in latches]
                     prefer = []
                     if self.prefer_counters:
                         for j in sorted(sub.latches):
                             if self.op[j].op in BRANCH:
                                 prefer.extend(self.op[j].args[:2])
                         prefer.extend(range(10,18))
-                    rank = infer(self.samples[pc],edges,prefer=prefer) or rank
+                    rank = infer(self.samples.get(pc,[]),edges,prefer=prefer,skip=self.unknown.get(pc,())) or rank
                     if not rank and self.rank_solver:
                         from ranking import weighted
-                        rank = weighted(self.samples[pc],edges)
+                        rank = weighted(self.samples.get(pc,[]),edges,self.unknown.get(pc,()))
                     if not rank:
                         rest = self.refuse(pc, "no ranking candidate")
                         break

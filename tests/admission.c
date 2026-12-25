@@ -39,3 +39,20 @@ unsigned stride(const unsigned char *p, unsigned n) {
           : "+r"(sum) : "r"(n), "r"(p) : "t0", "t1", "t2", "memory");
   return sum;
 }
+
+/* The exit test reads a copy made at the loop head. Before the first pass that
+   register belongs to the caller, so no measure may use it. */
+unsigned scale(unsigned x) {
+  x = (x & 0xffff) | 1;
+  __asm__("1: mv t0, %0\n slli %0, %0, 3\n li t1, 4096\n bltu t0, t1, 1b" : "+r"(x) : : "t0", "t1");
+  return x;
+}
+
+/* No sampled run may repeat the loop, yet its static measure is known. */
+unsigned rare(const unsigned *p) {
+  unsigned sum = 0;
+  if (p[0] == 0x12345678)
+    for (unsigned i = p[1] & 7; i; i--)
+      sum += p[i];
+  return sum;
+}
