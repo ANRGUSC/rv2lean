@@ -170,7 +170,15 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": null,
+      "lease": {
+        "branch": "multi-agent",
+        "expires": 1798199918,
+        "owner": "claude-s20261224-certify",
+        "scopes": [
+          "role/controller"
+        ],
+        "token": "caed8868742540fb91b19c6d22f47498"
+      },
       "notes": [
         {
           "at": 1797889266,
@@ -193,6 +201,11 @@
           "author": "codex-pr27-dec24",
           "checkpoint": "1d2fae2ca792c621fb9fb0606662709ed84ba18f",
           "text": "Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately."
+        },
+        {
+          "at": 1798185518,
+          "author": "claude-s20261224-certify",
+          "text": "Maintainer authorized: merge PR 28 into multi-agent, then open and merge a multi-agent to main PR after full CI."
         }
       ],
       "scopes": [
@@ -1239,5 +1252,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798180936
+  "updated": 1798185518
 }
