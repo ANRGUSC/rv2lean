@@ -411,12 +411,27 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261225-campaign/em-restart-tail",
+        "expires": 1798252389,
+        "owner": "claude-s20261225-campaign",
+        "scopes": [
+          "path/benchmarks/firmware-c3/EmonLoopReentry.lean",
+          "path/benchmarks/firmware-c3/EmonVersionTail.lean",
+          "path/tools/firmware_stream.py"
+        ],
+        "token": "5839df4b5290432ca51772c0806a0b4b"
+      },
       "notes": [
         {
           "at": 1798237986,
           "author": "claude-s20261225-campaign",
           "text": "Only two byte ranges are unbound today."
+        },
+        {
+          "at": 1798237989,
+          "author": "claude-s20261225-campaign",
+          "text": "Started."
         }
       ],
       "scopes": [
@@ -1465,5 +1480,5 @@
       "title": "Replay the TS-PERSIST counterexample without fault injection"
     }
   },
-  "updated": 1798237986
+  "updated": 1798237989
 }
