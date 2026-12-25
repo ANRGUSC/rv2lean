@@ -955,6 +955,27 @@
       "status": "open",
       "title": "Identify useful focused tasks and review needs"
     },
+    "ts-h-first-touch-27": {
+      "acceptance": "Freeze the TS-OFF checker before evaluating the pinned TS-H profile. Keep evidence separate, report failed or unavailable validation honestly, do not adapt to holdout.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798157125,
+          "author": "codex-pr27-dec24",
+          "text": "User requested held-out validation. Isolated measurement branch, no evaluation verdict or partition change."
+        }
+      ],
+      "scopes": [
+        "area/evaluation/ts-h",
+        "path/.github/workflows/firmware-candidates.yml"
+      ],
+      "status": "open",
+      "title": "Record separate TS-H first-touch outcome for PR 27"
+    },
     "ts-off": {
       "acceptance": "Prove the frozen local OFF guarantee over the configured profile, all admitted command/state cases and effects through actual GPIO boundary. Validate against TS-D pair.",
       "base": "multi-agent",
@@ -1122,5 +1143,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798157066
+  "updated": 1798157125
 }
