@@ -168,7 +168,9 @@ def build(raw, name, entry, states, output, *, size=None, seconds=120, steps=204
 
 def training(program, entry, *, seed=101, samples=1000, attempts=10000, steps=2048, each=6):
     """Draw widely, then keep a few runs per distinct path, from short to long."""
-    good,_,_ = admission.collect(program,entry,seed=seed,samples=samples,attempts=attempts,steps=steps,controls=0,memory=False)
+    draw = lambda n: admission.collect(program,entry,seed=seed,samples=samples,attempts=n,steps=steps,controls=0,memory=False)[0]
+    # The sequence is fixed by the seed, so a short prefix decides whether to go on.
+    good = draw(attempts//5) and draw(attempts)
     groups = {}
     for s in good:
         groups.setdefault(frozenset(s["edges"]),[]).append(s)
@@ -401,8 +403,21 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
                                instructions=found.instructions,blocked=found.blocked,ranks=found.ranks))
         if not sources:
             raise ValueError("; ".join(log)[-600:] or "no candidate")
-        if len(sources) > bool(prior):
-            joined = portfolio.join(sources,names,output)
+        while len(sources) > bool(prior):
+            wider = portfolio.join(sources,names,output)
+            try:
+                rows = decide(wider)
+            except ValueError as error:
+                # Each arm was checked alone. Keep fewer when they do not fit together.
+                log.append(f"{len(sources)} arms: {str(error)[:160]}")
+                for part in (sources,names,detail): part.pop()
+                rows = None
+                continue
+            joined = wider
+            break
+        if not sources:
+            raise ValueError("; ".join(log)[-600:])
+        if rows is None:
             rows = decide(joined)
     best = [d["certificate"] for d in detail]
     kind = next((c for c in best if not c.startswith("total restricted-")),best[0])

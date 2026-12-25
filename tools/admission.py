@@ -299,7 +299,7 @@ def refusals(code):
     return [{int(x,0) for x in re.findall(r"Flow\.blocked (0x[0-9a-f]+|\d+)",part)} for part in parts]
 
 
-def driver(code, name):
+def driver(code, name, parts=False):
     """Recognize the generated predicate forms. Refuse anything else."""
     if joined(code):
         if "def entryConditions (v : Flow.Values) := Flow.Arm.Covered arms v" not in code:
@@ -308,7 +308,17 @@ def driver(code, name):
         tail = tail.replace("decideEntry r {ram} bytes","decideEntry [] r {ram} bytes").replace(
             "{name}.accepts (exposed reads r {ram} bytes)",
             "decideEntry [reads, reads ++ reads.flatMap fun p => [p+1,p+2,p+3]] r {ram} bytes")
-        return (JOINED+"\ndef u32 "+tail).format(name=name,arena=ARENA,arena_size=OBJECTS*OBJECT,sp=SP,incoming=INCOMING,ram=RAM)
+        if parts:
+            # Decide the first arm apart: its published and its observable domain.
+            tail = tail.replace('out.putStrLn s!"{{entry}} {{wide}}"','out.putStrLn s!"{{firstArm [] r {ram} bytes}} '
+                                '{{firstArm [reads] r {ram} bytes}} {{entry}} {{wide}}"')
+            tail = ("""def firstArm (lists : List (List Nat)) (r : Reg → Nat) (n : Nat) (bytes : Nat → Byte) : Bool :=
+  Arm.member [{name}.arm0] lists r n bytes
+
+def u32 """+tail)
+        else:
+            tail = "def u32 "+tail
+        return (JOINED+"\n"+tail).format(name=name,arena=ARENA,arena_size=OBJECTS*OBJECT,sp=SP,incoming=INCOMING,ram=RAM)
     if "def entryConditions (r : Reg → Nat) (n : Nat) := layoutCheck.domain.needs r n" in code:
         fields, state = "fun _ _ => []", "(dense r n bytes).regs (dense r n bytes).ram.length"
         proof = f"admitted_inputs_iff {name}.layoutCheck r n bytes"
@@ -344,8 +354,12 @@ def packed(states):
                     for s in states)
 
 
-def evaluate(module, base, states, *, seconds=120, build_seconds=None):
-    """Recheck the certificate, prove `faithful`, then decide every state."""
+def evaluate(module, base, states, *, seconds=120, build_seconds=None, parts=False):
+    """Recheck the certificate, prove `faithful`, then decide every state.
+
+    A row holds the published and the observable answer. With `parts`, a joined
+    certificate gives both for its first arm and then for the whole.
+    """
     code = module.read_text()
     name = joined(code) or re.search(r"^namespace ([A-Z][A-Za-z0-9_]*)$",code,re.M)[1]
     with tempfile.TemporaryDirectory() as folder:
@@ -360,7 +374,7 @@ def evaluate(module, base, states, *, seconds=120, build_seconds=None):
             raise ValueError("certificate check timed out") from None
         if built.returncode:
             raise ValueError("certificate does not check: "+(built.stdout+built.stderr)[:400])
-        (folder/"Check.lean").write_text(driver(code,name))
+        (folder/"Check.lean").write_text(driver(code,name,parts))
         (folder/"base").write_bytes(base)
         (folder/"states").write_bytes(packed(states))
         with (folder/"out").open("wb") as out, (folder/"err").open("wb") as err:
@@ -371,7 +385,7 @@ def evaluate(module, base, states, *, seconds=120, build_seconds=None):
                 status = "timeout"
         text = (folder/"out").read_text()
         rows = [tuple(x == "true" for x in line.split()) for line in text[:text.rfind("\n")+1].splitlines()]
-        if status and status != "timeout" or any(len(r) != 2 for r in rows):
+        if status and status != "timeout" or any(len(r) != (4 if parts else 2) for r in rows):
             raise ValueError("evaluator failed: "+(text+(folder/"err").read_text())[:600])
     return rows
 

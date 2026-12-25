@@ -75,12 +75,20 @@ def case(row, a):
                    joined_sha256=hashlib.sha256(module.read_bytes()).hexdigest())
     samples = [admission.collect(program,entry,seed=seed,samples=a.samples) for seed in a.seed]
     states = [s for good,bad,_ in samples for s in good+bad]
-    def decide(path):
-        # A missing certificate admits nothing. A slow one is undecided.
-        if not path.exists(): return [(False,False)]*len(states)
-        return admission.evaluate(path,program.base,states,seconds=a.audit_seconds) if states else []
-    old, new = decide(prior), decide(module)
-    both, at, rows = min(len(old),len(new)), 0, []
+    if prior.exists() and module.exists() and re.sub(r"^import .+\n","",prior.read_text(),flags=re.M) not in module.read_text():
+        raise ValueError("the joined module does not contain the adaptive certificate")
+    # The joined module contains the adaptive source unchanged as its first arm,
+    # so one checked module answers for both. A missing certificate admits nothing.
+    if states and module.exists():
+        decided = admission.evaluate(module,program.base,states,seconds=a.audit_seconds,parts=True)
+        old = [d[:2] if prior.exists() else (False,False) for d in decided]
+        new = [d[2:] for d in decided]
+    elif states and prior.exists():
+        old = admission.evaluate(prior,program.base,states,seconds=a.audit_seconds)
+        new = [(entry,entry) for entry,_ in old]  # only the published certificate stands
+    else:
+        old = new = [(False,False)]*len(states)
+    both, at, rows = len(new), 0, []
     for seed,(good,bad,_) in zip(a.seed,samples):
         n = max(0,min(both-at,len(good)))
         x, y = old[at:at+n], new[at:at+n]
