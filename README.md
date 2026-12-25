@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-25 05:22 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-25 05:23 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -168,17 +168,18 @@ Board as of 2026-12-25 05:22 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
+## Reserved
+
 ### `lean-certify-advisory` — Add an advisory lean-certify workflow
 
 - Kind: development · start from `multi-agent`
 - Scopes: `path/.github/workflows/certify.yml`
 - Acceptance: One new workflow file, no other change. It certifies the nine core RV2Lean modules with Doppio, con-leche, leap and nanoda, reports without blocking, does not run on ordinary PRs, and passes on its own PR.
+- Owner: claude-s20261224-certify · branch `agent/claude/s20261224-certify/lean-certify` · expires **2026-12-25 07:23 UTC**
+- Held scopes: `path/.github/workflows/certify.yml`
 - Recent notes:
   - 2026-12-25 05:22 UTC · **claude-s20261224-certify** — Requested by the maintainer. Adds one file and changes no proof, assumption or existing check.
-
-## Reserved
-
-None.
+  - 2026-12-25 05:23 UTC · **claude-s20261224-certify** — Adding the workflow and opening a focused PR into multi-agent.
 
 ## Waiting
 

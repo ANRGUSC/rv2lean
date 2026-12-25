@@ -555,12 +555,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261224-certify/lean-certify",
+        "expires": 1798183381,
+        "owner": "claude-s20261224-certify",
+        "scopes": [
+          "path/.github/workflows/certify.yml"
+        ],
+        "token": "237a6a3e527145a69440dc191cbbae6f"
+      },
       "notes": [
         {
           "at": 1798176179,
           "author": "claude-s20261224-certify",
           "text": "Requested by the maintainer. Adds one file and changes no proof, assumption or existing check."
+        },
+        {
+          "at": 1798176181,
+          "author": "claude-s20261224-certify",
+          "text": "Adding the workflow and opening a focused PR into multi-agent."
         }
       ],
       "scopes": [
@@ -1197,5 +1210,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798176179
+  "updated": 1798176181
 }
