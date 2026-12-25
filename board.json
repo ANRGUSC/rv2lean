@@ -170,15 +170,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "integration",
-      "lease": {
-        "branch": "agent/antigravity/s20261221a/ts-off",
-        "expires": 1798163277,
-        "owner": "codex-pr27-dec24",
-        "scopes": [
-          "role/controller"
-        ],
-        "token": "78de11effb7a46eaaecd6d6e30cb6289"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797889266,
@@ -195,6 +187,12 @@
           "at": 1798161477,
           "author": "codex-pr27-dec24",
           "text": "Serialize PR 27 integration into multi-agent after review and all checks."
+        },
+        {
+          "at": 1798161512,
+          "author": "codex-pr27-dec24",
+          "checkpoint": "1d2fae2ca792c621fb9fb0606662709ed84ba18f",
+          "text": "Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately."
         }
       ],
       "scopes": [
@@ -1207,5 +1205,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798161477
+  "updated": 1798161512
 }

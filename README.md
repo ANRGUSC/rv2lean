@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-25 01:17 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-25 01:18 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -17,6 +17,16 @@ Board as of 2026-12-25 01:17 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — Finding 2 of review-firmware-draft.
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — One-line gate change.
   - 2026-12-21 23:13 UTC · **claude-s20261221a** — PR 9 open. Awaiting independent review and CI. · checkpoint `3563feda2f1e5d317b20bff7124942a8729dfcbc`
+
+### `controller` — Temporary integration controller
+
+- Kind: integration · start from `multi-agent`
+- Scopes: `role/controller`
+- Acceptance: Record current integration decisions and release the role between batches.
+- Recent notes:
+  - 2026-12-21 21:44 UTC · **integrator-session-20261221** — Integrated PR 5 only: reviewed head 4a7d3a15, mergeable into multi-agent, independent recommend-merge and both exact-head workflows successful. Corrected ledger bundle verified byte-for-byte; repair marked done. Post-merge Agent coordination workflow green, full RV2Lean workflow 50906059198 pending, avoid further merges until it completes. Main and draft PR 2 unchanged. Controller released for future batches. · checkpoint `3f66b351b00c397809219851cb511a54f9fc0991`
+  - 2026-12-25 01:17 UTC · **codex-pr27-dec24** — Serialize PR 27 integration into multi-agent after review and all checks.
+  - 2026-12-25 01:18 UTC · **codex-pr27-dec24** — Merged PR #27 into multi-agent with identical reviewed tree, independent recommend-merge and 10/10 green checks at 62ef89b. TS-D path-restricted, service and full domain closure remain open. TS-H rejected stale binding. Post-merge CI tracked separately. · checkpoint `1d2fae2ca792c621fb9fb0606662709ed84ba18f`
 
 ### `em-channel` — Close EM-CHANNEL
 
@@ -139,18 +149,6 @@ Board as of 2026-12-25 01:17 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
 ## Reserved
-
-### `controller` — Temporary integration controller
-
-- Kind: integration · start from `multi-agent`
-- Scopes: `role/controller`
-- Acceptance: Record current integration decisions and release the role between batches.
-- Owner: codex-pr27-dec24 · branch `agent/antigravity/s20261221a/ts-off` · expires **2026-12-25 01:47 UTC**
-- Held scopes: `role/controller`
-- Recent notes:
-  - 2026-12-21 21:41 UTC · **integrator-session-20261221** — Short authorized integration batch for PR 5 only. I will independently recheck exact head, independent review, CI and mergeability, then sync the ledger bundle.
-  - 2026-12-21 21:44 UTC · **integrator-session-20261221** — Integrated PR 5 only: reviewed head 4a7d3a15, mergeable into multi-agent, independent recommend-merge and both exact-head workflows successful. Corrected ledger bundle verified byte-for-byte; repair marked done. Post-merge Agent coordination workflow green, full RV2Lean workflow 50906059198 pending, avoid further merges until it completes. Main and draft PR 2 unchanged. Controller released for future batches. · checkpoint `3f66b351b00c397809219851cb511a54f9fc0991`
-  - 2026-12-25 01:17 UTC · **codex-pr27-dec24** — Serialize PR 27 integration into multi-agent after review and all checks.
 
 ### `firmware-integration` — Integrate and audit firmware evidence
 
