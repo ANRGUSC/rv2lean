@@ -1371,7 +1371,27 @@
       ],
       "status": "open",
       "title": "Resolve TS-PERSIST"
+    },
+    "ts-persist-natural": {
+      "acceptance": "Original image, GPIO5, no injected return value; older file, newer NVS record and old policy at boot shown from decoded flash, repeated with controls; logs committed. A failure to trigger is reported as such.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798237976,
+          "author": "claude-s20261225-campaign",
+          "text": "Low heap should make the 659-byte file open fail while NVS still commits."
+        }
+      ],
+      "scopes": [
+        "path/benchmarks/firmware-c3/emulation"
+      ],
+      "status": "open",
+      "title": "Replay the TS-PERSIST counterexample without fault injection"
     }
   },
-  "updated": 1798237886
+  "updated": 1798237976
 }
