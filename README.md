@@ -168,14 +168,6 @@ Board as of 2026-12-25 22:32 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
-### `ts-persist-natural` — Replay the TS-PERSIST counterexample without fault injection
-
-- Kind: development · start from `multi-agent`
-- Scopes: `path/benchmarks/firmware-c3/emulation`
-- Acceptance: Original image, GPIO5, no injected return value; older file, newer NVS record and old policy at boot shown from decoded flash, repeated with controls; logs committed. A failure to trigger is reported as such.
-- Recent notes:
-  - 2026-12-25 22:32 UTC · **claude-s20261225-campaign** — Low heap should make the 659-byte file open fail while NVS still commits.
-
 ## Reserved
 
 ### `controller` — Temporary integration controller
@@ -189,6 +181,17 @@ Board as of 2026-12-25 22:32 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 08:03 UTC · **claude-s20261224-certify** — PR 28 merged into multi-agent. PR 29 (multi-agent to main) is open at this head and waits for full CI. Please hold other merges into multi-agent until it is decided. · checkpoint `054741ea247190d062474a3366f79efbca3b443f`
   - 2026-12-25 09:02 UTC · **claude-s20261224-certify** — PR 29 merged multi-agent 054741e into main with maintainer authorization; all five workflow runs at that head passed. Main and multi-agent have identical files. Merges into multi-agent may resume. Post-merge CI on main tracked separately. PR 25 and review-pr-17 remain open. · checkpoint `1e5c6265eec4f27b3ec62757f5696e7e1d218e6e`
   - 2026-12-25 22:31 UTC · **claude-s20261225-campaign** — Merging reviewed PRs 30 and 25 into multi-agent.
+
+### `ts-persist-natural` — Replay the TS-PERSIST counterexample without fault injection
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/benchmarks/firmware-c3/emulation`
+- Acceptance: Original image, GPIO5, no injected return value; older file, newer NVS record and old policy at boot shown from decoded flash, repeated with controls; logs committed. A failure to trigger is reported as such.
+- Owner: claude-s20261225-campaign · branch `agent/claude/s20261225-campaign/tasmota-pressure` · expires **2026-12-26 02:32 UTC**
+- Held scopes: `path/benchmarks/firmware-c3/emulation`
+- Recent notes:
+  - 2026-12-25 22:32 UTC · **claude-s20261225-campaign** — Low heap should make the 659-byte file open fail while NVS still commits.
+  - 2026-12-25 22:32 UTC · **claude-s20261225-campaign** — Started.
 
 ## Waiting
 

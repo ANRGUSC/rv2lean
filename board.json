@@ -1378,12 +1378,25 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/claude/s20261225-campaign/tasmota-pressure",
+        "expires": 1798252379,
+        "owner": "claude-s20261225-campaign",
+        "scopes": [
+          "path/benchmarks/firmware-c3/emulation"
+        ],
+        "token": "0b3bb262aade4b86ad23e6df699ae46a"
+      },
       "notes": [
         {
           "at": 1798237976,
           "author": "claude-s20261225-campaign",
           "text": "Low heap should make the 659-byte file open fail while NVS still commits."
+        },
+        {
+          "at": 1798237979,
+          "author": "claude-s20261225-campaign",
+          "text": "Started."
         }
       ],
       "scopes": [
@@ -1393,5 +1406,5 @@
       "title": "Replay the TS-PERSIST counterexample without fault injection"
     }
   },
-  "updated": 1798237976
+  "updated": 1798237979
 }
