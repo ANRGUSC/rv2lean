@@ -13,9 +13,11 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +26,7 @@ import admission
 import budget
 import firmware
 import lift
+import portfolio
 import probe
 import sparse
 from inputs import explored
@@ -32,9 +35,9 @@ from widen import decoded
 FIELDS = 96
 
 
-def graph(raw, entry, size=None):
+def graph(raw, entry, size=None, targets=()):
     info = {}
-    args = SimpleNamespace(symbol=None,address=entry,size=size,auto=True,include=[],target=[],explore=True,
+    args = SimpleNamespace(symbol=None,address=entry,size=size,auto=True,include=[],target=list(targets),explore=True,
                            sparse=True,esp32_c3=False,idf_app=None)
     span,_ = firmware.select(raw,args,info)
     targets = {int(k,0):tuple(int(z,0) for z in ([v] if isinstance(v,str) else v)) for k,v in info["indirect"].items()}
@@ -42,7 +45,7 @@ def graph(raw, entry, size=None):
     return info, span, found
 
 
-def traces(program, found, states, steps):
+def traces(program, found, states, steps, *, limit=FIELDS):
     """Replay one state per distinct path through the producer's own probe."""
     groups = {}
     for s in states:
@@ -62,13 +65,20 @@ def traces(program, found, states, steps):
             def observe(pc,ins,reg,mem):
                 trail.append((pc,last[0],tuple(reg)))
                 last[0] = pc
-            plan = probe.search(found,tuple(s["start"][10:18]),0,patches,steps,record=True,sp=admission.SP,
-                                field_limit=FIELDS if not k else probe.SIZE,visit=observe)
+            def follow(**options):
+                return probe.search(found,tuple(s["start"][10:18]),0,patches,steps,record=True,sp=admission.SP,
+                                    field_limit=limit if not k else probe.SIZE,visit=observe,**options)
+            plan = follow()
+            if not plan and limit > FIELDS:
+                # Long pointer chains exceed the symbolic descriptor depth.
+                trail.clear()
+                last[0] = None
+                plan = follow(literal_fields=True)
             if not plan:
                 if k: continue
                 break
             if not k:
-                plans.append(dict(plan,weight=len(group)))
+                plans.append(dict(plan,weight=len(group),**({"state":s} if limit > FIELDS else {})))
             # Consecutive rows of one PC must come from the same execution.
             for pc,before,reg in trail:
                 if len(samples[pc]) < 1024:
@@ -154,6 +164,250 @@ def build(raw, name, entry, states, output, *, size=None, seconds=120, steps=204
                                 blocked=blocked,rejected=log)
                 log.append(f"{n} paths: "+((trial.stdout+trial.stderr).strip().splitlines() or [f"Lean exit {trial.returncode}"])[0][-160:])
     raise ValueError("; ".join(log)[-600:] or "no candidate")
+
+
+def training(program, entry, *, seed=101, samples=1000, attempts=10000, steps=2048, each=6):
+    """Draw widely, then keep a few runs per distinct path, from short to long."""
+    good,_,_ = admission.collect(program,entry,seed=seed,samples=samples,attempts=attempts,steps=steps,controls=0,memory=False)
+    groups = {}
+    for s in good:
+        groups.setdefault(frozenset(s["edges"]),[]).append(s)
+    kept = []
+    for group in sorted(groups.values(),key=lambda g:-len(g))[:200]:
+        group.sort(key=lambda s:(s["steps"],len(s["reads"])))
+        n = min(each,len(group))
+        picks = [group[round(k*(len(group)-1)/max(1,n-1))] for k in range(n)]
+        kept.extend(dict(s,weight=len(group)/n) for s in picks)
+    return kept
+
+
+PREVIEW = """import RV2Lean.Counted
+import RV2Lean.Admission
+open Machine.RiscV RV2Lean RV2Lean.Flow RV2Lean.Flow.Layout
+set_option maxRecDepth 32768
+set_option maxHeartbeats 40000000
+structure Preview where
+  run : Nat → Flow.Fn
+  cert : ∀ n, Flow.Layout.Cert (run n)
+"""
+
+
+def reach(found):
+    """Every discovered instruction that a run from the entry could meet."""
+    todo, keep = [found.pc[found.entry]], set()
+    while todo:
+        pc = todo.pop()
+        if pc in keep or pc not in found.index or pc in found.refused:
+            continue
+        keep.add(pc)
+        i = found.index[pc]
+        ins = found.ops[i]
+        if ins.op in admission.BRANCH or ins.op == "jal":
+            todo.append(pc+ins.args[-1])
+        elif ins.op == "jalr":
+            todo.extend(found.pc[j] for j in found.indirect.get(i,()))
+        if ins.op not in ("jal","jalr") or ins.args[0]:
+            todo.append(pc+4)
+    return frozenset(keep)
+
+
+def rehearse(preview, base, states, seconds):
+    """Decide the training states before any proof is built. A search hint only."""
+    tail = "def u32 "+admission.DRIVER.split("def u32 ",1)[1]
+    tail = tail.replace("decideEntry r {ram} bytes","accepts (exposed (reads ++ reads.flatMap fun p => [p+1,p+2,p+3]) r {ram} bytes)")
+    tail = tail.replace("entry || {name}.accepts (exposed reads r {ram} bytes)","entry").format(
+        arena=admission.ARENA,arena_size=admission.OBJECTS*admission.OBJECT,sp=admission.SP,
+        incoming=admission.INCOMING,ram=admission.RAM)
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        lean, env = admission.environment(folder)
+        (folder/"Rehearsal.lean").write_text(PREVIEW+"namespace AdmissionCheck\n"+preview+tail)
+        (folder/"base").write_bytes(base)
+        (folder/"states").write_bytes(admission.packed(states))
+        with (folder/"out").open("wb") as out:
+            proc = subprocess.Popen([lean,"-j1","-M6144","-s131072","--run",folder/"Rehearsal.lean",folder/"base",folder/"states"],
+                                    cwd=folder,env=env,stdout=out,stderr=subprocess.STDOUT,start_new_session=True)
+            try:
+                proc.wait(seconds)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid,signal.SIGKILL)
+                proc.wait()
+        text = (folder/"out").read_text()
+    lines = text[:text.rfind("\n")+1].splitlines()
+    if any(line not in ("true true","false false") for line in lines):
+        raise ValueError("rehearsal failed: "+" ".join(text.split())[:300])
+    rows = [line == "true true" for line in lines]
+    return rows+[False]*(len(states)-len(rows))
+
+
+class Search:
+    """Propose arms from residual training states. Lean checks every kept arm."""
+
+    def __init__(self, raw, entry, states, *, size=None, targets=(), steps=2048, seconds=90, log=print):
+        self.raw, self.states, self.steps, self.seconds, self.log = raw, states, steps, seconds, log
+        self.program = admission.Program(raw)
+        self.info, self.span, self.found = graph(raw,entry,size,targets)
+        self.whole = reach(self.found)
+        self.paths = {}
+        for i,s in enumerate(states):
+            self.paths.setdefault(frozenset(s["edges"]),[]).append(i)
+
+    def score(self, rows):
+        """Give inputs and distinct paths the same total weight."""
+        weights = [s.get("weight",1) for s in self.states]
+        return (sum(w for w,ok in zip(weights,rows) if ok)/sum(weights) +
+                sum(sum(rows[i] for i in g)/len(g) for g in self.paths.values())/len(self.paths))/2
+
+    def propose(self, left):
+        """Selections with their training states, the widest first."""
+        todo = [self.states[i] for i in left]
+        groups = {}
+        for s in todo:
+            groups.setdefault(frozenset(s["edges"]),[]).append(s)
+        groups = sorted(groups.values(),key=lambda g:-len(g))
+        yield "graph", self.whole, self.states
+        yield "paths", None, self.states
+        if len(todo) < len(self.states):
+            yield "graph", self.whole, todo
+            yield "paths", None, todo
+        n = len(groups)
+        while n > 1:
+            n = n//2
+            yield f"{n} paths", None, [s for g in groups[:n] for s in g]
+
+    def candidate(self, name, label, keep, train):
+        plans, samples, incoming = traces(self.program,self.found,train,self.steps,limit=probe.SIZE)
+        if not plans:
+            raise ValueError("no sampled execution stays inside the discovered graph")
+        if keep is None:
+            keep = frozenset(pc for plan in plans for pc in plan["visited"])
+        if len(keep) > budget.EXPANDED_SELECTION:
+            raise ValueError("selection is too large")
+        config = dict(self.info,expanded=True,sparse=True,refine=True,witnessed=True,rank_solver=True,
+                      _executed=sorted(keep),_samples=samples,_incoming=incoming)
+        code = lift.generate(self.raw,name,report=config,selection=self.span,auto=True)
+        rows = rehearse(config["_preview"],self.program.base,self.states,self.seconds)
+        return SimpleNamespace(label=label,config=config,code=code,plans=plans,rows=rows,
+                               closed=not config["flow"]["blocked"],instructions=len(keep))
+
+    def proofs(self, name, c):
+        """Witnessed modules for one candidate, short accepted runs first."""
+        held = {id(s) for s,ok in zip(self.states,c.rows) if ok}
+        plans = [p for p in c.plans if id(p["state"]) in held and len(p["fields"]) <= 512]
+        shared = [f for f in descriptors(c.plans,self.program)]
+        for plan in sorted(plans,key=lambda p:(p["steps"] > 256,-p["instructions"],p["steps"]))[:4]:
+            cells = sorted({hex(q) for p in plan["state"]["reads"] for q in range(p,p+4)},key=lambda x:int(x,0))
+            for extra in (plan["fields"],cells):
+                fields = list(dict.fromkeys([*shared,*extra]))
+                proposal = explored(c.code,name,{**{k:v for k,v in plan.items() if k != "state"},"fields":fields},shared_frame=True)
+                kind = "descriptors" if fields else "inputs"
+                proposal = sparse.loaded_theorem(proposal,name,kind).replace(
+                    "maxHeartbeats 4000000","maxHeartbeats 40000000").replace("maxRecDepth 8192","maxRecDepth 32768")
+                yield kind, proposal, plan
+
+    def prove(self, name, c, folder):
+        attempts = list({code:(kind,code,plan) for kind,code,plan in self.proofs(name,c)}.values())
+        if not attempts:
+            raise ValueError("no covered state can serve as witness")
+        candidate = folder/"Candidate.lean"
+        cmd = ["lake","env","lean","-DwarningAsError=true",str(candidate)]
+        attempts = budget.screen(dict(c.config),attempts,candidate,cmd,seconds=self.seconds)
+        why = "no accepted witness"
+        for kind,code,plan in attempts[:2]:
+            candidate.write_text(code)
+            try:
+                trial = budget.bounded(cmd[:-1]+["-j1","-M6144","-s65536",cmd[-1]],self.seconds)
+            except subprocess.TimeoutExpired:
+                raise ValueError("Lean timeout") from None
+            if not trial.returncode:
+                return code, kind
+            why = ((trial.stdout+trial.stderr).strip().splitlines() or [f"Lean exit {trial.returncode}"])[0][-160:]
+        raise ValueError(why)
+
+    def arm(self, name, left, folder, deadline):
+        """The best checked arm for the states in `left`, or None."""
+        kept, tried = [], set()
+        for label,keep,train in self.propose(left):
+            if time.monotonic() > deadline:
+                break
+            try:
+                c = self.candidate(name,label,keep,train)
+            except (KeyError,ValueError,RecursionError) as error:
+                self.log(f"{label}: {str(error)[:160]}")
+                continue
+            if c.code in tried:
+                continue
+            tried.add(c.code)
+            fresh = [i for i in left if c.rows[i]]
+            self.log(f"{label}: {c.instructions} instructions, {'closed' if c.closed else 'restricted'}, "
+                     f"{len(fresh)} of {len(left)} open states, {sum(c.rows)} of {len(c.rows)} in all")
+            if fresh:
+                kept.append((self.score([i in fresh for i in range(len(self.states))])*(2 if c.closed else 1),-len(kept),c))
+            if len(fresh) == len(left):
+                break
+        for _,_,c in sorted(kept,key=lambda x:x[:2],reverse=True)[:3]:
+            if time.monotonic() > deadline:
+                break
+            try:
+                code,kind = self.prove(name,c,folder)
+            except ValueError as error:
+                self.log(f"{c.label}: {str(error)[:160]}")
+                continue
+            return SimpleNamespace(code=code,rows=c.rows,label=c.label,instructions=c.instructions,
+                                   blocked=c.config["flow"]["blocked"],ranks=c.config["flow"]["ranks"],
+                                   certificate="total "+("" if c.closed else "restricted-")+kind+" + sparse state")
+        return None
+
+
+def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, targets=(), seconds=90, total=300, arms=4, steps=2048):
+    """Join the prior certificate with arms for the training states it misses.
+
+    `prior` is None or (name, source, certificate label). Returns the joined
+    source and a report. Training states choose what to try and prove nothing.
+    """
+    start, log = time.monotonic(), []
+    program = admission.Program(raw)
+    base = program.base
+    if states is None:
+        states = training(program,entry,seed=seed,steps=steps)
+    names, sources, rows, detail = [], [], [False]*len(states), []
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        folder = Path(folder)
+        def decide(source):
+            (folder/"Joined.lean").write_text(source)
+            decided = admission.evaluate(folder/"Joined.lean",base,states,seconds=seconds,build_seconds=2*total)
+            return [w for _,w in decided]+[False]*(len(states)-len(decided))
+        if prior:
+            names, sources = [prior[0]], [prior[1]]
+            joined = portfolio.join(sources,names,output)
+            rows = decide(joined)
+            detail.append(dict(source="adaptive",certificate=prior[2],training=sum(rows)))
+        search, first = None, sum(rows)
+        while states and not all(rows) and len(detail) < arms+bool(prior) and time.monotonic()-start < total:
+            if search is None:
+                try:
+                    search = Search(raw,entry,states,size=size,targets=targets,steps=steps,seconds=seconds,log=log.append)
+                except ValueError as error:
+                    log.append(str(error)[:160])
+                    break
+            name = f"{output}Arm{len(detail)}"
+            found = search.arm(name,[i for i,ok in enumerate(rows) if not ok],folder,start+total)
+            if not found:
+                break
+            names.append(name)
+            sources.append(found.code)
+            rows = [a or b for a,b in zip(rows,found.rows)]
+            detail.append(dict(source="guided",certificate=found.certificate,training=sum(found.rows),selection=found.label,
+                               instructions=found.instructions,blocked=found.blocked,ranks=found.ranks))
+        if not sources:
+            raise ValueError("; ".join(log)[-600:] or "no candidate")
+        if len(sources) > bool(prior):
+            joined = portfolio.join(sources,names,output)
+            rows = decide(joined)
+    best = [d["certificate"] for d in detail]
+    kind = next((c for c in best if not c.startswith("total restricted-")),best[0])
+    return joined, dict(certificate=kind,arms=detail,training=dict(states=len(states),prior=first,joined=sum(rows)),
+                        log=log,wall_ms=round(1000*(time.monotonic()-start)))
 
 
 def main():

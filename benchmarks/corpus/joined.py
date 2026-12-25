@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Measure joined certificates against the adaptive certificates they contain.
+
+Training states come from one seed and only choose what to try. Every reported
+rate uses other seeds. Each state is decided for the adaptive certificate as
+published, for its observable domain, and for the joined certificate.
+"""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+import csv
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0,str(ROOT/"tools"))
+import admission
+import workload
+
+COLUMNS = ("project","symbol","prior","joined","status","seed","evaluated","undecided","prior_admitted","prior_observable","admitted",
+           "lost","paths","prior_paths","observable_paths","joined_paths","prior_path_rate","observable_path_rate","joined_path_rate",
+           "controls","controls_admitted","arms","closed_arms","trained","build_s","elf_sha256","prior_sha256","joined_sha256","reason")
+
+
+def short(certificate):
+    return certificate.split(" + ")[0].removeprefix("total ")
+
+
+def waiting(megabytes=3500):
+    """Several jobs share this machine. Start a function only with memory to spare."""
+    while True:
+        text = Path("/proc/meminfo").read_text() if Path("/proc/meminfo").exists() else ""
+        free = re.search(r"MemAvailable:\s+(\d+)",text)
+        if not free or int(free[1]) > 1024*megabytes: return
+        time.sleep(5)
+
+
+def case(row, a):
+    name = "C"+row["sha256"][:12]
+    elf = HERE/"build"/row["project"]/"images"/(row["symbol"]+".elf")
+    prior, module, report = a.folder/(name+".lean"), a.output_folder/(name+"Wide.lean"), a.output_folder/(name+".json")
+    raw = elf.read_bytes()
+    entry = int.from_bytes(raw[24:28],"little")
+    program = admission.Program(raw)
+    out = dict.fromkeys(COLUMNS,"")
+    out.update(project=row["project"],symbol=row["symbol"],prior="none",elf_sha256=hashlib.sha256(raw).hexdigest())
+    if prior.exists():
+        out["prior"] = short(json.loads(prior.with_suffix(".json").read_text())["certificate"])
+        out["prior_sha256"] = hashlib.sha256(prior.read_bytes()).hexdigest()
+    if not report.exists():
+        waiting()
+        start = time.monotonic()
+        given = (name,prior.read_text(),json.loads(prior.with_suffix(".json").read_text())["certificate"]) if prior.exists() else None
+        try:
+            code, result = workload.widen(raw,name+"Wide",entry,given,seed=a.train,seconds=a.seconds,total=a.total,arms=a.arms)
+            module.write_text(code)
+        except (ValueError,subprocess.SubprocessError) as error:
+            result = dict(error=str(error)[-600:])
+        result["build_s"] = round(time.monotonic()-start,1)
+        report.write_text(json.dumps(result,indent=1)+"\n")
+    result = json.loads(report.read_text())
+    out["build_s"] = result["build_s"]
+    if "error" in result:
+        out.update(status="no joined certificate",reason=result["error"].replace("\n"," ")[-160:])
+    else:
+        kinds = [short(d["certificate"]) for d in result["arms"]]
+        out.update(status="checked",joined=short(result["certificate"]),arms=len(kinds),
+                   closed_arms=sum(not k.startswith("restricted") for k in kinds),
+                   trained=f"{result['training']['joined']}/{result['training']['states']}",
+                   joined_sha256=hashlib.sha256(module.read_bytes()).hexdigest())
+    samples = [admission.collect(program,entry,seed=seed,samples=a.samples) for seed in a.seed]
+    states = [s for good,bad,_ in samples for s in good+bad]
+    def decide(path):
+        # A missing certificate admits nothing. A slow one is undecided.
+        if not path.exists(): return [(False,False)]*len(states)
+        return admission.evaluate(path,program.base,states,seconds=a.audit_seconds) if states else []
+    old, new = decide(prior), decide(module)
+    both, at, rows = min(len(old),len(new)), 0, []
+    for seed,(good,bad,_) in zip(a.seed,samples):
+        n = max(0,min(both-at,len(good)))
+        x, y = old[at:at+n], new[at:at+n]
+        groups = {}
+        for s,p,q in zip(good,x,y):
+            g = groups.setdefault(frozenset(s["edges"]),[0]*4)
+            for i,v in enumerate((1,p[0],p[1],q[1])): g[i] += v
+        total = lambda j: sum(g[j] for g in groups.values())
+        reached = lambda j: sum(g[j] > 0 for g in groups.values())
+        rate = lambda j: round(sum(g[j]/g[0] for g in groups.values())/len(groups),4) if groups else ""
+        negative = range(at+len(good),min(both,at+len(good)+len(bad)))
+        rows.append({**out,"seed":seed,"evaluated":n,"undecided":len(good)-n,"prior_admitted":total(1),"prior_observable":total(2),
+            "admitted":total(3),"lost":sum(any(p) and not q[1] for p,q in zip(x,y)),"paths":len(groups),"prior_paths":reached(1),
+            "observable_paths":reached(2),"joined_paths":reached(3),"prior_path_rate":rate(1),"observable_path_rate":rate(2),
+            "joined_path_rate":rate(3),"controls":len(negative),"controls_admitted":sum(any(old[i]) or any(new[i]) for i in negative)})
+        at += len(good)+len(bad)
+    return rows
+
+
+def attempt(job):
+    """Keep one failed evaluation from discarding the other functions."""
+    row, a = job
+    try:
+        rows = case(row,a)
+    except (ValueError,subprocess.SubprocessError) as error:
+        rows = [{**dict.fromkeys(COLUMNS,""),"project":row["project"],"symbol":row["symbol"],"status":"error","seed":seed,
+                 "evaluated":0,"undecided":0,"controls":0,"controls_admitted":0,"reason":str(error).replace("\n"," ")[:160]} for seed in a.seed]
+    print(row["project"],row["symbol"],rows[0]["status"],rows[0]["prior"],"->",rows[0]["joined"],
+          *(f"{r['prior_admitted']}/{r['prior_observable']}->{r['admitted']}/{r['evaluated']}" for r in rows),flush=True)
+    return rows
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--manifest",default="blind")
+    p.add_argument("--folder",type=Path,required=True,help="adaptive certificates")
+    p.add_argument("--output-folder",type=Path,required=True)
+    p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--train",type=int,default=101)
+    p.add_argument("--seed",type=int,action="append")
+    p.add_argument("--samples",type=int,default=200)
+    p.add_argument("--seconds",type=int,default=90,help="limit for each preview and each Lean check of one arm")
+    p.add_argument("--total",type=int,default=300,help="stop starting new arms after this many seconds")
+    p.add_argument("--audit-seconds",type=int,default=120)
+    p.add_argument("--arms",type=int,default=4)
+    p.add_argument("--jobs",type=int,default=2)
+    p.add_argument("--first",type=int,help="only this many functions, in manifest order")
+    p.add_argument("--project",action="append",help="limit to these projects")
+    a = p.parse_args()
+    a.seed = a.seed or [0,1]
+    if a.train in a.seed: p.error("training and scoring seeds must differ")
+    a.folder, a.output_folder = a.folder.resolve(), a.output_folder.resolve()
+    a.output_folder.mkdir(parents=True,exist_ok=True)
+    subprocess.run(["lake","build","RV2Lean.Joined","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
+    rows = [json.loads(x) for x in (HERE/(a.manifest+".jsonl")).read_text().splitlines()][:a.first]
+    rows = [r for r in rows if not a.project or r["project"] in a.project]
+    with ProcessPoolExecutor(a.jobs) as pool:
+        done = [r for rs in pool.map(attempt,[(r,a) for r in rows]) for r in rs]
+    with a.output.open("w",newline="") as f:
+        w = csv.DictWriter(f,COLUMNS,lineterminator="\n")
+        w.writeheader()
+        w.writerows(done)
+
+
+if __name__ == "__main__":
+    main()

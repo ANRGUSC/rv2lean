@@ -15,3 +15,27 @@ unsigned pick(const struct item *x) {
 
 typedef unsigned (*handler)(unsigned);
 unsigned forward(handler f, unsigned x) { return f(x); }
+
+/* The kind byte is read back from a word that was stored whole, and the flag
+   write splits another word. A word descriptor alone leaves both unknown. */
+struct token { unsigned at; unsigned char kind, flags; unsigned short count; };
+unsigned token(struct token *p, unsigned char *flag) {
+  volatile struct token t = *p;
+  p->flags = 1;
+  *flag = t.flags;
+  if (t.kind == 96)
+    return p->count;
+  return t.count > 3 ? *(unsigned *)&p->kind : t.kind;
+}
+
+/* The increment reaches the counter through a second register. */
+unsigned stride(const unsigned char *p, unsigned n) {
+  unsigned sum = 0;
+  n &= 31;
+  __asm__(".option push\n.option norelax\n"
+          "beqz %1, 2f\n li t1, 0\n"
+          "1: add t0, %2, t1\n lbu t0, 0(t0)\n add %0, %0, t0\n"
+          "addi t2, t1, 3\n mv t1, t2\n bltu t1, %1, 1b\n2:\n.option pop"
+          : "+r"(sum) : "r"(n), "r"(p) : "t0", "t1", "t2", "memory");
+  return sum;
+}

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
 import admission as a
 import budget
+import workload
 
 
 class Machine(unittest.TestCase):
@@ -115,10 +116,10 @@ class Certificates(unittest.TestCase):
         obj = cls.dir/"x.o"
         subprocess.run(["clang-19","--target=riscv32-unknown-elf","-march=rv32im","-mabi=ilp32","-Os","-ffreestanding",
                         "-ffunction-sections","-c",ROOT/"tests/admission.c","-o",obj],check=True)
-        for name in ("walk","pick","forward"):
+        for name in ("walk","pick","forward","token","stride"):
             subprocess.run(["ld.lld-19","-m","elf32lriscv","--gc-sections","--build-id=none","-Ttext=0x20000",
                             "-u",name,"-e",name,obj,"-o",cls.dir/(name+".elf")],check=True)
-        subprocess.run(["lake","build","RV2Lean.Admission","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
+        subprocess.run(["lake","build","RV2Lean.Joined","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
 
     @classmethod
     def tearDownClass(cls):
@@ -151,6 +152,49 @@ class Certificates(unittest.TestCase):
                            capture_output=True,text=True)
         self.assertNotEqual(r.returncode,0)
         self.assertFalse((self.dir/"Forward.lean").exists())
+
+    def joined(self, name, wide=True):
+        module, extra = self.dir/f"J{name}.lean", self.dir/f"J{name}Wide.lean"
+        subprocess.run([ROOT/"bin/rv2lean",self.dir/(name+".elf"),module,"--symbol",name,"--adaptive","--witnessed",
+                        "--adaptive-seconds","60","--report",self.dir/"report.json",*(["--wide",extra] if wide else [])],
+                       check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        return module, extra, json.loads((self.dir/"report.json").read_text())
+
+    def test_joined_certificate_keeps_the_ordinary_one(self):
+        before = self.joined("pick",wide=False)[0].read_bytes()
+        module,extra,report = self.joined("pick")
+        self.assertEqual(module.read_bytes(),before)
+        self.assertIn(module.read_text().split("namespace ",1)[1],extra.read_text())
+        self.assertGreater(len(report["joined"]["arms"]),0)
+        old, new = (a.audit(self.dir/"pick.elf",m,seed=7,samples=80) for m in (module,extra))
+        self.assertGreaterEqual(new["observable"],old["observable"])
+        self.assertEqual((new["observable"],new["fault_controls_admitted"],new["null_controls_admitted"]),(80,0,0))
+        code = extra.read_text()
+        # A joined module that lists an arm of other bytes, or drops one, must not check.
+        for bad in (code.replace("(0x67, 0x80, 0x00, 0x00)","(0x67, 0x80, 0x10, 0x00)"),code.replace("[arm0","[")):
+            self.assertTrue(bad != code)
+            extra.write_text(bad)
+            with self.assertRaisesRegex(ValueError,"does not check"):
+                a.audit(self.dir/"pick.elf",extra)
+
+    def test_split_words_need_single_bytes(self):
+        """A word descriptor at p does not determine the byte at p+1."""
+        raw = (self.dir/"token.elf").read_bytes()
+        with self.assertRaisesRegex(ValueError,"no accepting layout"):
+            good,_,_ = a.collect(a.Program(raw),0x20000,seed=101,controls=0)
+            workload.build(raw,"Words",0x20000,good,self.dir/"Words.lean")
+        code,report = workload.widen(raw,"Bytes",0x20000)
+        self.assertFalse(report["certificate"].startswith("total restricted"),report)
+        (self.dir/"Bytes.lean").write_text(code)
+        r = a.audit(self.dir/"token.elf",self.dir/"Bytes.lean",seed=7,samples=80)
+        self.assertEqual((r["observable"],r["fault_controls_admitted"]),(80,0),r)
+
+    def test_counter_moved_through_a_second_register(self):
+        _,extra,report = self.joined("stride")
+        r = a.audit(self.dir/"stride.elf",extra,seed=7,samples=80)
+        self.assertEqual((r["observable"],r["fault_controls_admitted"]),(80,0),r)
+        self.assertTrue(report["certificate"].startswith("total restricted"))
+        self.assertFalse(report["joined"]["certificate"].startswith("total restricted"),report["joined"])
 
     def test_null_tail_call_is_a_model_return(self):
         """Pin the known boundary. Changing the return sentinel must update this proof."""
