@@ -1,0 +1,43 @@
+name: RV2Lean contract
+description: Check one unsigned scalar contract against a linked RV32 ELF. Requires Python 3.11+ and Elan on Linux.
+inputs:
+  elf:
+    description: Path to the linked ELF
+    required: true
+  symbol:
+    description: Exported function to check
+    required: true
+  contract:
+    description: RV2Lean scalar result expression
+    required: true
+outputs:
+  report:
+    description: Absolute path to the JSON report, when produced
+    value: ${{ steps.verify.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - id: verify
+      shell: bash
+      env:
+        ELF: ${{ inputs.elf }}
+        SYMBOL: ${{ inputs.symbol }}
+        CONTRACT: ${{ inputs.contract }}
+      run: |
+        set -euo pipefail
+        root="$(cd "$GITHUB_ACTION_PATH/../.." && pwd)"
+        work="$(mktemp -d "$RUNNER_TEMP/rv2lean.XXXXXXXX")"
+        echo "report=$work/check.json" >> "$GITHUB_OUTPUT"
+        python3 -m venv "$work/venv"
+        "$work/venv/bin/python" -m pip install "$root"
+        cli="$work/venv/bin/rv2lean"
+        "$cli" doctor --prepare
+        "$cli" verify "$ELF" --symbol "$SYMBOL" --contract "$CONTRACT" --report "$work/check.json"
+        "$work/venv/bin/python" - "$work/check.json" <<'PY'
+        import hashlib, json, os, pathlib, sys
+        result = json.loads(pathlib.Path(sys.argv[1]).read_text())
+        with open(os.environ["ELF"], "rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        if (result["status"], result["symbol"], result["sha256"]) != ("verified", os.environ["SYMBOL"], digest):
+            sys.exit("Missing or mismatched RV2Lean verification result")
+        PY

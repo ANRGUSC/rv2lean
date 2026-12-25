@@ -34,14 +34,16 @@ ASSESSMENTS = {
         "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayContent.readerWindow",
                         "GatewayContentHeap.throughReader", "GatewayContentBytes.loopToReader",
                         "GatewayRecenter.serviceStep", "GatewayScheduleWitness.compiledSchedule",
-                        "GatewayScheduleDispatch.compiledDispatch"],
+                        "GatewayScheduleDispatch.compiledDispatch", "GatewayTwoRecords.compiledOrder",
+                        "GatewayTwoRecords.onlyFront"],
         "Ordered removals and classified attempts for represented schedules. "
         "Complete serializer, allocation, copy, parser and caller correspondence remains open."),
     "GW-ACCOUNT": (
         "conditional", ["GatewayAdmissionSchedule.everyPrefixFrom", "GatewayAdmission.Rejected.sound",
                         "GatewayAdmissionSchedule.firstOperations", "GatewayAdmissionInterleave.resume",
                         "GatewayScheduleDispatch.compiledDispatch",
-                        "GatewayAdmissionWitness.compiledGuardedService", "GatewayAdmissionRace.staleFull"],
+                        "GatewayAdmissionWitness.compiledGuardedService", "GatewayAdmissionRace.staleFull",
+                        "GatewayPrefixes.interval", "GatewayPrefixes.crossCallback"],
         "Prefix conservation assumes coherent sampling, mutex and task correspondence, "
         "live storage frames and coverage of every intervening runtime path."),
     "TS-OFF": (
@@ -50,12 +52,18 @@ ASSESSMENTS = {
         "Power1 OFF from both relay states and eight case variants at token recognition. "
         "Fixed provisioning, callback models, "
         "an unaligned load and additional command spellings require review."),
+    # Maintainer decision, 2026-12-23. An NVS-only commit is a successful
+    # durable write under the frozen claim.
     "TS-PERSIST": (
-        "conditional", ["TasmotaPersist.latestRefuted", "TasmotaPersist.sameCommittedBytes",
-                        "TasmotaPersist.failedCommit", "TasmotaPersist.completeRecord",
-                        "TasmotaPersist.Matrix.latestPolicyIff", "TasmotaPersist.Matrix.saveDecision"],
-        "Refuted in the storage model when a filesystem unavailable at the successful NVS "
-        "save is readable after reset. Runtime reachability and omitted setup code remain open."),
+        "disproved-in-model", ["TasmotaPersist.latestRefuted", "TasmotaPersist.OpenFailure.mountedRefuted",
+                               "TasmotaPersist.OpenFailure.staleFile", "TasmotaPersist.OpenFailure.bothWritten",
+                               "TasmotaPersist.sameCommittedBytes", "TasmotaPersist.failedCommit",
+                               "TasmotaPersist.completeRecord", "TasmotaPersist.Matrix.latestPolicyIff",
+                               "TasmotaPersist.Matrix.saveDecision"],
+        "The storage model refutes the claim. After a skipped file save and a successful NVS commit, "
+        "boot can select the older file, with or without a change of mount state. "
+        "Occurrence on a device is not shown. If both saves succeed, the checked cases select the new policy. "
+        "Omitted setup code and the storage contracts remain unvalidated."),
     "EM-CHANNEL": (
         "path-restricted", ["EmonStream.batchFixtureToJSON", "EmonStream.batchToJSON", "EmonStreamRoute.voltage",
                             "EmonStream.reportsToJSON", "EmonStreamRoute.shortCorrect",
@@ -68,10 +76,18 @@ ASSESSMENTS = {
                         "EmonTimer.Checked.nonvacuous", "EmonEntry.compiledFromCaller",
                         "EmonEntry.supportedObservation", "EmonEntry.Examples.serviced",
                         "EmonHistory.serialized", "FirmwareObservation.pair",
-                        "FirmwareObservation.servicedPair"],
+                        "FirmwareObservation.servicedPair", "EmonContinuity.consecutive",
+                        "EmonResume.handoff", "EmonResume.throughVersionCall"],
         "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. "
         "Requires active input, initialized memory, logger ABI and scheduler capture contracts. "
-        "Earlier JSON effects and linked runtime correspondence remain open."),
+        "Version parsing, loop resumption and linked runtime correspondence remain open."),
+}
+
+
+# A disproof is accepted only for these claims and only while every listed
+# refutation is cited and audited.
+REFUTATIONS = {
+    "TS-PERSIST": {"TasmotaPersist.latestRefuted", "TasmotaPersist.OpenFailure.mountedRefuted"},
 }
 
 
@@ -82,8 +98,11 @@ def reviewed_claims() -> dict:
     result = {}
     for claim in expected:
         status, proofs, scope = ASSESSMENTS[claim]
-        if status not in ("conditional", "path-restricted") or not scope.strip():
+        disproved = status == "disproved-in-model" and claim in REFUTATIONS
+        if not (disproved or status in ("conditional", "path-restricted")) or not scope.strip():
             raise ValueError(f"unreviewed verdict or empty scope for {claim}")
+        if disproved and not REFUTATIONS[claim] <= set(proofs):
+            raise ValueError(f"disproof without its refutation theorems for {claim}")
         if not proofs or set(proofs) - set(REQUIRED):
             raise ValueError(f"missing required audit target for {claim}")
         result[claim] = {"status": status, "theorems": proofs, "scope": scope}

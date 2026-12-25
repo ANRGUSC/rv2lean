@@ -17,6 +17,7 @@ python tools/firmware_off.py /path/to/firmware.elf /path/to/firmware.bin
 python tools/firmware_persist.py /path/to/firmware.elf /path/to/firmware.bin
 lake build TasmotaOffWitness
 lake build TasmotaMatrix
+lake build TasmotaOpenFailure
 ```
 
 The original relay checker checks the paired image, sized symbols and executable sections. It
@@ -163,10 +164,8 @@ try a file read before NVS. The save path calls the file helper, ignores
 its Boolean result and calls NVS. With no filesystem mounted,
 [the file helper](https://github.com/arendst/Tasmota/blob/db3ae7e0276fdc38b7aeb241a2a8e33d8ffd6892/tasmota/tasmota_xdrv_driver/xdrv_50_filesystem.ino#L429-L441)
 returns false before opening the file. This distinction affects the
-frozen claim. The example is in scope for a contract based on a successful
-durable NVS commit. It would fall outside a contract that treats a
-skipped file save returning false as a failed write. The release verdict
-stays conditional pending that interpretation and a reachability check.
+frozen claim. A successful NVS commit counts as a durable write under the
+[recorded decision](#verdict), so the example is in scope.
 
 ### Why a newer NVS policy can be missed in this model
 
@@ -201,10 +200,93 @@ generation. Five of the 24 combinations return a different value. These
 are logical combinations. They do not estimate device failure frequency.
 An unchanged policy by itself does not establish a save trigger.
 
-This result is conditional. The modeled allocation outcome, available
-partitions, API durability, checksum helper, preserved memory across omitted
-code, and the reset-to-boot state require independent validation. It does
-not establish that this mount history occurs on an Athom device. A release
-review needs to establish whether an NVS-only commit followed by a readable
-older file is reachable under the frozen settings and reset contract.
-Changing the contract to exclude that case would require a separate review.
+### The same outcome with the filesystem always mounted
+
+[TasmotaOpenFailure](TasmotaOpenFailure.lean) removes the change of mount
+state. LittleFS is mounted at every boot and at both saves. During the second
+save, `FS::open` returns an empty `File` for `/.settings`. The linked
+`TfsSaveFile` logs the failure, skips the write and close calls and returns 0.
+The caller resumes at `0x42002cde` with the NVS arguments and does not test
+the result. NVS set and commit then succeed. After one controlled reset the
+file read succeeds and selects generation 1.
+
+- `staleFile` covers all six second values, starting from policy 0. The boot
+  policy is always the first one. `latestIff` states that it equals the last
+  committed policy only when the new value repeats the old.
+- `mountedRefuted` rules out the latest-policy specification for a fixed,
+  mounted filesystem when a complete NVS commit counts as durable.
+- `bothWritten` is the control. If the file write and the NVS commit both
+  succeed, either boot source gives the new policy.
+
+No byte of the old file is written on this path, so this is not a torn write.
+The helper writes a log line for the failed open. `SettingsSave` ignores the
+returned value, logs its usual completion message and has no return value.
+
+The failed open is an environment reply. Upstream Arduino
+[FS code](https://github.com/espressif/arduino-esp32/blob/master/libraries/FS/src/vfs_api.cpp)
+returns an empty file when an allocation or `fopen` fails, for example when
+no descriptor is free. That link is the current upstream source, not the
+pinned package. Its occurrence on the Athom device is not measured here.
+
+### Verdict
+
+**Disproved in the storage model, and replayed in an emulator with an injected
+failure. Not shown on a device.** On 2026-12-23 the
+maintainer decided that a save which reaches only NVS is a successful durable
+write under the [frozen claim](FIRST_TOUCH.md). The claim asks for the latest
+durably committed policy and excludes only volatile acknowledgement. An NVS
+commit survives reset. The claim text is unchanged.
+
+The other reading treats the skipped file save as a failed write and places
+the example outside the claim. It was not adopted. The firmware ignores that
+result and completes the NVS commit, and the protocol forbids narrowing an
+admitted domain silently.
+
+| Saves that succeed | Result in the storage model |
+|---|---|
+| NVS only | Refuted. Boot can select the older file, with a fixed or changed mount state |
+| File and NVS | Every checked case selects the new policy: policy 0 followed by any of six values, with either boot source |
+
+The second row is a positive result for a narrower property. It does not
+replace the frozen claim. A narrower claim would need its own review.
+
+This is not a confirmed defect report. The failed open and the mount history
+are modeled replies, and neither is shown to occur on an Athom device. The
+[emulator replay](#emulator-replay) injects the failed open. The
+available partitions, API durability, checksum helper, memory preserved
+across omitted code and the reset-to-boot state also need independent
+validation.
+
+### Emulator replay
+
+On 2026-12-23 the original TS-D image (`firmware.bin` SHA-256 `5e092824...`)
+ran in Espressif QEMU 9.2.2 (`esp_develop_9.2.2_20250817`), with Relay1 on
+GPIO3. The policy changed from 1 (on at power-up) to 0 (off). One
+`lfs_file_opencfg` call then returned `LFS_ERR_NOMEM` during the save that
+carried policy 0. Power was cut by killing the emulator.
+
+| Run | After the power cut | NVS copy at the cut |
+|---|---|---|
+| Control, 3 of 3 | File, count 8, policy 0, relay off | count 8, policy 0 |
+| One failed open, 3 of 3 | File, count 7, **policy 1, relay on** | count 8, policy 0 |
+
+In the failing runs the firmware logged `TFS: Save failed`, and still reported
+policy 0 until the reset. Two further attempts were discarded because the
+emulated console stopped answering. In separate single runs, `Restart 1` also
+restored the old policy, and a later change to another setting rewrote the file
+and kept policy 0.
+
+No natural trigger was found. With all 80 file-system blocks in use the new
+policy survived, because the LittleFS port frees the old file's blocks when it
+opens the file for writing. It also survived with about 7 KB of heap free.
+Lower heap was not reached.
+
+Limits: the open failure is injected. Wi-Fi start-up was skipped once and then
+disabled in the settings, and the emulated watchdog was off. The bootloader
+and partition table come from the official 15.6.0 factory image, and the relay
+pin is not the Athom one. The replay is
+[`emulation/ts_persist_qemu.py`](emulation/ts_persist_qemu.py). It is not run
+in CI and is not part of the proof.
+
+The ESP8266 branch of `SettingsLoad` compares `save_flag` across the file and
+the flash copies and loads the newest valid one. The ESP32 branch does not.
