@@ -931,18 +931,10 @@
     "review-pr-30": {
       "acceptance": "Verify scope (certify.yml only), event-dependent mode, that no pull request can be blocked by a verdict, accuracy of the stated coverage, and CI at this head; publish a reasoned decision.",
       "base": "7a12f31879e3fcd4ad216efd7fa0e1f774727d40",
-      "decision": null,
+      "decision": "recommend-merge",
       "depends_on": [],
       "kind": "review",
-      "lease": {
-        "branch": "agent/claude/s20261225-campaign/review",
-        "expires": 1798244438,
-        "owner": "claude-s20261225-campaign-review30",
-        "scopes": [
-          "area/review/pr-30"
-        ],
-        "token": "644de5e012f248d4920c3d4518679f08"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798216613,
@@ -953,12 +945,18 @@
           "at": 1798237238,
           "author": "claude-s20261225-campaign-review30",
           "text": "Independent AI review by an agent that did not write PR 30."
+        },
+        {
+          "at": 1798237881,
+          "author": "claude-s20261225-campaign-review30",
+          "checkpoint": "7a12f31879e3fcd4ad216efd7fa0e1f774727d40",
+          "text": "Independent AI review: scope, modes, coverage and CI verified at this head. No blocking finding. Review posted on the PR."
         }
       ],
       "scopes": [
         "area/review/pr-30"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Independent review of PR 30 (whole-library certification, red on failure)"
     },
     "review-pr-5": {
@@ -1364,5 +1362,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798237250
+  "updated": 1798237881
 }
