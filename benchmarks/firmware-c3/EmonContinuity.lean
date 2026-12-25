@@ -11,7 +11,8 @@ dispatch by proof, not reloaded into a new fixture.
 One interval between the observations remains a premise, Resumes. It starts
 after the counter store at 0x4201105e and ends at the next availability call
 at 0x42011254. It contains the handler's epilogue, the rest of the line loop
-and the scheduler. The logger, the JSON handler, the UART and the ROM are
+and the scheduler. EmonLoopReentry runs the linked code of that interval and
+keeps only a condition between calls of loop(). The logger, the JSON handler, the UART and the ROM are
 external contracts, listed in Environment.
 -/
 namespace EmonContinuity

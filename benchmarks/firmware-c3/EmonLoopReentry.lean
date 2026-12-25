@@ -30,7 +30,7 @@ set_option Elab.async false
 
 /-- The component between two calls of loop(), with the bytes prev of an
 unfinished line. The version handling is active and nothing is paused. The
-last ten loads are constants of the linked image. -/
+loads from write onwards are constants of the linked image. -/
 structure Component (b : C3.Board) (prev : List Nat) : Prop where
   unpaused : C3.load b (obj+20) 1 = some 0
   resumed : C3.load b (obj+21) 1 = some 0
