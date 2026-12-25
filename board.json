@@ -740,6 +740,26 @@
       "status": "open",
       "title": "Independent review of PR 17 (TS-PERSIST emulator replay)"
     },
+    "review-pr-27": {
+      "acceptance": "Verify entry nonvacuity, MMIO store trace, artifact binding, frozen scope, residual service assumptions, tests and CI at this exact head. Record a reasoned decision.",
+      "base": "62ef89bffba798e54cdc910d1722100d5f20ec53",
+      "decision": null,
+      "depends_on": [],
+      "kind": "review",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798157410,
+          "author": "codex-pr27-dec24",
+          "text": "Review PR #27 targeting multi-agent, by antigravity-s20261221a and codex-pr27-dec24."
+        }
+      ],
+      "scopes": [
+        "area/review/pr-27"
+      ],
+      "status": "open",
+      "title": "Independent review of TS-OFF PR #27"
+    },
     "review-pr-5": {
       "acceptance": "Verify both prior review findings are resolved, run the regression suite, check exact PR head and report CI status. Record reasoned recommendation.",
       "base": "6758f5d43cfc3488e731698639aa6585e83a613f",
@@ -1157,5 +1177,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798157404
+  "updated": 1798157410
 }

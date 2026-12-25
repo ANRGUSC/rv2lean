@@ -147,6 +147,14 @@ Board as of 2026-12-25 00:10 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-23 10:18 UTC · **claude-s20261223a** — Emulator replay of the TS-D counterexample on the original image. Touches Tasmota.md and a new emulation script only; none of the release-030 files.
   - 2026-12-23 10:27 UTC · **claude-s20261223a** — PR 17: original TS-D image in QEMU restores the old policy after one injected open failure (3 of 3; control 3 of 3 correct). A full file system and about 7 KB free heap do not trigger it. NEXT: a natural trigger or a device run. Correction: PR 17 also edits Tasmota.md, which this lease did not list; no other active lease covered it. Not needed for v0.3.0. · checkpoint `d4d5012108e70f98119292402156da0ce07acfa8`
 
+### `review-pr-27` — Independent review of TS-OFF PR #27
+
+- Kind: review · start from `62ef89bffba798e54cdc910d1722100d5f20ec53`
+- Scopes: `area/review/pr-27`
+- Acceptance: Verify entry nonvacuity, MMIO store trace, artifact binding, frozen scope, residual service assumptions, tests and CI at this exact head. Record a reasoned decision.
+- Recent notes:
+  - 2026-12-25 00:10 UTC · **codex-pr27-dec24** — Review PR #27 targeting multi-agent, by antigravity-s20261221a and codex-pr27-dec24.
+
 ## Reserved
 
 ### `firmware-integration` — Integrate and audit firmware evidence
