@@ -1013,12 +1013,6 @@
       },
       "notes": [
         {
-          "at": 1797981553,
-          "author": "antigravity-s20261221a",
-          "checkpoint": "2ed72cd",
-          "text": "Checkpoint #3 pushed (2ed72cd): upgraded TasmotaOffSymbolic to O(log N) MemTree + generalized SymEven, rebuilt & leanchecked TasmotaOffGpio, and proved TasmotaOffDrivers (dromTables_match_artifact, xdrvCall27_compiled across all 41 Xdrv drivers, xdrvCall207_compiled across all 41 Xdrv drivers, xsnsCall27_compiled across all 48 enabled Xsns sensors, and composed xdrvXsnsCall27_compiled at SetDevicePower spCall=0x3fcc0de0 via boardRun_add; zero stubs/ROM calls/unaligned loads, -DwarningAsError=true, leanchecker passed, axioms strictly [propext, Classical.choice, Quot.sound]). Next: TasmotaOffComplete end-to-end ExecuteCommand->CmndPower->compiled drivers/sensors->compiled GPIO MMIO + override contrasts."
-        },
-        {
           "at": 1797985810,
           "author": "antigravity-s20261221a",
           "text": "TasmotaOffDrivers generalized to arbitrary XdrvMailbox.index and leanchecker-verified; TasmotaOffComplete dry-run passed with zero errors/warnings; finalizing 3 minor predicate adjustments before full kernel build + leanchecker."
@@ -1075,6 +1069,12 @@
           "author": "codex-pr27-dec24",
           "checkpoint": "d9784762ab51e7f5621549a19a0ca41557f526c5",
           "text": "Exact GPIO trace and corrected one-device driver state, energy driver 2 and ELF/BIN GPIO pointer chain. Eight TS-D tests passed. Entry witness and kernel replay pending."
+        },
+        {
+          "at": 1798157404,
+          "author": "codex-pr27-dec24",
+          "checkpoint": "62ef89bffba798e54cdc910d1722100d5f20ec53",
+          "text": "PR #27. Joint entry witness and execution corollary for 400 cases submitted. CI and independent review pending. Trace and feasibility scope documented. Freeze this revision for TS-H first touch."
         }
       ],
       "scopes": [
@@ -1157,5 +1157,5 @@
       "title": "Resolve TS-PERSIST"
     }
   },
-  "updated": 1798157131
+  "updated": 1798157404
 }
