@@ -111,8 +111,10 @@ def case(row, a):
 def attempt(job):
     """Keep one failed evaluation from discarding the other functions."""
     row, a = job
+    saved = a.output_folder/("C"+row["sha256"][:12]+".rows.json")
     try:
-        rows = case(row,a)
+        rows = json.loads(saved.read_text()) if saved.exists() else case(row,a)
+        saved.write_text(json.dumps(rows)+"\n")
     except (ValueError,subprocess.SubprocessError) as error:
         rows = [{**dict.fromkeys(COLUMNS,""),"project":row["project"],"symbol":row["symbol"],"status":"error","seed":seed,
                  "evaluated":0,"undecided":0,"controls":0,"controls_admitted":0,"reason":str(error).replace("\n"," ")[:160]} for seed in a.seed]
@@ -137,6 +139,9 @@ def main():
     p.add_argument("--jobs",type=int,default=2)
     p.add_argument("--first",type=int,help="only this many functions, in manifest order")
     p.add_argument("--project",action="append",help="limit to these projects")
+    p.add_argument("--audit",type=Path,action="append",default=[],
+                   help="coverage tables of the same certificates and seeds. Skip functions without clean runs, and "
+                        "unrestricted ones that admit every input in all tables: inclusion is a theorem")
     a = p.parse_args()
     a.seed = a.seed or [0,1]
     if a.train in a.seed: p.error("training and scoring seeds must differ")
@@ -145,6 +150,15 @@ def main():
     subprocess.run(["lake","build","RV2Lean.Joined","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
     rows = [json.loads(x) for x in (HERE/(a.manifest+".jsonl")).read_text().splitlines()][:a.first]
     rows = [r for r in rows if not a.project or r["project"] in a.project]
+    if a.audit:
+        done = set()
+        for i,path in enumerate(a.audit):
+            with path.open() as f:
+                full = {(r["project"],r["symbol"]) for r in csv.DictReader(f) if r["status"] == "no clean run" or
+                        r["status"] == "measured" and r["admitted"] == r["evaluated"] and not r["certificate"].startswith("restricted")}
+            done = done & full if i else full
+        rows = [r for r in rows if (r["project"],r["symbol"]) not in done]
+    print(len(rows),"functions",flush=True)
     with ProcessPoolExecutor(a.jobs) as pool:
         done = [r for rs in pool.map(attempt,[(r,a) for r in rows]) for r in rs]
     with a.output.open("w",newline="") as f:

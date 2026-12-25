@@ -326,6 +326,26 @@ class Search:
             why = ((trial.stdout+trial.stderr).strip().splitlines() or [f"Lean exit {trial.returncode}"])[0][-160:]
         raise ValueError(why)
 
+    def built(self, name, c, folder):
+        code,kind = self.prove(name,c,folder)
+        return SimpleNamespace(code=code,rows=c.rows,label=c.label,instructions=c.instructions,
+                               blocked=c.config["flow"]["blocked"],ranks=c.config["flow"]["ranks"],
+                               certificate="total "+("" if c.closed else "restricted-")+kind+" + sparse state")
+
+    def unrestricted(self, name, folder):
+        """The whole function without an explicit refusal, or None."""
+        if self.found.refused.keys() & {t for pc in self.whole for t in (pc,pc+4)}:
+            self.log("whole graph: refused instructions remain")
+            return None
+        try:
+            c = self.candidate(name,"graph",self.whole,self.states)
+            self.log(f"whole graph: {c.instructions} instructions, {'closed' if c.closed else 'restricted'}, "
+                     f"{sum(c.rows)} of {len(c.rows)} states")
+            return self.built(name,c,folder) if c.closed and any(c.rows) else None
+        except (KeyError,ValueError,RecursionError) as error:
+            self.log(f"whole graph: {str(error)[:160]}")
+            return None
+
     def arm(self, name, left, folder, deadline):
         """The best checked arm for the states in `left`, or None."""
         kept, tried = [], set()
@@ -351,13 +371,9 @@ class Search:
             if time.monotonic() > deadline:
                 break
             try:
-                code,kind = self.prove(name,c,folder)
+                return self.built(name,c,folder)
             except ValueError as error:
                 self.log(f"{c.label}: {str(error)[:160]}")
-                continue
-            return SimpleNamespace(code=code,rows=c.rows,label=c.label,instructions=c.instructions,
-                                   blocked=c.config["flow"]["blocked"],ranks=c.config["flow"]["ranks"],
-                                   certificate="total "+("" if c.closed else "restricted-")+kind+" + sparse state")
         return None
 
 
@@ -384,23 +400,29 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
             joined = portfolio.join(sources,names,output)
             rows = decide(joined)
             detail.append(dict(source="adaptive",certificate=prior[2],training=sum(rows)))
-        search, first = None, sum(rows)
-        while states and not all(rows) and len(detail) < arms+bool(prior) and time.monotonic()-start < total:
-            if search is None:
-                try:
-                    search = Search(raw,entry,states,size=size,targets=targets,steps=steps,seconds=seconds,log=log.append)
-                except ValueError as error:
-                    log.append(str(error)[:160])
-                    break
-            name = f"{output}Arm{len(detail)}"
-            found = search.arm(name,[i for i,ok in enumerate(rows) if not ok],folder,start+total)
-            if not found:
-                break
-            names.append(name)
+        first, search = sum(rows), None
+        def add(found):
+            names.append(f"{output}Arm{len(detail)}")
             sources.append(found.code)
-            rows = [a or b for a,b in zip(rows,found.rows)]
             detail.append(dict(source="guided",certificate=found.certificate,training=sum(found.rows),selection=found.label,
                                instructions=found.instructions,blocked=found.blocked,ranks=found.ranks))
+            return [a or b for a,b in zip(rows,found.rows)]
+        restricted = not prior or prior[2].startswith("total restricted-")
+        if states and (restricted or not all(rows)):
+            try:
+                search = Search(raw,entry,states,size=size,targets=targets,steps=steps,seconds=seconds,log=log.append)
+            except ValueError as error:
+                log.append(str(error)[:160])
+        if search and restricted:
+            # Without a refusal the proof covers paths that no sample took.
+            found = search.unrestricted(f"{output}Arm{len(detail)}",folder)
+            if found:
+                rows = add(found)
+        while search and not all(rows) and len(detail) < arms+bool(prior) and time.monotonic()-start < total:
+            found = search.arm(f"{output}Arm{len(detail)}",[i for i,ok in enumerate(rows) if not ok],folder,start+total)
+            if not found:
+                break
+            rows = add(found)
         if not sources:
             raise ValueError("; ".join(log)[-600:] or "no candidate")
         while len(sources) > bool(prior):
