@@ -314,7 +314,8 @@ a whole class of inputs.
 The arms come from sampled executions. The stage first tries the whole function
 with loop measures learned from many runs. If that yields no proof or misses
 some runs, it tries the sampled paths together and then smaller groups, up to
-four arms. Sampled runs also supply destinations of indirect calls, recursion
+four arms. When no run returns within 2,048 steps, training follows runs of up to
+40,000 steps. Sampled runs also supply destinations of indirect calls, recursion
 depths and single bytes that a run reads back from its stack. All of these are
 hints. A wrong one makes Lean reject the arm.
 

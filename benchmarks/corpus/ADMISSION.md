@@ -46,6 +46,12 @@ The six-project and development sets gave 74% and 60%, so expect about half on
 new projects. TinyCBOR holds 72% of what remains uncovered. See the
 [full results](UNSEEN-RESULTS.md).
 
+## Later: joined certificates
+
+Both theorems are now [joined into one](WIDER.md) that keeps the adaptive domain.
+On the same disclosed sets it covers nearly all sampled inputs. That is again a
+development result, and a new unseen set has not been scored.
+
 ## Development set, all 800 functions
 
 The same settings were then applied to the whole
