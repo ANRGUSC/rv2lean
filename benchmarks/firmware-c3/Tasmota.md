@@ -19,6 +19,7 @@ python tools/firmware_persist.py /path/to/firmware.elf /path/to/firmware.bin
 lake build TasmotaOffWitness
 lake build TasmotaMatrix
 lake build TasmotaOpenFailure
+lake build TasmotaHeapFailure
 ```
 
 The original relay checker checks the paired image, sized symbols and executable sections. It
@@ -320,11 +321,49 @@ No byte of the old file is written on this path, so this is not a torn write.
 The helper writes a log line for the failed open. `SettingsSave` ignores the
 returned value, logs its usual completion message and has no return value.
 
-The failed open is an environment reply. Upstream Arduino
+In this theorem the failed open is an environment reply. The
+[next section](#the-same-outcome-from-one-refused-allocation) derives it from one
+refused allocation. Upstream Arduino
 [FS code](https://github.com/espressif/arduino-esp32/blob/master/libraries/FS/src/vfs_api.cpp)
 returns an empty file when an allocation or `fopen` fails, for example when
 no descriptor is free. That link is the current upstream source, not the
 pinned package. Its occurrence on the Athom device is not measured here.
+
+### The same outcome from one refused allocation
+
+[TasmotaHeapFailure](TasmotaHeapFailure.lean) replaces the modeled reply of
+`FS::open` with the linked code. A table of 47 linked functions covers the path
+from `TfsSaveFile` through the FS, VFS, stdio and LittleFS driver layers to the
+call of `heap_caps_malloc_default`, and back. `vfs_littlefs_open` asks for 659
+bytes, `strlen("/.settings") + 0x289`. The largest earlier request in the open is
+136 bytes. If the allocator refuses the 659 bytes and grants every request of up
+to 136, `TfsSaveFile` returns 0. `SettingsSave` ignores that and goes on to the
+NVS set and commit, which succeed in this model.
+
+- `everyOpen` and `staleFile` cover all 36 ordered pairs of policies. Boot
+  always selects the first one.
+- `fragmentedRefuted` rules out the latest-policy specification for every
+  allocator whose largest free block stays between 136 and 658 bytes during the
+  second save's file open. The first save is assumed to have written the file, and
+  the allocations of the NVS code are not subject to this limit. The block
+  size may change between requests. Fresh blocks and unused stack may hold any
+  bytes.
+- `granted` is the control. With 659 bytes the driver goes on to
+  `lfs_file_opencfg`, where the proof stops.
+
+Nothing calls the LittleFS library before the refusal. Afterwards the constructor
+still calls `stat`, which makes one or two read-only lookups. The helper does not
+open or write a file.
+
+**This does not show that a device reaches such a heap.** No emulator run has
+produced this refusal. The [replay below](#emulator-replay) injects its failure
+later, in `lfs_file_opencfg`. An attempt with about 7 KB of heap free kept the new
+policy. The allocator, `free`, `snprintf`, `strlen`,
+`memset`, the FreeRTOS queue calls, mutex creation and destruction, the atomic
+exchange, the two lookups and logging remain contracts, listed at `request`,
+`reply` and `step`. The mounted driver objects are a fixture, set by inspection of
+the linked constructors and mount code. Other tasks and interrupts are outside the
+proof. The storage and boot contracts are those of the sections above.
 
 ### Verdict
 
@@ -378,8 +417,9 @@ recorded label nor the maintainer's decision.
 The second row is a positive result for a narrower property. It does not
 replace the frozen claim. A narrower claim would need its own review.
 
-This is not a confirmed defect report. The failed open and the mount history
-are modeled replies, and neither is shown to occur on an Athom device. The
+This is not a confirmed defect report. The mount history is a modeled reply. The
+failed open follows from a refused 659-byte allocation, itself still a modeled
+reply. Neither is shown to occur on an Athom device. The
 [emulator replay](#emulator-replay) injects the failed open. The
 available partitions, API durability, checksum helper, memory preserved
 across omitted code and the reset-to-boot state also need independent

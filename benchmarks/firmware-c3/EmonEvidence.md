@@ -16,6 +16,7 @@ RV2LEAN_EMON_PAIR=path/to python -m unittest discover -s tests -p test_firmware_
 python tools/firmware_stream.py path/to/firmware.elf path/to/firmware.bin
 lake build EmonEntry EmonStartup EmonHistory FirmwareObservation
 lake build EmonContinuity
+lake build EmonLoopReentry
 lake build EmonStreamRoute
 lake build EmonStreamLoop EmonBinary32 EmonAvailability
 ```
@@ -145,7 +146,7 @@ proves that the counter survives reception.
   run that uses only listed loads is a fetched path on every board where
   those loads hold. Stores and unlisted loads are rejected.
 
-**`Resumes` is an open premise.** In `consecutive` it covers the interval from
+**`consecutive` takes `Resumes` as a premise.** It covers the interval from
 `0x4201105e` to the next availability call. It requires the component words
 from offset 8 through 31, a zero cursor, the UART vtable pointer and the DROM
 constants to be unchanged, with the loop's stack and object registers restored.
@@ -158,11 +159,29 @@ at `0x42011334` that call `parse_version_line_` at `0x420110ac`. They change no 
 counter is kept. `throughVersionCall` restates the theorem for two observations
 with `Resumes` starting at that call.
 
-The remaining interval holds the body of the version parser, the rest of the line
-loop and any scheduling between reports. The parser's body is not bound. The window
-from `0x420111e2` up to `0x42011254`, which holds the start of the outer loop,
-is bound as `loopEntry`, but no theorem executes it. A second line within the same report needs the parser and the loop
-tail. Separate reports also need the outer loop and a scheduler contract.
+[EmonLoopReentry.acrossCalls](EmonLoopReentry.lean) does not take `Resumes` as a
+premise. It runs the linked code of that interval. The handler returns,
+`parse_version_line_` rejects the MSG line, the cursor passes the LF, and `loop()`
+restores its caller's registers and returns. A later call enters at `0x420111ba`,
+saves the registers, checks the pause state and reaches the next poll. Each
+availability report is a separate call, so a line may arrive over any number of
+calls.
+
+**One premise remains between calls.** `Between` requires that nothing else changes
+the memory map, the component from offset 8 through the received bytes, the line
+cursor, the UART vtable pointer or the listed DROM constants. Registers, stacks and
+other memory may change. The next call must be a call of `loop()` on the same
+object, with room for its frame above the UART object (`Called`). Neither condition
+is proved of the scheduler or of other tasks.
+
+The theorem starts at a call with an empty line, active version handling, no pause,
+no registered line callback, no outstanding retry and a stored count below the first
+reading. Each line must end
+its availability report. The logger and JSON handler contracts below remain. For
+this theorem they must also preserve s2, s4, s5, s11 and the words that `loop()`
+saved for its caller (`Nested`), as the calling convention requires. UART reads are
+still the device model. `EmonLoopReentry.Checked.serviced` satisfies every premise
+together for lines received by one call each, and reaches the serviced command.
 
 The [environment](EmonContinuity.lean) also assumes that the line logger and
 the JSON handler return under the calling convention and leave the component,
@@ -172,9 +191,11 @@ JSON prefix. The read model still writes exactly the requested stack bytes.
 
 `EmonContinuity.Checked.serviced` satisfies every premise together, for all
 supported pairs of single-report lines, and reaches the serviced command.
-EM-RESTART remains conditional. These modules use existing code windows, so
-the byte bindings are unchanged. The [development report](development-evidence.json)
-recorded for v0.3.0 includes these modules.
+EM-RESTART remains conditional. The byte bindings now include the version parser
+(`versionLine`), the entry of `loop()` (`loopPrologue`) and the prefix string that
+the parser compares (`versionPrefix`). The [v0.3.0 report](development-evidence.json)
+includes `EmonContinuity` in its earlier form and `EmonResume`. It predates the
+modules for the version parser and for the next call of `loop()`.
 
 ### Concrete trace and progress assumptions
 

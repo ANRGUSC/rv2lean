@@ -481,6 +481,9 @@ def jsonPrefix : DataSegment :=
 def textPrefix : DataSegment :=
   ⟨⟨0x3c0c3018, 5, false⟩, "4d53473a00"⟩
 
+def versionPrefix : DataSegment :=
+  ⟨⟨0x3c0c3028, 13, false⟩, "20202d2056657273696f6e3a00"⟩
+
 def tagV : DataSegment :=
   ⟨⟨0x3c0b4c88, 3, false⟩, "563100"⟩
 
