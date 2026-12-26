@@ -65,14 +65,17 @@ project vendors them: http-parser, micro-ecc, KISS FFT and FLAC.
 
 - **Baseline:** the adaptive certificate from commit `054741e`.
 - **Candidate:** the joined certificate from the frozen commit. That is the commit
-  whose full SHA is given when the workflow starts.
+  that the branch `run/r2-heldout` is created at.
 - **Inputs:** 200 clean sampled inputs per function, from at most 4,000 draws of at
   most 2,048 steps. Training seed 301. Scoring seeds 10, which is primary, and 11.
 - **Limits:** those in [score_wide.py](score_wide.py). 90 s for the adaptive proof,
   90 s for each preview and Lean check, 300 s for starting new arms, at most four
   arms, 120 s for each scoring run, and hard step limits of 600, 1,200 and 900 s.
+- **Solver:** Z3 5.5.0.0 proposes loop measures in both arms, as on the disclosed sets.
+  Lean checks them. The runner stops if it is missing and records its version.
 - **Machine:** GitHub `ubuntu-24.04` runners, 25 shards, two functions at a time.
-  [The workflow](../../.github/workflows/r2-heldout.yml) starts by hand only. It
+  [The workflow](../../.github/workflows/r2-heldout.yml) starts once, when
+  that branch is created. It
   rebuilds the images and stops if one differs from `r2.jsonl`.
 
 ## Measures
@@ -101,8 +104,10 @@ by reason, functions that got worse, and faulting or null-transfer states admitt
 The test passes only if all five are met. Point estimates decide. 95% percentile
 intervals from 10,000 resamplings are given by function and by project.
 
-If more than 10% of the 300 functions are unmeasured, P1 and P4 are reported as
+If more than 20% of the 300 functions are unmeasured, P1 and P4 are reported as
 incomplete and do not count as met. Seed 11 decides nothing.
+The limit is 20% because the disclosed sets had 5.5%, 12.5% and 24.5% unmeasured,
+mostly functions that return on no sampled input.
 
 ## Rules
 

@@ -20,6 +20,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
+from importlib.metadata import PackageNotFoundError, version
 import io
 import json
 import os
@@ -71,6 +72,12 @@ def limited(cmd, seconds, log, cwd=ROOT):
             try: os.killpg(proc.pid,signal.SIGKILL)
             except ProcessLookupError: pass
             proc.wait()
+
+
+def z3_version():
+    """Both arms propose loop measures with Z3. Without it they would be weaker, and nothing would say so."""
+    try: return version("z3-solver")
+    except PackageNotFoundError: sys.exit("score_wide: install z3-solver first")
 
 
 def scope(certificate):
@@ -129,7 +136,8 @@ class Run:
         git = lambda *x: subprocess.check_output(["git",*x],cwd=ROOT,text=True).strip()
         return dict(set=self.a.set,manifest_sha256=digest(self.manifest),functions=len(self.rows),baseline=git("rev-parse",BASELINE+"^{commit}"),
                     candidate=git("rev-parse","HEAD"),changed=git("status","--porcelain","--",*CODE).splitlines(),
-                    lean=(ROOT/"lean-toolchain").read_text().strip(),limits=LIMITS,hard=HARD)
+                    lean=(ROOT/"lean-toolchain").read_text().strip(),limits=LIMITS,hard=HARD,z3=z3_version(),
+                    rebuilt=self.a.rebuilt,development=self.a.development)
 
     def prepare(self):
         for folder in (self.base,self.wide,self.logs): folder.mkdir(parents=True,exist_ok=True)

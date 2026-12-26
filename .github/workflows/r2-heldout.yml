@@ -1,13 +1,9 @@
-# The held-out test of benchmarks/corpus/R2-PROTOCOL.md. It starts by hand only, and once.
-# GitHub offers a manual start only for a workflow that it has on the default branch or has run before.
+# The held-out test of benchmarks/corpus/R2-PROTOCOL.md. It starts once, when the
+# branch run/r2-heldout is created at the frozen commit. Later pushes do nothing.
 name: R2 held-out test
 on:
-  workflow_dispatch:
-    inputs:
-      freeze:
-        description: Full SHA of the frozen commit. It must be the commit that this run uses.
-        required: true
-        type: string
+  push:
+    branches: [run/r2-heldout]
 permissions:
   contents: read
 concurrency:
@@ -18,6 +14,7 @@ env:
   SEEDS: --train 301 --seeds 10,11
 jobs:
   score:
+    if: github.event.created
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
@@ -30,19 +27,15 @@ jobs:
         with:
           fetch-depth: 0 # the baseline arm is an earlier commit
           persist-credentials: false
-      - name: Refuse any commit but the frozen one
-        env:
-          FREEZE: ${{ inputs.freeze }}
-        run: |
-          test "$FREEZE" = "$(git rev-parse HEAD)"
-          git merge-base --is-ancestor 054741e HEAD
+      - name: Require the baseline commit
+        run: git merge-base --is-ancestor 054741e HEAD
       - name: Install the compiler that built the sample
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends clang-19 lld-19 llvm-19 gcc-riscv64-unknown-elf picolibc-riscv64-unknown-elf
           clang-19 --version | grep -F 19.1.1
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install -r requirements.txt
+          "$RUNNER_TEMP/venv/bin/pip" install -r requirements.txt z3-solver==5.5.0.0
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Rebuild this shard's images and compare them with r2.jsonl
         run: JOBS=4 python3 benchmarks/corpus/r2_build.py --images --shard "${{ matrix.shard }}/$SHARDS"
@@ -66,7 +59,7 @@ jobs:
             !r2-score/tree-*
   tables:
     needs: score
-    if: always()
+    if: always() && github.event.created
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -91,6 +84,8 @@ jobs:
           python3 benchmarks/corpus/score_wide.py r2 --output r2-score --tables $SEEDS > r2-score/totals.txt || true
           cat r2-score/totals.txt
           python3 benchmarks/corpus/r2_report.py --read r2-score/ | tee r2-score/report.txt
+          echo "The tables, gzip and base64, for people who read the log but cannot open the artifact:"
+          tar cz -C r2-score baseline.csv candidate.csv run.json totals.txt report.txt | base64 -w 200
           { echo '```'; cat r2-score/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

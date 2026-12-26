@@ -17,7 +17,7 @@ import random
 HERE = Path(__file__).resolve().parent
 PRIMARY, SECOND = 10, 11
 MARKS = dict(P1=.80,P2=.93,P3=.70,P4=.90)
-INCOMPLETE = .10
+INCOMPLETE = .2
 DRAWS = 10000
 
 

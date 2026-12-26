@@ -72,13 +72,13 @@ class Marks(unittest.TestCase):
         self.assertEqual(r2.MEASURES["P4"](rows),.8)
         self.assertEqual({k:r2.verdicts(rows)[k] for k in ("P1","P2","P4")},dict(P1="met",P2="missed",P4="missed"))
 
-    def test_more_than_a_tenth_unmeasured_is_incomplete(self):
+    def test_more_than_a_fifth_unmeasured_is_incomplete(self):
         none = ("restricted",0,"unrestricted",0,dict(status="no clean run",clean="0",evaluated="0"))
         good = ("restricted",0,"unrestricted",4,{})
-        self.assertEqual(r2.verdicts(r2.join(*tables([good]*9+[none]),10))["P1"],"met")
-        found = r2.verdicts(r2.join(*tables([good]*8+[none]*2),10))
+        self.assertEqual(r2.verdicts(r2.join(*tables([good]*8+[none]*2),10))["P1"],"met")
+        found = r2.verdicts(r2.join(*tables([good]*7+[none]*3),10))
         self.assertEqual((found["P1"],found["P4"],found["P2"]),("incomplete","incomplete","met"))
-        self.assertIn("NOT PASSED",r2.report(*tables([good]*8+[none]*2),draws=5)[0])
+        self.assertIn("NOT PASSED",r2.report(*tables([good]*7+[none]*3),draws=5)[0])
 
     def test_one_admitted_control_or_lost_input_misses(self):
         for more in (dict(controls_admitted="1"),dict(lost="1")):
