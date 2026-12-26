@@ -1,0 +1,193 @@
+Seed 10, primary
+  P1 uncovered share removed: 99.7% (mark 80%): incomplete
+     95% interval, resampled functions: 99.4% to 99.9%
+     95% interval, resampled projects: 99.3% to 100.0%
+  P2 closed: 87.3% (mark 93%): missed
+     95% interval, resampled functions: 83.7% to 91.0%
+     95% interval, resampled projects: 74.0% to 98.0%
+  P3 closed without refusals: 65.7% (mark 70%): missed
+     95% interval, resampled functions: 60.3% to 71.0%
+     95% interval, resampled projects: 49.0% to 80.0%
+  P4 inputs covered, no certificate counted as zero: 100.0% (mark 90%): incomplete
+     95% interval, resampled functions: 100.0% to 100.0%
+     95% interval, resampled projects: 99.9% to 100.0%
+  P5 faulting or null-transfer states admitted: 0 (baseline 0); inputs lost: 0: met. States not decided: 73
+  baseline: closed 246 of 300; without refusals 180; restricted 66; conditional 0; none 54
+  candidate: closed 262 of 300; without refusals 197; restricted 65; conditional 0; none 38
+  without refusals, but a loop may not repeat (candidate): 6
+  inputs covered, decided in both arms: 223 functions, 91.0% to 100.0%; by path 84.4% to 99.7%; uncovered share removed 99.7%
+  inputs covered, all measurable, no certificate as zero: 237 functions, 85.6% to 100.0%; by path 79.5% to 99.7%; uncovered share removed 99.8%
+  inputs covered if every undecided input counts as uncovered: 238 functions, 99.1%
+    coremqtt: closed 30 of 30; measured 30; covered 91.9% to 99.9%
+    jansson: closed 30 of 30; measured 29; covered 88.0% to 100.0%
+    libjpegturbo: closed 12 of 30; measured 2; covered 100.0% to 100.0%
+    libsodium: closed 24 of 30; measured 17; covered 81.9% to 100.0%
+    liquid: closed 30 of 30; measured 27; covered 83.9% to 99.9%
+    nghttp2: closed 29 of 30; measured 29; covered 83.3% to 100.0%
+    openjpeg: closed 29 of 30; measured 29; covered 93.7% to 100.0%
+    pcre2: closed 30 of 30; measured 30; covered 73.0% to 100.0%
+    wren: closed 19 of 30; measured 15; covered 92.1% to 100.0%
+    xz: closed 29 of 30; measured 29; covered 83.4% to 100.0%
+  unmeasured: 63 of 300 (no clean run 62, evaluation limit 1)
+    liquid nco_crcf_mix_block_up: evaluation limit
+    wren wrenMakeHandle: no clean run (no sampled input returns)
+    wren wrenHasVariable: no clean run (no sampled input returns)
+    liquid dsssframe64sync_reset: no clean run
+    liquid eqlms_cccf_push: no clean run
+    wren validateString: no clean run
+    libjpegturbo jpeg_input_complete: no clean run
+    wren wrenSetSlotNewForeign: no clean run (no sampled input returns)
+    nghttp2 nghttp2_rcbuf_new: no clean run (no sampled input returns)
+    wren wrenMapClear: no clean run (no sampled input returns)
+    libjpegturbo jpeg_read_header: no clean run (no sampled input returns)
+    libsodium ge25519_p1p1_to_p3: no clean run
+    wren wrenNewFunction: no clean run (no sampled input returns)
+    wren wrenSetSlotNewMap: no clean run (no sampled input returns)
+    wren wrenByteBufferClear: no clean run (no sampled input returns)
+    libsodium crypto_kem_xwing_seed_keypair: no clean run (no sampled input returns)
+    libsodium crypto_box_detached: no clean run
+    libjpegturbo jpeg12_idct_1x1: no clean run
+    libsodium crypto_core_ed25519_is_valid_point: no clean run
+    libsodium crypto_core_ed25519_add: no clean run (no sampled input returns)
+    libsodium crypto_core_ed25519_scalar_reduce: no clean run
+    libjpegturbo jpeg_new_colormap: no clean run (no sampled input returns)
+    wren wrenNewUpvalue: no clean run (no sampled input returns)
+    libsodium _sodium_slhdsa_sha2128s_ref_seed_keypair: no clean run (no sampled input returns)
+    libjpegturbo jpeg_stdio_dest: no clean run
+    wren wrenGetMapValue: no clean run
+    libjpegturbo jpeg_open_backing_store: no clean run (no sampled input returns)
+    libsodium crypto_stream_xsalsa20_xor: no clean run (no sampled input returns)
+    libjpegturbo j16init_d_post_controller: no clean run (no sampled input returns)
+    libjpegturbo jpeg_write_marker: no clean run (no sampled input returns)
+    libjpegturbo jpeg_finish_output: no clean run
+    xz lzma_mf_find: no clean run (no sampled input returns)
+    libsodium crypto_hash_sha3256: no clean run (ngs: 14060 instructions are too many; paths: 14060 instructions are too many; 2 paths: 14060 instructions are too many; 1 paths: 14025 instructions are too many)
+    libjpegturbo jpeg_default_colorspace: no clean run
+    libjpegturbo jinit_lhuff_encoder: no clean run (no sampled input returns)
+    libjpegturbo jpeg_start_compress: no clean run (no sampled input returns)
+    wren wrenGetSlotHandle: no clean run (no sampled input returns)
+    libjpegturbo jpeg_set_marker_processor: no clean run
+    wren wrenGetListElement: no clean run
+    libjpegturbo jpeg_stdio_src: no clean run
+    libsodium crypto_sign_ed25519ph_final_create: no clean run (no sampled input returns)
+    wren wrenSetMapValue: no clean run
+    libsodium crypto_core_ed25519_scalar_add: no clean run
+    wren wrenNewForeign: no clean run (no sampled input returns)
+    libjpegturbo jpeg_set_linear_quality: no clean run
+    libjpegturbo jpeg_enable_lossless: no clean run
+    libjpegturbo jpeg_write_m_header: no clean run (no sampled input returns)
+    openjpeg opj_stream_write_seek: no clean run (no sampled input returns)
+    libsodium crypto_sign_ed25519_sk_to_curve25519: no clean run
+    wren wrenNewInstance: no clean run (no sampled input returns)
+    libsodium crypto_scalarmult_curve25519: no clean run
+    libjpegturbo jinit_marker_writer: no clean run (no sampled input returns)
+    libjpegturbo jinit_arith_encoder: no clean run (no sampled input returns)
+    libjpegturbo jinit_lossless_compressor: no clean run (no sampled input returns)
+    libjpegturbo j12init_inverse_dct: no clean run (no sampled input returns)
+    libjpegturbo jinit_input_controller: no clean run (no sampled input returns)
+    libjpegturbo jinit_marker_reader: no clean run (no sampled input returns)
+    libjpegturbo jpeg_write_tables: no clean run (no sampled input returns)
+    libjpegturbo jpeg_start_output: no clean run
+    libjpegturbo j12init_lossless_compressor: no clean run (no sampled input returns)
+    libjpegturbo j12init_lossless_decompressor: no clean run (no sampled input returns)
+    libjpegturbo jinit_arith_decoder: no clean run (no sampled input returns)
+    jansson hashtable_get: no clean run
+  partly decided: 1
+    liquid liquid_convert_units: 199 inputs not decided
+  got worse: 0
+Seed 11
+  P1 uncovered share removed: 94.7% (mark 80%): incomplete
+     95% interval, resampled functions: 83.8% to 99.8%
+     95% interval, resampled projects: 82.8% to 99.9%
+  P2 closed: 87.3% (mark 93%): missed
+     95% interval, resampled functions: 83.7% to 91.0%
+     95% interval, resampled projects: 74.0% to 98.0%
+  P3 closed without refusals: 65.7% (mark 70%): missed
+     95% interval, resampled functions: 60.3% to 71.0%
+     95% interval, resampled projects: 49.0% to 80.0%
+  P4 inputs covered, no certificate counted as zero: 99.5% (mark 90%): incomplete
+     95% interval, resampled functions: 98.6% to 100.0%
+     95% interval, resampled projects: 98.5% to 100.0%
+  P5 faulting or null-transfer states admitted: 0 (baseline 0); inputs lost: 0: met. States not decided: 100
+  baseline: closed 246 of 300; without refusals 180; restricted 66; conditional 0; none 54
+  candidate: closed 262 of 300; without refusals 197; restricted 65; conditional 0; none 38
+  without refusals, but a loop may not repeat (candidate): 6
+  inputs covered, decided in both arms: 225 functions, 90.7% to 99.5%; by path 85.1% to 98.9%; uncovered share removed 94.7%
+  inputs covered, all measurable, no certificate as zero: 239 functions, 85.4% to 99.5%; by path 80.1% to 99.0%; uncovered share removed 96.8%
+  inputs covered if every undecided input counts as uncovered: 241 functions, 98.3%
+    coremqtt: closed 30 of 30; measured 30; covered 91.5% to 99.9%
+    jansson: closed 30 of 30; measured 30; covered 85.3% to 100.0%
+    libjpegturbo: closed 12 of 30; measured 2; covered 100.0% to 100.0%
+    libsodium: closed 24 of 30; measured 17; covered 82.0% to 100.0%
+    liquid: closed 30 of 30; measured 26; covered 91.1% to 100.0%
+    nghttp2: closed 29 of 30; measured 29; covered 83.3% to 99.7%
+    openjpeg: closed 29 of 30; measured 29; covered 94.1% to 100.0%
+    pcre2: closed 30 of 30; measured 30; covered 73.2% to 100.0%
+    wren: closed 19 of 30; measured 17; covered 81.3% to 94.1%
+    xz: closed 29 of 30; measured 29; covered 83.4% to 100.0%
+  unmeasured: 61 of 300 (no clean run 59, evaluation limit 2)
+    liquid nco_crcf_mix_block_up: evaluation limit
+    wren wrenMakeHandle: no clean run (no sampled input returns)
+    wren wrenHasVariable: no clean run (no sampled input returns)
+    liquid dsssframe64sync_reset: no clean run
+    liquid eqlms_cccf_push: no clean run
+    wren validateString: no clean run
+    libjpegturbo jpeg_input_complete: no clean run
+    liquid liquid_convert_units: evaluation limit
+    wren wrenSetSlotNewForeign: no clean run (no sampled input returns)
+    nghttp2 nghttp2_rcbuf_new: no clean run (no sampled input returns)
+    wren wrenMapClear: no clean run (no sampled input returns)
+    libjpegturbo jpeg_read_header: no clean run (no sampled input returns)
+    libsodium ge25519_p1p1_to_p3: no clean run
+    wren wrenNewFunction: no clean run (no sampled input returns)
+    wren wrenSetSlotNewMap: no clean run (no sampled input returns)
+    wren wrenByteBufferClear: no clean run (no sampled input returns)
+    libsodium crypto_kem_xwing_seed_keypair: no clean run (no sampled input returns)
+    libsodium crypto_box_detached: no clean run
+    libjpegturbo jpeg12_idct_1x1: no clean run
+    libsodium crypto_core_ed25519_is_valid_point: no clean run
+    libsodium crypto_core_ed25519_add: no clean run (no sampled input returns)
+    libsodium crypto_core_ed25519_scalar_reduce: no clean run
+    libjpegturbo jpeg_new_colormap: no clean run (no sampled input returns)
+    wren wrenNewUpvalue: no clean run (no sampled input returns)
+    libsodium _sodium_slhdsa_sha2128s_ref_seed_keypair: no clean run (no sampled input returns)
+    libjpegturbo jpeg_stdio_dest: no clean run
+    libjpegturbo jpeg_open_backing_store: no clean run (no sampled input returns)
+    libsodium crypto_stream_xsalsa20_xor: no clean run (no sampled input returns)
+    libjpegturbo j16init_d_post_controller: no clean run (no sampled input returns)
+    libjpegturbo jpeg_write_marker: no clean run (no sampled input returns)
+    libjpegturbo jpeg_finish_output: no clean run
+    xz lzma_mf_find: no clean run (no sampled input returns)
+    libsodium crypto_hash_sha3256: no clean run (ngs: 14060 instructions are too many; paths: 14060 instructions are too many; 2 paths: 14060 instructions are too many; 1 paths: 14025 instructions are too many)
+    libjpegturbo jpeg_default_colorspace: no clean run
+    libjpegturbo jinit_lhuff_encoder: no clean run (no sampled input returns)
+    libjpegturbo jpeg_start_compress: no clean run (no sampled input returns)
+    wren wrenGetSlotHandle: no clean run (no sampled input returns)
+    libjpegturbo jpeg_set_marker_processor: no clean run
+    libjpegturbo jpeg_stdio_src: no clean run
+    libsodium crypto_sign_ed25519ph_final_create: no clean run (no sampled input returns)
+    wren wrenSetMapValue: no clean run
+    libsodium crypto_core_ed25519_scalar_add: no clean run
+    wren wrenNewForeign: no clean run (no sampled input returns)
+    libjpegturbo jpeg_set_linear_quality: no clean run
+    libjpegturbo jpeg_enable_lossless: no clean run
+    libjpegturbo jpeg_write_m_header: no clean run (no sampled input returns)
+    openjpeg opj_stream_write_seek: no clean run (no sampled input returns)
+    libsodium crypto_sign_ed25519_sk_to_curve25519: no clean run
+    wren wrenNewInstance: no clean run (no sampled input returns)
+    libsodium crypto_scalarmult_curve25519: no clean run
+    libjpegturbo jinit_marker_writer: no clean run (no sampled input returns)
+    libjpegturbo jinit_arith_encoder: no clean run (no sampled input returns)
+    libjpegturbo jinit_lossless_compressor: no clean run (no sampled input returns)
+    libjpegturbo j12init_inverse_dct: no clean run (no sampled input returns)
+    libjpegturbo jinit_input_controller: no clean run (no sampled input returns)
+    libjpegturbo jinit_marker_reader: no clean run (no sampled input returns)
+    libjpegturbo jpeg_write_tables: no clean run (no sampled input returns)
+    libjpegturbo jpeg_start_output: no clean run
+    libjpegturbo j12init_lossless_compressor: no clean run (no sampled input returns)
+    libjpegturbo j12init_lossless_decompressor: no clean run (no sampled input returns)
+    libjpegturbo jinit_arith_decoder: no clean run (no sampled input returns)
+  partly decided: 1
+    liquid ofdmframegen_writetail: 194 inputs not decided
+  got worse: 0
+Result on seed 10: NOT PASSED. P1 incomplete, P2 missed, P3 missed, P4 incomplete, P5 met

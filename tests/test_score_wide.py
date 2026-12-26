@@ -101,6 +101,20 @@ class Steps(unittest.TestCase):
         for bad in ("0/3","4/3"):
             with self.assertRaises(Exception): w.shard(bad)
 
+    def test_a_shard_needs_only_its_own_images(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder)/"own.elf"
+            image.write_bytes(b"image")
+            rows = [dict(project="p",symbol=s,sha256=w.digest(image)) for s in "abcd"]
+            run = w.Run.__new__(w.Run)
+            run.rows = rows
+            run.elf = lambda r: image if r["symbol"] in "bd" else Path(folder)/"missing.elf"
+            self.assertEqual(run.wrong_images((2,2)),[])
+            self.assertEqual(run.wrong_images((1,2)),["a","c"])
+            self.assertEqual(run.wrong_images((1,1)),["a","c"])
+            rows[1]["sha256"] = "0"*64
+            self.assertEqual(run.wrong_images((2,2)),["b"])
+
     def test_scoring_seeds_differ_from_training(self):
         self.assertNotIn(w.LIMITS["train"],w.LIMITS["seed"])
 
