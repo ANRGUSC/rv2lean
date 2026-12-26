@@ -4,8 +4,11 @@ The [frozen evaluation](FIRST_TOUCH.md) has six guarantees on three development
 images and six more on held-out builds. **No whole-application guarantee is
 closed.** Five claims have restricted or conditional evidence.
 [TS-PERSIST](Tasmota.md#verdict) is disproved in the storage model.
-Held-out images remain unexamined. A successful replay means the selected
-proofs and their input checks passed. It does not qualify a release.
+One held-out image, TS-H, had a [single first-touch comparison](Tasmota.md#held-out-first-touch)
+on 2026-12-25. The frozen checker rejected it and no certificate transferred, so
+TS-H stays unresolved. The GW-H and EM-H images remain unexamined. A successful
+replay means the selected proofs and their input checks passed. It does not
+qualify a release.
 
 **A successful write alone is insufficient in the TS-D storage model.**
 [Two boots of identical committed bytes](Tasmota.md) select different
@@ -108,8 +111,8 @@ They leave allocator success, stack ownership and task initialization open.
 |---|---|---|
 | GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean), [two distinct records from an empty queue](GatewayTwoRecords.lean), [copy to reader](GatewayContentBytes.lean) and [a failed dispatch](GatewayScheduleDispatch.lean) | All caller, allocator, serialization, parser and scheduling paths |
 | GW-ACCOUNT | [Every represented prefix](GatewayAdmissionSchedule.lean), [intervals spanning an unfinished callback](GatewayPrefixes.lean), delayed pre-lock checks, [an interrupted measurement](GatewayAdmissionInterleave.lean) and [a failed parse](GatewayScheduleWitness.lean) | Coherence of multiword reads and all task and memory handoffs |
-| TS-OFF | [Local command buffer through a single inactive GPIO5 write](Tasmota.md) from both initial power states, plus [eight token case combinations](TasmotaOffWitness.lean) at recognition | Other command forms, provisioning, callbacks, unaligned access and remaining states |
-| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, plus [all 36 save decisions](TasmotaMatrix.lean) | **[Disproved in the storage model](Tasmota.md#verdict).** Occurrence on hardware, the flash contract and omitted setup remain unverified. |
+| TS-OFF | [Ten command and source cases](Tasmota.md#compiled-dispatch-and-the-gpio-store-trace) from the command buffer through the compiled driver and sensor callbacks to exactly one GPIO register write, with a [joint entry state](TasmotaOffEntry.lean) for each of 400 combinations of command, relay state, polarity, power-on policy and energy driver. An earlier [checkpoint replay](TasmotaOffWitness.lean) also covers eight token case combinations at recognition. | Fidelity of the modeled service calls, reachability of the entry state from boot, other spellings and sources, unaligned access, scheduling and interrupts, and the physical relay |
+| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, plus [all 36 save decisions](TasmotaMatrix.lean) | **[Disproved in the storage model](Tasmota.md#verdict)**, conditional on [its premises](Tasmota.md#the-verdict-in-the-words-of-the-protocol). An [emulator replay](Tasmota.md#emulator-replay) injects the failed open. Occurrence on hardware, the flash contract and omitted setup remain unverified. |
 | EM-CHANNEL | [Finite UART report partitions through JSON entry](EmonAvailability.lean), [three routed examples](EmonStream.md) and unsigned publication | General deserialization, other number formats, driver and ROM correspondence |
 | EM-RESTART | [Two MSG observations, timer capture and serviced UART command](FirmwareObservation.lean) for supported nonincreasing positive counters, [counter preservation through reception and dispatch](EmonContinuity.lean) and [eleven instructions through the call to the version parser](EmonResume.lean) | Version parser effects, loop resumption, ABI and scheduler correspondence |
 
