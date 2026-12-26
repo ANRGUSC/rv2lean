@@ -37,9 +37,18 @@ class Image:
                 self.symbols[s.name] = s['st_value']
 
 
+def number(data):
+    """A little-endian number. Lean reads one long literal slowly, so long ones are cut in parts."""
+    part = 4096
+    if len(data) <= part:
+        return f'{int.from_bytes(data, "little"):#x}'
+    half = (len(data) // part + 1) // 2 * part
+    return f'({number(data[:half])} ||| {number(data[half:])} <<< {8 * half})'
+
+
 def seg(g):
     base, size, data = g
-    return f'⟨{base:#x}, {size}, {int.from_bytes(data, "little"):#x}⟩'
+    return f'⟨{base:#x}, {size}, {number(data)}⟩'
 
 
 def definitions(text, name):
@@ -62,9 +71,9 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry)
     body = f'contract_probe {steps}' if probe else f'contract_run {steps} => contract_leaf [{unfold}]'
     cases = ''
     for l, h, xs in (('sc', 'h1', vs), ('rg', 'h2', rs), ('ps', 'h3', ps)):
-        for x in xs:
-            cases += f'  obtain ⟨{x}, {l}, rfl, {h}⟩ := cons_of_length {h}\n'
-        cases += f'  obtain rfl := nil_of_length {h}\n'
+        for k, x in enumerate(xs):
+            cases += f'  obtain ⟨{x}, {l}{k + 1}, rfl, {h}{k + 1}⟩ := cons_of_length {h}{k or ""}\n'
+        cases += f'  obtain rfl := nil_of_length {h}{len(xs) or ""}\n'
     out = f'''import RV2Lean.ContractLeaf
 import {module_name}
 
@@ -98,10 +107,9 @@ theorem meets : Meets target {name}.contract := by
   apply Meets.of_run
   intro i ps s hpre e
   obtain ⟨sc, rg⟩ := i
-  have h1 := e.fit.count
-  have h2 := e.count
-  have h3 := (regions_length e.regions).trans e.count
-  simp only [target, List.filter] at h1 h2 h3
+  have h1 : sc.length = {len(vs)} := e.fit.count
+  have h2 : rg.length = {len(rs)} := e.count
+  have h3 : ps.length = {len(rs)} := (regions_length e.regions).trans e.count
 {cases}  exact run {' '.join(vs + rs + ps)} s hpre e
 '''
     if not probe:

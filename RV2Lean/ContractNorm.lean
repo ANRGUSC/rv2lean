@@ -96,6 +96,91 @@ theorem slti_lit {a c : Nat} {x : Int} (ha : a < 4294967296) (hc : c < 429496729
 theorem sra_or (x n : Nat) : (x < 2147483648 ∧ V.sra x n = x / 2 ^ (n % 32)) ∨
     (¬ x < 2147483648 ∧ V.sra x n = 4294967295 - (4294967295 - x) / 2 ^ (n % 32)) := by
   unfold V.sra; split <;> simp_all
+theorem min_or (a b : Nat) : (a ≤ b ∧ min a b = a) ∨ (¬ a ≤ b ∧ min a b = b) := by
+  by_cases h : a ≤ b
+  · exact .inl ⟨h, Nat.min_eq_left h⟩
+  · exact .inr ⟨h, Nat.min_eq_right (by omega)⟩
+theorem max_or (a b : Nat) : (a ≤ b ∧ max a b = b) ∨ (¬ a ≤ b ∧ max a b = a) := by
+  by_cases h : a ≤ b
+  · exact .inl ⟨h, Nat.max_eq_right h⟩
+  · exact .inr ⟨h, Nat.max_eq_left (by omega)⟩
+theorem ite_or {α : Sort u} (c : Prop) (i : Decidable c) (a b : α) :
+    (c ∧ @ite α c i a b = a) ∨ (¬ c ∧ @ite α c i a b = b) := by
+  by_cases h : c
+  · exact .inl ⟨h, ite_eq_left h⟩
+  · exact .inr ⟨h, ite_eq_right h⟩
+theorem int_or (a : Nat) : (a < 2147483648 ∧ V.int a = (a : Int)) ∨ (¬ a < 2147483648 ∧ V.int a = (a : Int) - 4294967296) := by
+  unfold V.int; split <;> simp_all
+theorem nat_or (x : Int) : ((V.nat x : Nat) : Int) = x % 4294967296 := by unfold V.nat; omega
+/-- Signed division as the hardware does it, against the floor quotient and remainder. -/
+theorem div_or (a b : Nat) : b = 0 ∧ V.div a b = 4294967295 ∨
+    ¬ b = 0 ∧ ((V.div a b : Nat) : Int) = (Int.tdiv (V.int a) (V.int b)) % 4294967296 := by
+  unfold V.div; split <;> simp_all [nat_or]
+theorem rem_or (a b : Nat) : b = 0 ∧ V.rem a b = a ∨
+    ¬ b = 0 ∧ ((V.rem a b : Nat) : Int) = (Int.tmod (V.int a) (V.int b)) % 4294967296 := by
+  unfold V.rem; split <;> simp_all [nat_or]
+theorem ediv_facts (x y : Int) : y ≤ 0 ∨ (0 ≤ x % y ∧ x % y < y ∧
+    ((0 ≤ x ∧ 0 ≤ x / y ∧ x / y ≤ x) ∨ (x < 0 ∧ x ≤ x / y ∧ x / y < 0)) ∧
+    (y = 1 ∨ ((0 ≤ x ∧ (x = 0 ∨ x / y < x)) ∨ (x < 0 ∧ (x = -1 ∨ x < x / y))))) := by
+  by_cases h : y ≤ 0
+  · exact .inl h
+  have hy : 0 < y := by omega
+  have r0 := Int.emod_nonneg x (Int.ne_of_gt hy)
+  have r1 := Int.emod_lt_of_pos x hy
+  refine .inr ⟨r0, r1, ?_, ?_⟩
+  · by_cases p : 0 ≤ x
+    · exact .inl ⟨p, Int.ediv_nonneg p (by omega), Int.ediv_le_self _ p⟩
+    · refine .inr ⟨by omega, ?_, Int.ediv_neg_of_neg_of_pos (by omega) hy⟩
+      apply Int.le_ediv_of_mul_le hy
+      calc x * y ≤ x * 1 := Int.mul_le_mul_of_nonpos_left (by omega) (by omega)
+        _ = x := Int.mul_one x
+  · by_cases o : y = 1
+    · exact .inl o
+    refine .inr ?_
+    by_cases p : 0 ≤ x
+    · refine .inl ⟨p, ?_⟩
+      by_cases z : x = 0
+      · exact .inl z
+      · right
+        apply Int.ediv_lt_of_lt_mul hy
+        calc x = x * 1 := (Int.mul_one x).symm
+          _ < x * y := Int.mul_lt_mul_of_pos_left (by omega) (by omega)
+    · refine .inr ⟨by omega, ?_⟩
+      by_cases z : x = -1
+      · exact .inl z
+      · right
+        have : x + 1 ≤ x / y := by
+          apply Int.le_ediv_of_mul_le hy
+          calc (x + 1) * y ≤ (x + 1) * 2 := Int.mul_le_mul_of_nonpos_left (by omega) (by omega)
+            _ ≤ x := by omega
+        omega
+theorem tdiv_or (x y : Int) : y ≤ 0 ∨ ((0 ≤ x ∨ x % y = 0) ∧ Int.tdiv x y = x / y ∧ Int.tmod x y = x % y) ∨
+    (x < 0 ∧ ¬ x % y = 0 ∧ Int.tdiv x y = x / y + 1 ∧ Int.tmod x y = x % y - y) := by
+  by_cases h : y ≤ 0
+  · exact .inl h
+  refine .inr ?_
+  have d := Int.tdiv_eq_ediv (a := x) (b := y)
+  have m := Int.tmod_eq_emod (a := x) (b := y)
+  have s : y.sign = 1 := Int.sign_eq_one_of_pos (by omega)
+  have n : (y.natAbs : Int) = y := by omega
+  by_cases c : 0 ≤ x ∨ y ∣ x
+  · left
+    rw [ite_eq_left c] at d m
+    refine ⟨?_, by omega, by omega⟩
+    rcases c with c | c
+    · exact .inl c
+    · exact .inr (Int.emod_eq_zero_of_dvd c)
+  · right
+    rw [ite_eq_right c] at d m
+    refine ⟨by omega, fun z => c (.inr (Int.dvd_of_emod_eq_zero z)), by omega, by omega⟩
+theorem mulh_or (a b : Nat) : ((V.mulh a b : Nat) : Int) = (V.int a * V.int b / 4294967296) % 4294967296 := nat_or _
+theorem mulhsu_or (a b : Nat) : ((V.mulhsu a b : Nat) : Int) = (V.int a * (b : Int) / 4294967296) % 4294967296 := nat_or _
+/-- A 32-bit value read as signed, in the words of the machine. -/
+theorem toInt32 (v : BitVec 64) : (BitVec.setWidth 32 v).toInt = V.int (v.toNat % 4294967296) := by
+  rw [BitVec.toInt_eq_toNat_cond]
+  simp only [BitVec.toNat_setWidth]
+  unfold V.int
+  split <;> split <;> omega
 theorem not_ne {a b : Nat} (h : ¬ a ≠ b) : a = b := Classical.not_not.mp h
 
 /-! Addresses -/
@@ -167,6 +252,20 @@ theorem or_r (x : Nat) : 0 ||| x = x := Nat.zero_or x
 theorem or_lit {a b c : Nat} (h : a ||| b = c) : a ||| b = c := h
 
 theorem lt_byte (x k : Nat) : V.byte x k < 256 := Nat.mod_lt _ (by decide)
+theorem or_shl {z k y : Nat} (hk : k < 32) (h : y < 2 ^ k) :
+    V.or (V.shl z k) y = V.add (V.shl z k) y := by
+  have e : V.shl z k = 2 ^ k * (z % 2 ^ (32 - k)) := by
+    unfold V.shl
+    have : 4294967296 = 2 ^ k * 2 ^ (32 - k) := by
+      rw [← Nat.pow_add, Nat.add_sub_cancel' (Nat.le_of_lt hk)]
+    rw [Nat.mod_eq_of_lt hk, this, Nat.mul_comm z, Nat.mul_mod_mul_left]
+  have l : V.shl z k + y < 4294967296 := by
+    have m : z % 2 ^ (32 - k) + 1 ≤ 2 ^ (32 - k) := Nat.mod_lt _ (Nat.two_pow_pos _)
+    have : 2 ^ k * (z % 2 ^ (32 - k) + 1) ≤ 2 ^ k * 2 ^ (32 - k) := Nat.mul_le_mul_left _ m
+    rw [← Nat.pow_add, Nat.add_sub_cancel' (Nat.le_of_lt hk), Nat.mul_add, ← e] at this
+    omega
+  unfold V.or V.add
+  rw [Nat.mod_eq_of_lt l, e, Nat.two_pow_add_eq_or_of_lt h]
 theorem byte_cat0 {a : Nat} (b c d : Nat) (h : a < 256) : V.byte (V.cat a b c d) 0 = a := by
   unfold V.byte V.cat; rw [Nat.pow_zero, Nat.div_one]; omega
 theorem byte_cat1 {b : Nat} (a c d : Nat) (h : b < 256) : V.byte (V.cat a b c d) 1 = b := by
@@ -229,6 +328,8 @@ theorem lt_shl' {a b m n : Nat} (h : a < m) (k : m * 2 ^ (b % 32) = n) : V.shl a
   rw [← k]; exact Nat.mul_lt_mul_of_pos_right h (Nat.two_pow_pos _)
 theorem lt_mod {m : Nat} (x : Nat) (h : Nat.blt 0 m = true) : x % m < m := Nat.mod_lt _ (Nat.le_of_ble_eq_true h)
 theorem lt_mod' {x n : Nat} (m : Nat) (h : x < n) : x % m < n := Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+theorem lt_prod {a b m n q : Nat} (h : a < m) (k : b < n) (e : (m - 1) * (n - 1) + 1 = q) : a * b < q := by
+  have := Nat.mul_le_mul (Nat.le_sub_one_of_lt h) (Nat.le_sub_one_of_lt k); omega
 theorem lt_div {x n m k : Nat} (h : x < n) (e : (n - 1) / m + 1 = k) : x / m < k := by
   have := Nat.div_le_div_right (c := m) (Nat.le_sub_one_of_lt h); omega
 theorem lt_and {b m : Nat} (a : Nat) (h : b < m) : V.and a b < m := Nat.lt_of_le_of_lt Nat.and_le_right h
@@ -291,6 +392,8 @@ theorem lts_f {a b : Nat} (h : Nat.blt ((a + 2147483648) % 4294967296) ((b + 214
 theorem nnn {c : Prop} (h : c) : ¬ ¬ c := fun k => k h
 
 /-! Leaves -/
+theorem pin {w n : Nat} {v : BitVec w} (h : v.toNat = n) : v = BitVec.ofNat w n := by
+  rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 theorem cons_congr {α : Type} {a b : α} {l m : List α} (h : a = b) (k : l = m) : a :: l = b :: m := by rw [h, k]
 theorem first_all (r : List (BitVec 8)) (m : Nat) (h : r.length = m) :
     r = (List.range m).map fun j => r.getD j 0 := by
@@ -328,4 +431,8 @@ theorem Below.get {f : Nat → Prop} : ∀ {n k : Nat}, Below n f → k < n → 
 theorem Goal.pick {E : Env} {P : Prop} {σ : Sym} (e n : Nat) (h : P → e < n)
     (k : Below n fun j => Goal E (P ∧ e = j) σ) : Goal E P σ :=
   fun p => (k.get (h p)) ⟨p, rfl⟩
+/-- The same for a small interval that does not start at 0. -/
+theorem Goal.pickFrom {E : Env} {P : Prop} {σ : Sym} (e lo n : Nat) (l : P → lo ≤ e) (h : P → e < lo + n)
+    (k : Below n fun j => Goal E (P ∧ e = lo + j) σ) : Goal E P σ :=
+  fun p => (k.get (k := e - lo) (by have := l p; have := h p; omega)) ⟨p, by have := l p; omega⟩
 end RV2Lean.Contract

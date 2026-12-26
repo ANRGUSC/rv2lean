@@ -26,16 +26,46 @@ elab "contract_arith" : tactic => do
     | none => throwError "contract_arith: open\n{g}"
   replaceMainGoal []
 
+/-- Replace each input whose value is known by that value. -/
+elab "contract_pin" : tactic => do
+  let mut again := true
+  while again do
+    again := false
+    let g ← getMainGoal
+    let next ← g.withContext do
+      for d in ← getLCtx do
+        if d.isImplementationDetail then continue
+        let some (_, a, b) := (← instantiateMVars d.type).app3? ``Eq | continue
+        let some n := litOf? b | continue
+        let some (w, v) := a.app2? ``BitVec.toNat | continue
+        unless v.isFVar do continue
+        let h ← mkAppM ``N.pin #[d.toExpr]
+        let _ := (w, n)
+        let g ← g.assert `pin (← inferType h) h
+        let (f, g) ← g.intro1P
+        return some (← subst g f)
+      return none
+    if let some g := next then
+      replaceMainGoal [g]
+      again := true
+
+/-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
+on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
 macro_rules
-  | `(tactic| contract_facts [$xs,*] at $h) => `(tactic|
-      try simp [$[$xs:ident],*, BitVec.toNat_eq] at $h:ident)
+  | `(tactic| contract_facts [$xs,*] at $h) => `(tactic| (
+      simp only [$[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at $h:ident
+      repeat' (first | split at $h:ident | (exfalso; exact Bool.noConfusion $h:ident))
+      all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32] at $h:ident)))
 
 syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| contract_leaf [$xs,*]) => `(tactic| (
       intros
-      simp [$[$xs:ident],*, BitVec.toNat_eq] at *
+      contract_pin
+      try simp only [$[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+      simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le] at *
       all_goals (repeat' split)
+      all_goals (repeat' apply And.intro)
       all_goals contract_arith))
 end RV2Lean.Contract.Auto

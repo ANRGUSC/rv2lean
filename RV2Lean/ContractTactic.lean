@@ -21,6 +21,16 @@ def litOf? : Expr → Option Nat
   | .app (.app (.app (.const ``OfNat.ofNat _) _) (.lit (.natVal n))) _ => some n
   | _ => none
 
+/-- Also `2 ^ 64` and the like. -/
+def numOf? (e : Expr) : Option Nat :=
+  match litOf? e with
+  | some n => some n
+  | none => if e.isAppOfArity ``HPow.hPow 6 then
+      match litOf? (e.getArg! 4), litOf? (e.getArg! 5) with
+      | some x, some y => some (x ^ y)
+      | _, _ => none
+    else none
+
 def reflNat (x : Expr) : Expr := mkApp2 (.const ``Eq.refl [1]) nat x
 def reflTrue : Expr := mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (.const ``Bool.true [])
 def reflFalse : Expr := mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (.const ``Bool.false [])
@@ -131,6 +141,7 @@ structure Stats where
   dirty : Std.HashSet Nat := {}
   fresh : Std.HashSet Nat := {}
   ubs : Std.HashMap Expr (Nat × Expr) := {}
+  roots : Std.HashMap Expr (Array Expr) := {}
   omegaMs : Nat := 0
   leafMs : Nat := 0
 
@@ -158,6 +169,8 @@ def St.lift (st : St) (d : Nat) (f : Expr) : Expr := .app f (projs (st.facts.siz
 def under (st : St) (body : Expr) : Expr := .lam `p st.P body .default
 
 def ceilPow (n : Nat) : Nat := if n ≤ 1 then 0 else (n - 1).log2 + 1
+
+def leProof (a b : Nat) : Expr := mkApp3 (.const ``Nat.le_of_ble_eq_true []) (lit a) (lit b) reflTrue
 
 /-! ## Bounds -/
 
@@ -245,6 +258,12 @@ where
         let (n, h) ← ub a[4]!
         return if n < m then (n, lem "lt_mod'" #[a[4]!, lit n, lit m, h]) else d
       catch _ => return d
+    | some ``HMul.hMul =>
+      unless a[0]! == nat do throwError "no bound for {x}"
+      let (m, h) ← ub a[4]!
+      let (n, k) ← ub a[5]!
+      let q := (m - 1) * (n - 1) + 1
+      return (q, lem "lt_prod" #[a[4]!, a[5]!, lit m, lit n, lit q, h, k, reflNat (lit q)])
     | some ``HDiv.hDiv =>
       let some m := litOf? a[5]! | throwError "no bound for {x}"
       let (n, h) ← ub a[4]!
@@ -420,6 +439,21 @@ partial def norm (op : String) (x y : Expr) : M Res := do
         let e3 := lem "four" #[orN a a', orN b b', orN c c', orN d d', r0.1, r1.1, r2.1, r3.1, r0.2.get!, r1.2.get!, r2.2.get!, r3.2.get!]
         let r ← normCat r0.1 r1.1 r2.1 r3.1
         return chain u m e (chain m m2 (some e2) (chain m2 m3 (some e3) r))
+    -- low bits below a shifted value
+    let shifted (e : Expr) : Option (Expr × Nat) := match isV "shl" e with
+      | some (z, k) => (litOf? k).map (z, ·)
+      | none => none
+    if let some (z, k) := shifted x then
+      if k < 32 then
+        if let some h ← below y (2 ^ k) then
+          let r ← norm "add" x y
+          return chain u (v2 "add" x y) (some (lem "or_shl" #[z, lit k, y, leProof (k + 1) 32, h])) r
+    if let some (z, k) := shifted y then
+      if k < 32 then
+        if let some h ← below x (2 ^ k) then
+          let r ← norm "add" y x
+          return chain u (v2 "add" y x) (some (lem "trans3" #[u, v2 "or" y x, v2 "add" y x, lem "or_swap" #[x, y],
+            lem "or_shl" #[z, lit k, x, leProof (k + 1) 32, h]])) r
     return stay
   | "xor" =>
     if x == y then return (lit 0, some (lem "xor_self" #[x]))
@@ -572,48 +606,55 @@ abbrev OM := StateRefT Om M
 def orE (a b : Expr) : Expr := mkApp2 (.const ``Or []) a b
 def andE (a b : Expr) : Expr := mkApp2 (.const ``And []) a b
 
+def intT : Expr := .const ``Int []
+
 mutual
-partial def atom (e : Expr) : OM Expr := do
+/-- A term that stays opaque, as a fresh variable, with the lemmas known about it. -/
+partial def atom (e : Expr) (type : Expr := nat) : OM Expr := do
   if let some x := (← get).atoms[e]? then return x
   let id ← mkFreshFVarId
   let x := Expr.fvar id
   modify fun o => {o with
-    lctx := o.lctx.mkLocalDecl id (.mkSimple s!"x{o.fvars.size}") nat
+    lctx := o.lctx.mkLocalDecl id (.mkSimple s!"x{o.fvars.size}") type
     atoms := o.atoms.insert e x
     fvars := o.fvars.push x
     args := o.args.push e}
-  try
-    let (m, h) ← ub e
-    addFact (ltN x (numeral m)) h
-  catch _ => pure ()
-  match e.getAppFn.constName? with
-  | some ``V.sltu =>
-    let a := e.getAppArgs
-    let c := ltN (← val a[0]!) (← val a[1]!)
-    addFact (orE (andE c (eqNat x (numeral 1))) (andE (notE c) (eqNat x (numeral 0)))) (lem "sltu_or" a)
-  | some ``V.slt =>
-    let a := e.getAppArgs
-    let f (y : Expr) := modN (addN y (numeral 2147483648)) (numeral two32)
-    let c := ltN (f (← val a[0]!)) (f (← val a[1]!))
-    addFact (orE (andE c (eqNat x (numeral 1))) (andE (notE c) (eqNat x (numeral 0)))) (lem "slt_or" a)
-  | some ``V.sra =>
-    let a := e.getAppArgs
-    if let some k := litOf? a[1]! then
-      let y ← val a[0]!
-      let q := numeral (2 ^ (k % 32))
-      let c := ltN y (numeral 2147483648)
-      addFact (orE (andE c (eqNat x (divN y q))) (andE (notE c) (eqNat x (subN (numeral 4294967295) (divN (subN (numeral 4294967295) y) q)))))
-        (lem "sra_or" a)
-  | some ``V.sx8 =>
-    let y ← val e.appArg!
-    let c := ltN y (numeral 128)
-    addFact (orE (andE c (eqNat x y)) (andE (notE c) (eqNat x (addN y (numeral 4294967040))))) (lem "sx8_or" #[e.appArg!])
-  | some ``V.sx16 =>
-    let y ← val e.appArg!
-    let c := ltN y (numeral 32768)
-    addFact (orE (andE c (eqNat x y)) (andE (notE c) (eqNat x (addN y (numeral 4294901760))))) (lem "sx16_or" #[e.appArg!])
+  if type == nat then
+    try
+      let (m, h) ← ub e
+      if m ≤ 2 ^ 64 then addFact (ltN x (numeral m)) h
+    catch _ => pure ()
+  let a := e.getAppArgs
+  let f := e.getAppFn
+  match f.constName? with
+  | some ``V.sltu => lemma (lem "sltu_or" a)
+  | some ``V.slt => lemma (lem "slt_or" a)
+  | some ``V.slti => lemma (lem "slti_or" a)
+  | some ``V.sra => if (litOf? a[1]!).isSome then lemma (lem "sra_or" a)
+  | some ``V.sx8 => lemma (lem "sx8_or" a)
+  | some ``V.sx16 => lemma (lem "sx16_or" a)
+  | some ``V.int => lemma (lem "int_or" a)
+  | some ``V.nat => lemma (lem "nat_or" a)
+  | some ``V.div => lemma (lem "div_or" a)
+  | some ``V.rem => lemma (lem "rem_or" a)
+  | some ``V.mulh => lemma (lem "mulh_or" a)
+  | some ``V.mulhsu => lemma (lem "mulhsu_or" a)
+  | some ``Min.min => if a[0]! == nat then lemma (lem "min_or" #[a[2]!, a[3]!])
+  | some ``Max.max => if a[0]! == nat then lemma (lem "max_or" #[a[2]!, a[3]!])
+  | some ``Int.tdiv | some ``Int.tmod => lemma (lem "tdiv_or" a)
+  | some ``HDiv.hDiv | some ``HMod.hMod => if a[0]! == intT then lemma (lem "ediv_facts" #[a[4]!, a[5]!])
+  | some ``HMul.hMul =>
+    if (← get).atoms.contains (mkAppN f (a.extract 0 4 ++ #[a[5]!, a[4]!])) then
+      lemma (mkApp2 (.const (if a[0]! == nat then ``Nat.mul_comm else ``Int.mul_comm) []) a[4]! a[5]!)
+  | some ``ite => lemma (mkAppN (.const (nm "ite_or") [1]) a)
+  | some ``BitVec.toNat =>
+    if let some (w, n) := a[1]!.app2? ``BitVec.ofNat then lemma (mkApp2 (.const ``BitVec.toNat_ofNat []) n w)
   | _ => pure ()
   return x
+
+partial def lemma (h : Expr) : OM Unit := do
+  let t ← instantiateMVars (← inferType h)
+  if let some t' ← prop t then addFact t' h
 
 partial def addFact (type pf : Expr) : OM Unit := do
   let id ← mkFreshFVarId
@@ -623,17 +664,17 @@ partial def addFact (type pf : Expr) : OM Unit := do
     hyps := o.hyps.push (.fvar id)
     args := o.args.push pf}
 
+/-- A natural number in the words of `omega`. -/
 partial def val (e : Expr) : OM Expr := do
-  if let some n := litOf? e then return numeral n
+  if let some n := numOf? e then return numeral n
   let a := e.getAppArgs
   let w := numeral two32
+  let lit1 (k : Nat) := (numOf? a[k]!).isSome
   match e.getAppFn.constName? with
   | some ``V.add => return modN (addN (← val a[0]!) (← val a[1]!)) w
   | some ``V.sub => return modN (subN (addN w (← val a[0]!)) (← val a[1]!)) w
-  | some ``V.mul =>
-    if (litOf? a[1]!).isSome || (litOf? a[0]!).isSome then return modN (mulN (← val a[0]!) (← val a[1]!)) w else atom e
-  | some ``V.mulhu =>
-    if (litOf? a[1]!).isSome || (litOf? a[0]!).isSome then return divN (mulN (← val a[0]!) (← val a[1]!)) w else atom e
+  | some ``V.mul => return modN (← val (mulN a[0]! a[1]!)) w
+  | some ``V.mulhu => return divN (← val (mulN a[0]! a[1]!)) w
   | some ``V.shl => match litOf? a[1]! with
     | some k => return modN (mulN (← val a[0]!) (numeral (2 ^ (k % 32)))) w
     | none => atom e
@@ -650,28 +691,54 @@ partial def val (e : Expr) : OM Expr := do
     return addN (addN (addN (← b a[0]! 1) (← b a[1]! 256)) (← b a[2]! 65536)) (← b a[3]! 16777216)
   | some ``HAdd.hAdd => if a[0]! == nat then return addN (← val a[4]!) (← val a[5]!) else atom e
   | some ``HSub.hSub => if a[0]! == nat then return subN (← val a[4]!) (← val a[5]!) else atom e
-  | some ``HMul.hMul =>
-    if a[0]! == nat && ((litOf? a[4]!).isSome || (litOf? a[5]!).isSome) then return mulN (← val a[4]!) (← val a[5]!) else atom e
-  | some ``HDiv.hDiv => if a[0]! == nat && (litOf? a[5]!).isSome then return divN (← val a[4]!) (← val a[5]!) else atom e
-  | some ``HMod.hMod => if a[0]! == nat && (litOf? a[5]!).isSome then return modN (← val a[4]!) (← val a[5]!) else atom e
+  | some ``HMul.hMul => if a[0]! == nat && (lit1 4 || lit1 5) then return mulN (← val a[4]!) (← val a[5]!) else atom e
+  | some ``HDiv.hDiv => if a[0]! == nat && lit1 5 then return divN (← val a[4]!) (← val a[5]!) else atom e
+  | some ``HMod.hMod => if a[0]! == nat && lit1 5 then return modN (← val a[4]!) (← val a[5]!) else atom e
+  | some ``HPow.hPow => match litOf? a[4]!, litOf? a[5]! with
+    | some x, some y => return numeral (x ^ y)
+    | _, _ => atom e
   | _ => atom e
-end
+
+/-- An integer in the words of `omega`. -/
+partial def ival (e : Expr) : OM Expr := do
+  if let some n := e.int? then return toExpr n
+  let a := e.getAppArgs
+  let f := e.getAppFn
+  let again (k : Nat) : OM Expr := do return mkAppN f (a.extract 0 k ++ #[← ival a[k]!, ← ival a[k+1]!])
+  match f.constName? with
+  | some ``HAdd.hAdd | some ``HSub.hSub => again 4
+  | some ``Neg.neg => return mkAppN f #[a[0]!, a[1]!, ← ival a[2]!]
+  | some ``HMul.hMul =>
+    let x ← ival a[4]!
+    let y ← ival a[5]!
+    if x.int?.isSome || y.int?.isSome then return mkAppN f (a.extract 0 4 ++ #[x, y]) else atom e intT
+  | some ``HDiv.hDiv | some ``HMod.hMod =>
+    let y ← ival a[5]!
+    if y.int?.isSome then return mkAppN f (a.extract 0 4 ++ #[← ival a[4]!, y]) else atom e intT
+  | some ``Nat.cast => return mkAppN f #[a[0]!, a[1]!, ← val a[2]!]
+  | some ``Int.ofNat => return mkApp3 (.const ``Nat.cast [0]) intT (.const ``instNatCastInt []) (← val a[0]!)
+  | some ``V.int => match litOf? a[0]! with
+    | some n => return toExpr (V.int n)
+    | none => atom e intT
+  | _ => atom e intT
 
 /-- A proposition in the words of `omega`, or `none`. -/
 partial def prop (e : Expr) : OM (Option Expr) := do
   let a := e.getAppArgs
+  let f := e.getAppFn
   let two (f : Expr → Expr → Expr) (x y : Expr) : OM (Option Expr) := do return some (f (← val x) (← val y))
   let both (n : Name) : OM (Option Expr) := do
     match ← prop a[0]!, ← prop a[1]! with
     | some x, some y => return some (mkApp2 (.const n []) x y)
     | _, _ => return none
-  match e.getAppFn.constName? with
-  | some ``Eq => if a[0]! == nat then two eqNat a[1]! a[2]! else return none
-  | some ``Ne => if a[0]! == nat then return some (notE (eqNat (← val a[1]!) (← val a[2]!))) else return none
-  | some ``LT.lt => if a[0]! == nat then two ltN a[2]! a[3]! else return none
-  | some ``LE.le => if a[0]! == nat then two leN a[2]! a[3]! else return none
-  | some ``GT.gt => if a[0]! == nat then two ltN a[3]! a[2]! else return none
-  | some ``GE.ge => if a[0]! == nat then two leN a[3]! a[2]! else return none
+  let ints (k : Nat) (g : Expr) : OM (Option Expr) := do return some (mkAppN g (a.extract 0 k ++ #[← ival a[k]!, ← ival a[k+1]!]))
+  match f.constName? with
+  | some ``Eq => if a[0]! == nat then two eqNat a[1]! a[2]! else if a[0]! == intT then ints 1 f else return none
+  | some ``Ne => if a[0]! == nat then return some (notE (eqNat (← val a[1]!) (← val a[2]!))) else if a[0]! == intT then ints 1 f else return none
+  | some ``LT.lt => if a[0]! == nat then two ltN a[2]! a[3]! else if a[0]! == intT then ints 2 f else return none
+  | some ``LE.le => if a[0]! == nat then two leN a[2]! a[3]! else if a[0]! == intT then ints 2 f else return none
+  | some ``GT.gt => if a[0]! == nat then two ltN a[3]! a[2]! else if a[0]! == intT then ints 2 f else return none
+  | some ``GE.ge => if a[0]! == nat then two leN a[3]! a[2]! else if a[0]! == intT then ints 2 f else return none
   | some ``V.ltu => two ltN a[0]! a[1]!
   | some ``V.lts =>
     let f (y : Expr) := modN (addN y (numeral 2147483648)) (numeral two32)
@@ -683,6 +750,7 @@ partial def prop (e : Expr) : OM (Option Expr) := do
   | some ``True => return some e
   | some ``False => return some e
   | _ => return none
+end
 
 def isArrow : Expr → Bool
   | .forallE .. => true
@@ -718,12 +786,47 @@ def linear (facts : Array (Expr × Expr)) (goal : Expr) : M (Option Expr) := do
   modify fun s => {s with calls := s.calls + 1, omegaMs := s.omegaMs + (t1 - t0)}
   return r
 
-/-- A proof of `goal` under the path condition, in terms of bound variable 0. -/
+/-- Inputs that a term speaks about. -/
+partial def rootsOf (e : Expr) : M (Array Expr) := do
+  if let some r := (← get).roots[e]? then return r
+  let r ← go e
+  modify fun s => {s with roots := s.roots.insert e r}
+  return r
+where
+  go (e : Expr) : M (Array Expr) := do
+    if (litOf? e).isSome then return #[]
+    let a := e.getAppArgs
+    match e.getAppFn.constName? with
+    | some n =>
+      if n == ``BitVec.toNat || n == ``List.length || n == ``look || n == ``byteAt then return #[e]
+      let mut out := #[]
+      for x in a do
+        for y in ← rootsOf x do unless out.contains y do out := out.push y
+      return out
+    | none => return if e.isFVar then #[e] else #[]
+
+/-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
+share inputs with the goal, directly or through other facts, are used. -/
 def prove? (st : St) (goal : Expr) : M (Option Expr) := do
   let cx ← read
   withLocalDeclD `p st.P fun p => do
-    let mut fs := cx.facts
-    for k in [0:st.facts.size] do fs := fs.push (st.facts[k]!, st.factProof k p)
+    let mut all := cx.facts
+    for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
+    let mut want := Std.HashSet.ofArray (← rootsOf goal)
+    let mut fs : Array (Expr × Expr) := #[]
+    let mut rest := #[]
+    for (t, h) in all do rest := rest.push (t, h, ← rootsOf t)
+    let mut grew := true
+    while grew do
+      grew := false
+      let mut later := #[]
+      for (t, h, rs) in rest do
+        if rs.isEmpty || rs.any want.contains then
+          fs := fs.push (t, h)
+          for r in rs do want := want.insert r
+          grew := true
+        else later := later.push (t, h, rs)
+      rest := later
     match ← linear fs goal with
     | none => return none
     | some h => return some (h.abstract #[p])
@@ -885,30 +988,40 @@ partial def loose (cx : Cx) (e : Expr) : List Expr :=
   match isV "add" e with
   | some (a, b) => loose cx a ++ loose cx b
   | none => match isV "shl" e, isV "mul" e with
-    | some (a, k), _ | _, some (a, k) => if (litOf? k).isSome then loose cx a else [e]
+    | some (a, k), _ | _, some (a, k) => if (litOf? k).isSome then [a] else [e]
     | _, _ => [e]
+
+/-- An input in `e` that has few values. Running once for each value keeps loops concrete. -/
+partial def few (e : Expr) : M (Option Expr) := do
+  if (litOf? e).isSome then return none
+  if let some (n, _) := (← read).bounds[e]? then return if n ≤ 66 then some e else none
+  let a := e.getAppArgs
+  match e.getAppFn.constName? with
+  | some n =>
+    let xs := if n.getPrefix == `RV2Lean.Contract.V then a else if n == ``HMod.hMod || n == ``HDiv.hDiv then #[a[4]!, a[5]!]
+      else if n == ``Eq || n == ``Ne then a.extract 1 3 else if n == ``Not then a else #[]
+    for x in xs do if let some r ← few x then return some r
+    return none
+  | none => return none
 
 inductive Place where
   | known (block j : Nat) (proof : Expr) (fits : Expr)
   | split (e : Expr)
 
-def leProof (a b : Nat) : Expr := mkApp3 (.const ``Nat.le_of_ble_eq_true []) (lit a) (lit b) reflTrue
 
 /-- `m ≤ length of region k` under the path condition. -/
 def regionFits (st : St) (k m : Nat) : M (Expr × St) := do
   let cx ← read
   let b := cx.blocks[k + 1]!
-  if let some n := b.size then
-    if m ≤ n then
-      if let some h ← prove? {st with P := .const ``True [], facts := #[]} (leN (lit m) b.len) then
-        -- independent of the path
-        let _ := h
-      pure ()
   for (k', m', d, f) in st.fits do
     if k' == k && m ≤ m' then
       return (mkAppN (.const ``Nat.le_trans []) #[lit m, lit m', b.len, leProof m m', st.lift d f], st)
+  for more in [2 * m, m + 8, m] do
+    if let some h ← prove? st (leN (lit more) b.len) then
+      let st := {st with fits := st.fits.push (k, more, st.facts.size, under st h)}
+      return (mkAppN (.const ``Nat.le_trans []) #[lit m, lit more, b.len, leProof m more, h], st)
   let some h ← prove? st (leN (lit m) b.len) | throwError "region {k} may be shorter than {m} bytes at pc {st.pc}"
-  -- ask for a little more, so that a run over a region needs few proofs
+  -- a little more than asked, so that a run over a region needs few proofs
   return (h, {st with fits := st.fits.push (k, m, st.facts.size, under st h)})
 
 def locate (st : St) (a : Expr) (n : Nat) : M (Place × St) := do
@@ -970,6 +1083,40 @@ def leastBound (st : St) (e : Expr) (cap : Nat) : M (Option (Nat × Expr)) := do
     | some h => hi := m; best := h
     | none => lo := m
   return some (hi, best)
+
+/-- Terms inside `e` with few values, for when `e` itself has many. -/
+partial def smaller (e : Expr) : M (Array (Nat × Expr)) := do
+  let mut out := #[]
+  for a in e.getAppArgs do
+    if (litOf? a).isSome || !((← inferType a) == nat) then continue
+    if let some (n, _) ← (do try pure (some (← ub a)) catch _ => pure none) then
+      if n ≤ 66 then out := out.push (n, a)
+    out := out ++ (← smaller a)
+  return out
+
+/-- A term to split on and its range `lo ≤ e < lo + n`. -/
+def interval (st : St) (e : Expr) : M (Option (Expr × Nat × Nat × Expr × Expr)) := do
+  let cap := 1100
+  if let some (n, h) ← leastBound st e cap then return some (e, 0, n, default, h)
+  -- a high range, such as the last values before the wrap
+  if let some (m, _) ← (do try pure (some (← ub e)) catch _ => pure none) then
+    if let some h0 ← prove? st (leN (lit cap) e) then
+      let mut lo := cap
+      let mut hl := h0
+      let mut hi := m
+      while lo + 1 < hi do
+        let q := (lo + hi) / 2
+        match ← prove? st (leN (lit q) e) with
+        | some h => lo := q; hl := h
+        | none => hi := q
+      let mut n := 1
+      while n < cap do
+        if let some h ← prove? st (ltN e (addN (lit lo) (lit n))) then return some (e, lo, n, hl, h)
+        n := n * 2
+  let small := (← smaller e).qsort (fun a b => a.1 < b.1)
+  if let some (_, x) := small[0]? then
+    if let some (n, h) ← leastBound st x 66 then return some (x, 0, n, default, h)
+  return none
 
 structure CondInfo where
   cond : Expr
@@ -1139,7 +1286,7 @@ def finishPath (st : St) : M Expr := do
     hl := if all then lem "last_all" #[Mx, lit (k + 1), lit m, r, rest, restNow, l1, h, refl, hl]
       else if m = 0 then mkAppN (.const ``last_same []) #[Mx, lit (k + 1), r, rest, restNow, reflTrue, hl]
       else mkAppN (.const ``last_cons []) #[Mx, lit (k + 1), lit m, r, rest, restNow, l1, h, reflTrue, refl, hl]
-    rgEq := mkAppN (.const (nm "cons_congr") [0]) #[listT, r, firsts[k]!, rest, restFirst, firstPf[k]!, rgEq]
+    rgEq := mkAppN (.const (nm "cons_congr") []) #[listT, r, firsts[k]!, rest, restFirst, firstPf[k]!, rgEq]
     rest := lcons r rest
     restNow := lcons lasts[k]! restNow
     restFirst := lcons firsts[k]! restFirst
@@ -1233,6 +1380,29 @@ where
     let ds := s.filterMap lctx.find?
     return (ds.qsort fun a b => a.index < b.index).map (·.toExpr)
 
+inductive Quick where
+  | ask
+  | open
+  | no (fact : Nat)
+
+/-- A test of an input against one constant after another. Asking `omega` each time would cost
+more and more, so look for the same fact first and ask only when no value is left. -/
+def ruledOut (st : St) (c : Expr) : M Quick := do
+  if st.facts.size < 12 then return .ask
+  let some (_, x, n) := c.app3? ``Eq | return .ask
+  let some _ := litOf? n | return .ask
+  let some (m, _) := (← read).bounds[x]? | return .ask
+  let c' := notE c
+  if let some k := st.facts.findIdx? (· == c') then return .no k
+  let gone := st.facts.foldl (init := 0) fun k f => match f.not? with
+    | some g => match g.app3? ``Eq with
+      | some (_, y, _) => if y == x then k + 1 else k
+      | none => k
+    | none => k
+  if gone + 1 ≥ m then return .ask
+  if st.facts.any fun f => (f.find? (· == x)).isSome && f.not?.isNone then return .ask
+  return .open
+
 mutual
 /-- Follow all paths from `st`. The result proves `Goal E P σ`. -/
 partial def explore (st : St) : M Expr := do
@@ -1256,10 +1426,10 @@ partial def explore (st : St) : M Expr := do
 
 partial def pick (st : St) (e : Expr) : M Next := do
   let cx ← read
-  let some (n, h) ← leastBound st e 1100 | throwError "no small bound for {e} at pc {st.pc}"
+  let some (e, lo, n, hlo, h) ← interval st e | throwError "no small range for {e} at pc {st.pc}"
   let mut k := .const ``True.intro []
   for j in [0:n] do
-    let c := eqNat e (lit j)
+    let c := eqNat e (lit (lo + j))
     let st' := learn (fact st c)
     let gj := goalE cx.E st'
     let pf ← match ← prove? st (notE c) with
@@ -1269,22 +1439,32 @@ partial def pick (st : St) (e : Expr) : M Next := do
       | none =>
         let (st'', w) ← refresh cx.E st'
         pure (w (← explore st''))
+    let v := if lo = 0 then .bvar 0 else addN (lit lo) (.bvar 0)
     let sofar := mkApp2 (.const ``Below []) (lit j) (.lam `j nat (mkApp3 (.const ``Goal []) cx.E
-      (mkApp2 (.const ``And []) st.P (eqNat e (.bvar 0))) (symE st)) .default)
+      (mkApp2 (.const ``And []) st.P (eqNat e v)) (symE st)) .default)
     k := mkApp4 (.const ``And.intro []) sofar gj k pf
-  return .done (mkAppN (.const ``Goal.pick []) #[cx.E, st.P, symE st, e, lit n, under st h, k])
+  if lo = 0 then return .done (mkAppN (.const ``Goal.pick []) #[cx.E, st.P, symE st, e, lit n, under st h, k])
+  return .done (mkAppN (.const ``Goal.pickFrom []) #[cx.E, st.P, symE st, e, lit lo, lit n, under st hlo, under st h, k])
 
 partial def step (st : St) : M Next := do
   let cx ← read
   modify fun s => {s with steps := s.steps + 1}
-  if (← get).steps > cx.maxSteps then throwError "more than {cx.maxSteps} symbolic steps"
+  if (← get).steps > cx.maxSteps then
+    let t ← get
+    throwError "more than {cx.maxSteps} symbolic steps ({t.paths} paths done, {t.calls} calls to omega in {t.omegaMs} ms)"
   if (← IO.checkCanceled) then throwError "stopped"
+  if let some f ← IO.getEnv "RV2LEAN_TRACE" then
+    let h ← IO.FS.Handle.mk f .append
+    h.putStrLn s!"{(← get).steps} paths {(← get).paths} pc {st.pc} facts {st.facts.size} omega {(← get).calls} {(← get).omegaMs} ms {← IO.monoMsNow}"
   let (w, i, iE, hf) ← fetchAt st.pc
   let R := st.regs.expr
   let Mx := memE st
   let base := #[cx.E, st.P, lit st.pc, R, Mx, cx.ok, lit w, iE]
   let next := V.add st.pc w
   if let some (rd, r) := aluOf st st.pc i then
+    if let .inr (op, _, y) := r then
+      if (op == "shl" || op == "shr" || op == "sra") && (litOf? y).isNone then
+        if let some e ← few y then return ← pick st e
     let (u, v, h) ← match r with
       | .inl n => pure (lit n, lit n, none)
       | .inr (op, x, y) => if rd == 0 then pure (v2 op x y, v2 op x y, none) else do
@@ -1304,8 +1484,14 @@ partial def step (st : St) : M Next := do
     match c.decided with
     | some b => return one b c.proof
     | none =>
-      if let some h ← prove? st c.cond then return one true h
-      if let some h ← prove? st (notE c.cond) then return one false h
+      let quick ← ruledOut st c.cond
+      match quick with
+      | .no k => return one false (st.factProof k (.bvar 0))
+      | .open => pure ()
+      | .ask =>
+        if let some h ← prove? st c.cond then return one true h
+        if let some h ← prove? st (notE c.cond) then return one false h
+        if let some e ← few c.cond then return ← pick st e
       let sy ← (do
         let s1 := learn (fact {st with pc := V.add st.pc c.off} c.yes)
         let (s1', w1) ← refresh cx.E s1
@@ -1484,6 +1670,10 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let sp := look 2
   let toNat (v : Expr) := mkApp2 (.const ``BitVec.toNat []) (numeral 64) v
   let ws := wordsOf target.face.params (scalars.map toNat).toList ptrs.toList 0
+  for r in regions do
+    if !r.isFVar then
+      let n := (← listOf r).size
+      raw := raw.push (eqNat (mkApp2 (.const ``List.length [0]) bv8 r) (lit n), reflNat (lit n))
   let ab := above (ws.map fun _ => some 0)
   let N := target.frame
   let room := hinted (leN (lit N) sp) (fld ``Entry.room)
