@@ -328,6 +328,60 @@ list has no such measure and stays outside the domain.
 The stage needs an RV32IM image linked below address `0x80000`, because the
 sampler places its objects there. It adds seconds to minutes per function.
 
+## Returning to every caller
+
+An ordinary certificate starts with `ra = 0` and stops at PC 0. A jump through a
+null pointer reaches the same PC, so it counts as a return. Add `--every-caller`
+to prove, and require, a return to every aligned address outside the program. A caller
+inside the same image is not covered.
+
+```sh
+bin/rv2lean app.elf build/Selected.lean --symbol selected --adaptive --witnessed --every-caller
+```
+
+The module keeps its usual theorems and gains `returns_to_every_caller`. Which form
+you get depends on the code.
+
+| Code | Extra premise | Conclusion |
+|---|---|---|
+| Never touches ra except in the final `ret`, and has no other indirect jump | None | `EveryCaller`, with the same result, memory and events for every caller |
+| Any other | `callerConditions v` | `ToEveryCaller`, the same with memory that differs only where the caller's address was saved |
+
+The result named in the theorem is the one that `transform_correct` already
+names. `every_caller_inhabited` shows that some state meets all conditions.
+
+**What `callerConditions` asks.** Lean follows the caller's address through
+registers and the stack, on the same public words that the certificate reads. Every
+path must end in a jump to exactly that address. A branch on unknown data is
+followed on both sides. `null_link` in [the test](../tests/every.sh) is `mv ra, a1; ret`.
+It has an ordinary certificate for `a1 = 0`, and the flag refuses it.
+
+**Why it is needed.** The ordinary conditions can admit a pointer to the saved
+return address. A store of 0 through it makes the function return to 0. The
+ordinary theorem accepts that state, and the stricter one is false there. So for code that spills ra,
+the stricter theorem can cover fewer states than the ordinary one.
+
+The proof is general. [`Return.every_caller`](../RV2Lean/EveryReturn.lean) runs the
+original bytes twice, with return address 0 and with an arbitrary one, and shows
+that the runs stay in step. A module only evaluates the check. Its instruction
+proofs are not repeated. [`Return.leaf_every_caller`](../RV2Lean/LeafReturn.lean) covers
+code that leaves ra alone, on RV32IM and RV32IMC.
+
+- `Return.leftover` lists the bytes that can still hold a part of the caller's
+  address after the return. Loads, stores, addresses and their order in the log do
+  not depend on the caller. The theorem says nothing about the values stored in the log.
+- Sparse modules also get `every_caller_loaded` for a full image with the same bytes.
+- With `--wide`, the joined module gets the theorem as well. One arm has to follow
+  the caller's address.
+- Return addresses are 4-byte aligned for RV32IM and 2-byte aligned for RV32IMC.
+- `--layout`, `--open-calls`, `--export-contract` and `--state-only` are not supported.
+  Neither is the direct-call template behind `call_correct`. The two bundled functions of
+  that kind are proved by hand, in [EveryCaller.lean](../tests/EveryCaller.lean) and
+  [EveryReturn.lean](../tests/EveryReturn.lean).
+
+[CALLERS.md](../benchmarks/corpus/CALLERS.md) counts the certificates that get it.
+Published counts elsewhere keep the ordinary definition.
+
 ## Late witness search
 
 The adaptive policy only considers these stages after refinement fails with
