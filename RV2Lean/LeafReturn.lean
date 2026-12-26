@@ -388,4 +388,99 @@ theorem leaf_every_caller {tick : Action} {c : Isa} {es : List Entry} (listed : 
     · exact ((frame_called back u).trans run.2.1).trans (frame_called back s).symm
   | _ => simp [e,observe] at run
 
+/-! ### Uses in generated modules -/
+
+theorem drive_of_returns {rom : Image} {stop : Nat} {s t : State} (h : Returns rom stop s t) :
+    ∃ n, drive (machine rom) stop n s = .returned t := by
+  induction h with
+  | here s live pc => exact ⟨0,by simp [drive,live,pc]⟩
+  | step live ne e _ ih =>
+    obtain ⟨n,h⟩ := ih
+    exact ⟨n+1,by rw [drive,live,e]; simpa [ne] using h⟩
+
+theorem total_of_correct {rom : Image} {s : State} {v : Nat} (h : Correct rom s v) :
+    Total (machine rom) s v s.memory s.events := by
+  obtain ⟨t,run,hv,hf,hm,hl⟩ := h
+  obtain ⟨n,h⟩ := drive_of_returns run
+  exact ⟨n,by rw [h]; simp only [observe,hv,hf,hm,hl]⟩
+
+/-- Move the result to a larger program that contains the same bytes. -/
+theorem ToEveryCaller.loaded {a b : Action} (h : ∀ {s t}, a s = some t → b s = some t)
+    {align : Nat} {s : State} {v : Nat} {m : List Byte} {log : List Event} {saved : Nat → Bool}
+    (every : ToEveryCaller a align s v m log saved) : ToEveryCaller b align s v m log saved := by
+  obtain ⟨ms,logs,run,same⟩ := every
+  have env {back : Nat} (e : Caller b align back) : Caller a align back :=
+    ⟨e.small,e.aligned,fun s pc => by
+      cases x : a s with
+      | none => rfl
+      | some t => exact absurd (h x) (by rw [e.outside s pc]; simp)⟩
+  refine ⟨ms,logs,?_,fun back e => same back (env e)⟩
+  intro back e
+  obtain ⟨n,r⟩ := run back (env e)
+  cases hs : drive a back n (calledFrom back s) with
+  | returned t => exact ⟨n,by rw [Sparse.returned_of_steps h hs]; rwa [hs] at r⟩
+  | _ => simp [hs,observe] at r
+
+theorem EveryCaller.loaded {a b : Action} (h : ∀ {s t}, a s = some t → b s = some t)
+    {align : Nat} {s : State} {v : Nat} {ms : Nat → List Byte} {logs : Nat → List Event}
+    (every : EveryCaller a align s v ms logs) : EveryCaller b align s v ms logs := by
+  intro back e
+  have env : Caller a align back :=
+    ⟨e.small,e.aligned,fun s pc => by
+      cases x : a s with
+      | none => rfl
+      | some t => exact absurd (h x) (by rw [e.outside s pc]; simp)⟩
+  obtain ⟨n,r⟩ := every back env
+  cases hs : drive a back n (calledFrom back s) with
+  | returned t => exact ⟨n,by rw [Sparse.returned_of_steps h hs]; rwa [hs] at r⟩
+  | _ => simp [hs,observe] at r
+
+/-- One entry state that passes two checks on its public layout. -/
+theorem inhabited_zero (p q : Flow.Layout → Bool) (fields : (Reg → Nat) → List Nat)
+    (r : Reg → Nat) (size : Nat) (link : (Flow.sketch r).get 1 = 0)
+    (a : p (Flow.Layout.zeroFields (fields r) r size) = true)
+    (b : q (Flow.Layout.zeroFields (fields r) r size) = true) :
+    ∃ v : Flow.Values, (v.get 1 = 0 ∧ p (Flow.Layout.observe (fields v.regs) v) = true) ∧
+      q (Flow.Layout.observe (fields v.regs) v) = true := by
+  have zero (p : Nat) : Stride.fetch (List.replicate size 0) p 4 = 0 := by
+    have get (i : Nat) : ((List.replicate size (0 : Byte))[i]?).getD 0 = 0 := by
+      rw [List.getElem?_replicate]; split <;> rfl
+    simp only [Stride.fetch,get]
+    rfl
+  have e : Flow.Layout.observe (fields r) ⟨r,List.replicate size 0,[]⟩ =
+      Flow.Layout.zeroFields (fields r) r size := by
+    simp only [Flow.Layout.observe,Flow.Layout.zeroFields,List.length_replicate,zero,show mask 0 = 0 from rfl]
+  exact ⟨⟨r,List.replicate size 0,[]⟩,⟨link,by rw [e]; exact a⟩,by rw [e]; exact b⟩
+
+theorem inhabited_inputs (p q : Flow.Layout → Bool) (r : Reg → Nat) (size : Nat)
+    (link : (Flow.sketch r).get 1 = 0) (a : p (Flow.Layout.inputs r size) = true)
+    (b : q (Flow.Layout.inputs r size) = true) :
+    ∃ v : Flow.Values, (v.get 1 = 0 ∧ p (Flow.Layout.inputs v.regs v.ram.length) = true) ∧
+      q (Flow.Layout.inputs v.regs v.ram.length) = true :=
+  ⟨⟨r,List.replicate size 0,[]⟩,⟨link,by simpa only [List.length_replicate] using a⟩,
+    by simpa only [List.length_replicate] using b⟩
+
+theorem inhabited_pattern (p q : Flow.Layout → Bool) (m : Flow.Layout.Pattern)
+    (fields : Flow.Layout.Descriptors) (r : Reg → Nat) (n : Nat)
+    (link : (Flow.sketch r).get 1 = 0) (a : p (m.layout fields r n) = true)
+    (b : q (m.layout fields r n) = true) :
+    ∃ v : Flow.Values, (v.get 1 = 0 ∧ p (Flow.Layout.observed fields v) = true) ∧
+      q (Flow.Layout.observed fields v) = true := by
+  have e : Flow.Layout.observed fields ⟨r,m.ram n,[]⟩ = m.layout fields r n := by
+    simp only [Flow.Layout.observed,Flow.Layout.observe,Flow.Layout.Pattern.layout,
+      Flow.Layout.Pattern.fetch,show (m.ram n).length = n from List.length_ofFn]
+  exact ⟨⟨r,m.ram n,[]⟩,⟨link,by rw [e]; exact a⟩,by rw [e]; exact b⟩
+
+theorem inhabited_windows {f : Flow.Fn} (rs : Flow.Layout.Windows) (c : Flow.Layout.Cert f)
+    (q : Flow.Layout → Bool) (r : Reg → Nat) (n : Nat) (bytes : Nat → Byte)
+    (link : (Flow.sketch r).get 1 = 0)
+    (a : c.windowCheck (rs.store r n (Flow.Layout.sample bytes n)) = true)
+    (b : q (Flow.Layout.exposed rs.starts r n bytes) = true) :
+    ∃ v : Flow.Values, (v.get 1 = 0 ∧ c.accepts (Flow.Layout.observe rs.starts v) = true) ∧
+      q (Flow.Layout.observe rs.starts v) = true := by
+  rw [Flow.Layout.Windows.exact_store] at a
+  refine ⟨Flow.Layout.dense r n bytes,⟨link,?_⟩,?_⟩
+  · rw [Flow.Layout.exposed_eq]; exact a
+  · rw [Flow.Layout.exposed_eq]; exact b
+
 end RV2Lean.Return

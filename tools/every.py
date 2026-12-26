@@ -1,0 +1,147 @@
+"""Add the stricter return theorem to a finished certificate. Lean decides whether it holds."""
+import re
+
+IMPORT = "import RV2Lean.LeafReturn\n"
+
+
+def leaf(code):
+    """Guess whether only the final `ret` uses ra. A wrong guess fails in Lean."""
+    ops = re.search(r"theorem checked .*?validate \[(.*?)\]\n",code,re.S)
+    if not ops:
+        return False
+    for op in ops[1].split("."):
+        words = re.findall(r"[a-z]+|\(?-?\d+\)?",op.strip(" ,()"))
+        if not words or not words[0].isalpha():
+            continue
+        name, args = words[0], [int(a.strip("()")) for a in words[1:]]
+        if name == "jalr":
+            if args != [0,1,0]:
+                return False
+            continue
+        regs = (args[:1] if name in ("lui","auipc","jal") else
+                args[:3] if name in ("add","sub","sll","slt","sltu","xor","srl","sra","or","and",
+                                     "mul","mulh","mulhsu","mulhu","div","divu","rem","remu") else args[:2])
+        if 1 in regs:
+            return False
+    return True
+
+
+def attach(code, name):
+    """Return the module with `returns_to_every_caller` and how it was obtained.
+
+    A leaf gets the theorem on the whole domain. Other code gets one more
+    decidable premise, `callerConditions`, and a proof that some entry state
+    satisfies both. Raise ValueError for a certificate without a total result.
+    """
+    end = f"end {name}\n"
+    if not code.endswith(end):
+        raise ValueError("unexpected module end")
+    packed, sparse = "def image : C.Image" in code, "def image : Sparse.Code" in code
+    tick = ("C.machine" if packed else "Sparse.machine" if sparse else "machine")+" image"
+    isa, align = ("Return.imc",2) if packed else ("Return.im",4)
+    listing = "Return."+("cListing" if packed else "sparseListing" if sparse else "listing")+" image"
+    proof = ("Return.cListed image" if packed else
+             "Return.sparseListed image (by decide +kernel)" if sparse else "Return.listed image (by decide)")
+    text = f"""
+theorem listed : Return.Listed ({tick}) {isa} ({listing}) :=
+  {proof}
+"""
+    alone = leaf(code)
+    if alone:
+        text += f"""
+theorem quiet : Return.leaf ({listing}) = true := by decide +kernel
+"""
+    use = "Return.leaf_every_caller listed quiet"
+    if "theorem scalar_correct (x y z : Nat) (s : State) :" in code and alone:
+        given = "scalar_correct x y z s" if packed else "Return.total_of_correct (scalar_correct x y z s)"
+        text += f"""
+/-- The function returns to every caller with the same value, memory and events. -/
+theorem returns_to_every_caller (x y z : Nat) (s : State) :
+    EveryCaller ({tick}) {align} (enter image.entry x y z s) (scalar x y z)
+      (fun _ => s.memory) (fun _ => s.events) :=
+  {use} rfl (by decide : image.entry ≠ 0) ({given})
+"""
+        kind = "leaf"
+    elif "theorem array_correct (left xs right : List Byte) (s : State) (z : Nat)" in code and alone:
+        text += f"""
+/-- The function returns to every caller with the same value, memory and events. -/
+theorem returns_to_every_caller (left xs right : List Byte) (s : State) (z : Nat)
+    (mem : s.memory = left ++ (xs ++ right)) (bound : left.length + xs.length < modulus) :
+    EveryCaller ({tick}) {align} (enter image.entry left.length xs.length z s)
+      (array xs).1 (fun _ => left ++ ((array xs).2 ++ right)) (fun _ => s.events ++ visits left.length xs) :=
+  {use} rfl (by decide : image.entry ≠ 0) (array_correct left xs right s z mem bound)
+"""
+        kind = "leaf"
+    elif "theorem transform_correct (v : Flow.Values) (h : entryConditions v" in code:
+        inputs = "h : entryConditions v.regs v.ram.length)" in code
+        pre = "entryConditions v.regs v.ram.length" if inputs else "entryConditions v"
+        layout = "(Flow.Layout.inputs v.regs v.ram.length)" if inputs else "(publicLayout v)"
+        value = "((transform v h).get 10)"
+        if alone:
+            text += f"""
+/-- On its whole domain, the function returns to every caller with the same result. -/
+theorem returns_to_every_caller (v : Flow.Values) (h : {pre}) :
+    EveryCaller ({tick}) {align} (v.atPC image.entry) {value}
+      (fun _ => (transform v h).ram) (fun _ => (transform v h).log) :=
+  Return.leaf_every_caller (s := v.atPC image.entry) listed quiet h.1 (by decide : image.entry ≠ 0) (transform_correct v h)
+"""
+            kind = "leaf"
+        else:
+            checks = f"Return.keeps {isa} ({listing}) image.entry"
+            text += f"""
+/-- The run from this state ends in a jump to the address that the caller left
+    in ra. Only the public layout is inspected. -/
+def callerConditions (v : Flow.Values) := {checks} {layout} = true
+
+/-- The function returns to every caller with the same result. Memory differs
+    between callers only in bytes that held the caller's address. -/
+theorem returns_to_every_caller (v : Flow.Values) (h : {pre}) (k : callerConditions v) :
+    Return.ToEveryCaller ({tick}) {align} (v.atPC image.entry) {value}
+      (transform v h).ram (transform v h).log
+      (Return.leftover {isa} ({listing}) image.entry {layout}) :=
+  Return.every_caller listed v image.entry _ h.1 k (transform_correct v h)
+"""
+            if inputs:
+                text = text.replace("image.entry _ h.1 k","image.entry [] h.1 k")
+            if "def windows :" in code:
+                shown = "(Flow.Layout.exposed windows.starts witnessRegs 1048576 witnessByte)"
+                lemma = f"Return.inhabited_windows windows layoutCheck ({checks}) witnessRegs 1048576 witnessByte"
+            elif "def witnessMemory :" in code:
+                shown = "(witnessMemory.layout fieldAddresses witnessRegs 1048576)"
+                lemma = f"Return.inhabited_pattern accepts ({checks}) witnessMemory fieldAddresses witnessRegs 1048576"
+            elif inputs:
+                shown = "(Flow.Layout.inputs witnessRegs 1048576)"
+                lemma = f"Return.inhabited_inputs accepts ({checks}) witnessRegs 1048576"
+            else:
+                shown = "(Flow.Layout.zeroFields (fieldAddresses witnessRegs) witnessRegs 1048576)"
+                lemma = f"Return.inhabited_zero accepts ({checks}) fieldAddresses witnessRegs 1048576"
+            text += f"""
+set_option maxRecDepth 65536 in
+set_option maxHeartbeats 40000000 in
+theorem caller_ok : {checks}
+    {shown} = true := by
+  decide +kernel
+
+/-- The two conditions are met by the certificate's own witness. -/
+theorem every_caller_inhabited : ∃ v : Flow.Values, {pre} ∧ callerConditions v :=
+  {lemma} rfl witness_ok caller_ok
+"""
+            kind = "checked"
+        if sparse:
+            extra, keep = ("","") if alone else (" (k : callerConditions v)"," k")
+            shape = (f"EveryCaller (machine rom) 4 (v.atPC image.entry) {value}\n"
+                     "      (fun _ => (transform v h).ram) (fun _ => (transform v h).log)" if alone else
+                     f"Return.ToEveryCaller (machine rom) 4 (v.atPC image.entry) {value}\n"
+                     "      (transform v h).ram (transform v h).log\n"
+                     f"      (Return.leftover {isa} ({listing}) image.entry {layout})")
+            text += f"""
+/-- The same for any program that contains these instruction bytes. -/
+theorem every_caller_loaded (rom : Image) (loaded : Sparse.Loaded image rom)
+    (v : Flow.Values) (h : {pre}){extra} :
+    {shape} :=
+  (returns_to_every_caller v h{keep}).loaded loaded.step
+"""
+    else:
+        raise ValueError("no total result that the every-caller theorem can use")
+    first = re.search(r"^import .+\n",code,re.M)
+    return code[:first.start()]+IMPORT+code[first.start():].removesuffix(end)+text+"\n"+end, kind
