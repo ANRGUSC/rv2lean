@@ -4,7 +4,7 @@ The [ELF fixtures and SHA-256 list](../artifacts/) were produced by the [IM](../
 
 ## Results
 
-The build, theorem and test counts below come from the logs of [run 51751480215](https://github.com/ANRGUSC/rv2lean/actions/runs/51751480215) at `054741e`, the newest green run of `check.yml` on `multi-agent` when this page was updated on 2026-12-25. Rows without a count from that log describe earlier local checks.
+The build, theorem and test counts below come from the logs of [run 51751480215](https://github.com/ANRGUSC/rv2lean/actions/runs/51751480215) at `054741e`, a green run of `check.yml` on the tree that `multi-agent` held on 2026-12-25. Rows without a count from that log describe earlier local checks.
 
 | Check | Observation |
 |---|---|

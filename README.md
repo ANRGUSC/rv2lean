@@ -34,7 +34,7 @@ The contribution is the combination of automatic extraction from a linked RV32 E
 
 **See the binary run on PicoRV32.** The [Verilog2Lean flagship demo](https://github.com/ANRGUSC/verilog2lean/tree/main/examples/picorv32) connects RV2Lean’s [three-instruction unsigned maximum](Generated/CBigger.lean) to the first 32-bit result stored by a synthesized processor circuit. Lean checks all 2⁶⁴ input pairs within 48 sampled states. The demo explains the pinned inputs, memory model and trusted synthesis steps.
 
-**New six-project evaluation.** The [frozen automatic study](benchmarks/corpus/BLIND.md) obtained 186/200 closed proofs, including 34 with explicit path restrictions, plus 11 conditional callers. [Post-disclosure work](benchmarks/corpus/ADVANCES.md) recovered the three remaining functions and linked all 11 callers to checked example providers. The updated count on original images is 189/200 closed. Every summary still has entry conditions. In a [later audit](benchmarks/corpus/ADMISSION.md) the frozen certificates admitted 90.8% of sampled inputs, averaged over 185 of these functions. On [five unseen projects](https://github.com/ANRGUSC/rv2lean/blob/362e0dc2bd951a7818cc9193ae0196e60e4d0ee1/benchmarks/corpus/UNSEEN-RESULTS.md) the figure was 84.6% over 173 of 200 functions.
+**New six-project evaluation.** The [frozen automatic study](benchmarks/corpus/BLIND.md) obtained 186/200 closed proofs, including 34 with explicit path restrictions, plus 11 conditional callers. [Post-disclosure work](benchmarks/corpus/ADVANCES.md) recovered the three remaining functions and linked all 11 callers to checked example providers. The updated count on original images is 189/200 closed. Every summary still has entry conditions. In a [later audit](benchmarks/corpus/ADMISSION.md), certificates regenerated with the newer extractor admitted 90.8% of sampled inputs, averaged over 185 of these functions, including the three recovered after disclosure. On [five unseen projects](benchmarks/corpus/UNSEEN-RESULTS.md) the figure was 84.6% over 173 of 200 functions.
 
 **ESP32-C3 firmware evaluation (v0.3.0).** [Run the checks and inspect the six guarantees](benchmarks/firmware-c3/). The gateway proof handles delayed capacity checks, moving maps and repeated payloads. ESPHome traces connect MSG parsing to a scheduled UART command. Tasmota replays a local OFF command and exposes a [storage-model counterexample](benchmarks/firmware-c3/Tasmota.md) when boot selects a stale file after a successful NVS commit. Counting an NVS-only commit as a durable write disproves TS-PERSIST in the model. Its occurrence on hardware remains unverified. The other five claims remain open. Work [after v0.3.0](RELEASES.md#unreleased) extends the Tasmota OFF proof to ten command and source cases and records one comparison with a held-out Tasmota image, which was rejected. The function benchmarks below use different acceptance criteria.
 
@@ -87,12 +87,12 @@ Even the stricter column is conditional. A restricted summary additionally rules
 
 **Measured input coverage.** A [separate audit](benchmarks/corpus/ADMISSION.md) runs sampled inputs through the linked code and asks Lean how many of the clean returns satisfy each generated entry condition. The two project sets here differ from those in the table above.
 
-| Mean share of sampled inputs admitted | Functions measured | Adaptive certificate | With a guided certificate |
+| Mean share of sampled inputs admitted | Functions measured | Adaptive certificate | Admitted by either the adaptive or the guided certificate |
 |---|---:|---:|---:|
 | Six projects, already disclosed | 185/200 | 90.8% | 97.6% |
-| [Five unseen projects](https://github.com/ANRGUSC/rv2lean/blob/362e0dc2bd951a7818cc9193ae0196e60e4d0ee1/benchmarks/corpus/UNSEEN-RESULTS.md) | 173/200 | 84.6% | 92.1% |
+| [Five unseen projects](benchmarks/corpus/UNSEEN-RESULTS.md) | 173/200 | 84.6% | 92.1% |
 
-On the unseen projects the guided certificates removed 48.8% of the uncovered share. **That missed the pass mark of 50% set in advance.** The rates depend on the sampler and do not estimate use in a real application.
+On the unseen projects the guided certificates removed 48.8% of the uncovered share (95% interval 34% to 65%). **That missed the pass mark of 50% set in advance.** The rates depend on the sampler and do not estimate use in a real application.
 
 **Indirect calls and switches.** RV2Lean can check several possible targets at one site and link a separately proved helper to a caller. In a [targeted follow-up](benchmarks/corpus/DISPATCH.md), 21 of 41 functions with inferred tables received summaries without explicit path refusals. Lean also checked conditional callback contracts for 29 of 31 functions with unresolved transfers in the entry body. These contracts require a proved implementation. They are counted separately from automatic totals.
 

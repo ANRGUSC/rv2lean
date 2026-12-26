@@ -39,12 +39,12 @@ needs a new frozen split. The next section reports one.
 ## Unseen projects: pass mark missed
 
 A test on 200 functions from lwIP, Opus, Monocypher, TinyCBOR and Expat was
-[locked](https://github.com/ANRGUSC/rv2lean/blob/362e0dc2bd951a7818cc9193ae0196e60e4d0ee1/benchmarks/corpus/UNSEEN-PROTOCOL.md) and pushed before any lifting. Coverage rose
+[locked](UNSEEN-PROTOCOL.md) and pushed before any lifting. Coverage rose
 from 84.6% to 92.1% over 173 measured functions. That removes **48.8%** of the
 uncovered share, below the pre-set mark of 50%. The 95% interval is 34% to 65%.
 The six-project and development sets gave 74% and 60%, so expect about half on
 new projects. TinyCBOR holds 72% of what remains uncovered. See the
-[full results](https://github.com/ANRGUSC/rv2lean/blob/362e0dc2bd951a7818cc9193ae0196e60e4d0ee1/benchmarks/corpus/UNSEEN-RESULTS.md).
+[full results](UNSEEN-RESULTS.md).
 
 ## Development set, all 800 functions
 

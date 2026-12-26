@@ -157,9 +157,9 @@ counter is kept. `throughVersionCall` restates the theorem for two observations
 with `Resumes` starting at that call.
 
 The remaining interval holds the body of the version parser, the rest of the line
-loop and any scheduling between reports. The parser's body is not bound. The outer
-loop from `0x420111e2` up to `0x42011254` is bound as `loopEntry`, but no theorem
-executes it. A second line within the same report needs the parser and the loop
+loop and any scheduling between reports. The parser's body is not bound. The window
+from `0x420111e2` up to `0x42011254`, which holds the start of the outer loop,
+is bound as `loopEntry`, but no theorem executes it. A second line within the same report needs the parser and the loop
 tail. Separate reports also need the outer loop and a scheduler contract.
 
 The [environment](EmonContinuity.lean) also assumes that the line logger and
