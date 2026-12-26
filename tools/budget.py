@@ -345,6 +345,14 @@ def adaptive(args):
         joined = None
         if wide:
             joined, data["joined"] = widened(args,elf,wide.stem,code,data.get("certificate"))
+        if getattr(args,"every_caller",False):
+            # Required for each module that would be written.
+            from every import certify
+            if ok:
+                module, data["every_caller"] = certify(code.decode(),args.name or output.stem)
+                code = module.encode()
+            if joined:
+                joined, data["joined"]["every_caller"] = certify(joined,wide.stem,joined=True)
         if args.report:
             args.report.parent.mkdir(exist_ok=True,parents=True)
             args.report.write_text(json.dumps(data,indent=2)+"\n")

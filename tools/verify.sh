@@ -41,6 +41,7 @@ tests/explore.sh
 tests/dispatch.sh
 tests/sparse.sh
 tests/adaptive.sh
+tests/every.sh
 tests/frontier.sh
 tests/reuse.sh
 tests/realize.sh
@@ -48,6 +49,7 @@ if python3 -c "import z3" 2>/dev/null; then tests/rescue.sh; fi
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 lake env lean -DwarningAsError=true tests/EveryCaller.lean
+lake env lean -DwarningAsError=true tests/EveryReturn.lean
 tools/compile.sh
 tools/compile-imc.sh
 (cd artifacts/imc && sha256sum -c SHA256SUMS)
