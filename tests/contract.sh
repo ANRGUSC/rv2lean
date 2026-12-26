@@ -1,5 +1,5 @@
 #!/bin/bash
-# prove-contract closes a true contract over linked bytes and none of three broken ones.
+# prove-contract closes two true contracts over linked bytes and none of three broken ones.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness CC2Lean
@@ -8,6 +8,7 @@ rm -rf "$o"
 mkdir -p "$o"
 clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -fno-inline -ffreestanding -c tests/contract.c -o "$o/split.o"
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_split "$o/split.o" -o "$o/split.elf"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_letter "$o/split.o" -o "$o/letter.elf"
 python3 - "$o" <<'PY'
 import json, pathlib, sys
 o = pathlib.Path(sys.argv[1])
@@ -33,9 +34,27 @@ for case, pre, post in (('good', size, 'x.toNat'),
     (d / 'Contract.lean').write_text(text.replace('PRE', pre).replace('POST', post))
     (d / 'contract.json').write_text(json.dumps({'id': 'split', 'params': [
         {'name': 'x', 'kind': 'u32'}, {'name': 'out', 'kind': 'region'}], 'returns': 'u32'}))
+d = o / 'letter'
+d.mkdir()
+(d / 'Contract.lean').write_text('''import CC2Lean
+open CC2Lean
+namespace letter
+def letters : List Nat := (List.range 26).map (65 + ·) ++ (List.range 26).map (97 + ·) ++ (List.range 10).map (48 + ·)
+def pre (i : In) : Bool := match i.scalars with
+  | [d, n] => i.regions.isEmpty && d.toNat < 62 && n.toNat ≤ 100
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [d, n] => o.regions.isEmpty && o.ret.toNat == letters.getD d.toNat 0 + n.toNat
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end letter
+''')
+(d / 'contract.json').write_text(json.dumps({'id': 'letter', 'params': [
+    {'name': 'd', 'kind': 'u32'}, {'name': 'n', 'kind': 'u32'}], 'returns': 'u32'}))
 PY
-prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/split.elf" --out "$o/$1/out" --limit 200 > "$o/$1.json"; }
+prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/${2:-split}.elf" --out "$o/$1/out" --limit 200 > "$o/$1.json"; }
 prove good
+prove letter letter   # a value from a table without a branch, and a loop that runs up to an input
 for case in wrong short empty; do
   if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
   grep -q '"label": "inconclusive"' "$o/$case.json"

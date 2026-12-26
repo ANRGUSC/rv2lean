@@ -58,15 +58,22 @@ Classical.choice and Quot.sound.
    possible under the facts so far, and splits where both are. A pointer or table entry must have finitely many
    possible values, so calls through tables need no separate import. A first dry run finds the frame size and the data segments in use.
 2. A second run builds the proof. Each instruction is one use of a [step lemma](../RV2Lean/ContractRun.lean) that Lean checks against the machine model.
+   The kernel checks parts of up to 48 steps in the background.
 3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
-   and linear arithmetic close `post`. No rule names a function.
+   and linear arithmetic close `post`. A goal that depends on a few small numbers only, such as a byte or a six-bit
+   digit, is checked as a finite table by the kernel. No rule names a function.
+
+Three things keep long runs affordable. The path condition stays short: after `x ≠ 0`, `x ≠ 1` and so on it says `7 ≤ x`,
+and when one value is left it says so. If a region may be too short, the run splits on an input with few values
+that its length depends on, and reads powers and constant tables at the known value. High bits set above a small number become a sum.
 
 The search itself is untrusted. If it makes a mistake, Lean rejects the module.
 
 ## Limits
 
-* Loops are unrolled. A loop must have a bound that `pre` gives and must stay within `--steps` instructions over
-  all paths. Contracts over long buffers or with an unbounded number of rounds end at a limit.
+* Loops are unrolled and paths are not merged. A loop must have a bound that `pre` gives. A copy whose length is an input costs one path
+  per length, and two such lengths multiply. About 100,000 instructions over all paths fit in five minutes, less if the
+  contract speaks about long regions. `--steps` stops a run earlier.
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
 * Equations that need reasoning about products of unknown words, or about XOR beyond bytes and masks, often stay open.
@@ -90,8 +97,5 @@ result, a region that may be too short and a precondition without inputs aren't 
 
 ## Result on the shared development cohort
 
-[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `0555ab1` over the 50 development functions. 23 theorems
-were proved, each for all inputs in `pre`, and each admits its 200 samples. Five functions contradict their
-documentation on some input, which an earlier run on concrete inputs showed. The other 22 are inconclusive,
-with the first obstacle in `cause`. The rules were developed on these functions, so the count says nothing
-about how the command does on new ones.
+[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) names the commit it was measured at.
+The rules were developed on these functions, so the count says nothing about how the command does on new ones.

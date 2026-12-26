@@ -35,18 +35,37 @@ where
     back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
     regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing }
 
-/-- A proof of a side condition. The equations that name final values come last, since most conditions don't
-need them and they make `omega` slow. -/
+/-- Drop the equations that only name a value the goal doesn't speak about. They say nothing about anything else. -/
+def useful (facts : Array (Expr × Expr)) (goal : Expr) : Array (Expr × Expr) := Id.run do
+  let mut want := goal
+  let mut out := facts
+  let mut rest : Array (Expr × Expr) := #[]
+  for (t, h) in facts do
+    if let some (_, x, v) := t.app3? ``Eq then
+      if x.isFVar && !v.containsFVar x.fvarId! && !(facts.any fun (u, _) => u != t && !u.isAppOf ``Eq && u.containsFVar x.fvarId!) then
+        rest := rest.push (t, h)
+  -- names that the goal or a wanted name is made of
+  let mut keep : Std.HashSet Expr := {}
+  let mut grew := true
+  while grew do
+    grew := false
+    for (t, _) in rest do
+      let some (_, x, v) := t.app3? ``Eq | continue
+      if !keep.contains t && want.containsFVar x.fvarId! then
+        keep := keep.insert t
+        want := mkApp2 (.const ``Eq []) want v
+        grew := true
+  out := out.filter fun (t, _) => !(rest.any (·.1 == t)) || keep.contains t
+  return out
+
+/-- A proof of a side condition, from the facts about its own inputs or from all that share an input with it. -/
 def settle (cx : Cx) (facts : Array (Expr × Expr)) (goal : Expr) : MetaM (Option Expr) := do
+  let facts := useful facts goal
   let ask (fs : Array (Expr × Expr)) : MetaM (Option Expr) := do return (← ((linear fs goal).run cx).run {}).1
   let (near, _) ← ((direct facts goal).run cx).run {}
   if let some h ← ask near then return some h
   let (all, _) ← ((relevant facts goal).run cx).run {}
-  let (some', _) ← ((relevant (facts.filter fun (t, _) => match t.app3? ``Eq with
-    | some (_, x, _) => !x.isFVar
-    | none => true) goal).run cx).run {}
-  if some'.size != near.size then if let some h ← ask some' then return some h
-  if all.size == some'.size then return none
+  if all.size == near.size then return none
   ask all
 
 /-- `omega` after the word operations are written out, on the hypotheses of the goal. -/
@@ -55,6 +74,8 @@ elab "contract_arith" : tactic => do
   g.withContext do
     let t ← instantiateMVars (← g.getType)
     let (cx, facts) ← leafCx
+    let all := facts
+    let facts := useful facts t
     let (r, st) ← ((do linear (← direct facts t) t (noisy := true)).run cx).run {}
     let done := r.isSome
     let (r, st) ← if done then pure (r, st) else ((do linear (← relevant facts t) t (noisy := true)).run cx).run {}
@@ -63,11 +84,23 @@ elab "contract_arith" : tactic => do
     let done := r.isSome
     -- the facts may contradict each other without the goal
     let r ← if done then pure r else do
-      let (r, _) ← ((linear facts (.const ``False [])).run cx).run {}
+      let (r, _) ← ((linear all (.const ``False [])).run cx).run {}
       pure (r.map fun h => mkApp2 (.const ``False.elim [0]) t h)
     match r with
     | some h => g.assign h
     | none => throwError "contract_arith: open\n{g}\n{st.note}"
+  replaceMainGoal []
+
+/-- `contract_arith` with the facts about nothing but the inputs of the goal. -/
+elab "contract_near" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let t ← instantiateMVars (← g.getType)
+    let (cx, facts) ← leafCx
+    let (r, _) ← ((do linear (← direct facts t) t).run cx).run {}
+    match r with
+    | some h => g.assign h
+    | none => throwError "contract_near: open"
   replaceMainGoal []
 
 /-- The elements `l[i]?.getD d` in a term. -/
@@ -427,10 +460,11 @@ def Cut.join (a b : Cut) : Cut := Id.run do
     unless c.atoms.any (·.1 == x) do c := ⟨c.size * n, c.atoms.push (x, n)⟩
   return c
 
-def tableLimit : Nat := 65536
+def tableLimit : Nat := 4096
 
-/-- The way to compute `e` that needs the fewest combinations. -/
-partial def cutOf (cx : Cx) (e : Expr) : StateRefT (Std.HashMap Expr (Option Cut)) MetaM (Option Cut) := do
+/-- A way to compute `e` that needs few combinations. A number that was cut out of the input stays the unit. With
+`whole`, an input that has few values itself is not cut. -/
+partial def cutOf (cx : Cx) (whole : Bool) (e : Expr) : StateRefT (Std.HashMap Expr (Option Cut)) MetaM (Option Cut) := do
   if !e.hasFVar then return some {}
   if let some r := (← get)[e]? then return r
   let r ← go
@@ -445,29 +479,28 @@ where
       let some n ← few | return none
       return some ⟨n, #[(e, n)]⟩
     | .lam _ t b _ | .forallE _ t b _ => return ← both t b
-    | .mdata _ x | .proj _ _ x => return ← cutOf cx x
+    | .mdata _ x | .proj _ _ x => return ← cutOf cx whole x
     | .app .. =>
       let mut deep : Option Cut := some {}
       for x in #[e.getAppFn] ++ e.getAppArgs do
-        match deep, ← cutOf cx x with
-        | some a, some b => let c := a.join b; deep := if c.size ≤ tableLimit * 256 then some c else none
+        match deep, ← cutOf cx whole x with
+        | some a, some b => let c := a.join b; deep := if c.size ≤ 16777216 then some c else none
         | _, _ => deep := none
       if e.isAppOfArity ``BitVec.toNat 2 && e.appArg!.isFVar && deep.isSome then return deep
       if e.hasLooseBVars then return deep
       if let some n ← few then
-        -- a digit that was cut out of the input already stays the unit
-        let digit := deep.any fun d => d.size ≤ 256 && d.atoms.size == 1 && !(d.atoms.all fun (a, _) => a.isFVar || a.isAppOf ``BitVec.toNat)
+        let digit := deep.any fun d => d.size ≤ 256 && d.atoms.size == 1 && (whole || !(d.atoms.all fun (a, _) => a.isFVar || a.isAppOf ``BitVec.toNat))
         if !digit && deep.all fun d => n ≤ d.size then return some ⟨n, #[(e, n)]⟩
       return deep
     | _ => return none
   both (x y : Expr) : StateRefT (Std.HashMap Expr (Option Cut)) MetaM (Option Cut) := do
-    match ← cutOf cx x, ← cutOf cx y with
+    match ← cutOf cx whole x, ← cutOf cx whole y with
     | some a, some b => return some (a.join b)
     | _, _ => return none
   few : MetaM (Option Nat) := do
     unless ← (do try return (← inferType e) == nat catch _ => return false) do return none
     let (r, _) ← ((do try pure (some (← ub e).1) catch _ => pure none : M _).run cx).run {}
-    return r.filter (· ≤ tableLimit)
+    return r.filter (· ≤ 65536)
 
 theorem N.byte_all {p : BitVec 8 → Prop} (h : ∀ i, i < 256 → p (BitVec.ofNat 8 i)) (b : BitVec 8) : p b := by
   have := h b.toNat b.isLt
@@ -494,11 +527,11 @@ def writeOut (g : MVarId) : MetaM MVarId := do
   return g
 
 /-- Close a goal that is a finite table. -/
-elab "contract_table" : tactic => do
-  let mut g ← writeOut (← getMainGoal)
+def table (g : MVarId) (whole : Bool) : MetaM Unit := do
+  let mut g ← writeOut g
   let (atoms, facts, cx) ← g.withContext do
     let (cx, facts) ← leafCx
-    let (some cut, _) ← (cutOf cx (← instantiateMVars (← g.getType))).run {} | throwError "contract_table: the goal is not a small table"
+    let (some cut, _) ← (cutOf cx whole (← instantiateMVars (← g.getType))).run {} | throwError "contract_table: the goal is not a small table"
     return (cut.atoms, facts, cx)
   -- one name for equal numbers
   let mut kept : Array (Expr × Nat) := #[]
@@ -556,6 +589,13 @@ elab "contract_table" : tactic => do
     -- the kernel evaluates the table here
     let thm ← addTheorem stmt pf (now := true)
     g.assign (← use thm)
+
+elab "contract_table" : tactic => do
+  let g ← getMainGoal
+  let s ← saveState
+  try table g false catch _ =>
+    s.restore
+    table g true
   replaceMainGoal []
 
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
@@ -588,11 +628,12 @@ macro_rules
       all_goals contract_norm
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
+      all_goals (repeat' apply And.intro)
       all_goals (repeat' split)
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
       all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
-      all_goals (first | with_reducible assumption | contract_table | contract_arith)))
+      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_arith)))
 end RV2Lean.Contract.Auto
