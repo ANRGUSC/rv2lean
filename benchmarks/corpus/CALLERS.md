@@ -11,13 +11,16 @@ published count changes. Those keep the ordinary definition.
 | Set | Certificates | Every caller | No extra premise | With `callerConditions` | Not extended |
 |---|---:|---:|---:|---:|---:|
 | Bundled functions | 18 | **18** | 18 | 0 | 0 |
-| Development, first 200 functions | 193 | **191** | 65 | 126 | 2 |
+| Development, first 200 functions, adaptive | 193 | **191** | 65 | 126 | 2 |
+| The same 200 functions, joined | 194 | **192** | 0 | 192 | 2 |
 
 - **Bundled.** 16 functions leave ra alone and use the general theorem. The two with a
   call are proved by hand, on RV32IM and RV32IMC, for every stack frame in RAM.
 - **Development.** These are the adaptive certificates of [WIDER.md](WIDER.md), byte for
   byte. Seven of the 200 functions have none. Of the 191, 106 have no refused path and 85 are
   restricted to some paths, as before.
+- **Joined.** These are the wider certificates of the same page. Six functions have none.
+  The joined form always carries the premise, also where the adaptive one needs none.
 - **No extra premise** means the whole domain of the ordinary certificate.
 - **With `callerConditions`** the domain can be smaller. Each module proves that some entry
   state meets all conditions. The witness is the one that the certificate already had.
@@ -27,7 +30,7 @@ published count changes. Those keep the ordinary definition.
 
 Every theorem uses at most `propext`, `Classical.choice` and `Quot.sound`. A module took
 3 s at the median and 19 s at the 90th percentile to check as a whole, ordinary proofs
-included, with three jobs on a shared 4-core machine.
+included, with three jobs on a shared 4-core machine. The joined modules took 3.5 s and 30 s.
 
 ## What the extra premise costs
 
@@ -50,7 +53,8 @@ bin/rv2lean app.elf build/Selected.lean --symbol selected --adaptive --witnessed
 
 # The table. MODULES holds the adaptive certificates, named as in WIDER.md.
 python3 benchmarks/corpus/callers.py SET.jsonl MODULES callers.csv --jobs 3
+python3 benchmarks/corpus/callers.py SET.jsonl JOINED callers.csv --jobs 3 --joined
 ```
 
-[Every function](callers-dev.csv) · [Bundled theorems](../../tests/EveryReturn.lean) ·
+[Every function](callers-dev.csv) · [Joined](callers-dev-joined.csv) · [Bundled theorems](../../tests/EveryReturn.lean) ·
 [Issue 20](https://github.com/ANRGUSC/rv2lean/issues/20)
