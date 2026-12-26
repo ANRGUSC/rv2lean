@@ -105,7 +105,8 @@ bin/rv2lean build/reached.elf build/Choice.lean --symbol choose \
    the listed code the run stops there with `Outcome.outside`, so a wrong or
    missing candidate can't give a false result.
 4. `transfers.stops` lists reached words that trap (all-zero words, ECALL and
-   EBREAK). The model stops there with `outside` as well and doesn't model the trap.
+   the 32-bit EBREAK). The model stops there with `outside` as well and doesn't
+   model the trap. The compressed `c.ebreak` is refused at import.
 5. `full_correspondence` transfers a successful return to any full image that
    holds the listed words. `C.Reached.Loaded` states that premise. The SHA-256
    of the file and of the segment are comments and not part of a theorem.

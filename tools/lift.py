@@ -519,7 +519,9 @@ def main():
               else "RV2Lean.Reached" if args.reached
               else "RV2Lean.Explore" if args.explore else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout")
     if not prepared:
-        subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
+        # A reached-code file also imports the rules, which RV2Lean.Reached does not.
+        targets = [target, "RV2Lean.Rules"] if args.reached else [target]
+        subprocess.run(["lake", "build", *targets], cwd=ROOT, check=True, stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
     if args.witnessed:
