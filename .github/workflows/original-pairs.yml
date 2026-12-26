@@ -1,33 +1,122 @@
 name: Rebuild original firmware evidence
+run-name: "Original firmware pairs: ${{ inputs.mode }} ${{ inputs.ref || github.ref_name }}"
 on:
   workflow_dispatch:
-permissions:
-  contents: read
-  actions: read
+    inputs:
+      mode:
+        description: "replay: require an exact match with the recorded evidence. record: run the same checks and upload a new evidence file for review."
+        type: choice
+        options: [replay, record]
+        default: replay
+      ref:
+        description: "Commit, tag or branch whose sources to check, such as v0.3.0. Empty means the ref this workflow was started on."
+        type: string
+        default: ""
+permissions: {}
+defaults:
+  run:
+    shell: bash
+env:
+  # Trust comes from these hashes, not from the release. The archive hashes
+  # equal the artifact digests of Actions run 50679508275, whose artifacts
+  # expire on 2027-01-04.
+  ARCHIVES: |-
+    9c1e6d191855d9569f9d340559a824da34f8d86cbdb1d6767a5c075d6ef04b5a  gateway-c3-paired-executables.zip
+    0a07a2e486075bec64658f088656dd07f1243ade86705e4cf5f4696428a735ac  tasmota-c3-paired-executables.zip
+    f457847fba8dd4f99ebffeb79113379ed47313104830d49e63005fab711ae4b4  emonwifi-c3-paired-executables.zip
+  FILES: |-
+    1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b  gateway/firmware.elf
+    7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d  gateway/firmware.bin
+    b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434  tasmota/firmware.elf
+    5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85  tasmota/firmware.bin
+    d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02  emonwifi/firmware.elf
+    cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6  emonwifi/firmware.bin
 jobs:
+  # Only a token with contents: write can read a draft release. The firmware
+  # stays on this runner: artifacts of a public repository can be downloaded
+  # by anyone signed in, and the archive is kept private. The token is revoked
+  # before any repository code or installer runs.
   replay:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
+    permissions:
+      contents: write
     steps:
+      - name: Download the original pairs and check their hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Tag firmware-originals-run-50679508275. The id stays the same if
+          # the draft is published.
+          RELEASE_ID: "494249527"
+        run: |
+          mkdir "$RUNNER_TEMP/original-pairs"
+          cd "$RUNNER_TEMP/original-pairs"
+          assets="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq '.[] | "\(.id) \(.name)"')"
+          while read -r _ name; do
+            id="$(awk -v name="$name" '$2 == name { print $1 }' <<< "$assets")"
+            if [[ ! "$id" =~ ^[0-9]+$ ]]; then
+              echo "::error::release $RELEASE_ID has no single asset $name"
+              exit 1
+            fi
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" < /dev/null > "$name"
+          done <<< "$ARCHIVES"
+          sha256sum --strict --check <<< "$ARCHIVES"
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Fetch the original development pairs
+      - name: Revoke the write token before running anything else
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for app in gateway tasmota emonwifi; do
-            gh run download 50679508275 --repo ANRGUSC/rv2lean --name "$app-c3-paired-executables" --dir "build/pairs/$app"
+          gh api --method DELETE /installation/token
+          for _ in 1 2 3 4 5 6; do
+            status="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY")"
+            [[ "$status" == 401 ]] && exit 0
+            sleep 5
           done
+          echo "::error::the token still works (HTTP $status)"
+          exit 1
+      - name: Check and unpack the original pairs
+        run: |
+          for app in gateway tasmota emonwifi; do
+            mkdir -p "build/pairs/$app"
+            unzip -q "$RUNNER_TEMP/original-pairs/$app-c3-paired-executables.zip" -d "build/pairs/$app"
+          done
+          (cd build/pairs && sha256sum --strict --check <<< "$FILES")
       - name: Install dependencies
         run: |
           curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           python3 -m pip install -r requirements.txt
-      - name: Audit and replay all three pairs
-        run: python3 tools/firmware_evaluation.py build/pairs --replay benchmarks/firmware-c3/development-evidence.json > build/development-evidence.json
+      - name: Audit all three pairs, then replay or record the evidence
+        id: evidence
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "$MODE" in
+            replay)
+              name=development-evidence
+              args=(--replay benchmarks/firmware-c3/development-evidence.json)
+              result="Matches the recorded evidence exactly." ;;
+            record)
+              name=development-evidence-new-record
+              args=()
+              result="New record. It was not compared with the recorded evidence and needs review." ;;
+            *)
+              echo "::error::unknown mode '$MODE'"
+              exit 1 ;;
+          esac
+          python3 tools/firmware_evaluation.py build/pairs "${args[@]}" > build/development-evidence.json
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          {
+            echo "$result"
+            echo
+            echo "- Sources: $(git rev-parse HEAD)"
+            echo "- Report SHA-256: $(sha256sum < build/development-evidence.json | cut -d ' ' -f 1)"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: development-evidence
+          name: ${{ steps.evidence.outputs.name }}
           path: build/development-evidence.json
           if-no-files-found: error

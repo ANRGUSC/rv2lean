@@ -53,16 +53,29 @@ and changes to the verdict outside the reviewed categories. It hashes the
 proofs, generators, mutation tests, frozen protocol and toolchain inputs.
 Replaying the earlier schema requires its original source revision.
 
-The [v0.3.0 replay](https://github.com/ANRGUSC/rv2lean/actions/runs/51299284263) used the original pairs. The [manual workflow](../../.github/workflows/original-pairs.yml) repeats this process while those artifacts remain available. It uploads only the resulting report.
+The [v0.3.0 replay](https://github.com/ANRGUSC/rv2lean/actions/runs/51299284263) used the original pairs from their first source, the artifacts of [Actions run 50679508275](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275). **Those artifacts expire on January 4, 2027.** The same three archives are kept as assets of release `firmware-originals-run-50679508275`. The release is a draft, so only people with write access to this repository can open it.
 
-Keep a local copy of the three pairs. The [original CI artifacts](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275)
-have limited retention. With GitHub CLI access to the run, download them once.
+The [manual workflow](../../.github/workflows/original-pairs.yml) downloads the archives from that release, checks them against hashes written in the workflow, and repeats the replay. It has two inputs.
+
+- `mode` is `replay` by default, which requires an exact match with the recorded evidence. `record` runs the same checks without that comparison and uploads a new report for review as `development-evidence-new-record`.
+- `ref` selects the sources to check. Use `v0.3.0` to replay the evidence of that release.
+
+The workflow uploads the report only. The firmware never leaves its runner.
+
+To run the checks on your own machine, keep a local copy of the three pairs. With write access, or once the release is published, download them with GitHub CLI.
 
 ```sh
 set -eu
+mkdir -p build/originals build/pairs
+gh release download firmware-originals-run-50679508275 \
+  --repo ANRGUSC/rv2lean --pattern '*.zip' --dir build/originals
+(cd build/originals && sha256sum --strict --check) <<'EOF'
+9c1e6d191855d9569f9d340559a824da34f8d86cbdb1d6767a5c075d6ef04b5a  gateway-c3-paired-executables.zip
+0a07a2e486075bec64658f088656dd07f1243ade86705e4cf5f4696428a735ac  tasmota-c3-paired-executables.zip
+f457847fba8dd4f99ebffeb79113379ed47313104830d49e63005fab711ae4b4  emonwifi-c3-paired-executables.zip
+EOF
 for app in gateway tasmota emonwifi; do
-  gh run download 50679508275 --repo ANRGUSC/rv2lean \
-    --name "$app-c3-paired-executables" --dir "build/pairs/$app"
+  unzip "build/originals/$app-c3-paired-executables.zip" -d "build/pairs/$app"
 done
 ```
 
@@ -81,7 +94,13 @@ result](development-evidence.json). It requires an exact match, including both
 file hashes for every app, toolchain pin, proof sources, binding scripts and
 the frozen requirements. This is a comparison to a trusted record. It does
 not authenticate a record edited together with its sources. New builds have
-separate window comparison commands. A failed or expired download cannot be
+separate window comparison commands.
+
+A change to any hashed source makes the comparison fail, by design, until a new
+result is recorded. Until then the file holds the result for v0.3.0. The
+evaluator reports changed sources before it starts Lean.
+
+A failed or expired download cannot be
 replaced by a fresh build in the original-pair evaluation.
 
 ## How the example memory maps are checked

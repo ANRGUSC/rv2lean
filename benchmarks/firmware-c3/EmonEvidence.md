@@ -6,6 +6,8 @@ These are conditional and path-restricted machine proofs for EM-D. Both frozen c
 ## Replay
 
 Extract [the EM-D pair](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275/artifacts/17399395350).
+That artifact expires on January 4, 2027. The same archive is one of the preserved
+[original pairs](README.md#rebind-all-proof-inputs-to-the-original-firmware).
 From the repository root, with the pinned Lean and Python dependencies installed, run
 
 ```sh
@@ -171,9 +173,8 @@ JSON prefix. The read model still writes exactly the requested stack bytes.
 `EmonContinuity.Checked.serviced` satisfies every premise together, for all
 supported pairs of single-report lines, and reaches the serviced command.
 EM-RESTART remains conditional. These modules use existing code windows, so
-the byte bindings are unchanged. The recorded
-[development report](development-evidence.json) predates them and must be
-regenerated from the original pair before it can be replayed.
+the byte bindings are unchanged. The [development report](development-evidence.json)
+recorded for v0.3.0 includes these modules.
 
 ### Concrete trace and progress assumptions
 
