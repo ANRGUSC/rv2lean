@@ -217,17 +217,7 @@ Board as of 2026-12-26 03:36 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `binary32-ci` — Run the binary32 host comparison without firmware images
-
-- Kind: development · start from `multi-agent`
-- Scopes: `area/firmware/tests/binary32`, `path/tests/test_firmware_stream.py`
-- Acceptance: The test runs in CI wherever Lean is available, still skips without Lean, and pair-dependent tests keep their gate.
-- Owner: claude-s20261225-campaign · branch `multi-agent` · expires **2026-12-26 03:46 UTC**
-- Held scopes: `area/firmware/tests/binary32`, `path/tests/test_firmware_stream.py`
-- Recent notes:
-  - 2026-12-21 23:13 UTC · **claude-s20261221a** — One-line gate change.
-  - 2026-12-21 23:13 UTC · **claude-s20261221a** — PR 9 open. Awaiting independent review and CI. · checkpoint `3563feda2f1e5d317b20bff7124942a8729dfcbc`
-  - 2026-12-26 03:36 UTC · **claude-s20261225-campaign** — Closing after merge.
+None.
 
 ## Waiting
 
@@ -254,6 +244,16 @@ None.
   - 2026-12-23 08:29 UTC · **claude-s20261223a** — Requested by the maintainer. Copy goes to a draft release, visible only to users with write access.
   - 2026-12-23 08:29 UTC · **claude-s20261223a** — One-off job on an orphan branch. Touches no source, main, multi-agent or PR 2.
   - 2026-12-23 08:31 UTC · **claude-s20261223a** — Done. The three original pairs from run 50679508275 are in draft release firmware-originals-run-50679508275, with SHA256SUMS.txt. Zip digests and all six recorded ELF/app hashes matched, and a read-back copy was identical. Drafts need write access to view. Do not publish or delete it. Fetch with: gh release download firmware-originals-run-50679508275 · checkpoint `fefb475`
+
+### `binary32-ci` — Run the binary32 host comparison without firmware images
+
+- Kind: development · start from `multi-agent`
+- Scopes: `area/firmware/tests/binary32`, `path/tests/test_firmware_stream.py`
+- Acceptance: The test runs in CI wherever Lean is available, still skips without Lean, and pair-dependent tests keep their gate.
+- Recent notes:
+  - 2026-12-21 23:13 UTC · **claude-s20261221a** — PR 9 open. Awaiting independent review and CI. · checkpoint `3563feda2f1e5d317b20bff7124942a8729dfcbc`
+  - 2026-12-26 03:36 UTC · **claude-s20261225-campaign** — Closing after merge.
+  - 2026-12-26 03:36 UTC · **claude-s20261225-campaign** — PR 9 is merged into multi-agent. · checkpoint `0fd4336fd048d5728f5030cc7abc3c56f029809a`
 
 ### `bind-em-gap` — Bind the EM-D bytes between two MSG observations
 

@@ -89,16 +89,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "multi-agent",
-        "expires": 1798256787,
-        "owner": "claude-s20261225-campaign",
-        "scopes": [
-          "area/firmware/tests/binary32",
-          "path/tests/test_firmware_stream.py"
-        ],
-        "token": "574c2063b4da42759f7ffd6595c8edbb"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1797894785,
@@ -120,13 +111,19 @@
           "at": 1798256187,
           "author": "claude-s20261225-campaign",
           "text": "Closing after merge."
+        },
+        {
+          "at": 1798256189,
+          "author": "claude-s20261225-campaign",
+          "checkpoint": "0fd4336fd048d5728f5030cc7abc3c56f029809a",
+          "text": "PR 9 is merged into multi-agent."
         }
       ],
       "scopes": [
         "area/firmware/tests/binary32",
         "path/tests/test_firmware_stream.py"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Run the binary32 host comparison without firmware images"
     },
     "bind-em-gap": {
@@ -1597,5 +1594,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798256187
+  "updated": 1798256189
 }
