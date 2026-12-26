@@ -237,12 +237,14 @@ def build(raw, name, entry, states, output, *, size=None, seconds=120, steps=204
 
 def training(program, entry, *, seed=101, samples=1000, attempts=10000, steps=2048, each=6):
     """Draw widely, then keep a few runs per distinct path, from short to long."""
-    draw = lambda n: admission.collect(program,entry,seed=seed,samples=samples,attempts=n,steps=steps,controls=0,memory=False)[0]
-    # The sequence is fixed by the seed, so a short prefix decides whether to go on.
-    good = draw(attempts//5) and draw(attempts)
-    if not good:
+    draw = lambda n, **more: admission.collect(program,entry,**{**dict(seed=seed,samples=samples,attempts=n,steps=steps,controls=0,memory=False),**more})
+    # The sequence is fixed by the seed, so a short prefix decides how to go on.
+    good,_,ends = draw(attempts//5)
+    if not good and ends.get("long",0) > attempts//20:
         # Fixed large loops outlast the usual limit on every input.
-        good = admission.collect(program,entry,seed=seed,samples=24,attempts=200,steps=LONG,controls=0,memory=False)[0]
+        good = draw(200,samples=24,steps=LONG)[0]
+    else:
+        good = draw(attempts)[0]
     groups = {}
     for s in good:
         groups.setdefault(frozenset(s["edges"]),[]).append(s)
