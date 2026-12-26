@@ -97,5 +97,10 @@ result, a region that may be too short and a precondition without inputs aren't 
 
 ## Result on the shared development cohort
 
-[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) names the commit it was measured at.
+[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `c77ba4a` over the 50 development functions. All 50 were
+imported and agree with Unicorn on their 200 samples. 27 theorems were proved, each for all inputs in `pre`. For three functions
+the search found an input that breaks the contract. The other 20 are inconclusive, with the first obstacle in `cause`.
+Two of them, D13 and D14, contradict their documentation as well, on inputs that an earlier run took from the
+documentation. The general search doesn't find those, so the row can't claim them.
+
 The rules were developed on these functions, so the count says nothing about how the command does on new ones.
