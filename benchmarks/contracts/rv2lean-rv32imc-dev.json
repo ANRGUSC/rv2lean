@@ -1,0 +1,488 @@
+{
+ "scorecard": 1,
+ "tool": "RV2Lean",
+ "profile": "RV32IMC",
+ "side": "development",
+ "commit": "0555ab16f9f060c0bb5b08abe6b506b4ce9e744b",
+ "command": "python3 tools/contract_cohort.py",
+ "evidence": "https://github.com/ANRGUSC/rv2lean/tree/0555ab16f9f060c0bb5b08abe6b506b4ce9e744b",
+ "forms": {
+  "total": 75,
+  "modelled": 74,
+  "validated": 74
+ },
+ "functions": {
+  "D01": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "symbolic run: memory limit of 6 GB",
+   "label": "inconclusive",
+   "seconds": 261.6
+  },
+  "D02": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: region 0 may be shorter than 1 bytes at pc 268444354",
+   "label": "inconclusive",
+   "seconds": 1.7
+  },
+  "D03": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD03.meets",
+   "module_sha256": "6517fd31d10355c4d3c894c17ffe9564b8f0657be719a1895561080962ff5ca2",
+   "elf_sha256": "cffd23a5be8be8afe109b5113a8c5c89bce8f02182cbf9850012efb6cfcf22f6",
+   "seconds": 2.5
+  },
+  "D04": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "symbolic run: memory limit of 6 GB",
+   "label": "inconclusive",
+   "seconds": 154.6
+  },
+  "D05": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD05.meets",
+   "module_sha256": "648207dfa3e606ae15456f8d5cf4c23d632009f8ce4a024e297996c610d308a5",
+   "elf_sha256": "bc2b13c967a21d9500fef4a10d36d8add62770530f8f39fa247399a159f04b27",
+   "seconds": 4.6
+  },
+  "D06": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD06.meets",
+   "module_sha256": "26476339a98e4eaaac3d6904bda11a0627e3c99ca3b3f365a9f2e8097f858471",
+   "elf_sha256": "321696266ad8f9a63c6cf467db4fad155c5bb56a64752c16a202e148ae76e9e1",
+   "seconds": 16.5
+  },
+  "D07": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: memory limit of 6 GB",
+   "label": "inconclusive",
+   "seconds": 124.9
+  },
+  "D08": {
+   "import": true,
+   "agree": 0,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD08.meets",
+   "module_sha256": "431956f06933d903f1202215c1a63f6aa6b24266b407af812959f2cc6bbb65c6",
+   "elf_sha256": "68796f64b546b077a0bed4ad0f0f229e99f8ea047efac59e3a75c0ba4f8293c1",
+   "seconds": 111.3
+  },
+  "D09": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD09.meets",
+   "module_sha256": "0dacbf19334782b5c736eacebf0be262d04ef3b920bdfdc8eea57414e521529e",
+   "elf_sha256": "129d25865a77ad1edf268eccb1d951684ecaccf07044c8d9ca207a52b8d3717d",
+   "seconds": 5.0
+  },
+  "D10": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD10.meets",
+   "module_sha256": "aeae134638137597986069f9dfe7c39e38b32b9ab8c85dba63bceec16bdd2032",
+   "elf_sha256": "88b05e10940480bb247160aa8dea728c0c17514b5804a29714b88763138f1f0c",
+   "seconds": 105.3
+  },
+  "D11": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD11.meets",
+   "module_sha256": "926dfb6873f690c8bc0930e6d355f70679342bb4f288298b67ad6e777d07b102",
+   "elf_sha256": "293442c62ab218b1469d578d794ec0c67167b16528502f7dd38cd4ba2f42b245",
+   "seconds": 4.7
+  },
+  "D12": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "documented input breaks the contract on the final file in Unicorn: {\"a\": [-2, 300]} with requirement 1; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000aaa",
+   "label": "contradicted",
+   "seconds": 300.2
+  },
+  "D13": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "documented input breaks the contract on the final file in Unicorn: array head with 65534 members; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000aaa",
+   "label": "contradicted",
+   "seconds": 2.3
+  },
+  "D14": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "documented input breaks the contract on the final file in Unicorn: {_ 1:5, -2^64:0, 2:7}, label 2; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000aaa",
+   "label": "contradicted",
+   "seconds": 300.1
+  },
+  "D15": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "documented input breaks the contract on the final file in Unicorn: nb = 0: the manual promises EINVAL; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000102",
+   "label": "contradicted",
+   "seconds": 39.6
+  },
+  "D16": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: more than 40000 symbolic steps (27 paths done, 603 calls to omega in 1818 ms)",
+   "label": "inconclusive",
+   "seconds": 5.1
+  },
+  "D17": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD17.meets",
+   "module_sha256": "1445ef00d4217a538041c296aca5e89e045c851ba9855fa330b3ea5e6c118990",
+   "elf_sha256": "74f83720c242e4a0befda6bc7767ee3843ecbd8210125aacbc999d26bd2c8984",
+   "seconds": 65.5
+  },
+  "D18": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: no small range for V.cat (byteAt s.memory (look s 2 - 4096 + 4012)) (byteAt s.memory (look s 2 - 4096 + 4013)) (byteAt s.memory (look s 2 - 4096 + 4014)) (byteAt s.memory (look s 2 - 4096 + 4015)) at pc 268443440",
+   "label": "inconclusive",
+   "seconds": 1.9
+  },
+  "D19": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: more than 40000 symbolic steps (532 paths done, 7508 calls to omega in 17674 ms)",
+   "label": "inconclusive",
+   "seconds": 23.0
+  },
+  "D20": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD20.meets",
+   "module_sha256": "a5ef7077420c9c91178acd3c1d2dff662cb20e8ed442c27d889fd75ee288ba77",
+   "elf_sha256": "1a9c5061ef9c10a9b4927c03a77d2a1e191cf52b78e78091623ed786d5b36ba4",
+   "seconds": 5.1
+  },
+  "D21": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: address 100 is outside the file's data at pc 268441632",
+   "label": "inconclusive",
+   "seconds": 1.7
+  },
+  "D22": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: region 0 may be shorter than 2 bytes at pc 268436086",
+   "label": "inconclusive",
+   "seconds": 1.6
+  },
+  "D23": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "proof: time limit",
+   "label": "inconclusive",
+   "seconds": 300.1
+  },
+  "D24": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: more than 40000 symbolic steps (29 paths done, 1048 calls to omega in 12884 ms)",
+   "label": "inconclusive",
+   "seconds": 18.9
+  },
+  "D25": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "symbolic run: no small range for V.shr v0.toNat 8 at pc 268440536",
+   "label": "inconclusive",
+   "seconds": 4.9
+  },
+  "D26": {
+   "import": true,
+   "agree": 0,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD26.meets",
+   "module_sha256": "1d9d9e686929c68c42091e9ae9b61f76e243f8cd366b3ed5a1397a43f3e74685",
+   "elf_sha256": "bd6218d989f44bfa9e5c78ad6a7e3b87078dd2ee929371f7784bcd1e388a8bd2",
+   "seconds": 111.9
+  },
+  "D27": {
+   "import": true,
+   "agree": 0,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD27.meets",
+   "module_sha256": "123ccb88fb09fdd82354e2544f91d2af13317c3ee52ea9b47414cb20414542e9",
+   "elf_sha256": "4c33ae17394464fe51721f1be5d77c99786fe18fecde13e639de339826dedc6a",
+   "seconds": 6.6
+  },
+  "D28": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: region 2 may be shorter than 25 bytes at pc 268445352",
+   "label": "inconclusive",
+   "seconds": 5.4
+  },
+  "D29": {
+   "import": true,
+   "agree": 0,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD29.meets",
+   "module_sha256": "8d67643d49c6b3733534e71551b9bd3a3ac7da0ff5bd34015addbfdec91caa91",
+   "elf_sha256": "6ffc55e4ce1dbc168d9a1347b291ee67abaf110cebf7250729cc265fb4cc91c8",
+   "seconds": 7.4
+  },
+  "D30": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "proof: contract_arith: open v0\u271d v1\u271d : BitVec 64 s\u271d : Machine.RiscV.State f\u271d\u2076 : v0\u271d.toNat < 65536 f\u271d\u2075 : v1\u271d.toNat < 256 f\u271d\u2074 : look s\u271d 2 % 16 = 0 f\u271d\u00b3 : look s\u271d 2 \u2264 s\u271d.memory.length f\u271d\u00b2 : s\u271d.memory.length \u2264 4294967296 f\u271d\u00b9 : V.xor v1\u271d.toNat (V.shr v0\u271d.toNat 8) = 0 x0\u271d : Nat hx\u271d : x0\u271d = V.shr (V.shl v0\u271d.toNat 24) 16 hpre\u271d : v0\u271d.toNat < 65536 \u2227 v1\u271d.toNat < 256 f\u271d : True \u22a2 x0\u271d = (Nat.repeat D30.step 8 (BitVec.s",
+   "label": "inconclusive",
+   "seconds": 39.8
+  },
+  "D31": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "symbolic run: no small range for V.shr v0.toNat 8 at pc 268440536",
+   "label": "inconclusive",
+   "seconds": 8.2
+  },
+  "D32": {
+   "import": true,
+   "agree": 0,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD32.meets",
+   "module_sha256": "e38f772f5cb861994353fc477b0bfbdc5796dce2fa7ad0e58eddda1efaaff5c9",
+   "elf_sha256": "cbda677aa5579782879824f1db1fe832534547340a07c7be8b9981e35e379444",
+   "seconds": 5.8
+  },
+  "D33": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "symbolic run: region 0 may be shorter than 1 bytes at pc 268444334",
+   "label": "inconclusive",
+   "seconds": 21.8
+  },
+  "D34": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: memory limit of 6 GB",
+   "label": "inconclusive",
+   "seconds": 108.7
+  },
+  "D35": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "documented input breaks the contract on the final file in Unicorn: negative mode: the manual promises EINVAL",
+   "label": "contradicted",
+   "seconds": 4.1
+  },
+  "D36": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD36.meets",
+   "module_sha256": "fce6d12676131e14293ac80e5a51c9087e35d3d1a8817debb48732e5fb773eb8",
+   "elf_sha256": "316ea5754b2ac42c6770dd34ce1f02402fd41b72a67617de706217a2139d1d94",
+   "seconds": 145.6
+  },
+  "D37": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD37.meets",
+   "module_sha256": "de2955cb3a4fb01ca9e232d483d822d5b2cee9e279e480b6e0985f61c4356608",
+   "elf_sha256": "5511dc56624985889ca73849fb6b3ea681e5762f7bb07d76393d7288fa9c8404",
+   "seconds": 2.5
+  },
+  "D38": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD38.meets",
+   "module_sha256": "68146ec1ddf453098ac6bb86c9d7854e939bb6f20cbf951d99ed10831b8927b4",
+   "elf_sha256": "cdaa31c9b137ceb637697d286da7c59fbc5321cf2a5941688bec5a9b6d4c729c",
+   "seconds": 15.6
+  },
+  "D39": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD39.meets",
+   "module_sha256": "d2ad3337e0f273dfc7f75a614a739585e95178342e60910f488583fd8827184b",
+   "elf_sha256": "cd5c4037f921f3c52dff0303fc33946162ae10bdeff9106d3e2984d78a1d3984",
+   "seconds": 2.7
+  },
+  "D40": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "proof: memory limit of 6 GB",
+   "label": "inconclusive",
+   "seconds": 72.5
+  },
+  "D41": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD41.meets",
+   "module_sha256": "80b5fa7204acbf683e2a0ce0d08fb9edef94046b83c1aa3ddc730d50f761e2d9",
+   "elf_sha256": "8bbf835019e5935511d2631f3575977c638adccd29f0678a94faa131be7d6e78",
+   "seconds": 63.2
+  },
+  "D42": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD42.meets",
+   "module_sha256": "1c45890f9ef47d546bca50f75e6b0eacfb9b4099b37cd925d5a0c62c8fa3cc68",
+   "elf_sha256": "ad96d6d0ec1c21800812b7fe87f17b565c7a9504cb3993d0d19e9a7364eaf309",
+   "seconds": 144.8
+  },
+  "D43": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD43.meets",
+   "module_sha256": "f72e6c822b5aaad2288aacf058a87c16de9ebddd66b33db1ac73b49f8fff4f28",
+   "elf_sha256": "4dc9c6659f3fca5407f55d17aeacca29f0048770eb9dd3768535741872496740",
+   "seconds": 3.9
+  },
+  "D44": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD44.meets",
+   "module_sha256": "ffee725fb77cd99c4117c5019019a5e39a2a0ea0eb68cf3a0ecd03f478187339",
+   "elf_sha256": "654b2afddd89e5e73ef46d7490f039194926c26aba61c69feaa02cf152abc2bb",
+   "seconds": 3.7
+  },
+  "D45": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "symbolic run: time limit",
+   "label": "inconclusive",
+   "seconds": 300.2
+  },
+  "D46": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "proof: contract_arith: open case left v0\u271d : BitVec 64 r0\u271d r1\u271d : List (BitVec 8) p0\u271d p1\u271d : Nat s\u271d : Machine.RiscV.State b0\u271d b1\u271d b2\u271d b3\u271d b4\u271d b5\u271d b6\u271d : BitVec 8 t0\u271d : List (BitVec 8) f\u271d\u00b9\u00b9 : r0\u271d.length = 3 f\u271d\u00b9\u2070 : 4 \u2264 v0\u271d.toNat f\u271d\u2079 : v0\u271d.toNat \u2264 64 f\u271d\u2078 : r1\u271d.length = v0\u271d.toNat f\u271d\u2077 : look s\u271d 2 % 16 = 0 f\u271d\u2076 : look s\u271d 2 \u2264 s\u271d.memory.length f\u271d\u2075 : s\u271d.memory.length \u2264 4294967296 f\u271d\u2074 : r0\u271d.length = 3 f\u271d\u00b3 : t0\u271d.length ",
+   "label": "inconclusive",
+   "seconds": 27.4
+  },
+  "D47": {
+   "import": true,
+   "agree": 200,
+   "admitted": 0,
+   "cause": "proof: time limit",
+   "label": "inconclusive",
+   "seconds": 300.1
+  },
+  "D48": {
+   "import": false,
+   "agree": 0,
+   "admitted": 0,
+   "cause": "symbolic run: time limit",
+   "label": "inconclusive",
+   "seconds": 300.1
+  },
+  "D49": {
+   "import": true,
+   "agree": 0,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD49.meets",
+   "module_sha256": "69d403ca45592b52201b37c1cbad98a1f21d2cfe2e4c303fafe3bed0591f790f",
+   "elf_sha256": "328aa5bb1b398390566156232b24c966c8ad4567c5857a9fe97c6d75d432e94f",
+   "seconds": 8.9
+  },
+  "D50": {
+   "import": true,
+   "agree": 200,
+   "admitted": 200,
+   "cause": "",
+   "label": "unconditional",
+   "theorem": "RV2Lean.MeetsD50.meets",
+   "module_sha256": "725626da58c7f72c859a76f14d9f43b4126abb9cea7c2b112adc7cff950fb8ce",
+   "elf_sha256": "b17541a139945ba99fdbc487facdddd60753218980c8fc258698d6b5f3fa04fe",
+   "seconds": 16.6
+  }
+ },
+ "notes": [
+  "the five contradicted functions are shown by a run on which code and documentation differ, confirmed by the reference. There is no Lean proof of the failure"
+ ]
+}
