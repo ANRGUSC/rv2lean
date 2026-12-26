@@ -40,7 +40,9 @@ elab "contract_arith" : tactic => do
   g.withContext do
     let t ← instantiateMVars (← g.getType)
     let (cx, facts) ← leafCx
-    let (r, st) ← ((do linear (← relevant facts t) t (noisy := true)).run cx).run {}
+    let (r, st) ← ((do linear (← direct facts t) t (noisy := true)).run cx).run {}
+    let done := r.isSome
+    let (r, st) ← if done then pure (r, st) else ((do linear (← relevant facts t) t (noisy := true)).run cx).run {}
     let done := r.isSome
     let (r, st) ← if done then pure (r, st) else ((do linear (← relevant facts t) t (noisy := true) (split := true)).run cx).run {}
     let done := r.isSome

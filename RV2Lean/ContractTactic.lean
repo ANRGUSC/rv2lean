@@ -1020,6 +1020,24 @@ def relevant (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Ex
     rest := later
   return fs
 
+/-- The equations that define the names in the goal, and the facts about nothing else. -/
+def direct (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr)) := do
+  let mut want := Std.HashSet.ofArray (← rootsOf goal)
+  let mut grew := true
+  while grew do
+    grew := false
+    for (t, _) in facts do
+      let some (_, x, v) := t.app3? ``Eq | continue
+      if x.isFVar && want.contains x then
+        for r in ← rootsOf v do
+          unless want.contains r do
+            want := want.insert r
+            grew := true
+  let mut fs : Array (Expr × Expr) := #[]
+  for (t, h) in facts do
+    if (← rootsOf t).all want.contains then fs := fs.push (t, h)
+  return fs
+
 /-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
 share inputs with the goal, directly or through other facts, are used. -/
 def prove? (st : St) (goal : Expr) : M (Option Expr) := do
