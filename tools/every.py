@@ -227,7 +227,7 @@ def certify(code, name, *, joined=False, seconds=1800):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/"Candidate.lean"
         path.write_text(module)
-        command = ["lake","env","lean","-j1","-M7680","-s131072","-DwarningAsError=true",str(path)]
+        command = ["lake","env","lean","-j1","-M6144","-s131072","-DwarningAsError=true",str(path)]
         try:
             trial = bounded(command,seconds)
         except subprocess.TimeoutExpired:

@@ -85,13 +85,14 @@ def Isa.step (c : Isa) (w : Nat) (op : Instr) (s : State) : Option State :=
   if c.compressed then C.execute w op s else exec op s
 def Isa.Width (c : Isa) (w : Nat) : Prop := w = 4 ∨ (c.compressed = true ∧ w = 2)
 
-def onward' (w : Nat) (s : State) : State := {s with pc := mask (s.pc+w)}
+/-- Continue with the next instruction. -/
+def fall (w : Nat) (s : State) : State := {s with pc := mask (s.pc+w)}
 
 /-- Fault-free effect of an instruction. `none` covers every fault. -/
 def Kind.act (al w : Nat) (k : Kind) (s : State) : Option State :=
   match k with
-  | .pure d a b f => some (onward' w (write s d (f s.pc (read s a) (read s b))))
-  | .move d a => some (onward' w (write s d (read s a)))
+  | .pure d a b f => some (fall w (write s d (f s.pc (read s a) (read s b))))
+  | .move d a => some (fall w (write s d (read s a)))
   | .jal d off =>
     let t := unsigned (Int.ofNat s.pc + off)
     if t % al = 0 then some {write s d (s.pc+w) with pc := t} else none
@@ -102,21 +103,21 @@ def Kind.act (al w : Nat) (k : Kind) (s : State) : Option State :=
     if p (read s a) (read s b) then
       let t := unsigned (Int.ofNat s.pc + off)
       if t % al = 0 then some {s with pc := t} else none
-    else some (onward' w s)
+    else some (fall w s)
   | .lw d r off =>
     let p := unsigned (signed32 (read s r) + off)
     if p+4 ≤ s.memory.length ∧ p+4 ≤ modulus then
-      some {onward' w (write s d (Stride.fetch s.memory p 4)) with events := s.events ++ [.load p 4]}
+      some {fall w (write s d (Stride.fetch s.memory p 4)) with events := s.events ++ [.load p 4]}
     else none
   | .load d r off n ext =>
     let p := unsigned (signed32 (read s r) + off)
     if p+n ≤ s.memory.length ∧ p+n ≤ modulus then
-      some {onward' w (write s d (ext (Stride.fetch s.memory p n))) with events := s.events ++ [.load p n]}
+      some {fall w (write s d (ext (Stride.fetch s.memory p n))) with events := s.events ++ [.load p n]}
     else none
   | .store r x off n =>
     let p := unsigned (signed32 (read s r) + off)
     if p+n ≤ s.memory.length ∧ p+n ≤ modulus then
-      some {onward' w s with memory := Stride.put s.memory p n (read s x), events := s.events ++ [.store p n (read s x)]}
+      some {fall w s with memory := Stride.put s.memory p n (read s x), events := s.events ++ [.store p n (read s x)]}
     else none
   | .other => none
 
@@ -139,9 +140,9 @@ private theorem takes {s t : State} {al w : Nat} {off : Int} {b : Bool} {p : Pro
     (h : (if b then
       let t := unsigned (Int.ofNat s.pc + off)
       if t % al = 0 then some {s with pc := t} else none
-    else some (onward' w s)) = some t) :
+    else some (fall w s)) = some t) :
     (p ∧ unsigned (Int.ofNat s.pc + off) % al = 0 ∧ t = {s with pc := unsigned (Int.ofNat s.pc + off)}) ∨
-    (¬p ∧ t = onward' w s) := by
+    (¬p ∧ t = fall w s) := by
   split at h
   next c =>
     dsimp only at h
@@ -155,7 +156,7 @@ private theorem branches {s t : State} {off : Int} {b : Bool} {p : Prop} [Decida
     (h : (if b then
       let t := unsigned (Int.ofNat s.pc + off)
       if t % 4 = 0 then some {s with pc := t} else none
-    else some (onward' 4 s)) = some t) :
+    else some (fall 4 s)) = some t) :
     some (if p then branchOrTrap s off else next s) = some t := by
   rcases takes e h with ⟨c,ok,rfl⟩ | ⟨c,rfl⟩
   · rw [ite_eq_left c]
@@ -168,7 +169,7 @@ private theorem chooses {s t : State} {al w : Nat} {off : Int} {b : Bool} {p : P
     (h : (if b then
       let t := unsigned (Int.ofNat s.pc + off)
       if t % al = 0 then some {s with pc := t} else none
-    else some (onward' w s)) = some t) :
+    else some (fall w s)) = some t) :
     C.choose s w off p = some t := by
   unfold C.choose
   rcases takes e h with ⟨c,ok,rfl⟩ | ⟨c,rfl⟩
@@ -193,7 +194,7 @@ theorem act_exec {op : Instr} {s t : State} (h : (kind op).act 4 4 s = some t) :
     next z =>
       subst z
       rw [← h]
-      simp only [exec,Kind.act,onward',next,plus_zero]
+      simp only [exec,Kind.act,fall,next,plus_zero]
     next => exact h
   case add d a b =>
     simp only [kind] at h
@@ -201,13 +202,13 @@ theorem act_exec {op : Instr} {s t : State} (h : (kind op).act 4 4 s = some t) :
     next z =>
       subst z
       rw [← h]
-      simp only [exec,Kind.act,onward',next]
+      simp only [exec,Kind.act,fall,next]
       rw [show read s 0 = 0 from rfl, Nat.zero_add]
     split at h
     next z =>
       subst z
       rw [← h]
-      simp only [exec,Kind.act,onward',next]
+      simp only [exec,Kind.act,fall,next]
       simp only [show read s 0 = 0 from rfl, Nat.add_zero]
     next => exact h
   case div d a b =>
@@ -247,7 +248,7 @@ theorem act_exec {op : Instr} {s t : State} (h : (kind op).act 4 4 s = some t) :
       rw [← h]
       simp only [exec,loadResult,addr]
       rw [Stride.fetch_ok s s.memory _ _ rfl ok]
-      simp [onward',next,write_events,write_pc]
+      simp [fall,next,write_events,write_pc]
     · contradiction
   case sb r x i | sh r x i | sw r x i =>
     simp only [kind,Kind.act] at h
@@ -267,16 +268,16 @@ private theorem straight_act {k : Kind} {al w : Nat} {s t : State} (st : k.strai
   all_goals simp only [Kind.act] at h ⊢
   case pure =>
     cases h
-    exact ⟨_,rfl,by simp [onward',write_pc],by simp [onward',write_pc],by simp [onward',write_trap]⟩
+    exact ⟨_,rfl,by simp [fall,write_pc],by simp [fall,write_pc],by simp [fall,write_trap]⟩
   case move =>
     cases h
-    exact ⟨_,rfl,by simp [onward',write_pc],by simp [onward',write_pc],by simp [onward',write_trap]⟩
+    exact ⟨_,rfl,by simp [fall,write_pc],by simp [fall,write_pc],by simp [fall,write_trap]⟩
   all_goals
     split at h
     next ok =>
       cases h
       rw [ite_eq_left ok]
-      exact ⟨_,rfl,by simp [onward',write_pc],by simp [onward',write_pc],by simp [onward',write_trap]⟩
+      exact ⟨_,rfl,by simp [fall,write_pc],by simp [fall,write_pc],by simp [fall,write_trap]⟩
     · contradiction
 
 private theorem data_step {op : Instr} {w : Nat} {s t : State} (hw : w = 4 ∨ w = 2)
@@ -385,13 +386,6 @@ theorem assign_eq (a : Abs) (pc : Nat) (d : Reg) (v : Val) :
     a.assign pc d v = .next (a.setReg pc d v) := by
   unfold Abs.assign Abs.setReg
   cases Nat.beq d.val 0 <;> cases v <;> simp [force_eq,Trie.put_eq]
-
-def Slot.toVal : Option Slot → Option Val
-  | some (.num x) => some (.num x)
-  | some .link => some .link
-  | some .dirty => none
-  | none => some .same
-  | some (.part ..) => none
 
 /-- Read `n` bytes. Only an aligned word can return the caller's address. -/
 def Abs.fetch (a : Abs) (p n : Nat) : Option Val :=
@@ -848,8 +842,8 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
         (res : a.assign (mask (a.pc+w)) d v = .next b) :
         Step back al w (.pure d x y f) s t b b.pc b.pc := by
       refine h.write ok [] [] rfl res ?_ ?_ rfl rfl
-      · rw [← log_nil]; simp only [Kind.act,onward',write_pc,ps]
-      · rw [← log_nil]; simp only [Kind.act,onward',write_pc,pt]
+      · rw [← log_nil]; simp only [Kind.act,fall,write_pc,ps]
+      · rw [← log_nil]; simp only [Kind.act,fall,write_pc,pt]
     simp only [Kind.check] at ok
     split at ok
     next u v eu ev =>
@@ -871,8 +865,8 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
     refine h.write (x := Machine.RiscV.read s x) (y := Machine.RiscV.read t x) (p := mask (a.pc+w)) (q := mask (a.pc+w))
       ?_ [] [] rfl ok ?_ ?_ rfl rfl
     · rw [read_small,read_small]; exact h.regs x
-    · rw [← log_nil]; simp only [Kind.act,onward',write_pc,ps]
-    · rw [← log_nil]; simp only [Kind.act,onward',write_pc,pt]
+    · rw [← log_nil]; simp only [Kind.act,fall,write_pc,ps]
+    · rw [← log_nil]; simp only [Kind.act,fall,write_pc,pt]
   | jal d off =>
     simp only [Kind.check,force_eq] at ok
     split at ok
@@ -917,8 +911,8 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
       next c =>
         cases ok
         refine ⟨_,_,?_,?_,h.goto _ _ _,rfl,rfl⟩
-        · simp only [Kind.act,onward',ps,hx.1,hy.1]; rw [ite_eq_right c]
-        · simp only [Kind.act,onward',pt,hx.2,hy.2]; rw [ite_eq_right c]
+        · simp only [Kind.act,fall,ps,hx.1,hy.1]; rw [ite_eq_right c]
+        · simp only [Kind.act,fall,pt,hx.2,hy.2]; rw [ite_eq_right c]
     next =>
       cases c : (a.reg x).plain && (a.reg y).plain with
       | false => rw [c] at ok; contradiction
@@ -940,8 +934,8 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
             Step back al w (.lw d r off) s t b b.pc b.pc := by
           refine h.write (p := mask (a.pc+w)) (q := mask (a.pc+w)) good [.load (unsigned (signed32 x + off)) 4]
             [.load (unsigned (signed32 x + off)) 4] rfl res ?_ ?_ rfl rfl
-          · simp only [Kind.act,hr.1]; rw [ite_eq_left fs]; simp only [onward',write_pc,ps]
-          · simp only [Kind.act,hr.2]; rw [ite_eq_left ft]; simp only [onward',write_pc,pt]
+          · simp only [Kind.act,hr.1]; rw [ite_eq_left fs]; simp only [fall,write_pc,ps]
+          · simp only [Kind.act,hr.2]; rw [ite_eq_left ft]; simp only [fall,write_pc,pt]
         split at ok
         · contradiction
         next z e =>
@@ -974,8 +968,8 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
             Step back al w (.load d r off n ext) s t b b.pc b.pc := by
           refine h.write (p := mask (a.pc+w)) (q := mask (a.pc+w)) good [.load (unsigned (signed32 x + off)) n]
             [.load (unsigned (signed32 x + off)) n] rfl res ?_ ?_ rfl rfl
-          · simp only [Kind.act,hr.1]; rw [ite_eq_left fs]; simp only [onward',write_pc,ps]
-          · simp only [Kind.act,hr.2]; rw [ite_eq_left ft]; simp only [onward',write_pc,pt]
+          · simp only [Kind.act,hr.1]; rw [ite_eq_left fs]; simp only [fall,write_pc,ps]
+          · simp only [Kind.act,hr.2]; rw [ite_eq_left ft]; simp only [fall,write_pc,pt]
         split at ok
         · contradiction
         next z e =>
@@ -1000,19 +994,19 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
         have ft := And.intro (show _ ≤ t.memory.length by rw [h.mem.length]; exact fs.1) fit.2
         have finish {m : Cells} (sets : Sets a.mem m (unsigned (signed32 u + off)) n (a.reg x)) :
             Step back al w (.store r x off n) s t {a with pc := mask (a.pc+w), mem := m} (mask (a.pc+w)) (mask (a.pc+w)) := by
-          have es : (Kind.store r x off n).act al w s = some {onward' w s with
+          have es : (Kind.store r x off n).act al w s = some {fall w s with
               memory := Stride.put s.memory (unsigned (signed32 u + off)) n (Machine.RiscV.read s x),
               events := s.events ++ [.store (unsigned (signed32 u + off)) n (Machine.RiscV.read s x)]} := by
             simp only [Kind.act,hr.1]; rw [ite_eq_left fs]
-          have et : (Kind.store r x off n).act al w t = some {onward' w t with
+          have et : (Kind.store r x off n).act al w t = some {fall w t with
               memory := Stride.put t.memory (unsigned (signed32 u + off)) n (Machine.RiscV.read t x),
               events := t.events ++ [.store (unsigned (signed32 u + off)) n (Machine.RiscV.read t x)]} := by
             simp only [Kind.act,hr.2]; rw [ite_eq_left ft]
           refine ⟨_,_,es,et,?_,?_,?_⟩
           · refine ⟨h.sl,h.tl,h.regs,h.mem.store sets fit hx small pos,?_⟩
             simp [h.events,outline]
-          · simp only [onward',ps]
-          · simp only [onward',pt]
+          · simp only [fall,ps]
+          · simp only [fall,pt]
         unfold Abs.store at ok
         split at ok
         next c =>
@@ -1062,8 +1056,8 @@ theorem check_split {back al w : Nat} {k : Kind} {a b c : Abs} {s t : State} (h 
             · simp only [Kind.act,pt,← ex,← ey]; rw [ite_eq_left z, ite_eq_left al0]
           · left
             refine ⟨_,_,?_,?_,h.goto _ _ _,rfl,rfl⟩
-            · simp only [Kind.act,onward',ps]; rw [ite_eq_right z]
-            · simp only [Kind.act,onward',pt,← ex,← ey]; rw [ite_eq_right z]
+            · simp only [Kind.act,fall,ps]; rw [ite_eq_right z]
+            · simp only [Kind.act,fall,pt,← ex,← ey]; rw [ite_eq_right z]
         · contradiction
   | _ =>
     exfalso
@@ -1130,25 +1124,25 @@ structure Listed (tick : Action) (c : Isa) (es : List Entry) : Prop where
 
 abbrev Table := Trie (Nat × Instr)
 
-def index' : List Entry → Table → Table
+def tabulate : List Entry → Table → Table
   | [], t => t
-  | (pc,e)::es, t => index' es (if pc < modulus then t.set 33 pc e else t)
+  | (pc,e)::es, t => tabulate es (if pc < modulus then t.set 33 pc e else t)
 
 def load {β : Type} : List Entry → Table → (Table → β) → β
   | [], t, k => k t
   | (pc,e)::es, t, k => if pc < modulus then t.put 33 pc e fun t => load es t k else load es t k
 
 theorem load_eq {β : Type} (es : List Entry) (t : Table) (k : Table → β) :
-    load es t k = k (index' es t) := by
+    load es t k = k (tabulate es t) := by
   induction es generalizing t with
   | nil => rfl
   | cons e es ih =>
     obtain ⟨pc,e⟩ := e
-    simp only [load,index',Trie.put_eq]
+    simp only [load,tabulate,Trie.put_eq]
     split <;> exact ih _
 
 theorem index_mem (es : List Entry) (t : Table) (pc : Nat) (e : Nat × Instr)
-    (h : (index' es t).get pc = some e) : (pc,e) ∈ es ∨ t.get pc = some e := by
+    (h : (tabulate es t).get pc = some e) : (pc,e) ∈ es ∨ t.get pc = some e := by
   induction es generalizing t with
   | nil => exact Or.inr h
   | cons x es ih =>
@@ -1323,7 +1317,7 @@ def Ends (tick : Action) (back : Nat) (s t : State) (res : List Abs) : Prop :=
 
 theorem follow_sound {tick : Action} {c : Isa} {es : List Entry} (listed : Listed tick c es)
     {back : Nat} (env : Caller tick c.align back) {n : Nat} {pend out res : List Abs}
-    (ok : follow c.align (index' es .nil) n pend out = some res) :
+    (ok : follow c.align (tabulate es .nil) n pend out = some res) :
     ∀ a ∈ pend, ∀ s t, Pair back a s t → s.pc = a.pc → t.pc = a.pc → Ends tick back s t res := by
   induction n generalizing pend out with
   | zero => contradiction
@@ -1355,7 +1349,7 @@ theorem follow_sound {tick : Action} {c : Isa} {es : List Entry} (listed : Liste
               simp [ps,nz]
             · exact stepAt env v liveT (et.trans (act_step c width h.tl.2 hv))
           have onto {b : Abs} {new : List Abs} {out : List Abs}
-              (ok : follow c.align (index' es .nil) n new out = some res)
+              (ok : follow c.align (tabulate es .nil) n new out = some res)
               {s t : State} (h : Pair back a s t) (ps : s.pc = a.pc) (pt : t.pc = a.pc)
               (cov : ∀ u v, Pair back b u v → ∃ d ∈ new, Pair back d u v ∧ d.pc = b.pc)
               (st : Step back c.align w (kind op) s t b b.pc b.pc) : Ends tick back s t res := by
