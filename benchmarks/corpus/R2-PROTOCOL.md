@@ -135,7 +135,9 @@ marks did not.
 
 - The baseline is scored on its published domain, with fixed word lists. The candidate
   is scored on its exported domain, which allows any finite list. The totals print both
-  forms. On the disclosed sets this moves P1 by about one point.
+  forms, and the marks use the exported domains. With any list in both arms, P1 on the
+  disclosed sets moves by about one point. With fixed lists in both, it is 79.6% and 79.0%
+  on the blind set and 80.2% on the first development seed, so there it would sit at the mark.
 - A function whose scoring fails, or reaches the limit with no input decided, counts as
   unmeasured. It is named, and the 20% limit bounds how many there can be.
 - An agent of the same campaign that developed the method picked the candidates and
