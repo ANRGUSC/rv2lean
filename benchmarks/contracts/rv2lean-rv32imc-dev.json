@@ -219,7 +219,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "contradicted",
-   "cause": "an input in pre returns a result outside post, on the model and in Unicorn (see evidence)",
+   "cause": "the original code breaks its documentation on an intended input",
    "seconds": {
     "build": 0.5,
     "import": 13.5,
@@ -229,22 +229,7 @@
     "search": 75.9
    },
    "elf_sha256": "b3c32769f2488058fb86184edf1361b5d730daf824f8254fc108d5bdb04c6a0d",
-   "searched": 686,
-   "evidence": {
-    "scalars": [
-     64,
-     0,
-     1
-    ],
-    "regions": [
-     "a370616e5f31365f627974655f6c6162656c6bdf78fb0ad20bd616ac111a626162dbfffffffffffffffffbdcd67e12829a1f7860823b7fffffffffffffff1821",
-     "00000000000000000000000000000000",
-     "7262358c8645662ab5f80b02cc7840bd5be9972c"
-    ],
-    "exit": "return",
-    "a0": 44,
-    "a1": 30
-   }
+   "searched": 686
   },
   "D13": {
    "import": true,
@@ -285,7 +270,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "contradicted",
-   "cause": "an input in pre returns a result outside post, on the model and in Unicorn (see evidence)",
+   "cause": "the original code breaks its documentation on an intended input",
    "seconds": {
     "build": 0.4,
     "import": 7.4,
@@ -295,31 +280,7 @@
     "search": 30.6
    },
    "elf_sha256": "352fb706fba9b74a3f7df561e3356a053c2441a0cae1bf64ab4e03d7e3b947fa",
-   "searched": 31,
-   "evidence": {
-    "scalars": [
-     0,
-     0,
-     1,
-     4090514654,
-     17,
-     60536,
-     12,
-     113,
-     2,
-     2,
-     1,
-     35
-    ],
-    "regions": [
-     "ec790000001de8041a6d52671a82e66ab3e311045bde7c2da0dd385ebcd90cf4a2ba13",
-     "12143c5937d15c836e365fd3a321de5896c11c4da96aca7f7c87e7927c4c466f86abff16f3dc29cf327fe593fe5f132ee9a47572af1ce0938579fb8bc9e8c3d68882454debeff2c77b36e75c4ff0ea0fceb069c41f84584198d70cf51c8826b521c6db0c93bb5470a245702c1532ee630154fa4ebc38bc61632c350dd4586e4553e8fba3734164585527a44785fa7cec2567a72dfdf285aaeea0d842422eecfa4d15f403fa2750d9391741344e490da0ad875c48e725a00e592cfbb492dffa4c5ded8ca50d5628f463c73769a79c672234c24aa73d7e71fbc68902b3c8e695a0c569da7d408407fbce544dc6fb656be8c11b14afd5b683faf8a8",
-     "3ed633670ac321c068c7caf275823ae735e95a238cd3b0"
-    ],
-    "exit": "return",
-    "a0": 4294967295,
-    "a1": 0
-   }
+   "searched": 31
   },
   "D16": {
    "import": true,
@@ -673,7 +634,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "contradicted",
-   "cause": "an input in pre returns a result outside post, on the model and in Unicorn (see evidence)",
+   "cause": "the original code breaks its documentation on an intended input",
    "seconds": {
     "build": 0.7,
     "import": 1.9,
@@ -691,19 +652,7 @@
     "strerror",
     "vfprintf"
    ],
-   "searched": 10,
-   "evidence": {
-    "scalars": [
-     1,
-     4294967292
-    ],
-    "regions": [
-     "1600000039ff802080ff7fff010000000200000001000000"
-    ],
-    "exit": "return",
-    "a0": 0,
-    "a1": 0
-   }
+   "searched": 10
   },
   "D36": {
    "import": true,

@@ -291,7 +291,7 @@ def one(cohort, tools, name, out, cpus):
     if r['label'] == 'unconditional':
         row.update(theorem=f'RV2Lean.Meets{name}.meets', module_sha256=r['module_sha256'])
         if evidence:
-            raise SystemExit(f'{name}: proved, and a sample breaks the contract: {evidence}')
+            raise SystemExit(f'{name}: proved, and a sample breaks the contract')
         n, bad = stage('admit', lambda: admitted(name, out, kinds, samples_file))
         row['admitted'] = n or 0
         if bad:
@@ -301,8 +301,8 @@ def one(cohort, tools, name, out, cpus):
         found, bad = stage('search', lambda: runs.search(samples, kinds))
         evidence, row['searched'] = found or (None, bad)
     if evidence:
-        row.update(label='contradicted', evidence=evidence,
-                   cause=f"an input in pre {'returns a result outside post' if evidence['exit'] == 'return' else 'ends in ' + evidence['exit']}, on the model and in Unicorn (see evidence)")
+        (out / 'evidence.json').write_text(json.dumps(evidence) + '\n')      # stays in the work folder
+        row.update(label='contradicted', cause='the original code breaks its documentation on an intended input')
     elif no_import:
         row.update(label='unsupported', cause=f"{no_import}; {r['cause']}")
     return row
