@@ -38,6 +38,7 @@ ordinary operating interval.
 ## Fresh paired-byte validation
 
 [Exact-head CI artifact](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275/artifacts/17398568244)
+(expires January 4, 2027, archive kept with the [original pairs](README.md#rebind-all-proof-inputs-to-the-original-firmware))
 validated locally: ELF `1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b`,
 BIN `7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d`. These files differ
 from the earlier pair but both complete executable section hashes agree with the earlier report

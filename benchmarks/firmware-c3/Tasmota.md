@@ -6,7 +6,8 @@ contains the unmodified `tasmota32c3` application at
 The artifact archive SHA-256 is
 `0a07a2e486075bec64658f088656dd07f1243ade86705e4cf5f4696428a735ac`.
 The [generated Lean input](TasmotaImage.lean) pins both extracted file hashes.
-The archive has limited retention. Keep a local copy for exact replay.
+The artifact expires on January 4, 2027. The [firmware README](README.md#rebind-all-proof-inputs-to-the-original-firmware)
+says where the same archive is kept. Keep a local copy for exact replay.
 
 From the repository root, after installing the pinned toolchain and requirements:
 
@@ -92,7 +93,8 @@ operations, return zero without memory effects. Service writes modeled
 outside the CPU event log are confined to DRAM. Actual service behavior,
 including freedom from GPIO side effects, remains an implementation premise.
 
-**Reproduction.** Use the original TS-D pair from run 50679508275.
+**Reproduction.** Use the original TS-D pair from run 50679508275, which is one of the preserved
+[original pairs](README.md#rebind-all-proof-inputs-to-the-original-firmware).
 
 | File | SHA-256 |
 | --- | --- |

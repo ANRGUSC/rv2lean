@@ -16,6 +16,8 @@ python tools/firmware_gateway_replay.py firmware.elf firmware.bin
 ```
 
 The original pair is [GW-D artifact 17398568244](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275/artifacts/17398568244).
+It expires on January 4, 2027. The same archive is one of the preserved
+[original pairs](README.md#rebind-all-proof-inputs-to-the-original-firmware).
 The strict check expects ELF
 `1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b`
 and app BIN
