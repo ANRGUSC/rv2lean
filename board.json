@@ -89,7 +89,16 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "multi-agent",
+        "expires": 1798256787,
+        "owner": "claude-s20261225-campaign",
+        "scopes": [
+          "area/firmware/tests/binary32",
+          "path/tests/test_firmware_stream.py"
+        ],
+        "token": "574c2063b4da42759f7ffd6595c8edbb"
+      },
       "notes": [
         {
           "at": 1797894785,
@@ -106,6 +115,11 @@
           "author": "claude-s20261221a",
           "checkpoint": "3563feda2f1e5d317b20bff7124942a8729dfcbc",
           "text": "PR 9 open. Awaiting independent review and CI."
+        },
+        {
+          "at": 1798256187,
+          "author": "claude-s20261225-campaign",
+          "text": "Closing after merge."
         }
       ],
       "scopes": [
@@ -1583,5 +1597,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798245492
+  "updated": 1798256187
 }
