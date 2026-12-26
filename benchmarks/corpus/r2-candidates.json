@@ -1,0 +1,267 @@
+{
+  "domains": [
+    "compression",
+    "cryptography",
+    "data encoding",
+    "network protocols",
+    "name resolution and web",
+    "text and patterns",
+    "signal processing",
+    "audio and image",
+    "control and field buses",
+    "language runtimes and storage"
+  ],
+  "candidates": {
+    "heatshrink": {
+      "domain": "compression",
+      "repo": "atomicobject/heatshrink",
+      "release": "v0.4.1",
+      "revision": "b9ac05e912e1184b55c5d815b280486de10f331f",
+      "licence": "ISC"
+    },
+    "bzip2": {
+      "domain": "compression",
+      "repo": "libarchive/bzip2",
+      "release": "bzip2-1.0.8",
+      "revision": "6a8690fc8d26c815e798c588f796eabe9d684cf0",
+      "licence": "bzip2-1.0.6"
+    },
+    "xz": {
+      "domain": "compression",
+      "repo": "tukaani-project/xz",
+      "release": "v5.8.5",
+      "revision": "4ff438ec456af147cd881dc2e168c7d555ef5b51",
+      "licence": "0BSD (liblzma)"
+    },
+    "cifra": {
+      "domain": "cryptography",
+      "repo": "ctz/cifra",
+      "release": "no release tag; default branch at 2020-06-21",
+      "revision": "90f763141b7930609f1888e118064df4e836ecc8",
+      "licence": "CC0-1.0"
+    },
+    "tinyaes": {
+      "domain": "cryptography",
+      "repo": "kokke/tiny-AES-c",
+      "release": "v1.0.0",
+      "revision": "e72b6eff0884673997d0ca6385169bbd9b31936d",
+      "licence": "Unlicense"
+    },
+    "libsodium": {
+      "domain": "cryptography",
+      "repo": "jedisct1/libsodium",
+      "release": "1.0.23-RELEASE",
+      "revision": "b31e16007ab367999aa20228e6e47bb069dd0693",
+      "licence": "ISC"
+    },
+    "jansson": {
+      "domain": "data encoding",
+      "repo": "akheron/jansson",
+      "release": "v2.15.1",
+      "revision": "dbb5fb3636e155fccfce4cd215de752779bd6971",
+      "licence": "MIT"
+    },
+    "corejson": {
+      "domain": "data encoding",
+      "repo": "FreeRTOS/coreJSON",
+      "release": "v3.3.1",
+      "revision": "cffa492da18c890181d64462f8af63992a69d3b0",
+      "licence": "MIT"
+    },
+    "libcbor": {
+      "domain": "data encoding",
+      "repo": "PJK/libcbor",
+      "release": "v0.15.2",
+      "revision": "159421e6d116eec67e0eb7150940c27767298f37",
+      "licence": "MIT"
+    },
+    "libcoap": {
+      "domain": "network protocols",
+      "repo": "obgm/libcoap",
+      "release": "v4.3.5b",
+      "revision": "851533c3cf63d16984d370ce39d586ecb3694971",
+      "licence": "BSD-2-Clause"
+    },
+    "libsrtp": {
+      "domain": "network protocols",
+      "repo": "cisco/libsrtp",
+      "release": "v2.8.3",
+      "revision": "64e5ecf17f546428a3ecd23851489a959a8ba0dd",
+      "licence": "BSD-3-Clause"
+    },
+    "coremqtt": {
+      "domain": "network protocols",
+      "repo": "FreeRTOS/coreMQTT",
+      "release": "v5.0.2",
+      "revision": "04845c6a8e5f9cf2d232f1c6e80baeb81302e690",
+      "licence": "MIT"
+    },
+    "cares": {
+      "domain": "name resolution and web",
+      "repo": "c-ares/c-ares",
+      "release": "v1.34.9",
+      "revision": "bc91829cce983a35ec01f5dbc05465858a3df469",
+      "licence": "MIT"
+    },
+    "picohttpparser": {
+      "domain": "name resolution and web",
+      "repo": "h2o/picohttpparser",
+      "release": "v1.5",
+      "revision": "54413dc68acd3aca70317d3c0a8c1d45819c9de2",
+      "licence": "MIT or the Perl licence"
+    },
+    "nghttp2": {
+      "domain": "name resolution and web",
+      "repo": "nghttp2/nghttp2",
+      "release": "v1.72.0",
+      "revision": "f3ba7e87e1c7fa901030199c88bb519ce8f56151",
+      "licence": "MIT"
+    },
+    "utf8proc": {
+      "domain": "text and patterns",
+      "repo": "JuliaStrings/utf8proc",
+      "release": "v2.12.0",
+      "revision": "79cdd5ab40c79afa559f689ffc13b76812dee1ac",
+      "licence": "MIT and Unicode data licence"
+    },
+    "tinyregex": {
+      "domain": "text and patterns",
+      "repo": "kokke/tiny-regex-c",
+      "release": "no release tag; default branch at 2024-10-25",
+      "revision": "f2632c6d9ed25272987471cdb8b70395c2460bdb",
+      "licence": "Unlicense"
+    },
+    "pcre2": {
+      "domain": "text and patterns",
+      "repo": "PCRE2Project/pcre2",
+      "release": "pcre2-10.50",
+      "revision": "0553d50c83f3862d5100518110f83ff7f7fe3e49",
+      "licence": "BSD-3-Clause WITH PCRE2-exception"
+    },
+    "liquid": {
+      "domain": "signal processing",
+      "repo": "jgaeddert/liquid-dsp",
+      "release": "v1.8.4",
+      "revision": "edae350e2973d706620608c7aeee7a91ca792219",
+      "licence": "MIT"
+    },
+    "cmsisdsp": {
+      "domain": "signal processing",
+      "repo": "ARM-software/CMSIS-DSP",
+      "release": "v1.18.0",
+      "revision": "4b6f26593e9d3b24a9bc93b3646a3a859238eae2",
+      "licence": "Apache-2.0"
+    },
+    "speexdsp": {
+      "domain": "signal processing",
+      "repo": "xiph/speexdsp",
+      "release": "SpeexDSP-1.2.1",
+      "revision": "1b28a0f61bc31162979e1f26f3981fc3637095c8",
+      "licence": "BSD-3-Clause"
+    },
+    "openjpeg": {
+      "domain": "audio and image",
+      "repo": "uclouvain/openjpeg",
+      "release": "v2.5.4",
+      "revision": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
+      "licence": "BSD-2-Clause"
+    },
+    "libjpegturbo": {
+      "domain": "audio and image",
+      "repo": "libjpeg-turbo/libjpeg-turbo",
+      "release": "3.2.2",
+      "revision": "1c00544ba99ec151c3f4aa3c93c099f9079950cc",
+      "licence": "IJG, BSD-3-Clause and zlib"
+    },
+    "wavpack": {
+      "domain": "audio and image",
+      "repo": "dbry/WavPack",
+      "release": "5.9.0",
+      "revision": "5803634a030e2a11dba602ba057b89cc34486c67",
+      "licence": "BSD-3-Clause"
+    },
+    "libmodbus": {
+      "domain": "control and field buses",
+      "repo": "stephane/libmodbus",
+      "release": "v3.2.0",
+      "revision": "a9b025d12289855490b10d77461c99e001abfc0f",
+      "licence": "LGPL-2.1-or-later"
+    },
+    "libcanard": {
+      "domain": "control and field buses",
+      "repo": "OpenCyphal/libcanard",
+      "release": "v5.0.0",
+      "revision": "f82291298ef19cf2ae1abee75007a5d8fae83801",
+      "licence": "MIT"
+    },
+    "canopennode": {
+      "domain": "control and field buses",
+      "repo": "CANopenNode/CANopenNode",
+      "release": "v4.1",
+      "revision": "ac2140717c3c498d9b0351bce052bab630a74764",
+      "licence": "Apache-2.0"
+    },
+    "wren": {
+      "domain": "language runtimes and storage",
+      "repo": "wren-lang/wren",
+      "release": "0.4.0",
+      "revision": "4a18fc489f9ea3d253b20dd40f4cdad0d6bb40eb",
+      "licence": "MIT"
+    },
+    "mruby": {
+      "domain": "language runtimes and storage",
+      "repo": "mruby/mruby",
+      "release": "4.1.1",
+      "revision": "350774d833c2f44dd3af5b128180e070443ee165",
+      "licence": "MIT"
+    },
+    "microtar": {
+      "domain": "language runtimes and storage",
+      "repo": "rxi/microtar",
+      "release": "v0.1.0",
+      "revision": "956791770defa4d06696b30db276e88a09ad3538",
+      "licence": "MIT"
+    }
+  },
+  "replaced": [
+    {
+      "repo": "nodejs/http-parser",
+      "domain": "network protocols",
+      "replacement": "cisco/libsrtp",
+      "reason": "ESP-IDF v5.4.2 vendors it in components/http_parser. The emonWiFi development image links it."
+    },
+    {
+      "repo": "kmackay/micro-ecc",
+      "domain": "cryptography",
+      "replacement": "ctz/cifra",
+      "reason": "ESP-IDF v5.4.2 vendors it as a submodule in components/bootloader/subproject/components/micro-ecc. The gateway development image links uECC code."
+    },
+    {
+      "repo": "mborgerding/kissfft",
+      "domain": "signal processing",
+      "replacement": "jgaeddert/liquid-dsp",
+      "reason": "Tasmota at db3ae7e vendors it in lib/libesp32_ml/tf_lite_esp32/src/third_party/kissfft. Opus, an earlier split, has a derived copy in celt/kiss_fft.c."
+    },
+    {
+      "repo": "xiph/flac",
+      "domain": "audio and image",
+      "replacement": "uclouvain/openjpeg",
+      "reason": "Tasmota at db3ae7e vendors its decoder in lib/lib_audio/ESP8266Audio/src/libflac."
+    }
+  ],
+  "used_elsewhere": [
+    "espressif/esp-dsp",
+    "espressif/esp32-camera",
+    "espressif/esp-idf",
+    "espressif/arduino-esp32",
+    "FreeRTOS/FreeRTOS-Kernel",
+    "bblanchon/ArduinoJson",
+    "mattconte/tlsf",
+    "1technophile/OpenMQTTGateway",
+    "arendst/Tasmota",
+    "esphome/esphome",
+    "openenergymonitor/emonWiFi",
+    "ANRGUSC/espnow-protocols-rust",
+    "picolibc/picolibc"
+  ]
+}
