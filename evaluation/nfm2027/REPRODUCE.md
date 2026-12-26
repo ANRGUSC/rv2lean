@@ -15,7 +15,7 @@ You need Git and Python 3.11 or later. Use a full clone, because the check reads
 and the `v0.3.0` tag.
 
 ```sh
-git clone --branch multi-agent https://github.com/ANRGUSC/rv2lean.git && cd rv2lean
+git clone https://github.com/ANRGUSC/rv2lean.git && cd rv2lean
 python3 evaluation/nfm2027/freeze.py --check
 ```
 
