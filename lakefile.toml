@@ -13,6 +13,10 @@ srcDir = "vendor"
 roots = ["Machine.RiscV.Decode.Decode", "Machine.RiscV.Model.Specification"]
 
 [[lean_lib]]
+name = "CC2Lean"
+srcDir = "vendor"
+
+[[lean_lib]]
 name = "RV2Lean"
 globs = ["RV2Lean", "RV2Lean.+"]
 
