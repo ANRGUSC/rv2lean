@@ -36,6 +36,8 @@ body. At the outermost level, separate return paths can each continue to the
 caller's link. Inner exits that would require two different continuations,
 loops without an exit and irreducible cycles fall back to the state proof.
 The report records `flow_skipped` when the structured extractor declines.
+The [guided stage](contracts.md#covering-more-inputs) accepts inner exits with
+different continuations.
 
 [The test harness](../tests/flow.sh) builds two examples for RV32IM and IMC.
 

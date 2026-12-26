@@ -275,6 +275,59 @@ domain can describe an early error return or inputs that violate the
 source library's API. Proving the desired application property and
 coverage of its intended input set remains a separate task.
 
+## Covering more inputs
+
+An adaptive result can be restricted to the path of one probe, or limited to a
+list of memory words fixed in advance. Add `--wide` to join it with proofs for
+the inputs it misses.
+
+```sh
+bin/rv2lean app.elf build/Selected.lean --symbol selected --adaptive --witnessed \
+  --wide build/SelectedWide.lean --report result.json
+python3 tools/admission.py app.elf build/SelectedWide.lean --seed 7
+```
+
+`Selected.lean` is the same file as without the option. `SelectedWide.lean`
+repeats it, adds zero or more further proofs called arms, and ends with these
+theorems.
+
+* **`preserve`** shows that every input accepted before is still accepted.
+* **`retain`** shows that the result on those inputs is unchanged, including all
+  registers.
+* **`transform_correct`** covers every state for which *some* arm accepts *some*
+  finite list of initial memory words. Its only premises are the instruction
+  bytes of the arms. They hold for the given ELF, and the tool compares them.
+* **`transform_frame`** bounds the memory that can change, using any accepted
+  list of any arm.
+
+* **`tested`** gives a Boolean test that suffices. It reads a fixed list of words,
+  computed from the arguments and from other listed words.
+
+Prefer `test` when it accepts your inputs. The full domain is wider, but it only
+asks that a suitable list exists, so it has no general test. To use it, supply
+the words that your caller knows. `Flow.Arm.member` in
+[Joined.lean](../RV2Lean/Joined.lean) checks proposed lists on a concrete state,
+and `member_sound` turns a positive answer into the precondition. That check
+evaluates the function's abstract semantics on the state, so it says little about
+a whole class of inputs.
+
+The arms come from sampled executions. The stage first tries the whole function
+with loop measures learned from many runs. If that yields no proof or misses
+some runs, it tries the sampled paths together and then smaller groups, up to
+four arms. When no run returns within 2,048 steps, training follows runs of up to
+40,000 steps. Sampled runs also supply destinations of indirect calls, recursion
+depths and single bytes that a run reads back from its stack. All of these are
+hints. A wrong one makes Lean reject the arm.
+
+Within this stage, an inner loop may have exits that never meet again, for
+example a `return` inside two loops. [Repeat.lean](../RV2Lean/Repeat.lean) gives
+the rule. The other stages still decline such a loop. A walk along `next` or
+`parent` links is measured by the number of links left, up to 4,095. A cyclic
+list has no such measure and stays outside the domain.
+
+The stage needs an RV32IM image linked below address `0x80000`, because the
+sampler places its objects there. It adds seconds to minutes per function.
+
 ## Late witness search
 
 The adaptive policy only considers these stages after refinement fails with

@@ -1,6 +1,6 @@
 # RV32IM function benchmarks
 
-The [input coverage audit](ADMISSION.md) measures how many sampled inputs each six-project certificate admits, and builds wider ones.
+The [input coverage audit](ADMISSION.md) measures how many sampled inputs each six-project certificate admits, and builds wider ones. [Joined certificates](WIDER.md) keep the earlier domain and cover nearly all sampled inputs on three disclosed sets, a development result.
 
 The [prospective six-project evaluation](BLIND.md) and [post-disclosure experiments](ADVANCES.md) report separate scores, callback instances, memory failures and paired performance measurements.
 

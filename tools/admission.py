@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import random
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -199,7 +200,7 @@ class Sampler:
         return regs, arena, struct.pack(f"<{INCOMING//4}I",*[argument() for _ in range(INCOMING//4)])
 
 
-def collect(program, entry, *, seed=0, samples=200, attempts=4000, steps=2048, controls=20):
+def collect(program, entry, *, seed=0, samples=200, attempts=4000, steps=2048, controls=20, memory=True):
     """Draw a fixed sequence. No wall-clock limit, so a seed fixes the sample."""
     source, counts = Sampler(seed), Counter()
     good, bad, null = [], [], []
@@ -213,6 +214,7 @@ def collect(program, entry, *, seed=0, samples=200, attempts=4000, steps=2048, c
         out = program.run(entry,regs,mem,steps)
         counts[out["status"]] += 1
         out.update(start=regs,arena=arena,stack=stack)
+        if not memory: del out["mem"]
         if out["status"] == "return": good.append(out)
         elif out["status"] == "fault" and len(bad) < controls: bad.append(out)
         elif out["status"] == "null" and len(null) < controls: null.append(out)
@@ -269,8 +271,95 @@ def main (args : List String) : IO Unit := do
 """
 
 
-def driver(code, name):
+JOINED = """import {name}
+import RV2Lean.Joined
+open Machine.RiscV RV2Lean RV2Lean.Flow RV2Lean.Flow.Layout
+namespace AdmissionCheck
+
+/-- Without extra words this is the union of the published descriptor domains. -/
+def decideEntry (lists : List (List Nat)) (r : Reg → Nat) (n : Nat) (bytes : Nat → Byte) : Bool :=
+  Arm.member {name}.arms lists r n bytes
+
+/-- Every reported state lies in the exported domain. The converse is not
+    claimed, because the domain asks for some list and only two are tried. -/
+theorem faithful (lists : List (List Nat)) (r : Reg → Nat) (n : Nat) (bytes : Nat → Byte)
+    (h : decideEntry lists r n bytes = true) : {name}.entryConditions (dense r n bytes) :=
+  Arm.member_sound {name}.arms lists r n bytes h
+"""
+
+
+LINKS = 64  # nodes to look ahead in a list, beyond the words that a run read
+
+
+def offsets(code):
+    """Link offsets of the list measures in a certificate."""
+    return sorted({int(x) for x in re.findall(r"Measure\.chain \d+ \((-?\d+)\)",code)})
+
+
+def words(code):
+    """Lean text proposing which initial words to observe: every byte read, and
+    the rest of each list whose length is a loop measure."""
+    every = "ps ++ ps.flatMap fun p => [p+1,p+2,p+3]"
+    offs = offsets(code)
+    if not offs:
+        return "", f"let ps := reads; {every}"
+    return f"""def follow (word : Nat → Nat) (off : Int) : Nat → Nat → List Nat
+  | 0, _ => []
+  | n+1, p =>
+    let q := word p
+    let next := addImm q off
+    if q = 0 ∨ next+4 > {RAM} then [] else next :: follow word off n next
+
+def lists (word : Nat → Nat) (reads : List Nat) : List Nat :=
+  ([{", ".join(map(str,offs))}] : List Int).foldl (fun ps off => (ps ++ ps.flatMap (follow word off {LINKS})).eraseDups) reads
+
+""", f"let ps := lists (sample bytes {{ram}}) reads; {every}"
+
+
+def joined(code):
+    """The namespace of a joined certificate, or None for a single one."""
+    found = re.search(r"^-- Joined certificate: \d+ arms?\nnamespace ([A-Z][A-Za-z0-9_]*)$",code,re.M)
+    return found and found[1]
+
+
+def axioms(log, name):
+    """The printed dependencies of every joined theorem, and nothing else."""
+    found = dict(re.findall(rf"'{name}\.(\w+)' (?:does not depend on any axioms|depends on axioms: \[([^\]]*)\])",log))
+    used = {x.strip() for deps in found.values() for x in deps.split(",") if x.strip()}
+    if not {"preserve","tested","retain","domain_inhabited","transform_correct","transform_frame"} <= found.keys():
+        raise ValueError("incomplete joined certificate")
+    if not used <= {"propext","Classical.choice","Quot.sound"}:
+        raise ValueError("unexpected axioms "+", ".join(sorted(used)))
+
+
+def refusals(code):
+    """Refused addresses of each arm. A state is lost only when all arms lose it."""
+    parts = re.split(r"^def image : ",code,flags=re.M)[1:] if joined(code) else [code]
+    return [{int(x,0) for x in re.findall(r"Flow\.blocked (0x[0-9a-f]+|\d+)",part)} for part in parts]
+
+
+def driver(code, name, parts=False):
     """Recognize the generated predicate forms. Refuse anything else."""
+    if joined(code):
+        if "def entryConditions (v : Flow.Values) := Flow.Arm.Covered arms v" not in code:
+            raise ValueError("unsupported entry predicate")
+        head, tail = DRIVER.split("def u32 ",1)
+        helper, found = words(code)
+        found = f"({found})"
+        tail = tail.replace("decideEntry r {ram} bytes","decideEntry [] r {ram} bytes").replace(
+            "{name}.accepts (exposed reads r {ram} bytes)",
+            f"decideEntry [reads, {found}] r {{ram}} bytes")
+        if parts:
+            # Decide the first arm apart: its published and its observable domain.
+            tail = tail.replace('out.putStrLn s!"{{entry}} {{wide}}"','out.putStrLn s!"{{firstArm [] r {ram} bytes}} '
+                                '{{firstArm [reads] r {ram} bytes}} {{entry}} {{wide}}"')
+            tail = ("""def firstArm (lists : List (List Nat)) (r : Reg → Nat) (n : Nat) (bytes : Nat → Byte) : Bool :=
+  Arm.member [{name}.arm0] lists r n bytes
+
+def u32 """+tail)
+        else:
+            tail = "def u32 "+tail
+        return (JOINED+"\n"+helper+tail).format(name=name,arena=ARENA,arena_size=OBJECTS*OBJECT,sp=SP,incoming=INCOMING,ram=RAM)
     if "def entryConditions (r : Reg → Nat) (n : Nat) := layoutCheck.domain.needs r n" in code:
         fields, state = "fun _ _ => []", "(dense r n bytes).regs (dense r n bytes).ram.length"
         proof = f"admitted_inputs_iff {name}.layoutCheck r n bytes"
@@ -301,24 +390,42 @@ def environment(folder):
     return env[0],{**os.environ,"LEAN_PATH":f"{folder}{os.pathsep}{env[1]}"}
 
 
-def evaluate(module, base, states, *, seconds=120):
-    """Recheck the certificate, prove `faithful`, then decide every state."""
+def packed(states):
+    return b"".join(struct.pack(f"<33I{len(s['reads'])}I",*s["start"],len(s["reads"]),*s["reads"])+s["arena"]+s["stack"]
+                    for s in states)
+
+
+def evaluate(module, base, states, *, seconds=120, build_seconds=None, parts=False, olean=None):
+    """Recheck the certificate, prove `faithful`, then decide every state.
+
+    A row holds the published and the observable answer. With `parts`, a joined
+    certificate gives both for its first arm and then for the whole. `olean` is a
+    path: a first call stores the compiled module there and later ones reuse it.
+    """
     code = module.read_text()
-    name = re.search(r"^namespace ([A-Z][A-Za-z0-9_]*)$",code,re.M)[1]
+    name = joined(code) or re.search(r"^namespace ([A-Z][A-Za-z0-9_]*)$",code,re.M)[1]
     with tempfile.TemporaryDirectory() as folder:
         folder = Path(folder)
         lean, env = environment(folder)
         (folder/(name+".lean")).write_text(code)
         limits = ["-j1","-M6144","-s131072"]
-        built = subprocess.run([lean,*limits,"-o",folder/(name+".olean"),folder/(name+".lean")],
-                               cwd=folder,env=env,capture_output=True,text=True)
-        if built.returncode:
-            raise ValueError("certificate does not check: "+(built.stdout+built.stderr)[:400])
-        (folder/"Check.lean").write_text(driver(code,name))
+        if olean and olean.exists():
+            shutil.copyfile(olean,folder/(name+".olean"))
+        else:
+            try:
+                built = subprocess.run([lean,*limits,"-DwarningAsError=true","-o",folder/(name+".olean"),folder/(name+".lean")],
+                                       cwd=folder,env=env,capture_output=True,text=True,timeout=build_seconds)
+            except subprocess.TimeoutExpired:
+                raise ValueError("certificate check timed out") from None
+            if built.returncode:
+                raise ValueError("certificate does not check: "+(built.stdout+built.stderr)[:400])
+            if joined(code):
+                axioms(built.stdout,name)
+            if olean:
+                shutil.copyfile(folder/(name+".olean"),olean)
+        (folder/"Check.lean").write_text(driver(code,name,parts))
         (folder/"base").write_bytes(base)
-        (folder/"states").write_bytes(b"".join(
-            struct.pack(f"<33I{len(s['reads'])}I",*s["start"],len(s["reads"]),*s["reads"])+s["arena"]+s["stack"]
-            for s in states))
+        (folder/"states").write_bytes(packed(states))
         with (folder/"out").open("wb") as out, (folder/"err").open("wb") as err:
             try:
                 status = subprocess.run([lean,*limits,"--run",folder/"Check.lean",folder/"base",folder/"states"],
@@ -327,7 +434,10 @@ def evaluate(module, base, states, *, seconds=120):
                 status = "timeout"
         text = (folder/"out").read_text()
         rows = [tuple(x == "true" for x in line.split()) for line in text[:text.rfind("\n")+1].splitlines()]
-        if status and status != "timeout" or any(len(r) != 2 for r in rows):
+        if status and "excessive memory consumption" in text+(folder/"err").read_text():
+            status = "memory"  # like the time limit, later states stay undecided
+            rows = [r for r in rows if len(r) == (4 if parts else 2)]
+        if status and status not in ("timeout","memory") or any(len(r) != (4 if parts else 2) for r in rows):
             raise ValueError("evaluator failed: "+(text+(folder/"err").read_text())[:600])
     return rows
 
@@ -345,6 +455,7 @@ def summarize(good, bad, rows, refused):
     n = min(len(good),len(rows))
     causes, paths, blocked = Counter(), {}, Counter()
     all_edges, held, wide_edges = set(), set(), set()
+    arms = [refused] if isinstance(refused,(set,frozenset)) else refused
     for s,(entry,wide) in zip(good,rows):
         key = frozenset(s["edges"])
         group = paths.setdefault(key,[0,0,0])
@@ -352,7 +463,7 @@ def summarize(good, bad, rows, refused):
         all_edges |= s["edges"]
         if entry: held |= s["edges"]
         if wide: wide_edges |= s["edges"]
-        hits = s["pcs"] & refused
+        hits = set().union(*(s["pcs"] & arm for arm in arms)) if all(s["pcs"] & arm for arm in arms) else set()
         if entry: causes["admitted"] += 1
         elif wide: causes["unlisted memory word"] += 1
         elif hits:
@@ -378,7 +489,7 @@ def summarize(good, bad, rows, refused):
 def audit(elf, module, *, seed=0, samples=200, attempts=4000, steps=2048, seconds=120):
     raw, code = elf.read_bytes(), module.read_text()
     digest = hashlib.sha256(raw).hexdigest()
-    if f"ELF SHA-256 {digest}" not in code:
+    if set(re.findall(r"ELF SHA-256 ([0-9a-f]{64})",code)) != {digest}:
         raise ValueError("certificate was generated from a different ELF")
     if raw[36:40] != bytes(4):
         raise ValueError("only RV32IM soft-float images are supported")
@@ -392,8 +503,7 @@ def audit(elf, module, *, seed=0, samples=200, attempts=4000, steps=2048, second
     if not good and not bad:
         return dict(result,evaluated=0,rate=None,note="no sampled input returned or faulted")
     rows = evaluate(module,program.base,good+bad,seconds=seconds)
-    refused = {int(x,0) for x in re.findall(r"Flow\.blocked (0x[0-9a-f]+|\d+)",code)}
-    return {**result,**summarize(good,bad,rows,refused)}
+    return {**result,**summarize(good,bad,rows,refusals(code))}
 
 
 def main():
@@ -407,7 +517,7 @@ def main():
     p.add_argument("--seed",type=int,default=0)
     p.add_argument("--report",type=Path)
     a = p.parse_args()
-    subprocess.run(["lake","build","RV2Lean.Admission"],cwd=ROOT,check=True,stdout=sys.stderr)
+    subprocess.run(["lake","build","RV2Lean.Admission","RV2Lean.Joined"],cwd=ROOT,check=True,stdout=sys.stderr)
     result = audit(a.elf,a.certificate,seed=a.seed,samples=a.samples,attempts=a.attempts,steps=a.steps,seconds=a.seconds)
     text = json.dumps(result,indent=2)+"\n"
     if a.report: a.report.write_text(text)

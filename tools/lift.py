@@ -414,6 +414,8 @@ def main():
                         help="require kernel-checked nonempty domains and a memory frame (automatic RV32IM)")
     parser.add_argument("--adaptive", action="store_true",
                         help="try automatic RV32IM total summaries with increasing budgets (POSIX)")
+    parser.add_argument("--wide",type=Path,metavar="FILE",
+                        help="with --adaptive, also join the result with proofs from sampled runs in a second module")
     parser.add_argument("--prior-report",type=Path,
                         help="try a prior adaptive winner first on the same ELF, always rechecking Lean")
     parser.add_argument("--adaptive-seconds", type=int,
@@ -450,6 +452,7 @@ def main():
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
     require(not args.prior_report or args.adaptive, "--prior-report needs --adaptive")
+    require(not args.wide or (args.adaptive and args.witnessed), "--wide needs --adaptive --witnessed")
     require(not args.require_unblocked or args.sparse or args.explore,
             "--require-unblocked needs --sparse or --explore")
     require(not args.extended_check or args.refine,"--extended-check needs --refine")

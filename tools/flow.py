@@ -11,6 +11,13 @@ from analysis import writes, LOADS, STORES, CLOBBER
 from cfg import BRANCH, CFG, RETURN
 
 
+def measure(rank):
+    """The same expression for the checker. `Flow.chain` also reads memory."""
+    if rank.startswith("Flow.chain "):
+        return f"(Flow.Layout.Measure.chain {rank[11:].removesuffix(' v')})"
+    return f"(Flow.Layout.Measure.regs {operands(rank)})"
+
+
 class Unsupported(Exception):
     pass
 
@@ -43,10 +50,12 @@ class Region:
     exits: set
     stop: int | None
     tails: set
+    split: bool = False
 
 
-def regions(g, explore=False, prune=False):
-    """Group natural back edges by header. Keep the CFG's per-latch report."""
+def regions(g, explore=False, prune=False, split=False):
+    """Group natural back edges by header. Keep the CFG's per-latch report.
+    With `split`, an inner loop may have exits without a common continuation."""
     if len(g.feedback) != len(g.loops):
         raise Unsupported("irreducible cycle")
     by_head = {}
@@ -86,7 +95,9 @@ def regions(g, explore=False, prune=False):
             for path in paths:
                 area.tails.update(path[:path.index(area.stop)])
         elif any(area.nodes < parent.nodes for parent in by_head.values()):
-            raise Unsupported("inner exits require a common continuation")
+            if not split:
+                raise Unsupported("inner exits require a common continuation")
+            area.split = True
         # Without a join, each outermost exit runs to the function's link.
     return by_head
 
@@ -269,11 +280,15 @@ class Compiler:
         params = (" _env" if self.linked else "") + args
         return f"({name}{params})" if params else name
 
-    def define(self, label, pc, end, back, expr, proof, domain="", check=""):
+    def define(self, label, pc, end, back, expr, proof, domain="", check="", heads=()):
         name = f"{label}_{pc:x}_{len(self.lines)}"
         binder = self.env + (" (_link : Nat)" if self.parameter else "")
         aligned = " (_aligned : _link % 4 = 0)" if self.parameter else ""
         ref = lambda n: self.ref(n," _link" if self.parameter else "")
+        # Fragments inside a split loop take its next pass as a parameter.
+        heads = [h for h in heads if re.search(rf"_k_{self.addr[h[0]]:x}\b",expr)]
+        if heads:
+            return self.define_pass(name,binder,aligned,pc,end,back,expr,proof,check,heads)
         if self.preview is not None:
             self.preview.append(f"def {name}{binder} : Flow.Fn := {expr}\n"
                                 f"def layout_{name}{binder} : Flow.Layout.Cert {ref(name)} := {check}\n")
@@ -309,6 +324,31 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         proof_ref = self.ref(name+"_sound"," _link _aligned" if self.parameter else "")
         return Fragment(ref(name), proof_ref, name + "_domain", ref("layout_" + name))
 
+    def define_pass(self, name, binder, aligned, pc, end, back, expr, proof, check, heads):
+        at = [f"{self.addr[i]:x}" for i,_,_ in heads]
+        fns = "".join(f" (_k_{x} : Flow.Fn)" for x in at)
+        sounds = "".join(f" (_k_{x} : Flow.Fn) (_s_{x} : Flow.Sound ({self.tick}) 0x{x} {e} {b} _k_{x})"
+                         for x,(_,e,b) in zip(at,heads))
+        certs = "".join(f" (_k_{x} : Flow.Fn) (_c_{x} : Flow.Layout.Cert _k_{x})" for x in at)
+        link = " _link" if self.parameter else ""
+        fn = self.ref(name,link+"".join(f" _k_{x}" for x in at))
+        layout = f"def layout_{name}{binder}{certs} : Flow.Layout.Cert {fn} :="
+        if self.preview is not None:
+            self.preview.append(f"def {name}{binder}{fns} : Flow.Fn := {expr}\n{layout} {check}\n")
+        self.lines.append(f"""def {name}{binder}{fns} : Flow.Fn :=
+  {expr}
+
+theorem {name}_sound{binder}{aligned}{sounds} : Flow.Sound ({self.tick})
+    {pc:#x} {address(end)} {address(back)} {fn} := by
+  unfold {name}
+  {proof}
+
+{layout}
+  {check}
+""")
+        return Fragment(fn, self.ref(name+"_sound",link+(" _aligned" if self.parameter else "")+"".join(f" _k_{x} _s_{x}" for x in at)),
+                        name+"_domain", self.ref("layout_"+name,link+"".join(f" _k_{x} _c_{x}" for x in at)))
+
     def emit(self, report):
         # The all-path acyclic domain need not be inhabited. When requested,
         # use the layout checker and a separate witness even on short blocks.
@@ -328,6 +368,8 @@ theorem {name}_invariant{binder} {{v w : Flow.Values}} {{b : Bool}}
         self.rank_solver = bool((report or {}).get("rank_solver"))
         self.incoming = (report or {}).pop("_incoming",None)
         self.samples = (report or {}).pop("_samples",None)
+        self.unknown = (report or {}).pop("_unknown",{})
+        self.links = (report or {}).pop("_links",{})
         # Screen larger witness obligations before building instruction proofs.
         # Keep tiny or acyclic first-pass programs on the direct path.
         if not self.linked and report:
@@ -487,23 +529,41 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
         if (entry, link, depth) in self.functions:
             return self.functions[entry, link, depth]
         graph = self.g if entry == self.g.entry else CFG(self.op, self.addr, entry, self.g.targets, self.g.refused, self.g.callbacks, self.alternate, self.g.cut_edges)
-        self.regions[entry] = regions(graph, self.explore, self.samples is not None or bool(graph.callbacks))
+        self.regions[entry] = regions(graph, self.explore, self.samples is not None or bool(graph.callbacks),
+                                      bool(self.unknown))
         self.visiting.add((entry, link, depth))
         body = self.region(graph, link, entry, None)
         self.visiting.remove((entry, link, depth))
         self.functions[entry, link, depth] = body
         return body
 
+    def list_measure(self, loop, pc):
+        """A register that every sampled repeat replaced by a word it points to."""
+        rows, links = self.samples.get(pc,[]), self.links.get(pc,[])
+        latches = {self.addr[j] for j in loop.latches}
+        edges = [j for j,q in enumerate(self.incoming.get(pc,())) if j and q in latches]
+        for off in sorted({self.op[j].args[2] for j in loop.nodes if self.op[j].op == "lw"}):
+            for reg in (*range(10,18),*range(1,10),*range(18,32)):
+                if edges and reg not in self.unknown.get(pc,()) and all(
+                        (rows[j-1][reg]+off & 0xffffffff,rows[j][reg]) in links[j] for j in edges):
+                    return f"Flow.chain {reg} ({off}) v"
+        return None
+
     def refuse(self, pc, reason):
         self.cuts[hex(pc)] = reason
         return Fragment(f"(Flow.blocked {pc:#x})", "Flow.Sound.blocked",
                         check=f"(Flow.Layout.Cert.blocked {pc:#x})")
 
-    def region(self, g, link, index, outer, entering=False):
+    def region(self, g, link, index, outer, entering=False, heads=()):
         depth = sum(i == g.entry for i,_,_ in self.visiting) if self.reentries else 0
-        key = (g.entry, link, index, outer.head if outer else None, entering, depth)
+        # Code after an exit cannot reach the head of the loop that it left.
+        heads = tuple(h for h in heads if index in self.regions[g.entry][h[0]].nodes)
+        key = (g.entry, link, index, outer.head if outer else None, entering, depth, heads)
         if key in self.memo:
             return self.memo[key]
+        if not entering and any(index == h[0] for h in heads):
+            x = f"{self.addr[index]:x}"
+            return Fragment(f"_k_{x}",f"_s_{x}",check=f"_c_{x}")
         if len(self.lines) > (4096 if self.preview is not None else 512):
             raise Unsupported("region budget exceeded")
         if outer:
@@ -524,7 +584,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 raise Unsupported("edge outside region")
         end = self.addr[outer.stop] if outer and outer.stop is not None else link
         back = self.addr[outer.head] if outer else link
-        tail = lambda j: self.region(g, link, j, outer)
+        tail = lambda j: self.region(g, link, j, outer, heads=heads)
         pieces = []
         i = index
         while True:
@@ -546,8 +606,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             if pc in g.refused:
                 rest = self.refuse(pc, g.refused[pc])
                 break
-            sub = self.regions[g.entry].get(i)
-            if sub and sub is not outer:
+            sub, listed = self.regions[g.entry].get(i), None
+            if sub and sub is not outer and all(i != h[0] for h in heads):
                 try:
                     rank = variant(g, sub, self.auto)
                 except Unsupported:
@@ -557,7 +617,10 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     # reach a null link. The actual rank is checked at each latch.
                     cursors = [self.op[j].args[0] for j in sorted(sub.nodes)
                                if self.op[j].op == "lw" and self.op[j].args[0] == self.op[j].args[1]]
-                    if self.samples is not None:
+                    if self.unknown:
+                        rank = None  # decided below from actual repeats
+                        listed = self.list_measure(sub,pc)
+                    elif self.samples is not None:
                         from deep import infer
                         rank = infer(self.samples.get(pc,[]))
                     else:
@@ -567,20 +630,27 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                         break
                     if not rank and cursors:
                         rank = f"v.get {cursors[0]}"
-                if self.incoming is not None:
+                        if self.unknown:
+                            off = next(self.op[j].args[2] for j in sorted(sub.nodes) if self.op[j].op == "lw"
+                                       and self.op[j].args[0] == self.op[j].args[1])
+                            rank = f"Flow.chain {cursors[0]} ({off}) v"
+                latches = {self.addr[j] for j in sub.latches}
+                edges = [j for j,q in enumerate((self.incoming or {}).get(pc,())) if j and q in latches]
+                if self.incoming is not None and (edges or not rank or not self.unknown):
+                    # With complete traces, a loop that never repeated keeps its
+                    # static measure. Otherwise a zero rank would forbid repeats.
                     from deep import infer
-                    latches = {self.addr[j] for j in sub.latches}
-                    edges = [j for j,q in enumerate(self.incoming[pc]) if j and q in latches]
                     prefer = []
                     if self.prefer_counters:
                         for j in sorted(sub.latches):
                             if self.op[j].op in BRANCH:
                                 prefer.extend(self.op[j].args[:2])
                         prefer.extend(range(10,18))
-                    rank = infer(self.samples[pc],edges,prefer=prefer) or rank
+                    rank = infer(self.samples.get(pc,[]),edges,prefer=prefer,skip=self.unknown.get(pc,())) or rank
                     if not rank and self.rank_solver:
                         from ranking import weighted
-                        rank = weighted(self.samples[pc],edges)
+                        rank = weighted(self.samples.get(pc,[]),edges,self.unknown.get(pc,()))
+                    rank = listed or rank
                     if not rank:
                         rest = self.refuse(pc, "no ranking candidate")
                         break
@@ -592,13 +662,22 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     elif match:
                         self.has_bulk = True
                 self.ranks[hex(pc)] = rank
+                if sub.split:
+                    # Compile the exits in the surrounding context and let the
+                    # head call the loop again.
+                    body = self.region(g, link, i, outer, True, heads+((i,address(end),address(back)),))
+                    rest = Fragment(f"(Flow.cycle (fun v => {rank}) (fun _k_{pc:x} => {body.fn}))",
+                                    f"(Flow.Sound.cycle (fun _k_{pc:x} _s_{pc:x} => {body.proof}))",
+                                    check=f"(Flow.Layout.Cert.cycle {measure(rank)} (fun _k_{pc:x} _c_{pc:x} => {body.check}))")
+                    break
                 body = self.region(g, link, i, sub, True)
                 stop = sub.stop
                 dest = self.addr[stop] if stop is not None else link
                 piece = self.define("loop", pc, dest, dest,
                                     f"Flow.loop (fun v => {rank}) {body.fn}",
                                     f"exact Flow.Sound.iter {body.proof}",
-                                    check=fill or f"Flow.Layout.Cert.loop {operands(rank)} {body.check}")
+                                    check=fill or (f"Flow.Layout.Cert.loopBy {measure(rank)} {body.check}" if rank.startswith("Flow.chain ")
+                                                   else f"Flow.Layout.Cert.loop {operands(rank)} {body.check}"))
                 pieces.append((piece, dest))
                 rest = tail(stop) if stop is not None else Fragment("Flow.leave", "Flow.Sound.leave", check="Flow.Layout.Cert.leave")
                 break
@@ -693,7 +772,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             for part, dest in reversed(pieces):
                 rest = self.sequence(part, dest, rest)
         result = self.define("body" if entering else "block", self.addr[index], end, back,
-                             rest.fn, "exact " + rest.proof, rest.domain, rest.check)
+                             rest.fn, "exact " + rest.proof, rest.domain, rest.check, heads)
         self.memo[key] = result
         return result
 
