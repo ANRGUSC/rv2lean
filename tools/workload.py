@@ -33,15 +33,38 @@ from inputs import explored
 from widen import decoded
 
 FIELDS = 96
+WHOLE = 1200  # larger graphs rarely check in time, so go straight to sampled paths
 
 
-def graph(raw, entry, size=None, targets=()):
-    info = {}
+def graph(raw, entry, size=None, targets=(), runs=()):
+    """Discover code from `entry`. With sampled runs, resolve the indirect
+    transfers that they took and follow millicode calls linked through t0."""
     args = SimpleNamespace(symbol=None,address=entry,size=size,auto=True,include=[],target=list(targets),explore=True,
-                           sparse=True,esp32_c3=False,idf_app=None)
-    span,_ = firmware.select(raw,args,info)
-    targets = {int(k,0):tuple(int(z,0) for z in ([v] if isinstance(v,str) else v)) for k,v in info["indirect"].items()}
-    found = sparse.search_graph(span,info.copy(),targets,{int(k,0):v for k,v in info["refused"].items()},decoded)
+                           sparse=True,esp32_c3=False,idf_app=None,observed={})
+    def discover():
+        info = {"millicode":True} if runs else {}
+        return firmware.select(raw,args,info)[0], info
+    span, info = discover()
+    taken = {}
+    for s in runs:
+        for pc,dest in s["edges"]:
+            taken.setdefault(pc,set()).add(dest)
+    while True:
+        # New code can hold new indirect transfers.
+        fresh = {pc:tuple(sorted(taken[pc])) for pc in taken
+                 if info["refused"].get(hex(pc)) == "unresolved JALR" and pc not in args.observed}
+        if not fresh:
+            break
+        before = args.observed
+        args.observed = {**before,**fresh}
+        try:
+            span, info = discover()
+        except ValueError:
+            # A destination without one known extent. Keep the last good graph.
+            args.observed = before
+            break
+    known = {int(k,0):tuple(int(z,0) for z in ([v] if isinstance(v,str) else v)) for k,v in info["indirect"].items()}
+    found = sparse.search_graph(span,info.copy(),known,{int(k,0):v for k,v in info["refused"].items()},decoded)
     return info, span, found
 
 
@@ -278,7 +301,7 @@ class Search:
     def __init__(self, raw, entry, states, *, size=None, targets=(), steps=2048, seconds=90, log=print):
         self.raw, self.states, self.steps, self.seconds, self.log = raw, states, steps, seconds, log
         self.program = admission.Program(raw)
-        self.info, self.span, self.found = graph(raw,entry,size,targets)
+        self.info, self.span, self.found = graph(raw,entry,size,targets,states)
         self.whole = reach(self.found)
         self.paths = {}
         for i,s in enumerate(states):
@@ -309,13 +332,15 @@ class Search:
 
     def candidate(self, name, label, keep, train):
         unknown = {}
+        if keep and len(keep) > WHOLE:
+            raise ValueError(f"{len(keep)} instructions are too many")
         plans, samples, incoming = traces(self.program,self.found,train,self.steps,limit=probe.SIZE,unknown=unknown)
         if not plans:
             raise ValueError("no sampled execution stays inside the discovered graph")
         if keep is None:
             keep = frozenset(pc for plan in plans for pc in plan["visited"])
         if len(keep) > budget.EXPANDED_SELECTION:
-            raise ValueError("selection is too large")
+            raise ValueError(f"{len(keep)} instructions are too many")
         config = dict(self.info,expanded=True,sparse=True,refine=True,witnessed=True,rank_solver=True,
                       _executed=sorted(keep),_samples=samples,_incoming=incoming,_unknown=unknown)
         code = lift.generate(self.raw,name,report=config,selection=self.span,auto=True)

@@ -558,9 +558,11 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     # reach a null link. The actual rank is checked at each latch.
                     cursors = [self.op[j].args[0] for j in sorted(sub.nodes)
                                if self.op[j].op == "lw" and self.op[j].args[0] == self.op[j].args[1]]
-                    if self.samples is not None:
+                    if self.unknown:
+                        rank = None  # decided below from actual repeats
+                    elif self.samples is not None:
                         from deep import infer
-                        rank = infer(self.samples.get(pc,[]),skip=self.unknown.get(pc,()))
+                        rank = infer(self.samples.get(pc,[]))
                     else:
                         rank = None
                     if not rank and not cursors and self.incoming is None:

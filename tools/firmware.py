@@ -95,6 +95,8 @@ def select(raw, args, report):
             require(dest not in choices, "duplicate indirect destination")
             choices.add(dest)
         targets = {pc:tuple(sorted(ds)) for pc,ds in targets.items()}
+        # Destinations seen in sampled runs. Each still gets a checked guard.
+        targets = {**getattr(args,"observed",{}),**targets}
         if getattr(args, "explore", False):
             from discover import discover
             sparse = getattr(args, "sparse", False)
