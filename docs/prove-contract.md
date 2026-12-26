@@ -39,7 +39,7 @@ There is no bound on the input beyond `pre`, and no path is left out. `Entry` is
 | `align`, `room`, `top` | `sp` is a multiple of 16, the frame fits below it and stack arguments lie in memory |
 | `args` | Arguments are placed by the ILP32 convention: `a0` to `a7`, then the stack |
 | `regions` | Each region lies in memory at its address and holds the input bytes. An empty region may have any address |
-| `data` | Constants and initial data of the file that the run reads are in memory |
+| `data` | Constants and initial data of the file that the run reads are in memory. If some of it is writable, the label is `conditional`, because an earlier call may have changed it |
 | `apart` | The frame, the regions and the file's data that the run uses don't overlap |
 
 `Exit` says that `post` holds for the result and the final regions, that `sp`, `gp`, `tp` and `s0` to `s11`
@@ -61,7 +61,9 @@ Classical.choice and Quot.sound.
 3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
    and linear arithmetic close `post`. No rule names a function.
 
-The search itself is untrusted. If it makes a mistake, Lean rejects the module.
+The search itself is untrusted. If it makes a mistake, Lean rejects the module. The Python code that copies the
+bytes, the entry address and the parameter kinds of the ELF into `target` is trusted. The function is the one named
+`cc2lean_<id>`, and an ELF without that symbol is refused.
 
 ## Limits
 

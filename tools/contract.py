@@ -18,7 +18,7 @@ class Image:
             raise SystemExit('prove-contract: not an RV32 executable')
         self.sha = hashlib.sha256(self.raw).hexdigest()
         self.entry = e['e_entry']
-        self.code, self.data = None, []
+        self.code, self.data, self.writable = None, [], set()
         for s in e.iter_segments():
             if s['p_type'] != 'PT_LOAD' or not s['p_memsz']:
                 continue
@@ -29,6 +29,8 @@ class Image:
                 self.code = g
             else:
                 self.data.append(g)
+                if s['p_flags'] & 2:
+                    self.writable.add(s['p_vaddr'])
         self.symbols = {}
         t = e.get_section_by_name('.symtab')
         for s in t.iter_symbols() if t else ():
@@ -166,6 +168,19 @@ theorem meets : Meets target {name}.contract := by
     return out + f'\nend RV2Lean.Meets{name}\n'
 
 
+def resident(group):
+    """Resident KB of a process group, from /proc. `ps` is missing in small containers."""
+    page, total = os.sysconf('SC_PAGE_SIZE') // 1024, 0
+    for f in pathlib.Path('/proc').glob('[0-9]*/stat'):
+        try:
+            x = f.read_text().rsplit(')', 1)[1].split()
+        except OSError:         # the process has ended
+            continue
+        if int(x[2]) == group:
+            total += int(x[21]) * page
+    return total
+
+
 def lean(args, cwd, env, log, limit, memory, cpus=None):
     """Run Lean in its own process group under a time and memory limit."""
     t = time.time()
@@ -173,9 +188,7 @@ def lean(args, cwd, env, log, limit, memory, cpus=None):
         p = sp.Popen([*(['taskset', '-c', cpus] if cpus else []), 'lean', *map(str, args)], cwd=cwd, env=env, stdout=f, stderr=f, start_new_session=True)
         why = None
         while p.poll() is None:
-            rows = sp.run(['ps', '-o', 'pgid=,rss=', '-A'], capture_output=True, text=True).stdout.splitlines()
-            rss = sum(int(r.split()[1]) for r in rows if int(r.split()[0]) == p.pid)
-            if rss > memory * 2 ** 20:
+            if resident(p.pid) > memory * 2 ** 20:
                 why = f'memory limit of {memory} GB'
             elif time.time() - t > limit:
                 why = 'time limit'
@@ -211,7 +224,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None
     image = Image(elf)
     kinds = [p['kind'] for p in contract['params']]
     inputs = read_samples(samples, kinds) if samples else []
-    entry = image.symbols.get(f'cc2lean_{name}', image.entry)
+    entry = image.symbols.get(f'cc2lean_{name}')
     row = {'id': name, 'elf_sha256': image.sha, 'label': 'inconclusive', 'cause': ''}
 
     def done(label, cause=''):
@@ -219,6 +232,8 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None
         (out / f'{name}.json').write_text(json.dumps(row, indent=1) + '\n')
         return row
 
+    if entry is None:
+        return done('unsupported', f'the ELF has no function symbol cc2lean_{name}')
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
     shutil.copyfile(d / 'Contract.lean', out / f'Contract{name}.lean')     # the frozen text, unchanged
     r, log = lean(['-o', out / f'Contract{name}.olean', out / f'Contract{name}.lean'], out, env, out / f'{name}.contract.log', left(), memory, cpus)
@@ -247,6 +262,9 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None
     if not used <= AXIOMS:
         return done('inconclusive', f'axioms beyond the standard three: {sorted(used - AXIOMS)}')
     row['module_sha256'] = hashlib.sha256(m.read_bytes()).hexdigest()
+    start = [f'{g[0]:#x}' for g, loaded, _ in data if loaded and g[0] in image.writable]
+    if start:       # The `data` premise fixes values that an earlier call may have changed.
+        return done('conditional', f'assumes that the writable data at {', '.join(start)} still holds its start value')
     return done('unconditional')
 
 

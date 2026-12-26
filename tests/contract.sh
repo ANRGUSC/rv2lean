@@ -1,5 +1,6 @@
 #!/bin/bash
-# prove-contract closes a true contract over linked bytes and none of three broken ones.
+# prove-contract closes a true contract over linked bytes and none of three broken ones. A theorem
+# that needs the start value of a global is conditional, and a missing symbol is refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness CC2Lean
@@ -40,6 +41,31 @@ for case in wrong short empty; do
   if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
   grep -q '"label": "inconclusive"' "$o/$case.json"
 done
+sed 's/split/other/' "$o/good/contract.json" > "$o/other.tmp"
+mkdir "$o/other"; mv "$o/other.tmp" "$o/other/contract.json"; cp "$o/good/Contract.lean" "$o/other/"
+if prove other; then echo "a contract without its symbol was proved" >&2; exit 1; fi
+grep -q 'no function symbol cc2lean_other' "$o/other.json"
+mkdir "$o/count"
+cat > "$o/count.c" <<'C'
+static unsigned n = 5;
+unsigned cc2lean_count(void) { return ++n; }
+C
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/count.c" -o "$o/count.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_count "$o/count.o" -o "$o/count.elf"
+echo '{"id": "count", "params": [], "returns": "u32"}' > "$o/count/contract.json"
+cat > "$o/count/Contract.lean" <<'LEAN'
+import CC2Lean
+open CC2Lean
+namespace count
+def pre (_ : In) : Bool := true
+def post (_ : In) (o : Out) : Bool := o.ret == 6
+def contract : Contract := ⟨pre, post⟩
+end count
+LEAN
+if bin/rv2lean prove-contract "$o/count" --elf "$o/count.elf" --out "$o/count/out" --limit 200 > "$o/count.json"; then
+  echo "a theorem about the first call only counts as complete" >&2; exit 1
+fi
+grep -q '"label": "conditional"' "$o/count.json"
 # The statement is the general one, over the bytes of this file, and uses the three standard axioms.
 cat > "$o/Check.lean" <<'LEAN'
 import Meetssplit
