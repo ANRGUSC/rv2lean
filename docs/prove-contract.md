@@ -71,6 +71,9 @@ The search itself is untrusted. If it makes a mistake, Lean rejects the module.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
 * Equations that need reasoning about products of unknown words, or about XOR beyond bytes and masks, often stay open.
 * `inconclusive` means that no proof was found. It says nothing about the function. `cause` gives the first obstacle.
+* Instructions come from the literal bytes of the code segment, not from data memory. The premises don't mention
+  a copy of the code in memory, so the theorem doesn't speak about code that is overwritten while it runs.
+* Time and interrupts aren't modelled. The machine is the one that the rest of this repository uses.
 * Regions don't overlap each other. A contract that allows aliasing isn't covered.
 
 ## Measuring a cohort
@@ -86,3 +89,11 @@ theorem is about the bytes. The evidence for a contradicted contract is also the
 
 [The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong
 result, a region that may be too short and a precondition without inputs aren't proved.
+
+## Result on the shared development cohort
+
+[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `0555ab1` over the 50 development functions. 23 theorems
+were proved, each for all inputs in `pre`, and each admits its 200 samples. Five functions contradict their
+documentation on some input, which an earlier run on concrete inputs showed. The other 22 are inconclusive,
+with the first obstacle in `cause`. The rules were developed on these functions, so the count says nothing
+about how the command does on new ones.
