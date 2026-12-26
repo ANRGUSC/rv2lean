@@ -313,7 +313,54 @@ theorem toInt32 (v : BitVec 64) : (BitVec.setWidth 32 v).toInt = V.int (v.toNat 
   split <;> split <;> omega
 theorem not_ne {a b : Nat} (h : ¬ a ≠ b) : a = b := Classical.not_not.mp h
 
+/-- A field of a region, byte by byte. Bytes behind the end count as 0 on both sides. -/
+theorem le_slice (l : List (BitVec 8)) (o n : Nat) : CC2Lean.le (CC2Lean.slice l o (n + 1)) =
+    (l.getD o 0).toNat + 256 * CC2Lean.le (CC2Lean.slice l (o + 1) n) := by
+  unfold CC2Lean.slice
+  by_cases h : o < l.length
+  · rw [List.drop_eq_getElem_cons h, List.take_succ_cons, CC2Lean.le]
+    simp [List.getD, h]
+  · have z (k : Nat) : List.drop (o + k) l = [] := List.drop_eq_nil_of_le (by omega)
+    have e := z 0
+    rw [Nat.add_zero] at e
+    rw [e, z 1]
+    have : l.getD o 0 = 0 := by simp [List.getD, List.getElem?_eq_none (Nat.le_of_not_lt h)]
+    rw [this]
+    simp [CC2Lean.le]
+theorem le_none (l : List (BitVec 8)) (o : Nat) : CC2Lean.le (CC2Lean.slice l o 0) = 0 := by simp [CC2Lean.slice, CC2Lean.le]
+
+/-- A field moved up and down again: the high bits are gone, and one shift is left. -/
+theorem shl_mask {x a q : Nat} (ha : a ≤ 32) (hq : 2 ^ (32 - a) = q) : x * 2 ^ a % 4294967296 = x % q * 2 ^ a := by
+  subst hq
+  rw [show 4294967296 = 2 ^ (32 - a) * 2 ^ a by rw [← Nat.pow_add, Nat.sub_add_cancel ha]]
+  exact Nat.mul_mod_mul_right _ _ _
+theorem shl_shr_up {x a k q d : Nat} (ha : a + 1 ≤ 32) (hq : 2 ^ (32 - a) = q) (hd : k + d = a) :
+    V.shr (V.shl x a) k = V.shl (x % q) d := by
+  unfold V.shr V.shl
+  rw [Nat.mod_eq_of_lt (by omega : a < 32), Nat.mod_eq_of_lt (by omega : k < 32), Nat.mod_eq_of_lt (by omega : d < 32),
+    shl_mask (by omega) hq]
+  subst hd
+  rw [Nat.pow_add, Nat.mul_comm (2 ^ k), ← Nat.mul_assoc, Nat.mul_div_cancel _ (Nat.two_pow_pos k)]
+  have r : x % q < q := Nat.mod_lt _ (by rw [← hq]; exact Nat.two_pow_pos _)
+  refine (Nat.mod_eq_of_lt (?_ : _ < 2 ^ 32)).symm
+  calc x % q * 2 ^ d < q * 2 ^ d := Nat.mul_lt_mul_of_pos_right r (Nat.two_pow_pos d)
+    _ = 2 ^ (32 - (k + d) + d) := by rw [← hq, Nat.pow_add]
+    _ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) (by omega)
+theorem shl_shr_down {x a k q d : Nat} (hk : k + 1 ≤ 32) (hq : 2 ^ (32 - a) = q) (hd : a + d = k) :
+    V.shr (V.shl x a) k = V.shr (x % q) d := by
+  unfold V.shr V.shl
+  rw [Nat.mod_eq_of_lt (by omega : a < 32), Nat.mod_eq_of_lt (by omega : k < 32), Nat.mod_eq_of_lt (by omega : d < 32),
+    shl_mask (by omega) hq]
+  subst hd
+  rw [Nat.pow_add, Nat.mul_comm (x % q), Nat.mul_div_mul_left _ _ (Nat.two_pow_pos a)]
+theorem cat_bytes3 {x : Nat} (h : x < 16777216) : V.cat (V.byte x 0) (V.byte x 1) (V.byte x 2) 0 = x := by
+  unfold V.cat V.byte; omega
+/-- `xor` keeps the bits apart. -/
+theorem mod_xor {a b m : Nat} (k : Nat) (h : 2 ^ k = m) : V.xor a b % m = V.xor (a % m) (b % m) := by
+  subst h; exact Nat.xor_mod_two_pow
+
 /-! Addresses -/
+theorem at_data {b : Obj} {n j a : Nat} (hb : b.base = n) (h : n + j = a) : a = b.base + j := by rw [hb, h]
 theorem at_region {p c n len m : Nat} (room : len = 0 ∨ p + len ≤ m) (size : m ≤ 4294967296)
     (hn : Nat.ble 1 n = true) (hb : c + n ≤ len) : V.add p c = p + c := by
   have := Nat.le_of_ble_eq_true hn

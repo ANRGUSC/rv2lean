@@ -204,7 +204,7 @@ def first_error(log):
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
-def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None, cpus=None):
+def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=None, cpus=None):
     t0 = time.time()
     left = lambda: max(1, limit - (time.time() - t0))
     d, out = pathlib.Path(contract_dir), pathlib.Path(out).resolve()
@@ -262,7 +262,7 @@ def main(argv=None):
     p.add_argument('--out', default='build/contract', help='directory for the Lean module and the logs')
     p.add_argument('--limit', type=float, default=300, help='seconds for everything')
     p.add_argument('--memory', type=float, default=6, help='GB for one Lean process')
-    p.add_argument('--steps', type=int, default=40000, help='symbolic instructions over all paths')
+    p.add_argument('--steps', type=int, default=400000, help='symbolic instructions over all paths')
     a = p.parse_args(argv)
     row = prove(a.contract, a.elf, a.out, a.limit, a.memory, a.steps, a.samples)
     print(json.dumps(row, indent=1))

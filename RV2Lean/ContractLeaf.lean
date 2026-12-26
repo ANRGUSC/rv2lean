@@ -13,6 +13,7 @@ def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
     let ty ← instantiateMVars d.type
     if ← isProp ty then facts := facts ++ (← parts ty d.toExpr)
   let fetches ← IO.mkRef {}
+  let shapes ← IO.mkRef {}
   let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
   for (t, h) in facts do
     if let some (x, n, h) := boundOf t h then
@@ -23,16 +24,16 @@ def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
   for (t, h) in facts do
     if let some (_, x, v) := t.app3? ``Eq then
       if x.isFVar && (← inferType x) == nat && !bounds.contains x then
-        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches)).run {}
+        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches shapes)).run {}
         if let some (m, k) := r then bounds := bounds.insert x (m, lem "lt_eq" #[x, v, lit m, h, k])
-  return (small bounds fetches, facts)
+  return (small bounds fetches shapes, facts)
 where
-  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) : Cx :=
+  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) (shapes : IO.Ref (Std.HashMap Nat Expr)) : Cx :=
   let e := lit 0
   {
     T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
     back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
-    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, leaf := .missing }
+    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing }
 
 /-- `omega` after the word operations are written out, on the hypotheses of the goal. -/
 elab "contract_arith" : tactic => do
@@ -364,6 +365,164 @@ elab "contract_shape" : tactic => do
       | #[] => replaceMainGoal []
       | _ => throwError "contract_shape: more than one case"
 
+/-- Bit operations of the contract on numbers, in the words of the run, with the reduction on the inside. -/
+theorem N.as_xor (a b : Nat) : a ^^^ b = V.xor a b := rfl
+theorem N.as_and (a b : Nat) : a &&& b = V.and a b := rfl
+theorem N.as_or (a b : Nat) : a ||| b = V.or a b := rfl
+theorem N.xor8 (a b : Nat) : V.xor a b % 256 = V.xor (a % 256) (b % 256) := N.mod_xor 8 rfl
+theorem N.xor16 (a b : Nat) : V.xor a b % 65536 = V.xor (a % 65536) (b % 65536) := N.mod_xor 16 rfl
+theorem N.xor32 (a b : Nat) : V.xor a b % 4294967296 = V.xor (a % 4294967296) (b % 4294967296) := N.mod_xor 32 rfl
+theorem N.or32 (a b : Nat) : V.or a b % 4294967296 = V.or (a % 4294967296) (b % 4294967296) := Nat.or_mod_two_pow (n := 32)
+theorem N.and32 (a b : Nat) : V.and a b % 4294967296 = V.and (a % 4294967296) (b % 4294967296) := Nat.and_mod_two_pow (n := 32)
+
+/-! ## Values of a few small numbers
+
+A goal that only depends on a byte, a six-bit digit or two such numbers is a finite table. The kernel checks every
+entry. This closes arithmetic that no linear rule covers, such as a character computed without a branch. -/
+
+/-- What a term is computed from: numbers and bytes with few values, and how many combinations there are. -/
+structure Cut where
+  size : Nat := 1
+  atoms : Array (Expr × Nat) := #[]
+  deriving Inhabited
+
+def Cut.join (a b : Cut) : Cut := Id.run do
+  let mut c := a
+  for (x, n) in b.atoms do
+    unless c.atoms.any (·.1 == x) do c := ⟨c.size * n, c.atoms.push (x, n)⟩
+  return c
+
+def tableLimit : Nat := 65536
+
+/-- The way to compute `e` that needs the fewest combinations. -/
+partial def cutOf (cx : Cx) (e : Expr) : StateRefT (Std.HashMap Expr (Option Cut)) MetaM (Option Cut) := do
+  if !e.hasFVar then return some {}
+  if let some r := (← get)[e]? then return r
+  let r ← go
+  modify (·.insert e r)
+  return r
+where
+  go : StateRefT (Std.HashMap Expr (Option Cut)) MetaM (Option Cut) := do
+    match e with
+    | .fvar _ =>
+      let t ← inferType e
+      if let some w := (t.app1? ``BitVec).bind numOf? then if w = 8 then return some ⟨2 ^ w, #[(e, 2 ^ w)]⟩
+      let some n ← few | return none
+      return some ⟨n, #[(e, n)]⟩
+    | .lam _ t b _ | .forallE _ t b _ => return ← both t b
+    | .mdata _ x | .proj _ _ x => return ← cutOf cx x
+    | .app .. =>
+      let mut deep : Option Cut := some {}
+      for x in #[e.getAppFn] ++ e.getAppArgs do
+        match deep, ← cutOf cx x with
+        | some a, some b => let c := a.join b; deep := if c.size ≤ tableLimit * 256 then some c else none
+        | _, _ => deep := none
+      if e.isAppOfArity ``BitVec.toNat 2 && e.appArg!.isFVar && deep.isSome then return deep
+      if e.hasLooseBVars then return deep
+      if let some n ← few then
+        -- a digit that was cut out of the input already stays the unit
+        let digit := deep.any fun d => d.size ≤ 256 && d.atoms.size == 1 && !(d.atoms.all fun (a, _) => a.isFVar || a.isAppOf ``BitVec.toNat)
+        if !digit && deep.all fun d => n ≤ d.size then return some ⟨n, #[(e, n)]⟩
+      return deep
+    | _ => return none
+  both (x y : Expr) : StateRefT (Std.HashMap Expr (Option Cut)) MetaM (Option Cut) := do
+    match ← cutOf cx x, ← cutOf cx y with
+    | some a, some b => return some (a.join b)
+    | _, _ => return none
+  few : MetaM (Option Nat) := do
+    unless ← (do try return (← inferType e) == nat catch _ => return false) do return none
+    let (r, _) ← ((do try pure (some (← ub e).1) catch _ => pure none : M _).run cx).run {}
+    return r.filter (· ≤ tableLimit)
+
+theorem N.byte_all {p : BitVec 8 → Prop} (h : ∀ i, i < 256 → p (BitVec.ofNat 8 i)) (b : BitVec 8) : p b := by
+  have := h b.toNat b.isLt
+  rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
+
+/-- Replace named values in the goal by their terms. -/
+def writeOut (g : MVarId) : MetaM MVarId := do
+  let mut g := g
+  let mut again := true
+  while again do
+    again := false
+    let next ← g.withContext do
+      let t ← instantiateMVars (← g.getType)
+      for d in ← getLCtx do
+        if d.isImplementationDetail then continue
+        let some (_, x, v) := (← instantiateMVars d.type).app3? ``Eq | continue
+        if x.isFVar && t.containsFVar x.fvarId! && !v.containsFVar x.fvarId! then
+          let r ← g.rewrite t d.toExpr
+          if r.mvarIds.isEmpty then return some (← g.replaceTargetEq r.eNew r.eqProof)
+      return none
+    if let some g' := next then
+      g := g'
+      again := true
+  return g
+
+/-- Close a goal that is a finite table. -/
+elab "contract_table" : tactic => do
+  let mut g ← writeOut (← getMainGoal)
+  let (atoms, facts, cx) ← g.withContext do
+    let (cx, facts) ← leafCx
+    let (some cut, _) ← (cutOf cx (← instantiateMVars (← g.getType))).run {} | throwError "contract_table: the goal is not a small table"
+    return (cut.atoms, facts, cx)
+  -- one name for equal numbers
+  let mut kept : Array (Expr × Nat) := #[]
+  for (a, n) in atoms do
+    let isNat ← g.withContext do return (← inferType a) == nat
+    let mut same := false
+    if isNat then
+      for (b, _) in kept do
+        let r ← g.withContext do
+          unless !same && (← inferType b) == nat do return none
+          let goal := eqNat a b
+          -- the bounds of bytes come by themselves, and more facts make it slow
+          if let some h := (← ((linear #[] goal).run cx).run {}).1 then return some h
+          let plain := facts.filter fun (t, _) => (compared t).isSome
+          return (← ((do linear (← relevant plain goal) goal).run cx).run {}).1
+        if let some h := r then
+          same := true
+          g ← g.withContext do
+            let r ← g.rewrite (← instantiateMVars (← g.getType)) (hinted (eqNat a b) h)
+            g.replaceTargetEq r.eNew r.eqProof
+    unless same do kept := kept.push (a, n)
+  unless kept.foldl (fun k (_, n) => k * n) 1 ≤ tableLimit do throwError "contract_table: too many combinations"
+  g.withContext do
+    let goal ← instantiateMVars (← g.getType)
+    -- `S = ∀ i₁ < n₁, ∀ i₂ < n₂, .. goal`, from the inside out, with the proof of the goal from a proof of each `S`
+    let swap (a x e : Expr) : Expr := e.replace fun y => if y == a then some x else none
+    let mut stmt := goal
+    let mut use : Expr → MetaM Expr := pure
+    let used := facts.filter fun (t, _) => !t.isConstOf ``True &&
+      !(kept.foldl (fun t (a, _) => swap a (lit 0) t) t).hasFVar && t.hasFVar
+    for (t, h) in used do
+      stmt := .forallE `f t stmt .default
+      let old := use
+      use := fun pf => old (.app pf h)
+    for (a, n) in kept.reverse do
+      let old := use
+      let rest := stmt
+      let bv := !((← inferType a) == nat)
+      let ty ← inferType a
+      stmt ← withLocalDeclD `i nat fun i => withLocalDeclD `h (ltN i (numeral n)) fun h => do
+        let v := if bv then mkApp2 (.const ``BitVec.ofNat []) ty.appArg! i else i
+        mkForallFVars #[i, h] (swap a v rest)
+      use := fun pf => do
+        if bv then
+          let p ← withLocalDeclD `b ty fun b => mkLambdaFVars #[b] (swap a b rest)
+          old (mkApp3 (.const ``N.byte_all []) p pf a)
+        else
+          let (r, _) ← ((do let (m, h) ← ub a; if m = n then return some h
+                            return ← below a n : M _).run cx).run {}
+          let some h := r | throwError "contract_table: lost a bound"
+          old (mkApp2 pf a h)
+    if stmt.hasFVar then throwError "contract_table: more than the small numbers matter"
+    let inst ← synthInstance (.app (.const ``Decidable []) stmt)
+    let pf := mkApp3 (.const ``of_decide_eq_true []) stmt inst reflTrue
+    -- the kernel evaluates the table here
+    let thm ← addTheorem stmt pf (now := true)
+    g.assign (← use thm)
+  replaceMainGoal []
+
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
@@ -372,7 +531,7 @@ macro_rules
       simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at $h:ident
       repeat' (first | split at $h:ident | (exfalso; exact Bool.noConfusion $h:ident))
       all_goals contract_shape
-      all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, -List.getD_eq_getElem?_getD] at $h:ident)))
+      all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, N.le_slice, N.le_none, -List.getD_eq_getElem?_getD] at $h:ident)))
 
 syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules
@@ -390,11 +549,12 @@ macro_rules
       all_goals contract_each
       all_goals contract_sign
       all_goals contract_norm
+      all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' split)
       all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
       all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
-      all_goals (first | with_reducible assumption | contract_arith)))
+      all_goals (first | with_reducible assumption | contract_table | contract_arith)))
 end RV2Lean.Contract.Auto
