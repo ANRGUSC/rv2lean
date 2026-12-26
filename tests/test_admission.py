@@ -1,6 +1,7 @@
 """Exercise the coverage audit without the corpus. Lean and Clang are optional."""
 import json
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -147,7 +148,7 @@ class Certificates(unittest.TestCase):
         obj = cls.dir/"x.o"
         subprocess.run(["clang-19","--target=riscv32-unknown-elf","-march=rv32im","-mabi=ilp32","-Os","-ffreestanding",
                         "-ffunction-sections","-c",ROOT/"tests/admission.c","-o",obj],check=True)
-        for name in ("walk","pick","forward","token","stride","scale","rare"):
+        for name in ("walk","pick","forward","token","stride","scale","rare","apply","descend"):
             subprocess.run(["ld.lld-19","-m","elf32lriscv","--gc-sections","--build-id=none","-Ttext=0x20000",
                             "-u",name,"-e",name,obj,"-o",cls.dir/(name+".elf")],check=True)
         subprocess.run(["lake","build","RV2Lean.Joined","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
@@ -239,6 +240,25 @@ class Certificates(unittest.TestCase):
         _,report = workload.widen(raw,"Rare",0x20000)
         ranks = report["arms"][0]["ranks"].values()
         self.assertTrue(ranks and "v.get 0" not in ranks,report)
+
+    def test_sampled_runs_resolve_calls_and_recursion(self):
+        for name in ("apply","descend"):
+            raw = (self.dir/(name+".elf")).read_bytes()
+            entry = int.from_bytes(raw[24:28],"little")
+            code,report = workload.widen(raw,name.capitalize(),entry)
+            (self.dir/"Extra.lean").write_text(code)
+            r = a.audit(self.dir/(name+".elf"),self.dir/"Extra.lean",seed=7,samples=80)
+            self.assertEqual((r["observable"],r["fault_controls_admitted"],r["null_controls_admitted"]),(80,0,0),(name,report))
+
+    def test_forged_call_target_fails(self):
+        """The sampled destination is a hint. Its guard must match the call."""
+        raw = (self.dir/"apply.elf").read_bytes()
+        code,_ = workload.widen(raw,"Forged",int.from_bytes(raw[24:28],"little"))
+        guard = re.search(r"Flow\.Layout\.Cert\.indirect \d+ 0 (0x[0-9a-f]+)",code)
+        self.assertTrue(guard)
+        (self.dir/"Forged.lean").write_text(code.replace(guard[0],guard[0][:-len(guard[1])]+hex(int(guard[1],0)+4)))
+        with self.assertRaisesRegex(ValueError,"does not check"):
+            a.audit(self.dir/"apply.elf",self.dir/"Forged.lean")
 
     def test_null_tail_call_is_a_model_return(self):
         """Pin the known boundary. Changing the return sentinel must update this proof."""

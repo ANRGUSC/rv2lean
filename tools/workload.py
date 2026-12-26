@@ -33,6 +33,7 @@ from inputs import explored
 from widen import decoded
 
 FIELDS = 96
+STRUCTURE = ("inner exits","irreducible","external or recursive call")
 WHOLE = 1200  # larger graphs rarely check in time, so go straight to sampled paths
 
 
@@ -94,7 +95,7 @@ class Unknown:
             else: self.regs.discard(a[0])
 
 
-def traces(program, found, states, steps, *, limit=FIELDS, unknown=None):
+def traces(program, found, states, steps, *, limit=FIELDS, unknown=None, walks=None):
     """Replay one state per distinct path through the producer's own probe."""
     groups = {}
     for s in states:
@@ -132,6 +133,8 @@ def traces(program, found, states, steps, *, limit=FIELDS, unknown=None):
                 break
             if not k:
                 plans.append(dict(plan,weight=len(group),**({"state":s} if limit > FIELDS else {})))
+            if walks is not None:
+                walks.append([pc for pc,_,_ in trail])
             # Consecutive rows of one PC must come from the same execution.
             for pc,before,reg in trail:
                 if len(samples[pc]) < 1024:
@@ -236,6 +239,30 @@ def training(program, entry, *, seed=101, samples=1000, attempts=10000, steps=20
     return kept
 
 
+def simpler(found, keep, walks, cut):
+    """Specialize recursion to the observed depth and, with `cut`, refuse the
+    branch edges that no sample took. Both only shrink what can be accepted."""
+    depth, seen = 0, set()
+    for walk in walks:
+        stack = [found.pc[found.entry]]
+        active = Counter(stack)
+        for pc,dest in zip(walk,walk[1:]):
+            seen.add((pc,dest))
+            ins = found.ops[found.index[pc]]
+            if ins.op in ("jal","jalr") and ins.args[0] == 1:
+                depth = max(depth,active[dest])
+                stack.append(dest)
+                active[dest] += 1
+            elif ins.op == "jalr" and ins.args == (0,1,0) and len(stack) > 1:
+                active[stack.pop()] -= 1
+    edges = set()
+    for pc in keep if cut else ():
+        ins = found.ops[found.index[pc]]
+        if ins.op in admission.BRANCH:
+            edges |= {(pc,t) for t in (pc+4,pc+ins.args[2]) if t in keep and (pc,t) not in seen}
+    return dict(reentries=min(max(depth,1),4),_cut_edges=edges)
+
+
 PREVIEW = """import RV2Lean.Counted
 import RV2Lean.Admission
 open Machine.RiscV RV2Lean RV2Lean.Flow RV2Lean.Flow.Layout
@@ -303,6 +330,7 @@ class Search:
         self.program = admission.Program(raw)
         self.info, self.span, self.found = graph(raw,entry,size,targets,states)
         self.whole = reach(self.found)
+        self.misfits = {}
         self.paths = {}
         for i,s in enumerate(states):
             self.paths.setdefault(frozenset(s["edges"]),[]).append(i)
@@ -331,19 +359,39 @@ class Search:
             yield f"{n} paths", None, [s for g in groups[:n] for s in g]
 
     def candidate(self, name, label, keep, train):
-        unknown = {}
+        unknown, walks = {}, []
         if keep and len(keep) > WHOLE:
             raise ValueError(f"{len(keep)} instructions are too many")
-        plans, samples, incoming = traces(self.program,self.found,train,self.steps,limit=probe.SIZE,unknown=unknown)
+        plans, samples, incoming = traces(self.program,self.found,train,self.steps,limit=probe.SIZE,
+                                          unknown=unknown,walks=walks)
         if not plans:
             raise ValueError("no sampled execution stays inside the discovered graph")
         if keep is None:
             keep = frozenset(pc for plan in plans for pc in plan["visited"])
         if len(keep) > budget.EXPANDED_SELECTION:
             raise ValueError(f"{len(keep)} instructions are too many")
-        config = dict(self.info,expanded=True,sparse=True,refine=True,witnessed=True,rank_solver=True,
-                      _executed=sorted(keep),_samples=samples,_incoming=incoming,_unknown=unknown)
-        code = lift.generate(self.raw,name,report=config,selection=self.span,auto=True)
+        def emit(extra):
+            config = dict(self.info,expanded=True,sparse=True,refine=True,witnessed=True,rank_solver=True,
+                          _executed=sorted(keep),_samples=samples,_incoming=incoming,_unknown=unknown,**extra)
+            return config, lift.generate(self.raw,name,report=config,selection=self.span,auto=True)
+        key = keep, len(train) == len(self.states)
+        if key in self.misfits:
+            raise ValueError(self.misfits[key])
+        tries = [dict,lambda: simpler(self.found,keep,walks,False)]
+        if label != "graph":
+            tries.append(lambda: simpler(self.found,keep,walks,True))
+        failed = None
+        for extra in tries:
+            try:
+                config, code = emit(extra())
+                break
+            except ValueError as error:
+                if not any(hint in str(error) for hint in STRUCTURE):
+                    raise
+                failed = failed or str(error)
+        else:
+            self.misfits[key] = failed
+            raise ValueError(failed)
         rows = rehearse(config["_preview"],self.program.base,self.states,self.seconds)
         return SimpleNamespace(label=label,config=config,code=code,plans=plans,rows=rows,
                                closed=not config["flow"]["blocked"],instructions=len(keep))
@@ -363,27 +411,18 @@ class Search:
                     "maxHeartbeats 4000000","maxHeartbeats 40000000").replace("maxRecDepth 8192","maxRecDepth 32768")
                 yield kind, proposal, plan
 
-    def prove(self, name, c, folder):
+    def witnessed(self, name, c, folder):
+        """The module for a candidate, with a witness that passes the preview."""
         attempts = list({code:(kind,code,plan) for kind,code,plan in self.proofs(name,c)}.values())
         if not attempts:
             raise ValueError("no covered state can serve as witness")
         candidate = folder/"Candidate.lean"
         cmd = ["lake","env","lean","-DwarningAsError=true",str(candidate)]
-        attempts = budget.screen(dict(c.config),attempts,candidate,cmd,seconds=self.seconds)
-        why = "no accepted witness"
-        for kind,code,plan in attempts[:2]:
-            candidate.write_text(code)
-            try:
-                trial = budget.bounded(cmd[:-1]+["-j1","-M6144","-s65536",cmd[-1]],self.seconds)
-            except subprocess.TimeoutExpired:
-                raise ValueError("Lean timeout") from None
-            if not trial.returncode:
-                return code, kind
-            why = ((trial.stdout+trial.stderr).strip().splitlines() or [f"Lean exit {trial.returncode}"])[0][-160:]
-        raise ValueError(why)
+        kind,code,_ = budget.screen(dict(c.config),attempts,candidate,cmd,seconds=self.seconds)[0]
+        return code, kind
 
     def built(self, name, c, folder):
-        code,kind = self.prove(name,c,folder)
+        code,kind = self.witnessed(name,c,folder)
         return SimpleNamespace(code=code,rows=c.rows,label=c.label,instructions=c.instructions,
                                blocked=c.config["flow"]["blocked"],ranks=c.config["flow"]["ranks"],
                                certificate="total "+("" if c.closed else "restricted-")+kind+" + sparse state")
@@ -403,7 +442,7 @@ class Search:
             return None
 
     def arm(self, name, left, folder, deadline):
-        """The best checked arm for the states in `left`, or None."""
+        """The best candidate arm for the states in `left`, or None. Not yet proved."""
         kept, tried = [], set()
         for label,keep,train in self.propose(left):
             if time.monotonic() > deadline:
@@ -431,6 +470,19 @@ class Search:
             except ValueError as error:
                 self.log(f"{c.label}: {str(error)[:160]}")
         return None
+
+
+def proved(code, folder, seconds):
+    """Check one arm alone and return an empty string or the reason."""
+    candidate = folder/"Candidate.lean"
+    candidate.write_text(code)
+    try:
+        trial = budget.bounded(["lake","env","lean","-DwarningAsError=true","-j1","-M6144","-s65536",str(candidate)],seconds)
+    except subprocess.TimeoutExpired:
+        return "Lean timeout"
+    if not trial.returncode:
+        return ""
+    return ((trial.stdout+trial.stderr).strip().splitlines() or [f"Lean exit {trial.returncode}"])[0][-160:]
 
 
 def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, targets=(), seconds=90, total=300, arms=4, steps=2048, olean=None):
@@ -484,15 +536,23 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
             rows = add(found)
         if not sources:
             raise ValueError("; ".join(log)[-600:] or "no candidate")
+        alone = False
         while len(sources) > bool(prior):
+            # The final module is the proof, so arms are not checked twice.
             wider = portfolio.join(sources,names,output)
             try:
                 rows = decide(wider)
             except ValueError as error:
-                # Each arm was checked alone. Keep fewer when they do not fit together.
                 log.append(f"{len(sources)} arms: {str(error)[:160]}")
-                for part in (sources,names,detail): part.pop()
                 rows = None
+                bad = [len(sources)-1]
+                if not alone:
+                    # Find the arms that fail alone. Drop the last one if none does.
+                    why = {i:proved(sources[i],folder,2*seconds) for i in range(bool(prior),len(sources))}
+                    log.extend(f"{names[i]}: {w}" for i,w in why.items() if w)
+                    bad, alone = [i for i,w in why.items() if w] or bad, True
+                for i in reversed(bad):
+                    for part in (sources,names,detail): part.pop(i)
                 continue
             joined = wider
             break

@@ -56,3 +56,20 @@ unsigned rare(const unsigned *p) {
       sum += p[i];
   return sum;
 }
+
+/* The callee is only known from the word that a run loads. */
+__attribute__((noinline)) static unsigned twice(unsigned x) { return 2*x; }
+__attribute__((noinline)) static unsigned square(unsigned x) { return x*x; }
+unsigned apply(unsigned x) {
+  unsigned (*volatile op)(unsigned) = x & 1 ? twice : square;
+  return op(x)+1;
+}
+
+/* Recursion to a depth that the argument bounds. */
+unsigned descend(unsigned n) {
+  if (!(n & 3))
+    return 0;
+  unsigned r = descend((n & 3)-1);
+  __asm__("" : "+r"(r));
+  return r+n;
+}
