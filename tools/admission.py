@@ -31,6 +31,8 @@ MASK = 2**32-1
 RAM = 1 << 20
 ARENA, OBJECTS, OBJECT = 0x80000, 16, 512
 SP, STACK, INCOMING = 0xF0000, 1 << 14, 64
+# The emulated caller. Aligned, outside every linked image and not 0.
+CALLER = 0xFFFFFFF0
 SAVED = (2,3,4,8,9,*range(18,28))
 SIGN = 1 << 31
 WIDTH = dict(lb=1,lbu=1,lh=2,lhu=2,lw=4,sb=1,sh=2,sw=4)
@@ -95,17 +97,22 @@ class Program:
         `return` needs natural alignment and accesses inside the stack, the
         sampled objects or linked data. `fault` also fails in the Lean machine.
         `violation` is a disallowed access that the flat Lean RAM would permit.
-        `null` calls or jumps through a zero pointer. Address 0 is also the
-        return sentinel of the Lean machine, so this needs a separate control.
+        `null` reaches address 0. That is the return sentinel of the Lean
+        machine, so this needs a separate control. The caller's address here is
+        `CALLER`, whatever `regs` holds for ra. A `ret` to 0 is therefore seen
+        as a null transfer too, for example `mv ra, a1; ret` with a1 = 0.
         """
         x = list(regs)
+        x[1] = CALLER
         written, reads, seen, edges = set(), {}, set(), set()
-        pc = entry
+        pc = at = entry
         def done(status, why="", at=None):
             return dict(status=status,why=why,at=at,steps=n,reads=list(reads),pcs=seen,edges=edges,regs=x,mem=mem)
         n = 0
         while n < steps:
             if pc == 0:
+                return done("null","transfer through a null pointer",at)
+            if pc == CALLER:
                 if x[0] or any(x[i] != regs[i] for i in SAVED):
                     return done("fault","ABI frame")
                 return done("return")
@@ -118,6 +125,7 @@ class Program:
                     self.ops.pop(pc)
                     return done("fault","unsupported instruction",pc)
             n += 1
+            at = pc
             seen.add(pc)
             op, a = ins
             after = pc+4
@@ -147,10 +155,7 @@ class Program:
                 if op == "jal": v, after = pc+4, pc+a[1] & MASK
                 elif op == "jalr":
                     v, after = pc+4, x[a[1]]+a[2] & 0xfffffffe
-                    if after: edges.add((pc,after))
-                    elif a != (0,1,0):
-                        # The Lean machine stops at PC 0 however it gets there.
-                        return done("null","transfer through a null pointer",pc)
+                    if after not in (0,CALLER): edges.add((pc,after))
                 elif op == "lui": v = a[1] << 12
                 elif op == "auipc": v = pc+(a[1] << 12)
                 else: v = compute(op,x[a[1]],a[2] if op.endswith("i") or op == "sltiu" else x[a[2]])

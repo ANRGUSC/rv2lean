@@ -10,6 +10,7 @@ import Lean
 import RV2Lean.Wire
 import RV2Lean.ESP32C3
 import RV2Lean.Caller
+import RV2Lean.JoinedReturn
 import Advanced
 open Lean
 
@@ -20,6 +21,8 @@ run_meta do
     ``RV2Lean.Flow.Layout.Cert.observable_total, ``RV2Lean.Flow.Arm.retain, ``RV2Lean.Flow.Arm.strict,
     ``RV2Lean.Flow.Arm.correct, ``RV2Lean.Flow.Arm.frame_union, ``RV2Lean.Flow.Layout.Cert.domain_frame,
     ``RV2Lean.EveryCaller.total, ``RV2Lean.EveryCaller.correct, ``RV2Lean.Caller.of_image, ``RV2Lean.strays,
+    ``RV2Lean.Return.every_caller, ``RV2Lean.Return.leaf_every_caller, ``RV2Lean.Flow.Arm.kept_every_caller,
+    ``RV2Lean.Return.listed, ``RV2Lean.Return.sparseListed, ``RV2Lean.Return.cListed,
     ``RV2Lean.Covers.step, ``RV2Lean.Flow.invariant, ``RV2Lean.Flow.Sound.iter, ``RV2Lean.Flow.Sound.seq,
     ``RV2Lean.Flow.Layout.strict, ``RV2Lean.Flow.Layout.preserve, ``RV2Lean.machine_at, ``RV2Lean.Flow.Layout.fill_safe, ``RV2Lean.Flow.Layout.counted, ``RV2Lean.Flow.Layout.fold_safe, ``RV2Lean.Flow.Layout.copy_safe,
     ``RV2Lean.Flow.Layout.Matches.forward, ``RV2Lean.Flow.Layout.Matches.assemble,
