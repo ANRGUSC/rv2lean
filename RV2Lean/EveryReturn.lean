@@ -9,6 +9,7 @@ import RV2Lean.Return
     needs no such premise. The generated proof itself is not repeated. -/
 open Machine.RiscV
 namespace RV2Lean.Return
+noncomputable section
 
 /-! ### What the original bytes execute at each address -/
 
@@ -349,7 +350,7 @@ def limit : Nat := 1000000000
 
 /-- Follow the caller's address from an observed entry state to every return. -/
 def trace (c : Isa) (es : List Entry) (pc : Nat) (l : Flow.Layout) : Option (List Abs) :=
-  load es .nil fun table => follow c.align table limit [start pc l] []
+  load es .nil fun table => run c.align table limit [start pc l] []
 
 /-- Neither the result nor a preserved register may hold the caller's address. -/
 def Abs.clean (a : Abs) : Bool :=
@@ -420,7 +421,7 @@ theorem every_caller {tick : Action} {c : Isa} {es : List Entry} (listed : Liste
       intro back env
       have tr' := tr
       unfold trace at tr'
-      rw [load_eq] at tr'
+      rw [load_eq, run_eq] at tr'
       obtain ⟨k,s,t,a,ma,hs,ht,p⟩ := follow_sound listed env tr' _ (List.mem_cons_self ..) _ _
         (start_pair env.small v pc ps link) rfl rfl
       obtain ⟨n,r⟩ := run
@@ -464,4 +465,5 @@ theorem every_caller {tick : Action} {c : Isa} {es : List Entry} (listed : Liste
       exact (each back env).choose_spec.choose_spec.2
   · contradiction
 
+end
 end RV2Lean.Return

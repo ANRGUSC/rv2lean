@@ -11,6 +11,7 @@ import RV2Lean.Joined
     not come from the caller. No existing definition or proof changes. -/
 open Machine.RiscV
 namespace RV2Lean.Return
+noncomputable section
 
 /-! ### Instructions, grouped by what they do with the caller's address -/
 
@@ -464,6 +465,266 @@ def Kind.check (al w : Nat) (k : Kind) (a : Abs) : Res :=
       if 0 < n ∧ p+n ≤ a.size ∧ p+n ≤ modulus then force (mask (a.pc+w)) fun pc => a.store pc p n (a.reg x) else .bad
     | _ => .bad
   | .other => .bad
+
+/-! ### The same check, arranged for kernel evaluation
+
+    Every state is built from evaluated parts, and arithmetic uses the `Nat`
+    primitives of the kernel. `fast_eq` states that nothing else changes. -/
+
+def add32 (x : Nat) : Int → Nat
+  | .ofNat n => Nat.mod (Nat.add x n) 4294967296
+  | .negSucc n =>
+    bif Nat.blt n 4294967296 then Nat.mod (Nat.add x (Nat.sub 4294967295 n)) 4294967296
+    else unsigned (signed32 x + .negSucc n)
+
+theorem add32_eq (x : Nat) (i : Int) : add32 x i = unsigned (signed32 x + i) := by
+  cases i with
+  | ofNat n =>
+    change (x+n) % 4294967296 = _
+    unfold unsigned signed32 sext modulus
+    simp only [Int.ofNat_eq_natCast, Int.natCast_pow]
+    split <;> omega
+  | negSucc n =>
+    simp only [add32]
+    cases h : Nat.blt n 4294967296 with
+    | false => rfl
+    | true =>
+      have lt : n < 4294967296 := Nat.blt_eq.mp h
+      change (x+(4294967295-n)) % 4294967296 = _
+      unfold unsigned signed32 sext modulus
+      simp only [Int.ofNat_eq_natCast, Int.natCast_pow]
+      split <;> omega
+
+theorem add32_pc (x : Nat) (i : Int) : add32 x i = unsigned (Int.ofNat x + i) := by
+  rw [add32_eq]
+  unfold unsigned signed32 sext modulus
+  simp only [Int.ofNat_eq_natCast, Int.natCast_pow]
+  split <;> omega
+
+def step32 (x w : Nat) : Nat := Nat.mod (Nat.add x w) 4294967296
+theorem step32_eq (x w : Nat) : step32 x w = mask (x+w) := rfl
+
+def Abs.goto (a : Abs) (pc : Nat) : Res :=
+  force pc fun pc => Abs.casesOn (motive := fun _ => Res) a fun _ size regs mem => .next ⟨pc,size,regs,mem⟩
+
+theorem goto_eq (a : Abs) (pc : Nat) : a.goto pc = .next {a with pc} := by
+  unfold Abs.goto; rw [force_eq]
+
+def Abs.put (a : Abs) (pc : Nat) (d : Reg) (v : Val) : Res :=
+  bif Nat.beq d.val 0 then a.goto pc else
+  force pc fun pc => Abs.casesOn (motive := fun _ => Res) a fun _ size regs mem =>
+    match v with
+    | .num x => force x fun x => Trie.put 6 regs d.val (.num x) fun regs => .next ⟨pc,size,regs,mem⟩
+    | v => Trie.put 6 regs d.val v fun regs => .next ⟨pc,size,regs,mem⟩
+
+theorem put_assign (a : Abs) (pc : Nat) (d : Reg) (v : Val) : a.put pc d v = a.assign pc d v := by
+  rw [assign_eq]
+  unfold Abs.put Abs.setReg
+  cases Nat.beq d.val 0 <;> cases v <;> simp [force_eq,goto_eq,Trie.put_eq]
+
+def forceByte {β : Type} (o : Option Nat) (k : Option Nat → β) : β :=
+  match o with
+  | none => k none
+  | some x => force x fun x => k (some x)
+
+theorem forceByte_eq {β : Type} (o : Option Nat) (k : Option Nat → β) : forceByte o k = k o := by
+  cases o <;> simp [forceByte,force_eq]
+
+def forceSlot {β : Type} (s : Slot) (k : Slot → β) : β :=
+  match s with
+  | .num x => force x fun x => k (.num x)
+  | .part a b c d => forceByte a fun a => forceByte b fun b => forceByte c fun c => forceByte d fun d => k (.part a b c d)
+  | .link => k .link
+  | .dirty => k .dirty
+
+theorem forceSlot_eq {β : Type} (s : Slot) (k : Slot → β) : forceSlot s k = k s := by
+  cases s <;> simp [forceSlot,force_eq,forceByte_eq]
+
+def putBytes {β : Type} (m : Cells) (p : Nat) (v : Val) (n : Nat) (k : Cells → β) : β :=
+  Nat.rec (motive := fun _ => (Cells → β) → β) (fun k => k m)
+    (fun n go k => go fun m =>
+      force (Nat.add p n) fun i =>
+      force (Nat.div i 4) fun w =>
+      forceSlot (Slot.patch (m.get w) (Nat.mod i 4) (v.octet n)) fun s => Trie.put 32 m w s k) n k
+
+theorem putBytes_eq {β : Type} (m : Cells) (p : Nat) (v : Val) (n : Nat) (k : Cells → β) :
+    putBytes m p v n k = k (storeBytes m p v n) := by
+  induction n generalizing k with
+  | zero => rfl
+  | succ n ih =>
+    refine (ih _).trans ?_
+    simp only [force_eq,forceSlot_eq,Trie.put_eq]
+    rfl
+
+def Abs.put4 (a : Abs) (pc p n : Nat) (v : Val) : Res :=
+  Abs.casesOn (motive := fun _ => Res) a fun _ size regs mem =>
+  bif Nat.beq n 4 && Nat.beq (Nat.mod p 4) 0 then
+    forceSlot v.slot fun s => Trie.put 32 mem (Nat.div p 4) s fun mem => .next ⟨pc,size,regs,mem⟩
+  else bif v.plain then putBytes mem p v n fun mem => .next ⟨pc,size,regs,mem⟩ else .bad
+
+theorem put4_eq (a : Abs) (pc p n : Nat) (v : Val) : a.put4 pc p n v = a.store pc p n v := by
+  unfold Abs.put4 Abs.store
+  simp only [forceSlot_eq,Trie.put_eq,putBytes_eq]
+  rw [show Nat.mod p 4 = p%4 from rfl, show Nat.div p 4 = p/4 from rfl]
+  cases h : Nat.beq n 4 && Nat.beq (p%4) 0 with
+  | true =>
+    have h := Bool.and_eq_true_iff.mp h
+    rw [ite_eq_left ⟨Nat.eq_of_beq_eq_true h.1,Nat.eq_of_beq_eq_true h.2⟩]; rfl
+  | false =>
+    rw [ite_eq_right]
+    · rfl
+    · rintro ⟨rfl,z⟩
+      rw [z] at h
+      contradiction
+
+/-- An aligned word that is stored as one number needs no byte assembly. -/
+def Abs.word (a : Abs) (p : Nat) : Option Val :=
+  bif Nat.beq (Nat.mod p 4) 0 then
+    match a.mem.get (Nat.div p 4) with
+    | none => some .same
+    | some (.num x) => some (.num (Nat.mod x 4294967296))
+    | some .link => some .link
+    | some .dirty => none
+    | some (.part ..) => a.fetch p 4
+  else a.fetch p 4
+
+theorem word_eq (a : Abs) (p : Nat) : a.word p = a.fetch p 4 := by
+  unfold Abs.word
+  rw [show Nat.mod p 4 = p%4 from rfl, show Nat.div p 4 = p/4 from rfl]
+  cases h : Nat.beq (p%4) 0 with
+  | false => rfl
+  | true =>
+    have z := Nat.eq_of_beq_eq_true h
+    have at' (k : Nat) (hk : k < 4) : view a.mem (p+k) = shown (a.mem.get (p/4)) k := by
+      unfold view
+      rw [show (p+k)/4 = p/4 by omega, show (p+k)%4 = k by omega]
+      cases a.mem.get (p/4) <;> rfl
+    have g : gather a.mem p 4 = gather a.mem p (0+1+1+1+1) := rfl
+    simp only [Bool.cond_true]
+    unfold Abs.fetch
+    dsimp only
+    rw [ite_eq_left ⟨rfl,z⟩, g]
+    simp only [gather]
+    rw [show p+0 = p from rfl] at *
+    have a0 := at' 0 (by decide)
+    have a1 := at' 1 (by decide)
+    have a2 := at' 2 (by decide)
+    have a3 := at' 3 (by decide)
+    rw [show p+0 = p from rfl] at a0
+    simp only [a0,a1,a2,a3]
+    cases a.mem.get (p/4) with
+    | none => rfl
+    | some s =>
+      cases s with
+      | num x =>
+        simp only [shown,Slot.view,Option.map_some,Val.of]
+        congr 2
+        change x % 4294967296 = _
+        simp only [Nat.reducePow]
+        omega
+      | part => rfl
+      | link => rfl
+      | dirty => rfl
+
+def Kind.fast (al w : Nat) (k : Kind) (a : Abs) : Res :=
+  match k with
+  | .pure d x y f =>
+    match a.reg x, a.reg y with
+    | .num u, .num v => a.put (step32 a.pc w) d (.num (Nat.mod (f a.pc u v) 4294967296))
+    | p, q => bif p.plain && q.plain then a.put (step32 a.pc w) d .same else .bad
+  | .move d x => a.put (step32 a.pc w) d (a.reg x)
+  | .jal d off =>
+    force (add32 a.pc off) fun t =>
+    bif Nat.beq (Nat.mod t al) 0 then a.put t d (.num (step32 a.pc w)) else .bad
+  | .jalr d r off =>
+    match a.reg r with
+    | .num x =>
+      force (Nat.land (add32 x off) 0xfffffffe) fun t =>
+      bif Nat.beq (Nat.mod t al) 0 then a.put t d (.num (step32 a.pc w)) else .bad
+    | .link => if d = 0 ∧ off = 0 then .done a else .bad
+    | _ => .bad
+  | .br x y p off =>
+    match a.reg x, a.reg y with
+    | .num u, .num v =>
+      bif p u v then force (add32 a.pc off) fun t => bif Nat.beq (Nat.mod t al) 0 then a.goto t else .bad
+      else a.goto (step32 a.pc w)
+    | u, v =>
+      bif u.plain && v.plain then
+        force (add32 a.pc off) fun t =>
+        bif Nat.beq (Nat.mod t al) 0 then force (step32 a.pc w) fun q =>
+          Abs.casesOn (motive := fun _ => Res) a fun _ size regs mem => .split ⟨q,size,regs,mem⟩ ⟨t,size,regs,mem⟩
+        else .bad
+      else .bad
+  | .lw d r off =>
+    match a.reg r with
+    | .num x =>
+      force (add32 x off) fun p =>
+      bif Nat.ble (Nat.add p 4) a.size && Nat.ble (Nat.add p 4) 4294967296 then
+        match a.word p with
+        | none => .bad
+        | some (.num x) => a.put (step32 a.pc w) d (.num (Nat.mod x 4294967296))
+        | some v => a.put (step32 a.pc w) d v
+      else .bad
+    | _ => .bad
+  | .load d r off n ext =>
+    match a.reg r with
+    | .num x =>
+      force (add32 x off) fun p =>
+      bif Nat.ble (Nat.add p n) a.size && Nat.ble (Nat.add p n) 4294967296 then
+        match gather a.mem p n with
+        | none => .bad
+        | some (some x) => a.put (step32 a.pc w) d (.num (Nat.mod (ext x) 4294967296))
+        | some none => a.put (step32 a.pc w) d .same
+      else .bad
+    | _ => .bad
+  | .store r x off n =>
+    match a.reg r with
+    | .num u =>
+      force (add32 u off) fun p =>
+      bif Nat.blt 0 n && (Nat.ble (Nat.add p n) a.size && Nat.ble (Nat.add p n) 4294967296) then
+        force (step32 a.pc w) fun pc => a.put4 pc p n (a.reg x)
+      else .bad
+    | _ => .bad
+  | .other => .bad
+
+theorem bif_ite {α : Type} {b : Bool} {p : Prop} [Decidable p] (e : b = true ↔ p) (x y : α) :
+    (bif b then x else y) = if p then x else y := by
+  cases b
+  · rw [ite_eq_right (fun h => Bool.noConfusion (e.mpr h))]; rfl
+  · rw [ite_eq_left (e.mp rfl)]; rfl
+
+private theorem zero_iff (t al : Nat) : Nat.beq (Nat.mod t al) 0 = true ↔ t % al = 0 := beq_iff _ _
+
+private theorem fits_iff (p n size : Nat) :
+    (Nat.ble (Nat.add p n) size && Nat.ble (Nat.add p n) 4294967296) = true ↔ p+n ≤ size ∧ p+n ≤ modulus := by
+  rw [Bool.and_eq_true, Nat.ble_eq, Nat.ble_eq]; rfl
+
+private theorem same32 (x : Nat) (i : Int) : unsigned (Int.ofNat x + i) = unsigned (signed32 x + i) :=
+  (add32_pc x i).symm.trans (add32_eq x i)
+
+theorem fast_eq (al w : Nat) (k : Kind) (a : Abs) : k.fast al w a = k.check al w a := by
+  cases k <;> simp only [Kind.fast,Kind.check,put_assign,force_eq,add32_eq,same32,step32_eq,word_eq,put4_eq,goto_eq]
+  case pure d x y f =>
+    cases a.reg x <;> cases a.reg y <;> rfl
+  case jal => exact bif_ite (zero_iff _ _) _ _
+  case jalr d r off =>
+    cases a.reg r <;> simp only []
+    exact bif_ite (zero_iff _ _) _ _
+  case br x y p off =>
+    have b (yes no : Res) : (bif Nat.beq (Nat.mod (unsigned (signed32 a.pc + off)) al) 0 then yes else no) =
+        if unsigned (signed32 a.pc + off) % al = 0 then yes else no := bif_ite (zero_iff _ _) _ _
+    cases a.reg x <;> cases a.reg y <;> simp only [b,Val.plain,Bool.and_true,Bool.and_false,Bool.cond_true,Bool.cond_false]
+    exact bif_ite Iff.rfl _ _
+  case lw d r off =>
+    cases a.reg r <;> simp only []
+    rw [bif_ite (fits_iff _ _ _)]; rfl
+  case load d r off n ext =>
+    cases a.reg r <;> simp only []
+    rw [bif_ite (fits_iff _ _ _)]; rfl
+  case store r x off n =>
+    cases a.reg r <;> simp only []
+    refine bif_ite ?_ _ _
+    rw [Bool.and_eq_true, fits_iff, Nat.blt_eq]
 
 theorem reg_set (a : Abs) (pc : Nat) (d r : Reg) (v : Val) :
     (a.setReg pc d v).reg r = if d = 0 then a.reg r else if r = d then v else a.reg r := by
@@ -999,6 +1260,48 @@ def follow (al : Nat) (table : Table) : Nat → List Abs → List Abs → Option
       | .done b => follow al table n rest (b::out)
       | .bad => none
 
+/-- `follow` in the form that the kernel evaluates. -/
+def run (al : Nat) (table : Table) (n : Nat) (pend out : List Abs) : Option (List Abs) :=
+  Nat.rec (motive := fun _ => List Abs → List Abs → Option (List Abs)) (fun _ _ => none)
+    (fun _ go pend out =>
+      match pend with
+      | [] => some out
+      | a::rest =>
+        bif Nat.beq a.pc 0 then none else
+        match table.get a.pc with
+        | none => none
+        | some (w,op) =>
+          match (kind op).fast al w a with
+          | .next b => go (place b rest) out
+          | .split b c => go (place b (place c rest)) out
+          | .done b => go rest (b::out)
+          | .bad => none) n pend out
+
+theorem run_eq (al : Nat) (table : Table) (n : Nat) (pend out : List Abs) :
+    run al table n pend out = follow al table n pend out := by
+  induction n generalizing pend out with
+  | zero => rfl
+  | succ n ih =>
+    have go : run al table (n+1) pend out = (match pend with
+        | [] => some out
+        | a::rest =>
+          bif Nat.beq a.pc 0 then none else
+          match table.get a.pc with
+          | none => none
+          | some (w,op) =>
+            match (kind op).fast al w a with
+            | .next b => run al table n (place b rest) out
+            | .split b c => run al table n (place b (place c rest)) out
+            | .done b => run al table n rest (b::out)
+            | .bad => none) := rfl
+    rw [go]
+    simp only [ih,fast_eq]
+    cases pend with
+    | nil => rfl
+    | cons a rest =>
+      simp only [follow]
+      exact bif_ite (beq_iff _ _) _ _
+
 theorem follow_keeps {al : Nat} {table : Table} {n : Nat} {pend out res : List Abs}
     (ok : follow al table n pend out = some res) : ∀ b ∈ out, b ∈ res := by
   induction n generalizing pend out with
@@ -1252,4 +1555,5 @@ theorem start_pair {back : Nat} (small : back < modulus) (v : Flow.Values) (pc :
     | (rw [e, ite_eq_right ne]; rfl)
     | exact ⟨rfl,rfl⟩
 
+end
 end RV2Lean.Return

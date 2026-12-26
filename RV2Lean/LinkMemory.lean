@@ -8,6 +8,7 @@ import RV2Lean.Bytes
     Where nothing is recorded, the two runs hold equal bytes. -/
 open Machine.RiscV
 namespace RV2Lean.Return
+noncomputable section
 
 /-- A map from `Nat` that reduces in the kernel in a few steps per bit. -/
 inductive Trie (α : Type) where
@@ -29,10 +30,12 @@ def right : Trie α → Trie α
   | .nil => .nil
   | .node _ _ r => r
 
-def get : Trie α → Nat → Option α
-  | .nil, _ => none
-  | .node l v r, k =>
-    bif Nat.beq k 0 then v else bif Nat.beq (k%2) 1 then l.get (k/2) else r.get (k/2-1)
+/-- Direct recursors and `Nat` primitives keep kernel evaluation short. -/
+def get (t : Trie α) : Nat → Option α :=
+  Trie.rec (motive := fun _ => Nat → Option α) (fun _ => none)
+    (fun _ v _ left right k =>
+      bif Nat.beq k 0 then v else
+      bif Nat.beq (Nat.mod k 2) 1 then left (Nat.div k 2) else right (Nat.sub (Nat.div k 2) 1)) t
 
 def set : Nat → Trie α → Nat → α → Trie α
   | 0, t, _, _ => t
@@ -42,33 +45,39 @@ def set : Nat → Trie α → Nat → α → Trie α
     else .node t.left t.value (set f t.right (k/2-1) v)
 
 /-- `set` that hands a fully evaluated tree to its continuation. -/
-def put {β : Type} : Nat → Trie α → Nat → α → (Trie α → β) → β
-  | 0, t, _, _, c => c t
-  | f+1, t, k, v, c =>
-    match t with
-    | .nil =>
-      bif Nat.beq k 0 then c (.node .nil (some v) .nil) else
-      bif Nat.beq (k%2) 1 then put f .nil (k/2) v fun l => c (.node l none .nil)
-      else put f .nil (k/2-1) v fun r => c (.node .nil none r)
-    | .node l x r =>
-      bif Nat.beq k 0 then c (.node l (some v) r) else
-      bif Nat.beq (k%2) 1 then put f l (k/2) v fun l => c (.node l x r)
-      else put f r (k/2-1) v fun r => c (.node l x r)
+def put {β : Type} (f : Nat) (t : Trie α) (k : Nat) (v : α) (c : Trie α → β) : β :=
+  Nat.rec (motive := fun _ => Trie α → Nat → (Trie α → β) → β) (fun t _ c => c t)
+    (fun _ go t k c =>
+      Trie.casesOn (motive := fun _ => β) t
+        (bif Nat.beq k 0 then c (.node .nil (some v) .nil) else
+         bif Nat.beq (Nat.mod k 2) 1 then go .nil (Nat.div k 2) fun l => c (.node l none .nil)
+         else go .nil (Nat.sub (Nat.div k 2) 1) fun r => c (.node .nil none r))
+        (fun l x r =>
+         bif Nat.beq k 0 then c (.node l (some v) r) else
+         bif Nat.beq (Nat.mod k 2) 1 then go l (Nat.div k 2) fun l => c (.node l x r)
+         else go r (Nat.sub (Nat.div k 2) 1) fun r => c (.node l x r)))
+    f t k c
 
 theorem put_eq {β : Type} (f : Nat) (t : Trie α) (k : Nat) (v : α) (c : Trie α → β) :
     put f t k v c = c (set f t k v) := by
   induction f generalizing t k c with
   | zero => rfl
   | succ f ih =>
-    cases t <;> simp only [put,set,ih,left,right,value] <;>
-      (cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> rfl)
+    have ih (t : Trie α) (k : Nat) (c : Trie α → β) := ih t k c
+    unfold put at ih ⊢
+    cases t <;> simp only [ih,set,left,right,value] <;>
+      (rw [show Nat.mod k 2 = k%2 from rfl]; cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> rfl)
+
+theorem get_nil (k : Nat) : (nil : Trie α).get k = none := rfl
+theorem get_cons (l r : Trie α) (v : Option α) (k : Nat) : (node l v r).get k =
+    bif Nat.beq k 0 then v else bif Nat.beq (k%2) 1 then l.get (k/2) else r.get (k/2-1) := rfl
 
 theorem get_node (t : Trie α) (j : Nat) : t.get j =
     if j = 0 then t.value else if j%2 = 1 then t.left.get (j/2) else t.right.get (j/2-1) := by
   cases t with
-  | nil => simp [get,value,left,right]
+  | nil => simp [get_nil,value,left,right]
   | node l v r =>
-    simp only [get,value,left,right]
+    simp only [get_cons,value,left,right]
     cases h : Nat.beq j 0
     · have := Nat.ne_of_beq_eq_false h
       rw [ite_eq_right this]
@@ -130,16 +139,16 @@ theorem get_zip (f : Option α → Option α → Option α) (empty : f none none
     | nil =>
       intro b
       induction b with
-      | nil => intro k; simp only [zip,get]; exact empty.symm
+      | nil => intro k; simp only [zip,get_nil]; exact empty.symm
       | node l v r il ir =>
         intro k
-        simp only [zip,get]
+        simp only [zip,get_nil,get_cons]
         cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> simp only [Bool.cond_false,Bool.cond_true]
         · exact ir _
         · exact il _
     | node l v r il ir =>
       intro b k
-      cases b <;> simp only [zip,get] <;> cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;>
+      cases b <;> simp only [zip,get_nil,get_cons] <;> cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;>
         simp only [Bool.cond_false,Bool.cond_true]
       all_goals first | exact ir .nil _ | exact il .nil _ | exact ir _ _ | exact il _ _
   exact go a b k
@@ -576,4 +585,5 @@ theorem Mem.join {back : Nat} {m k : Cells} {n o : Nat} {r t : List Byte}
       split at hw <;> first | exact ⟨rfl,rfl⟩ | (exfalso; simp at hw; done) | (exfalso; split at hw <;> simp at hw)
     exact h.elim (fun h => h.links w both.1) (fun h => h.links w both.2)
 
+end
 end RV2Lean.Return
