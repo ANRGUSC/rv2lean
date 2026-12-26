@@ -34,6 +34,7 @@ from widen import decoded
 
 FIELDS = 96
 STRUCTURE = ("inner exits","irreducible","external or recursive call")
+LISTED = 512  # words in the fixed list of a joined certificate
 WHOLE = 1200  # larger graphs rarely check in time, so go straight to sampled paths
 
 
@@ -148,7 +149,7 @@ def traces(program, found, states, steps, *, limit=FIELDS, unknown=None, walks=N
     return plans, samples, incoming
 
 
-def descriptors(plans, program):
+def descriptors(plans, program, limit=FIELDS):
     """Order shared words first. Drop addresses that only name a sampled object."""
     votes = Counter()
     for plan in plans:
@@ -157,7 +158,7 @@ def descriptors(plans, program):
                     lo <= int(f,0) < hi for lo,hi in program.read if hi <= admission.ARENA):
                 continue
             votes[f] += plan["weight"]
-    return [f for f,_ in sorted(votes.items(),key=lambda x:(-x[1],len(x[0]),x[0]))][:FIELDS]
+    return [f for f,_ in sorted(votes.items(),key=lambda x:(-x[1],len(x[0]),x[0]))][:limit]
 
 
 def candidates(raw, name, entry, states, *, size=None, steps=2048):
@@ -343,6 +344,11 @@ class Search:
         self.paths = {}
         for i,s in enumerate(states):
             self.paths.setdefault(frozenset(s["edges"]),[]).append(i)
+
+    def descriptors(self):
+        """Symbolic addresses of the words that any sampled run depended on."""
+        plans,_,_ = traces(self.program,self.found,self.states,self.steps,limit=probe.SIZE)
+        return descriptors(plans,self.program,LISTED)
 
     def score(self, rows):
         """Give inputs and distinct paths the same total weight."""
@@ -537,24 +543,26 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
             if olean: olean.unlink(missing_ok=True)
             decided = admission.evaluate(folder/"Joined.lean",base,states,seconds=seconds,build_seconds=2*total,olean=olean)
             return [w for _,w in decided]+[False]*(len(states)-len(decided))
+        search, listed = None, []
+        restricted = not prior or prior[2].startswith("total restricted-")
+        if states:
+            try:
+                search = Search(raw,entry,states,size=size,targets=targets,steps=steps,seconds=seconds,log=log.append)
+                listed = search.descriptors()
+            except ValueError as error:
+                log.append(str(error)[:160])
         if prior:
             names, sources = [prior[0]], [prior[1]]
-            joined = portfolio.join(sources,names,output)
+            joined = portfolio.join(sources,names,output,listed)
             rows = decide(joined)
             detail.append(dict(source="adaptive",certificate=prior[2],training=sum(rows)))
-        first, search = sum(rows), None
+        first = sum(rows)
         def add(found):
             names.append(f"{output}Arm{len(detail)}")
             sources.append(found.code)
             detail.append(dict(source="guided",certificate=found.certificate,training=sum(found.rows),selection=found.label,
                                instructions=found.instructions,blocked=found.blocked,ranks=found.ranks))
             return [a or b for a,b in zip(rows,found.rows)]
-        restricted = not prior or prior[2].startswith("total restricted-")
-        if states and (restricted or not all(rows)):
-            try:
-                search = Search(raw,entry,states,size=size,targets=targets,steps=steps,seconds=seconds,log=log.append)
-            except ValueError as error:
-                log.append(str(error)[:160])
         if search and restricted:
             # Without a refusal the proof covers paths that no sample took.
             found = search.unrestricted(f"{output}Arm{len(detail)}",folder)
@@ -570,7 +578,7 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
         alone = False
         while len(sources) > bool(prior):
             # The final module is the proof, so arms are not checked twice.
-            wider = portfolio.join(sources,names,output)
+            wider = portfolio.join(sources,names,output,listed)
             try:
                 rows = decide(wider)
             except ValueError as error:

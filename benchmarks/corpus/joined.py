@@ -73,10 +73,12 @@ def case(row, a):
         kinds = [short(d["certificate"]) for d in result["arms"]]
         ranks = [d["ranks"] if "ranks" in d else json.loads(prior.with_suffix(".json").read_text()).get("flow",{}).get("ranks",{})
                  for d in result["arms"]]
-        zero = ["v.get 0" in r.values() for r,k in zip(ranks,kinds) if not k.startswith("restricted")]
+        # A zero measure admits no repeat, which is a refusal in effect. A jump
+        # to itself never returns, so it loses nothing.
+        zero = [any(v == "v.get 0" and program.code.get(int(pc,0)) != 0x6f for pc,v in r.items())
+                for r,k in zip(ranks,kinds) if not k.startswith("restricted")]
         out.update(status="checked",joined=short(result["certificate"]),arms=len(kinds),
                    closed_arms=sum(not k.startswith("restricted") for k in kinds),
-                   # A zero measure admits no repeat, which is a refusal in effect.
                    zero_measure=int(bool(zero) and all(zero)),
                    trained=f"{result['training']['joined']}/{result['training']['states']}",
                    joined_sha256=hashlib.sha256(module.read_bytes()).hexdigest())

@@ -326,7 +326,7 @@ def axioms(log, name):
     """The printed dependencies of every joined theorem, and nothing else."""
     found = dict(re.findall(rf"'{name}\.(\w+)' (?:does not depend on any axioms|depends on axioms: \[([^\]]*)\])",log))
     used = {x.strip() for deps in found.values() for x in deps.split(",") if x.strip()}
-    if not {"preserve","retain","domain_inhabited","transform_correct","transform_frame"} <= found.keys():
+    if not {"preserve","tested","retain","domain_inhabited","transform_correct","transform_frame"} <= found.keys():
         raise ValueError("incomplete joined certificate")
     if not used <= {"propext","Classical.choice","Quot.sound"}:
         raise ValueError("unexpected axioms "+", ".join(sorted(used)))
@@ -434,7 +434,10 @@ def evaluate(module, base, states, *, seconds=120, build_seconds=None, parts=Fal
                 status = "timeout"
         text = (folder/"out").read_text()
         rows = [tuple(x == "true" for x in line.split()) for line in text[:text.rfind("\n")+1].splitlines()]
-        if status and status != "timeout" or any(len(r) != (4 if parts else 2) for r in rows):
+        if status and "excessive memory consumption" in text+(folder/"err").read_text():
+            status = "memory"  # like the time limit, later states stay undecided
+            rows = [r for r in rows if len(r) == (4 if parts else 2)]
+        if status and status not in ("timeout","memory") or any(len(r) != (4 if parts else 2) for r in rows):
             raise ValueError("evaluator failed: "+(text+(folder/"err").read_text())[:600])
     return rows
 

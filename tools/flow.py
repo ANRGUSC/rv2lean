@@ -630,6 +630,10 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                         break
                     if not rank and cursors:
                         rank = f"v.get {cursors[0]}"
+                        if self.unknown:
+                            off = next(self.op[j].args[2] for j in sorted(sub.nodes) if self.op[j].op == "lw"
+                                       and self.op[j].args[0] == self.op[j].args[1])
+                            rank = f"Flow.chain {cursors[0]} ({off}) v"
                 latches = {self.addr[j] for j in sub.latches}
                 edges = [j for j,q in enumerate((self.incoming or {}).get(pc,())) if j and q in latches]
                 if self.incoming is not None and (edges or not rank or not self.unknown):

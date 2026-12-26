@@ -61,12 +61,13 @@ end Combined
 """+"".join("#print axioms Combined."+s+"\n" for s in
             ("preserve","retain","strict","transform_correct","transform_frame"))
 
-def join(sources, names, output):
+def join(sources, names, output, descriptors=()):
     """Join witnessed certificates of one entry on their observable domains.
 
     `sources[0]` keeps priority. Every source text is emitted unchanged, so its
     published theorem still holds beside the joined one. The only premises of
-    the joined theorems are the instruction bytes of the arms.
+    the joined theorems are the instruction bytes of the arms. `descriptors`
+    adds each arm once more with this longer fixed list of words.
     """
     require(len(sources)==len(names)==len(set(names)) and names and output not in names,"arms need distinct names")
     arms, premises = [], []
@@ -85,16 +86,31 @@ def join(sources, names, output):
     text = "".join(f"""def {a} : Flow.Arm {entry} :=
   ⟨{ns}.structured, {ns}.layoutCheck, {fields or "(fun _ _ => [])"}, {"Sparse.machine" if p.startswith("Sparse") else "machine"} {ns}.image, {ns}.structured_sound⟩
 """ for (a,ns,fields),(_,p) in zip(arms,premises))
+    order = [a for a,_,_ in arms]
+    proofs = [h for h,_ in premises]
+    if descriptors:
+        listed = ", ".join(descriptors)
+        r, word = "r" if "(r " in listed else "_r", "readWord" if "readWord " in listed else "_readWord"
+        text += f"""def descriptors : Flow.Layout.Descriptors := fun {r} {word} => [{listed}]
+"""
+        for a in list(order):
+            text += f"def {a}Listed : Flow.Arm {entry} := {{{a} with fields := descriptors}}\n"
+            order.append(a+"Listed")
+        proofs *= 2
     given = " ".join(f"({h} : {p})" for h,p in premises)
     loaded = "(Flow.Arm.loaded_nil rom)"
-    for h,_ in reversed(premises):
+    for h in reversed(proofs):
         loaded = f"(Flow.Arm.loaded_cons {h}.step {loaded})"
     first, fields = names[0], arms[0][2]
-    text += f"""def arms : List (Flow.Arm {entry}) := [{", ".join(a for a,_,_ in arms)}]
+    text += f"""def arms : List (Flow.Arm {entry}) := [{", ".join(order)}]
 
 /-- Some arm accepts some finite list of initial words. -/
 def entryConditions (v : Flow.Values) := Flow.Arm.Covered arms v
 def transform (v : Flow.Values) := Flow.Arm.pick arms v
+
+/-- A sufficient test that reads a fixed list of words for each arm. -/
+def test (v : Flow.Values) : Bool := Flow.Arm.test arms v
+theorem tested (v : Flow.Values) (h : test v = true) : entryConditions v := Flow.Arm.covered_of_test h
 
 """
     for i,(a,ns,f) in enumerate(arms):
@@ -126,7 +142,7 @@ theorem transform_frame (rom : Image) {given}
 """
     imports = "".join(dict.fromkeys(re.findall(r"^import .+\n","\n".join(sources),re.M)))
     body = re.sub(r"^import .+\n","","\n".join(sources),flags=re.M)
-    audited = ["preserve"+str(i or "") for i in range(len(arms))]+["retain","domain_inhabited","transform_correct","transform_frame"]
+    audited = ["preserve"+str(i or "") for i in range(len(arms))]+["tested","retain","domain_inhabited","transform_correct","transform_frame"]
     return (f"{imports}import RV2Lean.Joined\n{body}\n-- Joined certificate: {len(arms)} arm{'s'*(len(arms)>1)}\n"
             f"namespace {output}\nopen RV2Lean Machine.RiscV\n{text}end {output}\n"
             +"".join(f"#print axioms {output}.{t}\n" for t in audited))

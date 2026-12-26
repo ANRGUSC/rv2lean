@@ -100,6 +100,13 @@ theorem covered_of_accepts {as : List (Arm pc)} {a : Arm pc} (mem : a ∈ as) {v
     (h : a.accepts v) : Covered as v :=
   ⟨a,mem,a.cert.observable_of_observed a.fields v h⟩
 
+/-- A test with the fixed descriptor lists. It needs no proposed words. -/
+def test (as : List (Arm pc)) (v : Values) : Bool := as.any fun a => decide (a.accepts v)
+
+theorem covered_of_test {as : List (Arm pc)} {v : Values} (h : test as v = true) : Covered as v := by
+  obtain ⟨a,mem,ok⟩ := List.any_eq_true.mp h
+  exact covered_of_accepts mem (of_decide_eq_true ok)
+
 /-- On the first arm's published domain nothing changes, including registers. -/
 theorem pick_first (a : Arm pc) (as : List (Arm pc)) (v : Values) (h : a.accepts v) :
     pick (a :: as) v = a.run v h := by

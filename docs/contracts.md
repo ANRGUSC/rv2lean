@@ -300,13 +300,16 @@ theorems.
 * **`transform_frame`** bounds the memory that can change, using any accepted
   list of any arm.
 
-The list is not fixed, so there is no general test for membership. To use the
-theorem, supply a list of words that your caller knows. `Flow.Arm.member` in
+* **`tested`** gives a Boolean test that suffices. It reads a fixed list of words,
+  computed from the arguments and from other listed words.
+
+Prefer `test` when it accepts your inputs. The full domain is wider, but it only
+asks that a suitable list exists, so it has no general test. To use it, supply
+the words that your caller knows. `Flow.Arm.member` in
 [Joined.lean](../RV2Lean/Joined.lean) checks proposed lists on a concrete state,
-and `member_sound` turns a positive answer into the precondition. Such a check
-evaluates the function's abstract semantics on that state. It is cheaper to
-state than the published descriptor list, and it says less about a whole class
-of inputs. Each arm keeps its own `entryConditions` with a fixed list.
+and `member_sound` turns a positive answer into the precondition. That check
+evaluates the function's abstract semantics on the state, so it says little about
+a whole class of inputs.
 
 The arms come from sampled executions. The stage first tries the whole function
 with loop measures learned from many runs. If that yields no proof or misses
@@ -317,7 +320,9 @@ hints. A wrong one makes Lean reject the arm.
 
 Within this stage, an inner loop may have exits that never meet again, for
 example a `return` inside two loops. [Repeat.lean](../RV2Lean/Repeat.lean) gives
-the rule. The other stages still decline such a loop.
+the rule. The other stages still decline such a loop. A walk along `next` or
+`parent` links is measured by the number of links left, up to 4,095. A cyclic
+list has no such measure and stays outside the domain.
 
 The stage needs an RV32IM image linked below address `0x80000`, because the
 sampler places its objects there. It adds seconds to minutes per function.

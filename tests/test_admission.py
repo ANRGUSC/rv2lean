@@ -90,7 +90,7 @@ class Machine(unittest.TestCase):
 
 class Audit(unittest.TestCase):
     def test_joined_axioms_are_complete_and_standard(self):
-        names = ("preserve","retain","domain_inhabited","transform_correct","transform_frame")
+        names = ("preserve","tested","retain","domain_inhabited","transform_correct","transform_frame")
         log = [f"'W.{n}' depends on axioms: [propext, Quot.sound]" for n in names]
         a.axioms("\n".join(log),"W")
         for bad in (log[1:],log[:-1]+["'W.transform_frame' depends on axioms: [propext, sorryAx]"]):
@@ -201,6 +201,8 @@ class Certificates(unittest.TestCase):
         old, new = (a.audit(self.dir/"pick.elf",m,seed=7,samples=80) for m in (module,extra))
         self.assertGreaterEqual(new["observable"],old["observable"])
         self.assertEqual((new["observable"],new["fault_controls_admitted"],new["null_controls_admitted"]),(80,0,0))
+        # The fixed list of words follows every sampled path of this function.
+        self.assertEqual(new["admitted"],80)
         code = extra.read_text()
         # A joined module that lists an arm of other bytes, or drops one, must not check.
         for bad in (code.replace("(0x67, 0x80, 0x00, 0x00)","(0x67, 0x80, 0x10, 0x00)"),code.replace("[arm0","[")):
