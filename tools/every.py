@@ -224,9 +224,11 @@ def certify(code, name, *, joined=False, seconds=1800):
     module, kind = (attach_joined(code,name),"checked") if joined else attach(code,name)
     subprocess.run(["lake","build","RV2Lean.JoinedReturn" if joined else "RV2Lean.LeafReturn"],
                    cwd=ROOT,check=True,stdout=sys.stderr)
+    shown = [t for t in ("returns_to_every_caller","every_caller_inhabited") if "theorem "+t in module]
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/"Candidate.lean"
-        path.write_text(module)
+        # A joined module prints its axioms itself.
+        path.write_text(module if joined else module+"".join(f"#print axioms {name}.{t}\n" for t in shown))
         command = ["lake","env","lean","-j1","-M6144","-s131072","-DwarningAsError=true",str(path)]
         try:
             trial = bounded(command,seconds)
@@ -237,6 +239,8 @@ def certify(code, name, *, joined=False, seconds=1800):
         if "is false" in log:
             raise ValueError("the witness run does not end in a jump to its caller's address")
         raise ValueError("no every-caller theorem: "+log[:600])
+    if len(re.findall(r"every_caller\w*' (?:depends on axioms|does not depend on any axioms)",log)) != len(shown):
+        raise ValueError("the axioms of the every-caller theorems were not printed")
     for used in re.findall(r"depends on axioms: \[(.*?)\]",log,re.S):
         if not set(re.split(r",\s*",used)) <= {"propext","Classical.choice","Quot.sound"}:
             raise ValueError("unexpected axioms: "+used)

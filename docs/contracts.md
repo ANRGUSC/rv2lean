@@ -332,7 +332,8 @@ sampler places its objects there. It adds seconds to minutes per function.
 
 An ordinary certificate starts with `ra = 0` and stops at PC 0. A jump through a
 null pointer reaches the same PC, so it counts as a return. Add `--every-caller`
-to prove, and require, a return to every aligned address outside the program.
+to prove, and require, a return to every aligned address outside the program. A caller
+inside the same image is not covered.
 
 ```sh
 bin/rv2lean app.elf build/Selected.lean --symbol selected --adaptive --witnessed --every-caller
@@ -368,7 +369,7 @@ code that leaves ra alone, on RV32IM and RV32IMC.
 
 - `Return.leftover` lists the bytes that can still hold a part of the caller's
   address after the return. Loads, stores, addresses and their order in the log do
-  not depend on the caller. Only the value of such a store does.
+  not depend on the caller. The theorem says nothing about the values stored in the log.
 - Sparse modules also get `every_caller_loaded` for a full image with the same bytes.
 - With `--wide`, the joined module gets the theorem as well. One arm has to follow
   the caller's address.
