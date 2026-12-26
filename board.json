@@ -181,22 +181,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "multi-agent",
-        "expires": 1798256791,
-        "owner": "claude-s20261225-campaign",
-        "scopes": [
-          "path/README.md",
-          "path/RELEASES.md",
-          "path/benchmarks/corpus/ADMISSION.md",
-          "path/benchmarks/firmware-c3/EmonEvidence.md",
-          "path/benchmarks/firmware-c3/OTHER_APP_REFINEMENT.md",
-          "path/benchmarks/firmware-c3/README.md",
-          "path/benchmarks/firmware-c3/Tasmota.md",
-          "path/docs"
-        ],
-        "token": "19a29790d8274b0c8ed762ac9e120345"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798237997,
@@ -217,6 +202,12 @@
           "at": 1798256191,
           "author": "claude-s20261225-campaign",
           "text": "Closing after merge."
+        },
+        {
+          "at": 1798256194,
+          "author": "claude-s20261225-campaign",
+          "checkpoint": "0fd4336fd048d5728f5030cc7abc3c56f029809a",
+          "text": "PR 33 is merged into multi-agent."
         }
       ],
       "scopes": [
@@ -229,7 +220,7 @@
         "path/benchmarks/firmware-c3/Tasmota.md",
         "path/docs"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Match documentation to evidence and triage the open issues"
     },
     "controller": {
@@ -1604,5 +1595,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798256191
+  "updated": 1798256194
 }
