@@ -25,6 +25,8 @@ CR and LF and appending NUL. This requires a leading opening brace, no
 earlier LF and at most 1024 non-CR bytes before LF. It assumes successful
 device reads, serialized re-entry, and the logger contract. It does not
 cover a second line in the final report or the outer loop between polls.
+[EmonLoopReentry](EmonEvidence.md#consecutive-observations-on-one-machine-state) runs
+the return from `loop()` and its next entry for MSG lines.
 
 ## Complete receive batch
 
@@ -190,9 +192,10 @@ python tools/firmware_stream.py build/pairs/emonwifi/firmware.elf build/pairs/em
 RV2LEAN_EMON_PAIR=build/pairs/emonwifi python -m unittest discover -s tests -p 'test_firmware_stream.py'
 ```
 
-The stream checker compares the generated Lean packets for eight stream
-windows, the restart retry test and two startup windows to the original ELF and app. This includes the outer receive and
-advance windows, whose byte identity alone says nothing about conformance
+The stream checker compares the generated Lean packets for 15 code windows and
+two startup windows to the original ELF and app. The code windows include the
+restart retry test, the version parser and the entry and exit of `loop()`. They
+also include the outer receive and advance windows, whose byte identity alone says nothing about conformance
 to `Sample`. The mutation test changes each window separately in both
 images and recomputes the enclosing image checksums. The original pair
 must reject the replacement and a fresh window comparison must change.
