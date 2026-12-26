@@ -41,13 +41,15 @@ The last line prints the theorem count and the axioms, which `proof-audit.json` 
 the 18 images from C and Rust and compare them with two emulators, use `tools/verify.sh` with the
 compilers in [check.yml](../../.github/workflows/check.yml).
 
-## 3. Check the firmware proofs without the images, about an hour
+## 3. Check the firmware proofs without the images, one to two hours
 
 ```sh
 python3 tools/check_firmware.py
 ```
 
-This builds, audits and replays all firmware modules. TIMING_NOTE
+This builds, audits and replays all firmware modules, one at a time. With the image checks of step 4 it
+took just over two hours on a shared machine with 4 cores and 15 GB of memory. The largest process we saw
+used 4.6 GB.
 
 ## 4. Regenerate the firmware record, needs the three image pairs
 
