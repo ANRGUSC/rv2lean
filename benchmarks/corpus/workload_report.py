@@ -14,7 +14,7 @@ def table(name):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("set",nargs="?",choices=("blind","dev"),default="blind")
+    p.add_argument("set",nargs="?",choices=("blind","dev","unseen"),default="blind")
     which = p.parse_args().set
     guided = table(f"workload-{which}.csv")
     for seed,name in (("0",f"admission-{which}.csv"),("1",f"admission-{which}-seed1.csv")):
