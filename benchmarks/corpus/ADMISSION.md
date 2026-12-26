@@ -158,7 +158,10 @@ that the control flags, and compilers are unlikely to emit that program.
 [`EveryCaller`](../../RV2Lean/Caller.lean) is a stronger statement that requires
 a return to every aligned address outside the program. [Lean proves](../../tests/EveryCaller.lean)
 that it rejects both programs and holds for two compiled C functions. The
-generator does not produce it, so no certificate counted here has that form. See
+certificates counted here do not have that form. The generator can now
+[require it](../../docs/contracts.md#returning-to-every-caller). The audit's emulator now
+starts with a nonzero return address, so it reports `mv ra, a1; ret` with `a1 = 0`
+as a null transfer. The tables above were made before that change. See
 [issue 20](https://github.com/ANRGUSC/rv2lean/issues/20).
 
 ## Limits

@@ -206,7 +206,7 @@ theorem every_caller_inhabited : ∃ v : Flow.Values, {pre} ∧ callerConditions
 theorem every_caller_loaded (rom : Image) (loaded : Sparse.Loaded image rom)
     (v : Flow.Values) (h : {pre}){extra} :
     {shape} :=
-  (returns_to_every_caller v h{keep}).loaded loaded.step
+  {"Return.EveryCaller.loaded" if alone else "Return.ToEveryCaller.loaded"} loaded.step (returns_to_every_caller v h{keep})
 """
     else:
         raise ValueError("no total result that the every-caller theorem can use")

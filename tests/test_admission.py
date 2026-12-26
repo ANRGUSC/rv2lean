@@ -55,6 +55,22 @@ class Machine(unittest.TestCase):
         for word in (0x00030067,0x000300e7):  # jr t1, jalr t1
             self.assertEqual(self.run_words([word])["status"],"null")
 
+    def test_return_goes_to_the_caller(self):
+        link = [0x00058093,0x8067]  # mv ra, a1; ret
+        self.assertEqual(self.run_words(link,{11:0})["status"],"null")
+        self.assertEqual(self.run_words(link,{11:a.CALLER})["status"],"return")
+        # addi sp, sp, -16; sw ra, 12(sp); lw ra, 12(sp); addi sp, sp, 16; ret
+        spill = [0xff010113,0x00112623,0x00c12083,0x01010113,0x8067]
+        self.assertEqual(self.run_words(spill)["status"],"return")
+
+    def test_control_sets_are_not_empty(self):
+        # With no control, "none admitted" would say nothing.
+        for words,want in (([0x00058093,0x8067],dict(fault=20,null=20)),  # mv ra, a1; ret
+                           ([0x00052583,0x8067],dict(fault=20))):         # lw a1, 0(a0); ret
+            _,controls,_ = a.collect(self.program(words),0x20000,samples=4000,attempts=1000)
+            kinds = [c["status"] for c in controls]
+            self.assertEqual({k:kinds.count(k) for k in set(kinds)},want)
+
     def test_access_discipline(self):
         load = [0x00052503,0x8067]  # lw a0, 0(a0); ret
         self.assertEqual(self.run_words(load,{10:a.ARENA})["status"],"return")
@@ -178,6 +194,17 @@ class Certificates(unittest.TestCase):
         module.write_text(code.replace(cell,"(0x67, 0x80, 0x1, 0x0)"))
         with self.assertRaisesRegex(ValueError,"does not check"):
             a.audit(self.dir/"walk.elf",module)
+
+    def test_control_sees_a_return_to_zero(self):
+        # The ordinary certificate of `mv ra, a1; ret` admits a1 = 0.
+        obj, elf, module = self.dir/"every.o", self.dir/"null.elf", self.dir/"NullLink.lean"
+        subprocess.run(["clang-19","--target=riscv32-unknown-elf","-march=rv32im","-mabi=ilp32","-c",ROOT/"tests/every.S","-o",obj],check=True)
+        subprocess.run(["ld.lld-19","--no-relax","-m","elf32lriscv","-Ttext=0x20000","-e","null_link",obj,"-o",elf],check=True)
+        subprocess.run([ROOT/"bin/rv2lean",elf,module,"--symbol","null_link","--adaptive","--witnessed"],check=True,
+                       stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        r = a.audit(elf,module,seed=7,samples=1)
+        self.assertGreater(r["null_controls"],0)
+        self.assertEqual(r["null_controls_admitted"],r["null_controls"])
 
     def test_unresolved_callback_has_no_certificate(self):
         r = subprocess.run([sys.executable,ROOT/"tools/workload.py",self.dir/"forward.elf",self.dir/"Forward.lean"],

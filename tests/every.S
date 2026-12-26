@@ -53,3 +53,15 @@ around:
   addi sp, sp, 16
   ret
 .size around,.-around
+
+# A leaf whose certificate uses the sparse image: a loop over linked words.
+.globl last
+.type last,@function
+last:
+  lw a1, 0(a0)
+  beqz a1, 1f
+  mv a0, a1
+  j last
+1:
+  ret
+.size last,.-last
