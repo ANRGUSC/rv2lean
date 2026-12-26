@@ -166,11 +166,15 @@ theorem meets : Meets target {name}.contract := by
     return out + f'\nend RV2Lean.Meets{name}\n'
 
 
-def lean(args, cwd, env, log, limit, memory, cpus=None):
-    """Run Lean in its own process group under a time and memory limit."""
+def lean(args, *rest):
+    return limited(['lean', *args], *rest)
+
+
+def limited(cmd, cwd, env, log, limit, memory, cpus=None):
+    """Run a command in its own process group under a time and memory limit."""
     t = time.time()
     with open(log, 'w') as f:
-        p = sp.Popen([*(['taskset', '-c', cpus] if cpus else []), 'lean', *map(str, args)], cwd=cwd, env=env, stdout=f, stderr=f, start_new_session=True)
+        p = sp.Popen([*(['taskset', '-c', cpus] if cpus else []), *map(str, cmd)], cwd=cwd, env=env, stdout=f, stderr=f, start_new_session=True)
         why = None
         while p.poll() is None:
             rows = sp.run(['ps', '-o', 'pgid=,rss=', '-A'], capture_output=True, text=True).stdout.splitlines()

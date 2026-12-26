@@ -79,13 +79,11 @@ The search itself is untrusted. If it makes a mistake, Lean rejects the module.
 ## Measuring a cohort
 
 ```sh
-python3 tools/contract_cohort.py --cohort dev-v1 --images images --base old-row.json --out build/cohort --row row.json
+python3 benchmarks/contracts/run.py dev-v1 --out build/cohort --row row.json
 ```
 
-This runs every contract once, two at a time with two cores, 6 GB and five minutes each. Lean evaluates `pre` on
-the frozen samples to count how many a theorem admits. In the row, `agree` and `forms` come from the earlier
-measurement of the machine model. So does `import`, except that a proved function counts as imported, because its
-theorem is about the bytes. The evidence for a contradicted contract is also the earlier one.
+This builds, imports, compares and proves every contract of a frozen cohort and writes its scorecard row.
+[Its README](../benchmarks/contracts/README.md) says what each number means and how a contradiction is found.
 
 [The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong
 result, a region that may be too short and a precondition without inputs aren't proved.
