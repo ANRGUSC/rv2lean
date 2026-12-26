@@ -20,6 +20,13 @@ seeds 0 and 1.
 | Development, first 200 | 0 | 151 | 83.7% → **99.6%** | 97.4% | 73.8% → 99.4% | 95 → 147 | 23 → 0 |
 | | 1 | 148 | 84.8% → **100.0%** | 100.0% | 74.2% → 100.0% | 93 → 147 | 20 → 0 |
 
+**Read the figure this way.** Only sampled runs that return cleanly are scored. So it
+says how many returning inputs the certificate accepts. Acceptance is a computation on
+the function's abstract semantics, so it says little about a whole class of inputs.
+Undecided inputs are left out of the mean. If every undecided input counts as
+uncovered, over all functions with a clean run, the joined figures at seed 0 are 97.8%,
+98.1% and 95.9%, against 82.2%, 87.1% and 80.6%.
+
 The mean is over functions with an adaptive certificate and at least one decided
 input. Percentages are rounded: over both seeds, 53, 4 and 5 decided states stay
 outside the joined domain. The same mean for the joined test with a fixed list of
@@ -27,21 +34,23 @@ words is 99.1%, 98.1% and 96.8% at seed 0.
 
 ## Certificates
 
-| Set | Arm | Closed | Without refusals | Restricted | Conditional | None |
-|---|---|---:|---:|---:|---:|---:|
-| Five projects | Adaptive | 181 | 112 | 69 | 0 | 19 |
-| | Joined | **185** | **129** | 56 | 0 | 15 |
-| Six projects | Adaptive | 189 | 154 | 35 | 0 | 11 |
-| | Joined | **193** | **174** | 19 | 0 | 7 |
-| Development | Adaptive | 193 | 106 | 87 | 0 | 7 |
-| | Joined | **194** | **126** | 68 | 0 | 6 |
+| Set | Arm | Closed | Without refusals | Of these, every loop can repeat | Restricted | Conditional | None |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Five projects | Adaptive | 181 | 112 | 112 | 69 | 0 | 19 |
+| | Joined | **185** | **129** | 125 | 56 | 0 | 15 |
+| Six projects | Adaptive | 189 | 154 | 154 | 35 | 0 | 11 |
+| | Joined | **193** | **174** | 168 | 19 | 0 | 7 |
+| Development | Adaptive | 193 | 106 | 105 | 87 | 0 | 7 |
+| | Joined | **194** | **126** | 118 | 68 | 0 | 6 |
 
 - **Closed** counts total proofs on the original bytes. It is the sum of the next
   two columns.
 - **Without refusals** means that at least one arm has no explicitly blocked path.
   In 4, 6 and 8 of these, a loop in every such arm has a measure that rules out a
-  second pass. No refusal is written, but the effect is similar. This was not
-  counted for the adaptive arm.
+  second pass. No refusal is written, but the effect is similar, so the next
+  column leaves them out. For the adaptive arm that column comes from a text count
+  made during review. `lv_tlsf_check_pool` in the development set also counts as
+  without refusals, although its indirect call accepts only the target seen in sampling.
 - **Restricted** says nothing about how many sampled inputs are covered. Most
   restricted functions here cover all of them.
 - **Conditional** is zero because this pipeline assumes no contract for an
@@ -90,8 +99,8 @@ words. `test` is a Boolean condition that suffices and needs no proposed list. S
   restricted functions.
 - **Unmeasured inputs.** 24, 9 and 45 functions have no sampled return within
   2,048 steps at seed 0. 4, 4 and 6 more were cut off by the 120 s limit, some
-  with no input decided. They are named in the output below and are not counted
-  as covered.
+  with no input decided. They are named in the output below and are left out
+  of the mean.
 - **The sampler.** Rates describe its input distribution, not real use.
 
 ## Time

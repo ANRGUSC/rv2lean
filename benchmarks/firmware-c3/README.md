@@ -53,16 +53,30 @@ and changes to the verdict outside the reviewed categories. It hashes the
 proofs, generators, mutation tests, frozen protocol and toolchain inputs.
 Replaying the earlier schema requires its original source revision.
 
-The [v0.3.0 replay](https://github.com/ANRGUSC/rv2lean/actions/runs/51299284263) used the original pairs. The [manual workflow](../../.github/workflows/original-pairs.yml) repeats this process while those artifacts remain available. It uploads only the resulting report.
+The [v0.3.0 replay](https://github.com/ANRGUSC/rv2lean/actions/runs/51299284263) used the original pairs from their first source, the artifacts of [Actions run 50679508275](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275). **Those artifacts expire on January 4, 2027.** The same three archives are kept as assets of release `firmware-originals-run-50679508275`. The release is a draft, so only people with write access to this repository can open it.
 
-Keep a local copy of the three pairs. The [original CI artifacts](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275)
-have limited retention. With GitHub CLI access to the run, download them once.
+The [manual workflow](../../.github/workflows/original-pairs.yml) downloads the archives from that release, checks them against hashes written in the workflow, and repeats the replay. It has three inputs.
+
+- `mode` is `replay` by default, which requires an exact match with the recorded evidence. `record` runs the same checks without that comparison and uploads a new report for review as `development-evidence-new-record`.
+- `against` selects the recorded evidence that a replay must match: this directory's v0.3.0 record, or the later one under `evaluation/nfm2027`.
+- `ref` selects the sources to check. Use `v0.3.0` to replay the evidence of that release.
+
+The workflow uploads the report only. The firmware never leaves its runner.
+
+To run the checks on your own machine, keep a local copy of the three pairs. With write access, or once the release is published, download them with GitHub CLI.
 
 ```sh
 set -eu
+mkdir -p build/originals build/pairs
+gh release download firmware-originals-run-50679508275 \
+  --repo ANRGUSC/rv2lean --pattern '*.zip' --dir build/originals
+(cd build/originals && sha256sum --strict --check) <<'EOF'
+9c1e6d191855d9569f9d340559a824da34f8d86cbdb1d6767a5c075d6ef04b5a  gateway-c3-paired-executables.zip
+0a07a2e486075bec64658f088656dd07f1243ade86705e4cf5f4696428a735ac  tasmota-c3-paired-executables.zip
+f457847fba8dd4f99ebffeb79113379ed47313104830d49e63005fab711ae4b4  emonwifi-c3-paired-executables.zip
+EOF
 for app in gateway tasmota emonwifi; do
-  gh run download 50679508275 --repo ANRGUSC/rv2lean \
-    --name "$app-c3-paired-executables" --dir "build/pairs/$app"
+  unzip "build/originals/$app-c3-paired-executables.zip" -d "build/pairs/$app"
 done
 ```
 
@@ -81,7 +95,13 @@ result](development-evidence.json). It requires an exact match, including both
 file hashes for every app, toolchain pin, proof sources, binding scripts and
 the frozen requirements. This is a comparison to a trusted record. It does
 not authenticate a record edited together with its sources. New builds have
-separate window comparison commands. A failed or expired download cannot be
+separate window comparison commands.
+
+A change to any hashed source makes the comparison fail, by design, until a new
+result is recorded. Until then the file holds the result for v0.3.0. The
+evaluator reports changed sources before it starts Lean.
+
+A failed or expired download cannot be
 replaced by a fresh build in the original-pair evaluation.
 
 ## How the example memory maps are checked
@@ -112,9 +132,9 @@ They leave allocator success, stack ownership and task initialization open.
 | GW-ORDER | [Ordered attempts and removals across map movement](GatewayAdmissionSchedule.lean), [two distinct records from an empty queue](GatewayTwoRecords.lean), [copy to reader](GatewayContentBytes.lean) and [a failed dispatch](GatewayScheduleDispatch.lean) | All caller, allocator, serialization, parser and scheduling paths |
 | GW-ACCOUNT | [Every represented prefix](GatewayAdmissionSchedule.lean), [intervals spanning an unfinished callback](GatewayPrefixes.lean), delayed pre-lock checks, [an interrupted measurement](GatewayAdmissionInterleave.lean) and [a failed parse](GatewayScheduleWitness.lean) | Coherence of multiword reads and all task and memory handoffs |
 | TS-OFF | [Ten command and source cases](Tasmota.md#compiled-dispatch-and-the-gpio-store-trace) from the command buffer through the compiled driver and sensor callbacks to exactly one GPIO register write, with a [joint entry state](TasmotaOffEntry.lean) for each of 400 combinations of command, relay state, polarity, power-on policy and energy driver. An earlier [checkpoint replay](TasmotaOffWitness.lean) also covers eight token case combinations at recognition. | Fidelity of the modeled service calls, reachability of the entry state from boot, other spellings and sources, unaligned access, scheduling and interrupts, and the physical relay |
-| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, plus [all 36 save decisions](TasmotaMatrix.lean) | **[Disproved in the storage model](Tasmota.md#verdict)**, conditional on [its premises](Tasmota.md#the-verdict-in-the-words-of-the-protocol). An [emulator replay](Tasmota.md#emulator-replay) injects the failed open. Occurrence on hardware, the flash contract and omitted setup remain unverified. |
+| TS-PERSIST | [Model counterexample](TasmotaLatest.lean) with a successful NVS commit and a stale but readable file, [the same outcome with the filesystem always mounted](TasmotaOpenFailure.lean) after one failed open, [that failed open](TasmotaHeapFailure.lean) derived through the linked code from one refused 659-byte allocation, plus [all 36 save decisions](TasmotaMatrix.lean) | **[Disproved in the storage model](Tasmota.md#verdict)**, conditional on [its premises](Tasmota.md#the-verdict-in-the-words-of-the-protocol). An [emulator replay](Tasmota.md#emulator-replay) injects the failed open. The refused allocation is a modeled reply. Occurrence on hardware, the flash contract and omitted setup remain unverified. |
 | EM-CHANNEL | [Finite UART report partitions through JSON entry](EmonAvailability.lean), [three routed examples](EmonStream.md) and unsigned publication | General deserialization, other number formats, driver and ROM correspondence |
-| EM-RESTART | [Two MSG observations, timer capture and serviced UART command](FirmwareObservation.lean) for supported nonincreasing positive counters, [counter preservation through reception and dispatch](EmonContinuity.lean) and [eleven instructions through the call to the version parser](EmonResume.lean) | Version parser effects, loop resumption, ABI and scheduler correspondence |
+| EM-RESTART | [Two MSG observations, timer capture and serviced UART command](FirmwareObservation.lean) for supported nonincreasing positive counters, [counter preservation through reception and dispatch](EmonContinuity.lean), and [the version parser, the return from `loop()` and its next entry](EmonLoopReentry.lean) | Interference between calls of `loop()`, logger and JSON handler contracts, ABI and scheduler correspondence |
 
 ## Gateway schedules and observable order
 
