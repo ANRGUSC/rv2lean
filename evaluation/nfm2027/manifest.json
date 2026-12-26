@@ -2,7 +2,7 @@
  "schema": 1,
  "venue": "NASA Formal Methods 2027",
  "source": {
-  "commit": "cae649dde92cccb1c175ffc3570401e5b918d78f",
+  "commit": "3a1cbb43e82039905cca380f3a1f111e183d1a00",
   "lean_toolchain": "leanprover/lean4:v4.35.0"
  },
  "tools": [
@@ -80,7 +80,7 @@
   }
  ],
  "roles": {
-  "development": "used to build or tune the tool",
+  "development": "used to build or tune the tool, or tuned on after its results were seen",
   "held out at first run": "fixed before the tool's first run on it, and this is that first run",
   "disclosed later": "a later run on a cohort whose earlier results were already known",
   "unseen": "projects never used before, with a protocol and pass mark pushed before the run"
@@ -170,7 +170,7 @@
      "input_coverage": null
     },
     {
-     "name": "best proof per function over all campaigns",
+     "name": "best proof per function through the composition study",
      "role": "development",
      "record": "benchmarks/corpus/COMPOSITION.md",
      "counts": {
@@ -898,7 +898,7 @@
     },
     {
      "name": "with proofs found after disclosure",
-     "role": "disclosed later",
+     "role": "development",
      "record": "benchmarks/corpus/ADVANCES.md",
      "counts": {
       "closed": 189,
@@ -915,7 +915,7 @@
     },
     {
      "name": "input coverage audit",
-     "role": "disclosed later",
+     "role": "development",
      "record": "benchmarks/corpus/ADMISSION.md",
      "counts": {
       "closed": 189,
@@ -2072,10 +2072,31 @@
    }
   },
   "held_out": {
-   "role": "held out, never opened",
+   "role": "held out",
    "denominator": 6,
-   "verdicts": {
+   "closed": 0,
+   "recorded_verdicts": {
     "unattempted": 6
+   },
+   "recorded_verdicts_note": "The evaluator prints a fixed value here. The first touch below is not in it.",
+   "unopened_images": [
+    "GW-H",
+    "EM-H"
+   ],
+   "first_touch": {
+    "image": "TS-H",
+    "checker": "TS-OFF only",
+    "outcome": "rejected, no certificate transferred",
+    "source": {
+     "file": "benchmarks/firmware-c3/Tasmota.md",
+     "line": 119,
+     "quote": "TS-H was compared once, on 2026-12-25, in [run 51691752540]"
+    },
+    "unresolved": {
+     "file": "benchmarks/firmware-c3/Tasmota.md",
+     "line": 128,
+     "quote": "TS-OFF and TS-PERSIST are both unresolved on TS-H."
+    }
    }
   },
   "release_baseline": {
@@ -2095,7 +2116,7 @@
    "applies_to": "all proofs",
    "statement": "The machine is the local Lean RV32IM(C) model: immutable code and separate, bounded, zero-based little-endian data RAM.",
    "file": "README.md",
-   "line": 269,
+   "line": 278,
    "quote": "immutable code and separate, bounded, zero-based little-endian data RAM"
   },
   {
@@ -2103,7 +2124,7 @@
    "applies_to": "function proofs",
    "statement": "The base machine permits misaligned data access.",
    "file": "README.md",
-   "line": 269,
+   "line": 278,
    "quote": "Misaligned data access is permitted."
   },
   {
@@ -2111,7 +2132,7 @@
    "applies_to": "all proofs",
    "statement": "A loader puts the proved bytes at the proved addresses. The loader itself is not verified.",
    "file": "README.md",
-   "line": 269,
+   "line": 278,
    "quote": "A loader must supply the displayed bytes at the stated addresses and a compatible data environment."
   },
   {
@@ -2119,7 +2140,7 @@
    "applies_to": "all proofs",
    "statement": "Compiler correctness, source semantics and the ELF-to-memory mapping are outside the theorems.",
    "file": "README.md",
-   "line": 269,
+   "line": 278,
    "quote": "Compiler correctness, source-language semantics and the ELF-to-memory mapping remain outside the theorem."
   },
   {
@@ -2127,7 +2148,7 @@
    "applies_to": "all proofs",
    "statement": "Correspondence of the model with the full ISA is not proved.",
    "file": "README.md",
-   "line": 140,
+   "line": 149,
    "quote": "Full ISA correspondence and the external ELF loader remain outside the guarantee."
   },
   {
@@ -2135,7 +2156,7 @@
    "applies_to": "function proofs",
    "statement": "Whole-function summaries start with ra = 0 and stop at PC 0, so a jump through a null pointer also counts as a return.",
    "file": "README.md",
-   "line": 242,
+   "line": 251,
    "quote": "**The return address is fixed at zero.**"
   },
   {
@@ -2183,7 +2204,7 @@
    "applies_to": "input coverage",
    "statement": "Coverage rates depend on the sampler's input distribution. API preconditions are not modeled.",
    "file": "benchmarks/corpus/ADMISSION.md",
-   "line": 140,
+   "line": 160,
    "quote": "The rates depend on this input distribution."
   },
   {
@@ -2191,15 +2212,39 @@
    "applies_to": "input coverage",
    "statement": "The sampler supplies no callable function pointers, so callback paths are mostly unmeasured.",
    "file": "benchmarks/corpus/ADMISSION.md",
-   "line": 143,
+   "line": 163,
    "quote": "The sampler supplies no callable function pointers"
+  },
+  {
+   "id": "nonvacuity",
+   "applies_to": "first runs of development-800 and held-out-200",
+   "statement": "These counts were not checked for an input that satisfies the generated precondition. Later runs were.",
+   "file": "benchmarks/corpus/PROTOCOL.md",
+   "line": 5,
+   "quote": "A precondition is not evidence that an input satisfying it exists."
+  },
+  {
+   "id": "null-transfer-control",
+   "applies_to": "input coverage",
+   "statement": "The controls with no admitted state cannot see a program that returns through a zeroed ra.",
+   "file": "benchmarks/corpus/ADMISSION.md",
+   "line": 133,
+   "quote": "So it cannot see `mv ra, a1; ret`"
+  },
+  {
+   "id": "unseen-design",
+   "applies_to": "unseen-200",
+   "statement": "The author of the input sampler also wrote the producer, and nobody else reviewed the protocol before the run.",
+   "file": "benchmarks/corpus/UNSEEN-PROTOCOL.md",
+   "line": 47,
+   "quote": "The sampler author also wrote the producer, and no one else has reviewed this"
   },
   {
    "id": "lean-kernel",
    "applies_to": "all proofs",
    "statement": "leanchecker replays declarations with Lean's own kernel. It is an extra integrity check and not a second kernel.",
    "file": "docs/validation.md",
-   "line": 32,
+   "line": 35,
    "quote": "This is an additional integrity check using the same kernel."
   },
   {
@@ -2207,7 +2252,7 @@
    "applies_to": "GW-ORDER, GW-ACCOUNT",
    "statement": "The schedule theorem needs coherent multiword samples, actual return states for modeled calls and serialized consumer behavior.",
    "file": "benchmarks/firmware-c3/README.md",
-   "line": 185,
+   "line": 208,
    "quote": "The schedule requires coherent multiword distance samples, actual return"
   },
   {
@@ -2215,7 +2260,7 @@
    "applies_to": "GW-ORDER, GW-ACCOUNT",
    "statement": "No proof connects those assumptions to all runtime paths.",
    "file": "benchmarks/firmware-c3/README.md",
-   "line": 188,
+   "line": 211,
    "quote": "queue. These assumptions still require a correspondence proof for all"
   },
   {
@@ -2223,7 +2268,7 @@
    "applies_to": "all firmware claims",
    "statement": "Memory placements are checked on modeled allocations. Allocator success, stack ownership and task initialization are assumed.",
    "file": "benchmarks/firmware-c3/README.md",
-   "line": 103,
+   "line": 126,
    "quote": "They leave allocator success, stack ownership and task initialization open."
   },
   {
@@ -2231,7 +2276,7 @@
    "applies_to": "TS-OFF",
    "statement": "Entry assumes a direct single relay, GPIO5 bus token 6 and the listed settings, callback state and permissions.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 75,
+   "line": 76,
    "quote": "Entry assumes a direct single relay, GPIO5 bus token 6, a zero word at"
   },
   {
@@ -2239,7 +2284,7 @@
    "applies_to": "TS-OFF",
    "statement": "Boot reachability, scheduling, interrupts and concurrent commands are outside the result.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 79,
+   "line": 80,
    "quote": "at runtime although the image initializes them to one. Boot reachability,"
   },
   {
@@ -2247,7 +2292,7 @@
    "applies_to": "TS-OFF",
    "statement": "Freedom of the modeled services from GPIO side effects is a premise.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 93,
+   "line": 94,
    "quote": "including freedom from GPIO side effects, remains an implementation premise."
   },
   {
@@ -2255,7 +2300,7 @@
    "applies_to": "TS-OFF",
    "statement": "The replay assumes that one unaligned load succeeds.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 177,
+   "line": 195,
    "quote": "read. The replay assumes that the load succeeds and assembles four"
   },
   {
@@ -2263,7 +2308,7 @@
    "applies_to": "TS-PERSIST",
    "statement": "The disproof is in the storage model. The storage contracts and occurrence on hardware are not verified.",
    "file": "benchmarks/firmware-c3/README.md",
-   "line": 112,
+   "line": 135,
    "quote": "Occurrence on hardware, the flash contract and omitted setup remain unverified."
   },
   {
@@ -2271,7 +2316,7 @@
    "applies_to": "EM-CHANNEL, EM-RESTART",
    "statement": "The line logger and JSON handler are assumed to return under the calling convention and to leave the listed state unchanged.",
    "file": "benchmarks/firmware-c3/EmonEvidence.md",
-   "line": 159,
+   "line": 167,
    "quote": "also assumes that the line logger and"
   },
   {
@@ -2279,7 +2324,7 @@
    "applies_to": "EM-RESTART",
    "statement": "Loop resumption between two lines is an open premise.",
    "file": "benchmarks/firmware-c3/EmonEvidence.md",
-   "line": 146,
+   "line": 148,
    "quote": "**`Resumes` is an open premise.**"
   },
   {
@@ -2287,7 +2332,7 @@
    "applies_to": "EM-RESTART",
    "statement": "The UART boundary is the call to write_array. No physical transmission is claimed.",
    "file": "benchmarks/firmware-c3/EmonEvidence.md",
-   "line": 190,
+   "line": 197,
    "quote": "There is no claim of physical transmission."
   }
  ],
@@ -2357,8 +2402,19 @@
    ]
   },
   {
-   "what": "held-out firmware claims not attempted",
-   "measured": 6
+   "what": "held-out firmware claims closed",
+   "measured": 0,
+   "target": 6,
+   "met": false
+  },
+  {
+   "what": "held-out image TS-H, first touch by the frozen TS-OFF checker",
+   "measured": "rejected, no certificate transferred",
+   "source": {
+    "file": "benchmarks/firmware-c3/Tasmota.md",
+    "line": 119,
+    "quote": "TS-H was compared once, on 2026-12-25, in [run 51691752540]"
+   }
   }
  ],
  "quoted_figures": {
@@ -2385,31 +2441,31 @@
    {
     "about": "Six-project QEMU replay.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 116,
+    "line": 127,
     "quote": "of 1,892 runs on all 200 images"
    },
    {
     "about": "Entry bytes of the rebuilt six-project images that match the input list.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 150,
+    "line": 170,
     "quote": "the manifest for 193 of 200 functions. Full ELF hashes differ."
    },
    {
     "about": "Entry bytes of the rebuilt development images that match the input list.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 76,
+    "line": 87,
     "quote": "entry bytes match the manifest for 786 of the 800 functions."
    },
    {
     "about": "Development QEMU replay.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 74,
+    "line": 85,
     "quote": "3,310 runs on 799 development images matched QEMU."
    },
    {
     "about": "Differential tests of the bundled images.",
     "file": "docs/validation.md",
-    "line": 18,
+    "line": 21,
     "quote": "1,440 vectors across Python, Lean, QEMU and Spike."
    }
   ]
@@ -2469,6 +2525,6 @@
   "benchmarks/results.json": "50147a7a862723f219a524137bc8954445c83bb9b9f8b00fc11750c2779361c2",
   "evaluation/nfm2027/firmware-evidence.json": "7513a3bfd1db6f8b85ef7c1aa524690589c0277976be73092f34ec3f599a7f69",
   "evaluation/nfm2027/proof-audit.json": "55628ecbace5be8fd4fa6e79e83d12221239807060210840d6ff96d0bb6a620e",
-  "evaluation/nfm2027/statements.json": "e4632ad9fb6a551579ff1a6b59becac875a27ebd0b12ed5532a31b1291822408"
+  "evaluation/nfm2027/statements.json": "b00b4d468d1d5577737c1d9247df84ab98c92c402fe3648c236ed8f6ab2a488b"
  }
 }
