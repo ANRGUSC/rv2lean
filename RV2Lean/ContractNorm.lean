@@ -1,0 +1,225 @@
+import RV2Lean.ContractMeets
+
+/-! Rewrites for the symbolic run. Each keeps a value short: constants outermost, words
+that are made of bytes in the form `V.cat`. -/
+namespace RV2Lean.Contract.N
+
+theorem trans3 {a b c : Nat} (h : a = b) (k : b = c) : a = c := h.trans k
+theorem two (f : Nat → Nat → Nat) {a b c d : Nat} (h : a = c) (k : b = d) : f a b = f c d := by rw [h, k]
+theorem one (f : Nat → Nat) {a c : Nat} (h : a = c) : f a = f c := by rw [h]
+theorem four {a b c d a' b' c' d' : Nat} (ha : a = a') (hb : b = b') (hc : c = c') (hd : d = d') :
+    V.cat a b c d = V.cat a' b' c' d' := by rw [ha, hb, hc, hd]
+
+theorem add_zero {x : Nat} (h : x < 4294967296) : V.add x 0 = x := by unfold V.add; omega
+theorem zero_add {x : Nat} (h : x < 4294967296) : V.add 0 x = x := by unfold V.add; omega
+theorem add_swap (x y : Nat) : V.add x y = V.add y x := by unfold V.add; rw [Nat.add_comm]
+theorem add_lit {a b c : Nat} (x : Nat) (h : (a + b) % 4294967296 = c) : V.add (V.add x a) b = V.add x c := by
+  unfold V.add; omega
+theorem add_left (x a y : Nat) : V.add (V.add x a) y = V.add (V.add x y) a := by unfold V.add; omega
+theorem add_right (x a y : Nat) : V.add x (V.add y a) = V.add (V.add x y) a := by unfold V.add; omega
+theorem sub_lit {b c : Nat} (x : Nat) (h : (4294967296 - b) % 4294967296 = c) (hb : b ≤ 4294967296) :
+    V.sub x b = V.add x c := by unfold V.sub V.add; omega
+theorem sub_self {x : Nat} : V.sub x x = 0 := by unfold V.sub; omega
+theorem sub_zero {x : Nat} (h : x < 4294967296) : V.sub x 0 = x := by unfold V.sub; omega
+theorem sub_left {x a y : Nat} (h : y < 4294967296) : V.sub (V.add x a) y = V.add (V.sub x y) a := by
+  unfold V.sub V.add; omega
+theorem sub_right {x y a b : Nat} (hy : y < 4294967296) (h : (4294967296 - a) % 4294967296 = b)
+    (ha : a < 4294967296) : V.sub x (V.add y a) = V.add (V.sub x y) b := by
+  unfold V.sub V.add; omega
+theorem sub_cancel {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) : V.sub (V.add x y) x = y := by
+  unfold V.sub V.add; omega
+theorem sub_cancel' {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) : V.sub (V.add y x) x = y := by
+  unfold V.sub V.add; omega
+theorem and_mask {m k : Nat} (x : Nat) (h : 2 ^ k - 1 = m) : V.and x m = x % 2 ^ k := by
+  subst h; exact Nat.and_two_pow_sub_one_eq_mod x k
+theorem and_id {x m k : Nat} (h : 2 ^ k - 1 = m) (hx : x < 2 ^ k) : V.and x m = x := by
+  rw [and_mask x h, Nat.mod_eq_of_lt hx]
+theorem and_zero (x : Nat) : V.and x 0 = 0 := Nat.and_zero x
+theorem zero_and (x : Nat) : V.and 0 x = 0 := Nat.zero_and x
+theorem and_self (x : Nat) : V.and x x = x := Nat.and_self x
+theorem or_zero (x : Nat) : V.or x 0 = x := Nat.or_zero x
+theorem zero_or (x : Nat) : V.or 0 x = x := Nat.zero_or x
+theorem or_self (x : Nat) : V.or x x = x := Nat.or_self x
+theorem xor_zero (x : Nat) : V.xor x 0 = x := Nat.xor_zero x
+theorem zero_xor (x : Nat) : V.xor 0 x = x := Nat.zero_xor x
+theorem xor_self (x : Nat) : V.xor x x = 0 := Nat.xor_self x
+theorem shl_zero {x : Nat} (h : x < 4294967296) : V.shl x 0 = x := by
+  unfold V.shl; simp only [Nat.zero_mod, Nat.pow_zero, Nat.mul_one]; exact Nat.mod_eq_of_lt h
+theorem shr_zero (x : Nat) : V.shr x 0 = x := by unfold V.shr; simp
+theorem sra_small {x n : Nat} (h : x < 2147483648) : V.sra x n = V.shr x n := by
+  unfold V.sra V.shr; rw [ite_eq_left h]
+theorem shr_none {x n m : Nat} (h : x < m) (k : m ≤ 2 ^ (n % 32)) : V.shr x n = 0 :=
+  Nat.div_eq_of_lt (Nat.lt_of_lt_of_le h k)
+theorem shr_shr {x a b c : Nat} (h : a % 32 + b % 32 = c) (hc : c < 32) : V.shr (V.shr x a) b = V.shr x c := by
+  unfold V.shr; rw [Nat.div_div_eq_div_mul, ← Nat.pow_add, h, Nat.mod_eq_of_lt hc]
+theorem mul_one {x : Nat} (h : x < 4294967296) : V.mul x 1 = x := by unfold V.mul; omega
+theorem mul_zero (x : Nat) : V.mul x 0 = 0 := by unfold V.mul; simp
+theorem mul_swap (x y : Nat) : V.mul x y = V.mul y x := by unfold V.mul; rw [Nat.mul_comm]
+theorem mulhu_swap (x y : Nat) : V.mulhu x y = V.mulhu y x := by unfold V.mulhu; rw [Nat.mul_comm]
+
+/-! Bytes -/
+theorem cat_one {a : Nat} (h : a < 256) : V.cat a 0 0 0 = a := by unfold V.cat; omega
+theorem to_cat {a : Nat} (h : a < 256) : a = V.cat a 0 0 0 := (cat_one h).symm
+theorem shl8 (a b c d : Nat) : V.shl (V.cat a b c d) 8 = V.cat 0 a b c := by
+  unfold V.shl V.cat; rw [show 2 ^ (8 % 32) = 256 by decide]; omega
+theorem shl16 (a b c d : Nat) : V.shl (V.cat a b c d) 16 = V.cat 0 0 a b := by
+  unfold V.shl V.cat; rw [show 2 ^ (16 % 32) = 65536 by decide]; omega
+theorem shl24 (a b c d : Nat) : V.shl (V.cat a b c d) 24 = V.cat 0 0 0 a := by
+  unfold V.shl V.cat; rw [show 2 ^ (24 % 32) = 16777216 by decide]; omega
+theorem shr8 (a b c d : Nat) : V.shr (V.cat a b c d) 8 = V.cat b c d 0 := by
+  unfold V.shr V.cat; rw [show 2 ^ (8 % 32) = 256 by decide]; omega
+theorem shr16 (a b c d : Nat) : V.shr (V.cat a b c d) 16 = V.cat c d 0 0 := by
+  unfold V.shr V.cat; rw [show 2 ^ (16 % 32) = 65536 by decide]; omega
+theorem shr24 (a b c d : Nat) : V.shr (V.cat a b c d) 24 = V.cat d 0 0 0 := by
+  unfold V.shr V.cat; rw [show 2 ^ (24 % 32) = 16777216 by decide]; omega
+theorem mask8 (a b c d : Nat) : V.and (V.cat a b c d) 255 = V.cat a 0 0 0 := by
+  rw [and_mask (k := 8) _ rfl]; unfold V.cat; omega
+theorem mask16 (a b c d : Nat) : V.and (V.cat a b c d) 65535 = V.cat a b 0 0 := by
+  rw [and_mask (k := 16) _ rfl]; unfold V.cat; omega
+
+theorem cat_or (a b c d a' b' c' d' : Nat) :
+    V.or (V.cat a b c d) (V.cat a' b' c' d') = V.cat (a ||| a') (b ||| b') (c ||| c') (d ||| d') := by
+  have t (n : Nat) (x y p q : Nat) (hp : p < 2 ^ n) (hq : q < 2 ^ n) :
+      (p + 2 ^ n * x) ||| (q + 2 ^ n * y) = (p ||| q) + 2 ^ n * (x ||| y) := by
+    rw [Nat.add_comm p, Nat.add_comm q, Nat.two_pow_add_eq_or_of_lt hp, Nat.two_pow_add_eq_or_of_lt hq,
+      Nat.add_comm, Nat.two_pow_add_eq_or_of_lt (Nat.or_lt_two_pow hp hq)]
+    apply Nat.eq_of_testBit_eq; intro i
+    simp only [Nat.testBit_or, Nat.testBit_two_pow_mul]
+    by_cases c : n ≤ i <;> simp [c, Bool.or_assoc, Bool.or_left_comm]
+  have m (x y : Nat) : (x ||| y) % 256 = x % 256 ||| y % 256 := Nat.or_mod_two_pow (n := 8)
+  have f (a b c d : Nat) : V.cat a b c d =
+      a % 256 + 2 ^ 8 * (b % 256 + 2 ^ 8 * (c % 256 + 2 ^ 8 * (d % 256))) := by unfold V.cat; omega
+  have l (x : Nat) : x % 256 < 2 ^ 8 := Nat.mod_lt _ (by decide)
+  unfold V.or
+  rw [f a, f a', t 8 _ _ _ _ (l _) (l _), t 8 _ _ _ _ (l _) (l _), t 8 _ _ _ _ (l _) (l _), f, m, m, m, m]
+theorem or_l (x : Nat) : x ||| 0 = x := Nat.or_zero x
+theorem or_r (x : Nat) : 0 ||| x = x := Nat.zero_or x
+theorem or_lit {a b c : Nat} (h : a ||| b = c) : a ||| b = c := h
+
+theorem lt_byte (x k : Nat) : V.byte x k < 256 := Nat.mod_lt _ (by decide)
+theorem byte_cat0 {a : Nat} (b c d : Nat) (h : a < 256) : V.byte (V.cat a b c d) 0 = a := by
+  unfold V.byte V.cat; rw [Nat.pow_zero, Nat.div_one]; omega
+theorem byte_cat1 {b : Nat} (a c d : Nat) (h : b < 256) : V.byte (V.cat a b c d) 1 = b := by
+  unfold V.byte V.cat; omega
+theorem byte_cat2 {c : Nat} (a b d : Nat) (h : c < 256) : V.byte (V.cat a b c d) 2 = c := by
+  unfold V.byte V.cat; omega
+theorem byte_cat3 {d : Nat} (a b c : Nat) (h : d < 256) : V.byte (V.cat a b c d) 3 = d := by
+  unfold V.byte V.cat; omega
+theorem byte_small {x : Nat} (h : x < 256) : V.byte x 0 = x := by
+  unfold V.byte; rw [Nat.pow_zero, Nat.div_one]; omega
+theorem byte_high {x k m : Nat} (h : x < m) (hk : m ≤ 256 ^ k) : V.byte x k = 0 := by
+  unfold V.byte; rw [Nat.div_eq_of_lt (Nat.lt_of_lt_of_le h hk)]
+theorem byte_shr {x a k j : Nat} (h : a % 32 = 8 * j) : V.byte (V.shr x a) k = V.byte x (j + k) := by
+  unfold V.byte V.shr
+  rw [h, show (2:Nat) ^ (8 * j) = 256 ^ j by rw [Nat.pow_mul], Nat.div_div_eq_div_mul, ← Nat.pow_add]
+theorem cat_bytes {x : Nat} (h : x < 4294967296) :
+    V.cat (V.byte x 0) (V.byte x 1) (V.byte x 2) (V.byte x 3) = x := by
+  unfold V.cat V.byte; rw [Nat.pow_zero, Nat.div_one]; omega
+theorem cat_bytes2 {x : Nat} (h : x < 65536) : V.cat (V.byte x 0) (V.byte x 1) 0 0 = x := by
+  unfold V.cat V.byte; rw [Nat.pow_zero, Nat.div_one]; omega
+theorem splits (n : Nat) {x a b c d : Nat} (h0 : V.byte x 0 = a) (h1 : V.byte x 1 = b)
+    (h2 : V.byte x 2 = c) (h3 : V.byte x 3 = d) (hn : n ≤ 4) : Splits n x a b c d := by
+  subst h0 h1 h2 h3
+  intro k hk
+  rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3) with rfl | rfl | rfl | rfl
+  · change V.byte x 0 = V.byte _ 0; rw [byte_cat0 _ _ _ (lt_byte _ _)]
+  · change V.byte x 1 = V.byte _ 1; rw [byte_cat1 _ _ _ (lt_byte _ _)]
+  · change V.byte x 2 = V.byte _ 2; rw [byte_cat2 _ _ _ (lt_byte _ _)]
+  · change V.byte x 3 = V.byte _ 3; rw [byte_cat3 _ _ _ (lt_byte _ _)]
+theorem splits1 {x a b c d : Nat} (h0 : V.byte x 0 = a) : Splits 1 x a b c d := by
+  subst h0; intro k hk
+  rw [show k = 0 by omega]
+  change V.byte x 0 = V.byte _ 0; rw [byte_cat0 _ _ _ (lt_byte _ _)]
+theorem splits2 {x a b c d : Nat} (h0 : V.byte x 0 = a) (h1 : V.byte x 1 = b) : Splits 2 x a b c d := by
+  subst h0 h1; intro k hk
+  rcases (by omega : k = 0 ∨ k = 1) with rfl | rfl
+  · change V.byte x 0 = V.byte _ 0; rw [byte_cat0 _ _ _ (lt_byte _ _)]
+  · change V.byte x 1 = V.byte _ 1; rw [byte_cat1 _ _ _ (lt_byte _ _)]
+theorem sx8_small {x : Nat} (h : x < 128) : V.sx8 x = x := by unfold V.sx8; rw [ite_eq_left h]
+theorem sx16_small {x : Nat} (h : x < 32768) : V.sx16 x = x := by unfold V.sx16; rw [ite_eq_left h]
+
+/-! Bounds -/
+theorem lt_lit {x m : Nat} (h : Nat.blt x m = true) : x < m := Nat.le_of_ble_eq_true h
+theorem lt_trans {x m n : Nat} (h : x < m) (k : Nat.ble m n = true) : x < n :=
+  Nat.lt_of_lt_of_le h (Nat.le_of_ble_eq_true k)
+theorem lt_bv8 (b : BitVec 8) : b.toNat < 256 := b.isLt
+theorem lt_bv64 (b : BitVec 64) : b.toNat < 18446744073709551616 := b.isLt
+theorem lt_sltu (a b : Nat) : V.sltu a b < 2 := by unfold V.sltu; split <;> decide
+theorem lt_slt (a b : Nat) : V.slt a b < 2 := by unfold V.slt; split <;> decide
+theorem lt_slti (a : Nat) (b : Int) : V.slti a b < 2 := by unfold V.slti; split <;> decide
+theorem lt_add (a b : Nat) : V.add a b < 4294967296 := V.mod_lt _
+theorem lt_add' {a c m n : Nat} (h : a < m) (k : m + c = n) : V.add a c < n := by
+  unfold V.add; have := Nat.mod_le (a + c) 4294967296; omega
+theorem lt_sub (a b : Nat) : V.sub a b < 4294967296 := V.mod_lt _
+theorem lt_mul (a b : Nat) : V.mul a b < 4294967296 := V.mod_lt _
+theorem lt_shl (a b : Nat) : V.shl a b < 4294967296 := V.mod_lt _
+theorem lt_shl' {a b m n : Nat} (h : a < m) (k : m * 2 ^ (b % 32) = n) : V.shl a b < n := by
+  unfold V.shl
+  refine Nat.lt_of_le_of_lt (Nat.mod_le _ _) ?_
+  rw [← k]; exact Nat.mul_lt_mul_of_pos_right h (Nat.two_pow_pos _)
+theorem lt_mod {m : Nat} (x : Nat) (h : Nat.blt 0 m = true) : x % m < m := Nat.mod_lt _ (Nat.le_of_ble_eq_true h)
+theorem lt_mod' {x n : Nat} (m : Nat) (h : x < n) : x % m < n := Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+theorem lt_div {x n m k : Nat} (h : x < n) (e : (n - 1) / m + 1 = k) : x / m < k := by
+  have := Nat.div_le_div_right (c := m) (Nat.le_sub_one_of_lt h); omega
+theorem lt_and {b m : Nat} (a : Nat) (h : b < m) : V.and a b < m := Nat.lt_of_le_of_lt Nat.and_le_right h
+theorem lt_and' {a m : Nat} (b : Nat) (h : a < m) : V.and a b < m := Nat.lt_of_le_of_lt Nat.and_le_left h
+theorem lt_or {a b m k : Nat} (h : a < m) (j : b < m) (e : m = 2 ^ k) : V.or a b < m := by
+  subst e; exact Nat.or_lt_two_pow h j
+theorem lt_xor {a b m k : Nat} (h : a < m) (j : b < m) (e : m = 2 ^ k) : V.xor a b < m := by
+  subst e; exact Nat.xor_lt_two_pow h j
+theorem lt_shr {a b m n : Nat} (h : a < m) (e : (m - 1) / 2 ^ (b % 32) + 1 = n) : V.shr a b < n := lt_div h e
+theorem lt_sra (a b : Nat) (h : a < 4294967296) : V.sra a b < 4294967296 := V.sra_lt b h
+theorem lt_cat (a b c d : Nat) : V.cat a b c d < 4294967296 := V.cat_lt a b c d
+theorem lt_cat1 (a : Nat) : V.cat a 0 0 0 < 256 := by unfold V.cat; omega
+theorem lt_cat2 (a b : Nat) : V.cat a b 0 0 < 65536 := by unfold V.cat; omega
+theorem lt_cat3 (a b c : Nat) : V.cat a b c 0 < 16777216 := by unfold V.cat; omega
+theorem lt_mulhu {a b : Nat} (h : a < 4294967296) (k : b < 4294967296) : V.mulhu a b < 4294967296 := V.mulhu_lt h k
+theorem lt_mulh (a b : Nat) : V.mulh a b < 4294967296 := V.nat_lt _
+theorem lt_mulhsu (a b : Nat) : V.mulhsu a b < 4294967296 := V.nat_lt _
+theorem lt_divu {a : Nat} (b : Nat) (h : a < 4294967296) : V.divu a b < 4294967296 := by
+  unfold V.divu; split; decide; exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) h
+theorem lt_remu {a : Nat} (b : Nat) (h : a < 4294967296) : V.remu a b < 4294967296 := by
+  unfold V.remu; split; exact h; exact Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
+theorem lt_div32 (a b : Nat) : V.div a b < 4294967296 := by unfold V.div; split; decide; exact V.nat_lt _
+theorem lt_rem {a : Nat} (b : Nat) (h : a < 4294967296) : V.rem a b < 4294967296 := by
+  unfold V.rem; split; exact h; exact V.nat_lt _
+theorem lt_sx8 {x : Nat} (h : x < 256) : V.sx8 x < 4294967296 := by unfold V.sx8; split <;> omega
+theorem lt_sx16 {x : Nat} (h : x < 65536) : V.sx16 x < 4294967296 := by unfold V.sx16; split <;> omega
+theorem lt_byteAt (m : List Byte) (a : Nat) : byteAt m a < 256 := byteAt_lt m a
+theorem lt_look (s : Machine.RiscV.State) (r : Machine.RiscV.Reg) : look s r < 4294967296 := read_lt s r
+
+/-! Conditions -/
+theorem flag_eq (a b : Nat) (h : V.sltu a b = 0) : ¬ a < b := by unfold V.sltu V.ltu at h; split at h <;> simp_all
+theorem flag_ne (a b : Nat) (h : ¬ V.sltu a b = 0) : a < b := by unfold V.sltu V.ltu at h; split at h <;> simp_all
+theorem sltu_or (a b : Nat) : (a < b ∧ V.sltu a b = 1) ∨ (¬ a < b ∧ V.sltu a b = 0) := by
+  unfold V.sltu V.ltu; by_cases h : a < b <;> simp [h]
+theorem slt_or (a b : Nat) : ((a + 2147483648) % 4294967296 < (b + 2147483648) % 4294967296 ∧ V.slt a b = 1) ∨
+    (¬ (a + 2147483648) % 4294967296 < (b + 2147483648) % 4294967296 ∧ V.slt a b = 0) := by
+  unfold V.slt V.lts; split <;> simp_all
+theorem slti_or (a : Nat) (x : Int) : ((a < 2147483648 ∧ ((a : Int) < x)) ∨ (¬ a < 2147483648 ∧ ((a : Int) - 4294967296 < x))) ∧ V.slti a x = 1 ∨
+    ((a < 2147483648 ∧ ¬ ((a : Int) < x)) ∨ (¬ a < 2147483648 ∧ ¬ ((a : Int) - 4294967296 < x))) ∧ V.slti a x = 0 := by
+  unfold V.slti V.int; by_cases h : a < 2147483648 <;> simp only [h, ite_true, ite_false] <;> split <;> simp_all
+theorem sx8_or (x : Nat) : (x < 128 ∧ V.sx8 x = x) ∨ (¬ x < 128 ∧ V.sx8 x = x + 4294967040) := by
+  unfold V.sx8; split <;> simp_all
+theorem sx16_or (x : Nat) : (x < 32768 ∧ V.sx16 x = x) ∨ (¬ x < 32768 ∧ V.sx16 x = x + 4294901760) := by
+  unfold V.sx16; split <;> simp_all
+
+end RV2Lean.Contract.N
+
+namespace RV2Lean.Contract
+/-- `f` holds for each number below `n`. -/
+def Below : Nat → (Nat → Prop) → Prop
+  | 0, _ => True
+  | n + 1, f => Below n f ∧ f n
+
+theorem Below.get {f : Nat → Prop} : ∀ {n k : Nat}, Below n f → k < n → f k
+  | n + 1, k, h, lt => by
+    by_cases q : k = n
+    · subst q; exact h.2
+    · exact Below.get h.1 (by omega)
+
+/-- One path for each value of a small number. -/
+theorem Goal.pick {E : Env} {P : Prop} {σ : Sym} (e n : Nat) (h : P → e < n)
+    (k : Below n fun j => Goal E (P ∧ e = j) σ) : Goal E P σ :=
+  fun p => (k.get (h p)) ⟨p, rfl⟩
+end RV2Lean.Contract

@@ -6,6 +6,9 @@ from that statement to a symbolic run. `Meets` is the whole claim. -/
 open Machine.RiscV
 namespace RV2Lean.Contract
 
+/-- A register as a plain number. -/
+def look (s : State) (r : Reg) : Nat := Machine.RiscV.read s r
+
 inductive Kind where
   | u8 | u16 | u32 | u64 | i8 | i16 | i32 | i64 | region
   deriving DecidableEq, Repr
@@ -38,8 +41,8 @@ def place : List Kind → List (BitVec 64) → List Nat → Nat → List (Option
 def Args (s : State) : Nat → List (Option Nat) → Prop
   | _, [] => True
   | n, none :: ws => Args s (n + 1) ws
-  | n, some w :: ws => (if n < 8 then Machine.RiscV.read s (regOf (10 + n)) = w
-      else word 4 (byteAt s.memory) (Machine.RiscV.read s 2 + 4 * (n - 8)) = w) ∧ Args s (n + 1) ws
+  | n, some w :: ws => (if n < 8 then look s (regOf (10 + n)) = w
+      else word 4 (byteAt s.memory) (look s 2 + 4 * (n - 8)) = w) ∧ Args s (n + 1) ws
 
 /-- Each scalar fits its declared width. -/
 def Fit : List Kind → List (BitVec 64) → Prop
@@ -82,10 +85,10 @@ def above (ws : List (Option Nat)) : Nat := 4 * (ws.length - 8)
 
 /-- Start value of byte `j` of the stack block, in words of the arguments where there are any. -/
 def stackByte (s : State) (N : Nat) (ws : List (Option Nat)) (j : Nat) : Nat :=
-  if j < N then byteAt s.memory (Machine.RiscV.read s 2 - N + j)
+  if j < N then byteAt s.memory (look s 2 - N + j)
   else match ws[8 + (j - N) / 4]? with
     | some (some w) => V.byte w ((j - N) % 4)
-    | _ => byteAt s.memory (Machine.RiscV.read s 2 - N + j)
+    | _ => byteAt s.memory (look s 2 - N + j)
 
 def regionBlock (p : Nat) (r : List (BitVec 8)) : Obj := ⟨p, r.length, fun j => (r.getD j 0).toNat⟩
 
@@ -95,7 +98,7 @@ def dataBlock (s : State) (d : Data) : Obj :=
 /-- The stack frame with the stack arguments, then the regions, then the file's data. -/
 def blocks (T : Target) (i : CC2Lean.In) (ps : List Nat) (s : State) : List Obj :=
   let ws := place T.face.params i.scalars ps 0
-  ⟨Machine.RiscV.read s 2 - T.frame, T.frame + above ws, stackByte s T.frame ws⟩ ::
+  ⟨look s 2 - T.frame, T.frame + above ws, stackByte s T.frame ws⟩ ::
     (List.zipWith regionBlock ps i.regions ++ T.data.map (dataBlock s))
 
 /-- The standard entry conditions of the RV32 ILP32 calling convention. -/
@@ -106,11 +109,11 @@ structure Entry (T : Target) (i : CC2Lean.In) (ps : List Nat) (s : State) : Prop
   size : s.memory.length ≤ 4294967296
   fit : Fit T.face.params i.scalars
   /-- The return address is any even address outside the program's own code. -/
-  even : Machine.RiscV.read s 1 % 2 = 0
-  outside : ¬ (T.code.base ≤ Machine.RiscV.read s 1 ∧ Machine.RiscV.read s 1 < T.code.base + T.code.size)
-  align : Machine.RiscV.read s 2 % 16 = 0
-  room : T.frame ≤ Machine.RiscV.read s 2
-  top : Machine.RiscV.read s 2 + above (place T.face.params i.scalars ps 0) ≤ s.memory.length
+  even : look s 1 % 2 = 0
+  outside : ¬ (T.code.base ≤ look s 1 ∧ look s 1 < T.code.base + T.code.size)
+  align : look s 2 % 16 = 0
+  room : T.frame ≤ look s 2
+  top : look s 2 + above (place T.face.params i.scalars ps 0) ≤ s.memory.length
   args : Args s 0 (place T.face.params i.scalars ps 0)
   regions : Regions s.memory ps i.regions
   data : Loaded s.memory T.data
@@ -134,13 +137,13 @@ def saved : List Reg := [2, 3, 4, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
 /-- Blocks that the code may change. -/
 def changeable (T : Target) (i : CC2Lean.In) (ps : List Nat) (s : State) : List Obj :=
   let ws := place T.face.params i.scalars ps 0
-  ⟨Machine.RiscV.read s 2 - T.frame, T.frame + above ws, stackByte s T.frame ws⟩ ::
+  ⟨look s 2 - T.frame, T.frame + above ws, stackByte s T.frame ws⟩ ::
     (List.zipWith regionBlock ps i.regions ++ (T.data.filter (·.written)).map (dataBlock s))
 
 structure Exit (T : Target) (c : CC2Lean.Contract) (i : CC2Lean.In) (ps : List Nat) (s t : State) : Prop where
-  post : c.post i ⟨result T.face.returns (Machine.RiscV.read t 10) (Machine.RiscV.read t 11),
+  post : c.post i ⟨result T.face.returns (look t 10) (look t 11),
     after t.memory ps i.regions⟩ = true
-  saved : ∀ r ∈ saved, Machine.RiscV.read t r = Machine.RiscV.read s r
+  saved : ∀ r ∈ saved, look t r = look s r
   size : t.memory.length = s.memory.length
   frame : ∀ a, (∀ o ∈ changeable T i ps s, ¬ (o.base ≤ a ∧ a < o.base + o.len)) →
     byteAt t.memory a = byteAt s.memory a
@@ -149,12 +152,12 @@ structure Exit (T : Target) (c : CC2Lean.Contract) (i : CC2Lean.In) (ps : List N
 caller, the contract's `post` holds, the saved registers are back and no other memory changed. -/
 def Meets (T : Target) (c : CC2Lean.Contract) : Prop :=
   ∀ i ps s, c.pre i = true → Entry T i ps s →
-    ∃ t, Run (tick T.code) (Machine.RiscV.read s 1) s t ∧ Exit T c i ps s t
+    ∃ t, Run (tick T.code) (look s 1) s t ∧ Exit T c i ps s t
 
 /-! ## From a symbolic run to `Meets` -/
 
 def env (T : Target) (c : CC2Lean.Contract) (i : CC2Lean.In) (ps : List Nat) (s : State) : Env :=
-  ⟨T.code, Machine.RiscV.read s 1, blocks T i ps s, s, Exit T c i ps s⟩
+  ⟨T.code, look s 1, blocks T i ps s, s, Exit T c i ps s⟩
 
 theorem fetch_in {g : Seg} {pc w : Nat} {i : Instr} (h : fetch g pc = some (w, i)) :
     g.base ≤ pc ∧ pc < g.base + g.size := by
@@ -195,7 +198,7 @@ theorem env_ok {T c i ps s} (e : Entry T i ps s) : (env T c i ps s).Ok where
   back pc w k h := by
     have := fetch_in h
     intro q
-    have q : pc = Machine.RiscV.read s 1 := q
+    have q : pc = look s 1 := q
     rw [q] at this
     exact e.outside this
   inside o ho := by
@@ -208,7 +211,7 @@ theorem env_ok {T c i ps s} (e : Entry T i ps s) : (env T c i ps s).Ok where
       have h1 := e.top
       have h2 := e.room
       generalize above (place T.face.params i.scalars ps 0) = q at h1 ⊢
-      change Machine.RiscV.read s 2 - T.frame + (T.frame + q) ≤ _
+      change look s 2 - T.frame + (T.frame + q) ≤ s.memory.length
       omega
     · exact regions_inside e.regions o ho
     · right; exact data_inside e.data o ho
@@ -219,16 +222,16 @@ theorem env_ok {T c i ps s} (e : Entry T i ps s) : (env T c i ps s).Ok where
 def startReg (s : State) (ws : List (Option Nat)) (r : Nat) : Nat :=
   if 10 ≤ r ∧ r < 18 then match ws[r - 10]? with
     | some (some w) => w
-    | _ => Machine.RiscV.read s (regOf r)
-  else Machine.RiscV.read s (regOf r)
+    | _ => look s (regOf r)
+  else look s (regOf r)
 
 noncomputable def startRegs (s : State) (ws : List (Option Nat)) : Nat → Tr
   | 0 => .nil
   | n + 1 => Tr.put 20 (startRegs s ws n) (n + 1) (startReg s ws (n + 1))
 
 theorem args_reg {s : State} : ∀ (ws : List (Option Nat)) (n k w : Nat), Args s n ws →
-    ws[k]? = some (some w) → (if n + k < 8 then Machine.RiscV.read s (regOf (10 + (n + k))) = w
-      else word 4 (byteAt s.memory) (Machine.RiscV.read s 2 + 4 * (n + k - 8)) = w) := by
+    ws[k]? = some (some w) → (if n + k < 8 then look s (regOf (10 + (n + k))) = w
+      else word 4 (byteAt s.memory) (look s 2 + 4 * (n + k - 8)) = w) := by
   intro ws
   induction ws with
   | nil => intro n k w _ h; simp at h
@@ -249,7 +252,7 @@ theorem args_reg {s : State} : ∀ (ws : List (Option Nat)) (n k w : Nat), Args 
       exact this
 
 theorem startReg_eq {s : State} {ws : List (Option Nat)} (h : Args s 0 ws) (r : Nat) :
-    startReg s ws r = Machine.RiscV.read s (regOf r) := by
+    startReg s ws r = look s (regOf r) := by
   unfold startReg
   split
   · rename_i c
@@ -262,7 +265,7 @@ theorem startReg_eq {s : State} {ws : List (Option Nat)} (h : Args s 0 ws) (r : 
   · rfl
 
 theorem startRegs_get {s : State} {ws : List (Option Nat)} (h : Args s 0 ws) (n k : Nat) (hn : n < 32) :
-    (startRegs s ws n).get k = if 1 ≤ k ∧ k ≤ n then some (Machine.RiscV.read s (regOf k)) else none := by
+    (startRegs s ws n).get k = if 1 ≤ k ∧ k ≤ n then some (look s (regOf k)) else none := by
   induction n with
   | zero => rw [ite_eq_right (by omega)]; rfl
   | succ n ih =>
@@ -291,8 +294,8 @@ theorem byte_of_word {f : Nat → Nat} (j k : Nat) (hk : k < 4) (h : ∀ j, f j 
   · omega
 
 theorem stackByte_eq {s : State} {N : Nat} {ws : List (Option Nat)} (h : Args s 0 ws)
-    (room : N ≤ Machine.RiscV.read s 2) (j : Nat) :
-    stackByte s N ws j = byteAt s.memory (Machine.RiscV.read s 2 - N + j) := by
+    (room : N ≤ look s 2) (j : Nat) :
+    stackByte s N ws j = byteAt s.memory (look s 2 - N + j) := by
   unfold stackByte
   split
   · rfl
@@ -366,6 +369,7 @@ theorem start_rep {T c i ps s} (e : Entry T i ps s) : Rep (env T c i ps s) (star
     · rw [ite_eq_left (by omega)]
       have : regOf r.val = r := by unfold regOf; ext; exact Nat.mod_eq_of_lt r.isLt
       rw [this]
+      rfl
   cells k o ho j hj := by
     unfold start
     simp only
@@ -395,6 +399,76 @@ noncomputable def last (M : List Tr) : Nat → List (List (BitVec 8)) → List (
   | _, [] => []
   | k, r :: rs => ((List.range r.length).map fun j =>
       BitVec.ofNat 8 (cell (nth M k) (fun j => (r.getD j 0).toNat) j)) :: last M (k + 1) rs
+
+/-- Every key is below `m`. -/
+noncomputable def Tr.under (t : Tr) : Nat → Bool :=
+  Tr.rec (fun _ => true) (fun _ v _ il ir m =>
+    (Option.rec true (fun _ => Nat.ble 1 m) v) && (il (m / 2) && ir ((m - 1) / 2))) t
+
+theorem Tr.under_get (t : Tr) : ∀ (m k : Nat), t.under m = true → m ≤ k → t.get k = none := by
+  induction t with
+  | nil => intro _ _ _ _; rfl
+  | node l v r il ir =>
+    intro m k h le
+    change ((Option.rec true (fun _ => Nat.ble 1 m) v : Bool) && (l.under (m / 2) && r.under ((m - 1) / 2))) = true at h
+    rw [Bool.and_eq_true, Bool.and_eq_true] at h
+    obtain ⟨hv, hl, hr⟩ := h
+    rw [Tr.get_node]
+    by_cases k0 : k = 0
+    · subst k0
+      rw [Nat.beq_refl, Bool.cond_true]
+      cases v with
+      | none => rfl
+      | some x => have := Nat.le_of_ble_eq_true hv; omega
+    · rw [show Nat.beq k 0 = false from Bool.eq_false_iff.mpr (fun c => k0 (Nat.eq_of_beq_eq_true c)), Bool.cond_false]
+      cases c : Nat.beq (k % 2) 1
+      · rw [Bool.cond_false]
+        have : k % 2 ≠ 1 := fun e => by rw [e] at c; cases c
+        exact ir _ _ hr (by omega)
+      · rw [Bool.cond_true]
+        exact il _ _ hl (by omega)
+
+/-- A region whose first `m` bytes were read or written: those bytes, then the old rest. -/
+theorem last_cons {M : List Tr} {k m : Nat} {r : List (BitVec 8)} {rs xs : List (List (BitVec 8))}
+    {l : List (BitVec 8)} (hm : m ≤ r.length) (hb : (nth M k).under m = true)
+    (hl : ((List.range m).map fun j => BitVec.ofNat 8 (cell (nth M k) (fun j => (r.getD j 0).toNat) j)) = l)
+    (h : last M (k + 1) rs = xs) : last M k (r :: rs) = (l ++ r.drop m) :: xs := by
+  unfold last
+  rw [h, ← hl]
+  congr 1
+  apply List.ext_getElem
+  · simp; omega
+  · intro j h1 h2
+    rw [List.getElem_map, List.getElem_range, List.getElem_append]
+    split
+    · simp
+    · rename_i c
+      simp only [List.length_map, List.length_range] at c
+      simp only [List.length_map, List.length_range] at h1
+      unfold cell
+      rw [Tr.under_get _ m j hb (by omega)]
+      simp only [List.length_map, List.length_range, List.getElem_drop]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1]
+      simp only [Option.getD_some, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+      congr 1; omega
+
+theorem last_same {M : List Tr} {k : Nat} {r : List (BitVec 8)} {rs xs : List (List (BitVec 8))}
+    (hb : (nth M k).under 0 = true) (h : last M (k + 1) rs = xs) : last M k (r :: rs) = r :: xs := by
+  rw [last_cons (m := 0) (Nat.zero_le _) hb rfl h]; rfl
+
+/-- The same view of a region at the call. -/
+theorem first_cons (r : List (BitVec 8)) (m : Nat) (hm : m ≤ r.length) :
+    r = ((List.range m).map fun j => r.getD j 0) ++ r.drop m := by
+  apply List.ext_getElem
+  · simp; omega
+  · intro j h1 h2
+    rw [List.getElem_append]
+    split
+    · simp [h1]
+    · rename_i c
+      simp only [List.length_map, List.length_range] at c
+      simp only [List.length_map, List.length_range, List.getElem_drop]
+      congr 1; omega
 
 /-- Data blocks that were not declared as written have no writes. -/
 def Clean (M : List Tr) : Nat → List Data → Prop
@@ -451,17 +525,17 @@ theorem clean_cell {M : List Tr} : ∀ (ds : List Data) (k j : Nat) (d : Data), 
 
 /-- The end of a path: compare registers and regions with the contract. -/
 theorem finish {T c i ps s} {P : Prop} {R : Tr} {M : List Tr} {a b : Nat} {rs : List (List (BitVec 8))}
-    (e : Entry T i ps s) (ha : reg R 10 = a) (hb : reg R 11 = b) (hl : last M 1 i.regions = rs)
-    (keep : P → ∀ r ∈ saved, reg R r.val = Machine.RiscV.read s r)
+    (e : Entry T i ps s) (ha : reg R 10 = a) (hb : reg R 11 = b) (hl : P → last M 1 i.regions = rs)
+    (keep : P → ∀ r ∈ saved, reg R r.val = look s r)
     (clean : Clean M (1 + i.regions.length) T.data)
     (post : P → c.post i ⟨result T.face.returns a b, rs⟩ = true) :
-    Goal (env T c i ps s) P ⟨Machine.RiscV.read s 1, R, M⟩ := by
+    Goal (env T c i ps s) P ⟨look s 1, R, M⟩ := by
   refine Goal.done (E := env T c i ps s) fun p t r => ?_
   have len := regions_length e.regions
   have zl : (List.zipWith regionBlock ps i.regions).length = i.regions.length := by simp [len]
-  refine ⟨?_, fun q hq => by rw [r.regs]; exact keep p q hq, r.size, fun x hx => ?_⟩
-  · have r0 : Machine.RiscV.read t 10 = a := (r.regs 10).trans ha
-    have r1 : Machine.RiscV.read t 11 = b := (r.regs 11).trans hb
+  refine ⟨?_, fun q hq => (r.regs q).trans (keep p q hq), r.size, fun x hx => ?_⟩
+  · have r0 : look t 10 = a := (r.regs 10).trans ha
+    have r1 : look t 11 = b := (r.regs 11).trans hb
     have af := after_last r ps i.regions 1 len (fun j o hj => by
       change (blocks T i ps s)[1 + j]? = _
       unfold blocks
@@ -471,7 +545,7 @@ theorem finish {T c i ps s} {P : Prop} {R : Tr} {M : List Tr} {a b : Nat} {rs : 
       · exact (List.getElem?_eq_some_iff.mp hj).1)
     rw [r0, r1, af]
     change c.post i ⟨_, last M 1 i.regions⟩ = true
-    rw [hl]
+    rw [hl p]
     exact post p
   · by_cases q : ∃ o ∈ blocks T i ps s, o.base ≤ x ∧ x < o.base + o.len
     · obtain ⟨o, ho, inside⟩ := q

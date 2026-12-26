@@ -912,7 +912,7 @@ theorem byteAt_set (m : List Byte) (i a : Nat) (v : Byte) (h : i < m.length) :
   · subst q; simp [h]
   · simp [q, Ne.symm q]
 
-theorem store_word {s : State} {a n x : Nat} (hn : n = 1 ∨ n = 2 ∨ n = 4)
+theorem store_word {s : State} {a n x : Nat}
     (h : a + n ≤ s.memory.length) (l : s.memory.length ≤ 4294967296) :
     ∃ m, storeLE s a n x = some {s with memory := m} ∧ m.length = s.memory.length ∧
       ∀ b, byteAt m b = if a ≤ b ∧ b < a + n then x / 256 ^ (b - a) % 256 else byteAt s.memory b := by
@@ -1046,7 +1046,7 @@ theorem Goal.store {E : Env} {P : Prop} {pc : Nat} {R : Tr} {M : List Tr} (ok : 
   have ap := ha p
   have nm : (next s).memory = s.memory := rfl
   have fit : a + n ≤ (next s).memory.length := by rw [nm, ha p, r.size]; omega
-  obtain ⟨m, e, ml, mb⟩ := store_word (x := x) hn fit (by rw [nm, r.size]; exact ok.size)
+  obtain ⟨m, e, ml, mb⟩ := store_word (x := x) fit (by rw [nm, r.size]; exact ok.size)
   rw [nm] at ml mb
   obtain ⟨ev, x'⟩ := store_exec r.trap (fetch_width hf) r.regs hs e
   have hp : s.pc = pc := r.pc
