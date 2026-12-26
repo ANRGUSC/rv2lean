@@ -19,12 +19,20 @@ def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
       match bounds[x]? with
       | some (m, _) => if n < m then bounds := bounds.insert x (n, h)
       | none => bounds := bounds.insert x (n, h)
+  -- a named value is as small as the term it names
+  for (t, h) in facts do
+    if let some (_, x, v) := t.app3? ``Eq then
+      if x.isFVar && (← inferType x) == nat && !bounds.contains x then
+        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches)).run {}
+        if let some (m, k) := r then bounds := bounds.insert x (m, lem "lt_eq" #[x, v, lit m, h, k])
+  return (small bounds fetches, facts)
+where
+  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) : Cx :=
   let e := lit 0
-  let cx : Cx := {
+  {
     T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
     back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
     regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, leaf := .missing }
-  return (cx, facts)
 
 /-- `omega` after the word operations are written out, on the hypotheses of the goal. -/
 elab "contract_arith" : tactic => do
@@ -32,10 +40,8 @@ elab "contract_arith" : tactic => do
   g.withContext do
     let t ← instantiateMVars (← g.getType)
     let (cx, facts) ← leafCx
-    let (r, st) ← ((linear facts t (noisy := true)).run cx).run {}
-    let r ← if r.isSome then pure r else do
-      let (r, _) ← ((linear facts t (split := true)).run cx).run {}
-      pure r
+    let (r, st) ← ((do linear (← relevant facts t) t (noisy := true)).run cx).run {}
+    let (r, st) ← if r.isSome then pure (r, st) else ((do linear (← relevant facts t) t (noisy := true) (split := true)).run cx).run {}
     match r with
     | some h => g.assign h
     | none => throwError "contract_arith: open\n{g}\n{st.note}"

@@ -349,6 +349,7 @@ theorem or_l (x : Nat) : x ||| 0 = x := Nat.or_zero x
 theorem or_r (x : Nat) : 0 ||| x = x := Nat.zero_or x
 theorem or_lit {a b c : Nat} (h : a ||| b = c) : a ||| b = c := h
 
+theorem lt_eq {x e m : Nat} (h : x = e) (k : e < m) : x < m := h ▸ k
 theorem lt_byte (x k : Nat) : V.byte x k < 256 := Nat.mod_lt _ (by decide)
 theorem or_shl {z k y : Nat} (hk : k < 32) (h : y < 2 ^ k) :
     V.or (V.shl z k) y = V.add (V.shl z k) y := by

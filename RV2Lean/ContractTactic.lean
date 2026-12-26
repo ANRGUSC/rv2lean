@@ -715,9 +715,13 @@ def rotated (e : Expr) : Option Expr := do
   let t := c / 2 ^ k
   let one := reflNat (lit 1)
   let le (a b : Nat) := mkApp3 (.const ``Nat.le_of_ble_eq_true []) (lit a) (lit b) reflTrue
+  let say (X h : Expr) : Expr :=
+    let z := eqNat (modN X (lit d)) (lit 0)
+    mkApp2 (.const ``id [0]) (mkApp2 (.const ``Or []) (mkApp2 (.const ``And []) z (eqNat e (divN X (lit d))))
+      (mkApp2 (.const ``And []) (notE z) (ltN (lit l) e))) h
   if c == 0 && p == y then
-    return lem "rot0" #[x, me, b, lit d0, lit d, lit l, one, le 1 k, le (k + 1) 32, reflNat (lit d), reflNat (lit l), le 1 d0]
-  return lem "rot" #[x, me, lit c, b, lit d0, lit t, lit d, lit l, one, reflNat (lit c), le 1 k, le (k + 1) 32, reflNat (lit d),
+    return say (modN x (lit two32)) <| lem "rot0" #[x, me, b, lit d0, lit d, lit l, one, le 1 k, le (k + 1) 32, reflNat (lit d), reflNat (lit l), le 1 d0]
+  return say (modN (addN x (lit (t * d))) (lit two32)) <| lem "rot" #[x, me, lit c, b, lit d0, lit t, lit d, lit l, one, reflNat (lit c), le 1 k, le (k + 1) 32, reflNat (lit d),
     reflNat (lit l), le 1 d0]
 
 def intT : Expr := .const ``Int []
@@ -922,6 +926,18 @@ partial def prop (e : Expr) : OM (Option Expr) := do
     | _ => return none
 end
 
+def callOmega (lctx : LocalContext) (hyps : Array Expr) (g : Expr) : MetaM (Option Expr × String) :=
+  withLCtx lctx {} do
+    let m ← mkFreshExprMVar g
+    let main : MetaM (Option Expr × String) := do
+      let some mv ← m.mvarId!.falseOrByContra | return (some (← instantiateMVars m), "")
+      mv.withContext do
+        let new := (← getLCtx).foldl (init := hyps) fun acc d =>
+          if lctx.contains d.fvarId || d.isImplementationDetail then acc else acc.push d.toExpr
+        withReducibleAndInstances do Omega.omega new.toList mv {}
+      return (some (← instantiateMVars m), "")
+    tryCatchRuntimeEx main fun e => return (none, ← e.toMessageData.toString)
+
 /-- Prove `goal` from facts by `omega`, over fresh variables. -/
 def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split := false) : M (Option Expr) := do
   let t0 ← IO.monoMsNow
@@ -931,21 +947,8 @@ def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split 
       for (t, h) in facts do
         if let some t' ← prop t then addFact t' h
       let o ← get
-      let pf? ← withLCtx o.lctx {} do
-        let m ← mkFreshExprMVar g
-        try
-          let (fs, mv) := (o.hyps, m.mvarId!)
-          let some mv ← mv.falseOrByContra | return some (← instantiateMVars m)
-          mv.withContext do
-            let new := (← getLCtx).foldl (init := fs) fun acc d =>
-              if o.lctx.contains d.fvarId || d.isImplementationDetail then acc else acc.push d.toExpr
-            Omega.omega new.toList mv {}
-          return some (← instantiateMVars m)
-        catch e =>
-          if (← get).noisy then
-            let t ← e.toMessageData.toString
-            modifyThe Stats fun s => {s with note := t}
-          return none
+      let (pf?, t) ← callOmega o.lctx o.hyps g
+      if o.noisy then modifyThe Stats fun s => {s with note := t}
       let some pf := pf? | return none
       if pf.hasMVar then return none
       let f := o.lctx.mkLambda o.fvars pf
@@ -974,6 +977,25 @@ where
       return out
     | none => return if e.isFVar then #[e] else #[]
 
+/-- The facts that share inputs with the goal, directly or through other facts. -/
+def relevant (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr)) := do
+  let mut want := Std.HashSet.ofArray (← rootsOf goal)
+  let mut fs : Array (Expr × Expr) := #[]
+  let mut rest := #[]
+  for (t, h) in facts do rest := rest.push (t, h, ← rootsOf t)
+  let mut grew := true
+  while grew do
+    grew := false
+    let mut later := #[]
+    for (t, h, rs) in rest do
+      if rs.isEmpty || rs.any want.contains then
+        fs := fs.push (t, h)
+        for r in rs do want := want.insert r
+        grew := true
+      else later := later.push (t, h, rs)
+    rest := later
+  return fs
+
 /-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
 share inputs with the goal, directly or through other facts, are used. -/
 def prove? (st : St) (goal : Expr) : M (Option Expr) := do
@@ -981,21 +1003,7 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
   withLocalDeclD `p st.P fun p => do
     let mut all := cx.facts
     for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
-    let mut want := Std.HashSet.ofArray (← rootsOf goal)
-    let mut fs : Array (Expr × Expr) := #[]
-    let mut rest := #[]
-    for (t, h) in all do rest := rest.push (t, h, ← rootsOf t)
-    let mut grew := true
-    while grew do
-      grew := false
-      let mut later := #[]
-      for (t, h, rs) in rest do
-        if rs.isEmpty || rs.any want.contains then
-          fs := fs.push (t, h)
-          for r in rs do want := want.insert r
-          grew := true
-        else later := later.push (t, h, rs)
-      rest := later
+    let fs ← relevant all goal
     match ← linear fs goal with
     | none => return none
     | some h => return some (h.abstract #[p])
@@ -1481,7 +1489,27 @@ def finishPath (st : St) : M Expr := do
         mkApp3 (.const ``List.length_drop [0]) bv8 (lit m) cx.regions[k]!)
   let facts := facts ++ lens
   let abs := getds ++ drops
-  let stmt := facts.foldr (fun (t, _) acc => .forallE `f t acc .default) (postOf restFirst)
+  -- Values get names, so that no step of the leaf evaluates them inside the contract.
+  let mut vals : Array Expr := #[]
+  let simple (e : Expr) : Bool := (litOf? e).isSome || e.isAppOf ``BitVec.toNat
+  if cx.target.face.returns.isSome then
+    if !simple a then vals := vals.push a
+    if cx.target.face.returns == some .u64 || cx.target.face.returns == some .i64 then
+      if !simple b && !vals.contains b then vals := vals.push b
+  for (_, l1) in lists do
+    let mut l := l1
+    while l.isAppOfArity ``List.cons 3 do
+      let v := (l.getArg! 1).appArg!
+      if !simple v && !vals.contains v then vals := vals.push v
+      l := l.getArg! 2
+  let names := vals.mapIdx fun i _ => Expr.fvar ⟨.num `leafval i⟩
+  let swap (e : Expr) : Expr := e.replace fun x => (vals.findIdx? (· == x)).map (names[·]!)
+  let bare := postOf restFirst
+  let post' := mkApp3 bare.getAppFn (bare.getArg! 0) (mkApp3 (bare.getArg! 1).getAppFn ((bare.getArg! 1).getArg! 0) ((bare.getArg! 1).getArg! 1)
+    (swap ((bare.getArg! 1).getArg! 2))) (bare.getArg! 2)
+  let stmt := (Array.range vals.size).foldr (init := post') fun i acc =>
+    .forallE (.mkSimple s!"x{i}") nat ((Expr.forallE `hx (eqNat names[i]! vals[i]!) acc .default).abstract #[names[i]!]) .default
+  let stmt := facts.foldr (fun (t, _) acc => .forallE `f t acc .default) stmt
   let stmt := Expr.forallE `hpre (preOf restFirst) stmt .default
   let mut stmt := stmt
   let mut n := abs.size
@@ -1491,13 +1519,18 @@ def finishPath (st : St) : M Expr := do
     let body := stmt.replace fun e => if e == abs[i]! then some (.fvar ⟨`leafvar⟩) else none
     stmt := .forallE (.mkSimple (if i < getds.size then s!"b{i}" else s!"t{i - getds.size}")) kinds[i]! (body.abstract #[.fvar ⟨`leafvar⟩]) .default
     n := n - 1
+  -- the usual form of numerals, which the simplifier expects
+  stmt := stmt.replace fun e => match e with
+    | .lit (.natVal n) => some (numeral n)
+    | _ => if e.isAppOfArity ``OfNat.ofNat 3 then some e else none
   let used := (← stmt |> collectFVarsOf)
   let type ← mkForallFVars used stmt
   let t0 ← IO.monoMsNow
   let m ← withLCtx {} {} (mkFreshExprMVar type)
-  let (left, _) ← (try Lean.Elab.runTactic m.mvarId! cx.leaf catch ex => throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
+  let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
+    throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
-  let thm ← aux type (← instantiateMVars m)
+  let thm ← tryCatchRuntimeEx (do aux type (← instantiateMVars m)) fun ex => throwError "check of a leaf: {ex.toMessageData}"
   modify fun s => {s with leafMs := s.leafMs + 0}
   let t1 ← IO.monoMsNow
   modify fun s => {s with leafMs := s.leafMs + (t1 - t0)}
@@ -1509,7 +1542,7 @@ def finishPath (st : St) : M Expr := do
     (mkApp6 (.const ``congrArg [1, 1]) listlist boolT restFirst rest
       (.lam `rg listlist (preOf (.bvar 0) |>.getArg! 1) .default)
       (mkApp4 (.const ``Eq.symm [1]) listlist rest restFirst rgEq)) cx.hpre
-  let main := mkAppN thm (used ++ abs ++ #[prePf] ++ facts.map (·.2))
+  let main := mkAppN thm (used ++ abs ++ #[prePf] ++ facts.map (·.2) ++ vals.flatMap fun v => #[v, reflNat v])
   let postPf := mkApp6 (.const ``Eq.trans [1]) boolT
     (postOf rest |>.getArg! 1) (postOf restFirst |>.getArg! 1) (.const ``Bool.true [])
     (mkApp6 (.const ``congrArg [1, 1]) listlist boolT rest restFirst
