@@ -11,6 +11,13 @@ from analysis import writes, LOADS, STORES, CLOBBER
 from cfg import BRANCH, CFG, RETURN
 
 
+def measure(rank):
+    """The same expression for the checker. `Flow.chain` also reads memory."""
+    if rank.startswith("Flow.chain "):
+        return f"(Flow.Layout.Measure.chain {rank[11:].removesuffix(' v')})"
+    return f"(Flow.Layout.Measure.regs {operands(rank)})"
+
+
 class Unsupported(Exception):
     pass
 
@@ -362,6 +369,7 @@ theorem {name}_sound{binder}{aligned}{sounds} : Flow.Sound ({self.tick})
         self.incoming = (report or {}).pop("_incoming",None)
         self.samples = (report or {}).pop("_samples",None)
         self.unknown = (report or {}).pop("_unknown",{})
+        self.links = (report or {}).pop("_links",{})
         # Screen larger witness obligations before building instruction proofs.
         # Keep tiny or acyclic first-pass programs on the direct path.
         if not self.linked and report:
@@ -529,6 +537,18 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
         self.functions[entry, link, depth] = body
         return body
 
+    def list_measure(self, loop, pc):
+        """A register that every sampled repeat replaced by a word it points to."""
+        rows, links = self.samples.get(pc,[]), self.links.get(pc,[])
+        latches = {self.addr[j] for j in loop.latches}
+        edges = [j for j,q in enumerate(self.incoming.get(pc,())) if j and q in latches]
+        for off in sorted({self.op[j].args[2] for j in loop.nodes if self.op[j].op == "lw"}):
+            for reg in (*range(10,18),*range(1,10),*range(18,32)):
+                if edges and reg not in self.unknown.get(pc,()) and all(
+                        (rows[j-1][reg]+off & 0xffffffff,rows[j][reg]) in links[j] for j in edges):
+                    return f"Flow.chain {reg} ({off}) v"
+        return None
+
     def refuse(self, pc, reason):
         self.cuts[hex(pc)] = reason
         return Fragment(f"(Flow.blocked {pc:#x})", "Flow.Sound.blocked",
@@ -586,7 +606,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
             if pc in g.refused:
                 rest = self.refuse(pc, g.refused[pc])
                 break
-            sub = self.regions[g.entry].get(i)
+            sub, listed = self.regions[g.entry].get(i), None
             if sub and sub is not outer and all(i != h[0] for h in heads):
                 try:
                     rank = variant(g, sub, self.auto)
@@ -599,6 +619,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                                if self.op[j].op == "lw" and self.op[j].args[0] == self.op[j].args[1]]
                     if self.unknown:
                         rank = None  # decided below from actual repeats
+                        listed = self.list_measure(sub,pc)
                     elif self.samples is not None:
                         from deep import infer
                         rank = infer(self.samples.get(pc,[]))
@@ -625,6 +646,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     if not rank and self.rank_solver:
                         from ranking import weighted
                         rank = weighted(self.samples.get(pc,[]),edges,self.unknown.get(pc,()))
+                    rank = listed or rank
                     if not rank:
                         rest = self.refuse(pc, "no ranking candidate")
                         break
@@ -642,7 +664,7 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                     body = self.region(g, link, i, outer, True, heads+((i,address(end),address(back)),))
                     rest = Fragment(f"(Flow.cycle (fun v => {rank}) (fun _k_{pc:x} => {body.fn}))",
                                     f"(Flow.Sound.cycle (fun _k_{pc:x} _s_{pc:x} => {body.proof}))",
-                                    check=f"(Flow.Layout.Cert.cycle {operands(rank)} (fun _k_{pc:x} _c_{pc:x} => {body.check}))")
+                                    check=f"(Flow.Layout.Cert.cycle {measure(rank)} (fun _k_{pc:x} _c_{pc:x} => {body.check}))")
                     break
                 body = self.region(g, link, i, sub, True)
                 stop = sub.stop
@@ -650,7 +672,8 @@ theorem summary_correct (l : Flow.Layout) (ok : accepts l = true)
                 piece = self.define("loop", pc, dest, dest,
                                     f"Flow.loop (fun v => {rank}) {body.fn}",
                                     f"exact Flow.Sound.iter {body.proof}",
-                                    check=fill or f"Flow.Layout.Cert.loop {operands(rank)} {body.check}")
+                                    check=fill or (f"Flow.Layout.Cert.loopBy {measure(rank)} {body.check}" if rank.startswith("Flow.chain ")
+                                                   else f"Flow.Layout.Cert.loop {operands(rank)} {body.check}"))
                 pieces.append((piece, dest))
                 rest = tail(stop) if stop is not None else Fragment("Flow.leave", "Flow.Sound.leave", check="Flow.Layout.Cert.leave")
                 break

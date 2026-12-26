@@ -148,7 +148,7 @@ class Certificates(unittest.TestCase):
         obj = cls.dir/"x.o"
         subprocess.run(["clang-19","--target=riscv32-unknown-elf","-march=rv32im","-mabi=ilp32","-Os","-ffreestanding",
                         "-ffunction-sections","-c",ROOT/"tests/admission.c","-o",obj],check=True)
-        for name in ("walk","pick","forward","token","stride","scale","rare","apply","descend","scan"):
+        for name in ("walk","pick","forward","token","stride","scale","rare","apply","descend","scan","root","seek"):
             subprocess.run(["ld.lld-19","-m","elf32lriscv","--gc-sections","--build-id=none","-Ttext=0x20000",
                             "-u",name,"-e",name,obj,"-o",cls.dir/(name+".elf")],check=True)
         subprocess.run(["lake","build","RV2Lean.Joined","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
@@ -260,6 +260,17 @@ class Certificates(unittest.TestCase):
         self.assertEqual((r["observable"],r["fault_controls_admitted"]),(80,0),report)
         subprocess.run(["lake","env","lean","-DwarningAsError=true","tests/Repeat.lean"],cwd=ROOT,check=True,
                        stdout=subprocess.DEVNULL)
+
+    def test_list_length_as_a_measure(self):
+        for name in ("root","seek"):
+            raw = (self.dir/(name+".elf")).read_bytes()
+            code,report = workload.widen(raw,name.capitalize(),0x20000)
+            self.assertIn("Flow.chain ",code)
+            self.assertEqual(report["training"]["joined"],report["training"]["states"],report)
+            (self.dir/"List.lean").write_text(code)
+            r = a.audit(self.dir/(name+".elf"),self.dir/"List.lean",seed=7,samples=80)
+            self.assertGreaterEqual(r["observable"],78,(name,r))
+            self.assertEqual((r["fault_controls_admitted"],r["null_controls_admitted"]),(0,0))
 
     def test_forged_call_target_fails(self):
         """The sampled destination is a hint. Its guard must match the call."""

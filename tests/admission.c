@@ -91,3 +91,18 @@ unsigned scan(const unsigned char *p, unsigned n) {
   }
   return full;
 }
+
+/* Parents lie anywhere, so no address order measures the walk. */
+struct node { unsigned tag; struct node *parent; };
+unsigned root(const struct node *p) {
+  while (p->parent)
+    p = p->parent;
+  return p->tag;
+}
+
+/* The search can stop early. The measure still needs the rest of the list. */
+const struct node *seek(const struct node *p, unsigned tag) {
+  while (p && p->tag != tag)
+    p = p->parent;
+  return p;
+}

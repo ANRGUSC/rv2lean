@@ -288,6 +288,34 @@ theorem faithful (lists : List (List Nat)) (r : Reg → Nat) (n : Nat) (bytes : 
 """
 
 
+LINKS = 64  # nodes to look ahead in a list, beyond the words that a run read
+
+
+def offsets(code):
+    """Link offsets of the list measures in a certificate."""
+    return sorted({int(x) for x in re.findall(r"Measure\.chain \d+ \((-?\d+)\)",code)})
+
+
+def words(code):
+    """Lean text proposing which initial words to observe: every byte read, and
+    the rest of each list whose length is a loop measure."""
+    every = "ps ++ ps.flatMap fun p => [p+1,p+2,p+3]"
+    offs = offsets(code)
+    if not offs:
+        return "", f"let ps := reads; {every}"
+    return f"""def follow (word : Nat → Nat) (off : Int) : Nat → Nat → List Nat
+  | 0, _ => []
+  | n+1, p =>
+    let q := word p
+    let next := addImm q off
+    if q = 0 ∨ next+4 > {RAM} then [] else next :: follow word off n next
+
+def lists (word : Nat → Nat) (reads : List Nat) : List Nat :=
+  ([{", ".join(map(str,offs))}] : List Int).foldl (fun ps off => (ps ++ ps.flatMap (follow word off {LINKS})).eraseDups) reads
+
+""", f"let ps := lists (sample bytes {{ram}}) reads; {every}"
+
+
 def joined(code):
     """The namespace of a joined certificate, or None for a single one."""
     found = re.search(r"^-- Joined certificate: \d+ arms?\nnamespace ([A-Z][A-Za-z0-9_]*)$",code,re.M)
@@ -316,9 +344,11 @@ def driver(code, name, parts=False):
         if "def entryConditions (v : Flow.Values) := Flow.Arm.Covered arms v" not in code:
             raise ValueError("unsupported entry predicate")
         head, tail = DRIVER.split("def u32 ",1)
+        helper, found = words(code)
+        found = f"({found})"
         tail = tail.replace("decideEntry r {ram} bytes","decideEntry [] r {ram} bytes").replace(
             "{name}.accepts (exposed reads r {ram} bytes)",
-            "decideEntry [reads, reads ++ reads.flatMap fun p => [p+1,p+2,p+3]] r {ram} bytes")
+            f"decideEntry [reads, {found}] r {{ram}} bytes")
         if parts:
             # Decide the first arm apart: its published and its observable domain.
             tail = tail.replace('out.putStrLn s!"{{entry}} {{wide}}"','out.putStrLn s!"{{firstArm [] r {ram} bytes}} '
@@ -329,7 +359,7 @@ def driver(code, name, parts=False):
 def u32 """+tail)
         else:
             tail = "def u32 "+tail
-        return (JOINED+"\n"+tail).format(name=name,arena=ARENA,arena_size=OBJECTS*OBJECT,sp=SP,incoming=INCOMING,ram=RAM)
+        return (JOINED+"\n"+helper+tail).format(name=name,arena=ARENA,arena_size=OBJECTS*OBJECT,sp=SP,incoming=INCOMING,ram=RAM)
     if "def entryConditions (r : Reg → Nat) (n : Nat) := layoutCheck.domain.needs r n" in code:
         fields, state = "fun _ _ => []", "(dense r n bytes).regs (dense r n bytes).ram.length"
         proof = f"admitted_inputs_iff {name}.layoutCheck r n bytes"

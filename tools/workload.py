@@ -8,7 +8,7 @@ checks the bytes, the omitted edges, the witness, the frame and totality as for
 every other certificate.
 """
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 import json
 import os
 from pathlib import Path
@@ -95,7 +95,7 @@ class Unknown:
             else: self.regs.discard(a[0])
 
 
-def traces(program, found, states, steps, *, limit=FIELDS, unknown=None, walks=None):
+def traces(program, found, states, steps, *, limit=FIELDS, unknown=None, walks=None, links=None):
     """Replay one state per distinct path through the producer's own probe."""
     groups = {}
     for s in states:
@@ -111,13 +111,17 @@ def traces(program, found, states, steps, *, limit=FIELDS, unknown=None, walks=N
             initial[admission.ARENA:admission.ARENA+len(s["arena"])] = s["arena"]
             initial[admission.SP:admission.SP+len(s["stack"])] = s["stack"]
             patches = {q:initial[q] for p in s["reads"] for q in range(p,p+4)}
-            trail, last, open_ = [], [None], [Unknown()]
+            trail, last, open_, loaded = [], [None], [Unknown()], set()
             def observe(pc,ins,reg,mem):
                 trail.append((pc,last[0],tuple(reg)))
                 last[0] = pc
                 if unknown is not None:
                     unknown.setdefault(pc,set()).update(open_[0].regs)
                     open_[0].step(ins,reg)
+                    if ins.op == "lw":
+                        p = reg[ins.args[1]]+ins.args[2] & admission.MASK
+                        if p+4 <= admission.RAM:
+                            loaded.add((p,int.from_bytes(bytes(mem.get(q,initial[q]) for q in range(p,p+4)),"little")))
             def follow(**options):
                 return probe.search(found,tuple(s["start"][10:18]),0,patches,steps,record=True,sp=admission.SP,
                                     field_limit=limit if not k else probe.SIZE,visit=observe,
@@ -140,6 +144,7 @@ def traces(program, found, states, steps, *, limit=FIELDS, unknown=None, walks=N
                 if len(samples[pc]) < 1024:
                     samples[pc].append(reg)
                     incoming[pc].append(before)
+                    if links is not None: links.setdefault(pc,[]).append(loaded)
     return plans, samples, incoming
 
 
@@ -274,13 +279,16 @@ structure Preview where
 """
 
 
-def reach(found):
-    """Every discovered instruction that a run from the entry could meet."""
-    todo, keep = [found.pc[found.entry]], set()
-    while todo:
-        pc = todo.pop()
-        if pc in keep or pc not in found.index or pc in found.refused:
+def reach(found, near=(), limit=None):
+    """Discovered instructions that a run from the entry could meet. With a
+    limit, take `near` first and then the closest others in program order."""
+    keep, todo = set(near), deque([found.pc[found.entry],*sorted(near)])
+    done = set()
+    while todo and (limit is None or len(keep) < limit):
+        pc = todo.popleft()
+        if pc in done or pc not in found.index or pc in found.refused:
             continue
+        done.add(pc)
         keep.add(pc)
         i = found.index[pc]
         ins = found.ops[i]
@@ -296,7 +304,8 @@ def reach(found):
 def rehearse(preview, base, states, seconds):
     """Decide the training states before any proof is built. A search hint only."""
     tail = "def u32 "+admission.DRIVER.split("def u32 ",1)[1]
-    tail = tail.replace("decideEntry r {ram} bytes","accepts (exposed (reads ++ reads.flatMap fun p => [p+1,p+2,p+3]) r {ram} bytes)")
+    helper, words = admission.words(preview)
+    tail = helper+tail.replace("decideEntry r {ram} bytes",f"accepts (exposed ({words}) r {{ram}} bytes)")
     tail = tail.replace("entry || {name}.accepts (exposed reads r {ram} bytes)","entry").format(
         arena=admission.ARENA,arena_size=admission.OBJECTS*admission.OBJECT,sp=admission.SP,
         incoming=admission.INCOMING,ram=admission.RAM)
@@ -349,6 +358,8 @@ class Search:
             groups.setdefault(frozenset(s["edges"]),[]).append(s)
         groups = sorted(groups.values(),key=lambda g:-len(g))
         yield "graph", self.whole, self.states
+        if len(self.whole) > WHOLE:
+            yield "surroundings", None, self.states
         yield "paths", None, self.states
         if len(todo) < len(self.states):
             yield "graph", self.whole, todo
@@ -359,20 +370,23 @@ class Search:
             yield f"{n} paths", None, [s for g in groups[:n] for s in g]
 
     def candidate(self, name, label, keep, train):
-        unknown, walks = {}, []
+        unknown, walks, links = {}, [], {}
         if keep and len(keep) > WHOLE:
             raise ValueError(f"{len(keep)} instructions are too many")
         plans, samples, incoming = traces(self.program,self.found,train,self.steps,limit=probe.SIZE,
-                                          unknown=unknown,walks=walks)
+                                          unknown=unknown,walks=walks,links=links)
         if not plans:
             raise ValueError("no sampled execution stays inside the discovered graph")
         if keep is None:
             keep = frozenset(pc for plan in plans for pc in plan["visited"])
+            if label == "surroundings":
+                # Paths that no sample took often leave a sampled one briefly.
+                keep = reach(self.found,keep,max(WHOLE//2,min(WHOLE,len(keep)*3//2)))
         if len(keep) > budget.EXPANDED_SELECTION:
             raise ValueError(f"{len(keep)} instructions are too many")
         def emit(extra):
             config = dict(self.info,expanded=True,sparse=True,refine=True,witnessed=True,rank_solver=True,
-                          _executed=sorted(keep),_samples=samples,_incoming=incoming,_unknown=unknown,**extra)
+                          _executed=sorted(keep),_samples=samples,_incoming=incoming,_unknown=unknown,_links=links,**extra)
             return config, lift.generate(self.raw,name,report=config,selection=self.span,auto=True)
         key = keep, len(train) == len(self.states)
         if key in self.misfits:
@@ -392,11 +406,26 @@ class Search:
         else:
             self.misfits[key] = failed
             raise ValueError(failed)
-        if "Flow.cycle " in code:
+        if "Flow.cycle " in code or "Flow.chain " in code:
             code = code.replace("import RV2Lean.Counted\n","import RV2Lean.Repeat\n",1)
         rows = rehearse(config["_preview"],self.program.base,self.states,self.seconds)
         return SimpleNamespace(label=label,config=config,code=code,plans=plans,rows=rows,
                                closed=not config["flow"]["blocked"],instructions=len(keep))
+
+    def cells(self, state, code):
+        """Every byte read, and the rest of each list that a measure follows."""
+        ram = bytearray(self.program.base)
+        ram[admission.ARENA:admission.ARENA+len(state["arena"])] = state["arena"]
+        ram[admission.SP:admission.SP+len(state["stack"])] = state["stack"]
+        words = set(state["reads"])
+        for off in admission.offsets(code):
+            for p in list(words):
+                for _ in range(admission.LINKS):
+                    q = int.from_bytes(ram[p:p+4],"little")
+                    p = q+off & admission.MASK
+                    if not q or p+4 > admission.RAM: break
+                    words.add(p)
+        return sorted({q for p in words for q in range(p,p+4)})
 
     def proofs(self, name, c):
         """Witnessed modules for one candidate, short accepted runs first."""
@@ -404,7 +433,7 @@ class Search:
         plans = [p for p in c.plans if id(p["state"]) in held and len(p["fields"]) <= 512]
         shared = [f for f in descriptors(c.plans,self.program)]
         for plan in sorted(plans,key=lambda p:(p["steps"] > 256,-p["instructions"],p["steps"]))[:4]:
-            cells = sorted({hex(q) for p in plan["state"]["reads"] for q in range(p,p+4)},key=lambda x:int(x,0))
+            cells = [hex(q) for q in self.cells(plan["state"],c.code)]
             for extra in (plan["fields"],cells):
                 fields = list(dict.fromkeys([*shared,*extra]))
                 proposal = explored(c.code,name,{**{k:v for k,v in plan.items() if k != "state"},"fields":fields},shared_frame=True)
