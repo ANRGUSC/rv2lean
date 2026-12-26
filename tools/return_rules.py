@@ -1,7 +1,8 @@
 """Render the additional induction principles for a contiguous lift."""
 
 def append_rules(code,name):
-    machine = "C.machine" if "def image : C.Image" in code else "machine"
+    machine = ("C.machine" if "def image : C.Image" in code else
+               "C.Reached.machine" if "def image : C.Reached.Code" in code else "machine")
     rule = f"""
 /-- Supply a cutpoint predicate, a decreasing rank and proofs about the
     generated transformer. The conclusion is about the original image. -/
