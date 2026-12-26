@@ -7,7 +7,8 @@ SET names benchmarks/corpus/SET.jsonl. Its images must exist under
 benchmarks/corpus/build and match the listed hashes. The baseline arm runs
 `--adaptive --witnessed` from commit 054741e in a separate tree. The candidate
 arm joins that certificate with guided arms from this checkout. Both are decided
-on the same sampled states. Limits are fixed in this file.
+on the same sampled states. Limits are fixed in this file. A frozen protocol may
+name its own seeds with `--train` and `--seeds`. They are recorded in run.json.
 
 Stop and repeat the command to resume. Shards write to separate files, so their
 directories can be copied together before `--tables`. The tables hold one row for
@@ -24,6 +25,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import signal
 import subprocess
@@ -43,6 +45,8 @@ ARM = ("project","symbol","seed","status","certificate","scope","clean","evaluat
        "path_rate","fixed_lists","fixed_lists_path_rate","any_list","any_list_path_rate","controls","controls_undecided","controls_admitted",
        "seconds","elf_sha256","certificate_sha256","reason")
 EXTRA = ("lost","arms","arms_without_refusals","loop_may_not_repeat","training_covered")
+# A process that the machine ended, unlike a limit of this pipeline or a refusal.
+KILLED = re.compile(r'died with <Signals|(?:Lean exit|^exit|"exit":) -\d|No space left on device|Cannot allocate memory|MemoryError',re.M)
 STATUS = ("measured","no certificate","no clean run","evaluation limit","error")
 
 
@@ -182,7 +186,7 @@ class Run:
         start = time.monotonic()
         before = self.baseline(row)
         step = lambda what: limited([sys.executable,HERE/"score_wide.py",self.a.set,"--output",self.out,"--step",what,"--symbol",row["symbol"],
-                                     "--project",row["project"]],HARD[what],self.logs/f"{n}.{what}.log")
+                                     "--project",row["project"],"--train",LIMITS["train"],"--seeds",",".join(map(str,LIMITS["seed"]))],HARD[what],self.logs/f"{n}.{what}.log")
         if not report.exists():
             code = step("build")
             if not report.exists():
@@ -201,6 +205,23 @@ class Run:
         part.unlink(missing_ok=True)
         print(row["project"],row["symbol"],results[0]["status"],results[0]["prior"] or "none","->",results[0]["joined"] or "unchanged",
               *(f"{r['prior_admitted']}->{r['admitted']}/{r['evaluated']}" for r in results),flush=True)
+
+    def killed(self, row):
+        """Whether the machine, and not a limit, ended some step of this function."""
+        n = name(row)
+        saved = (self.base/(n+".status.json"),self.wide/(n+".json"),self.wide/(n+".score.json"))
+        return any(KILLED.search(p.read_text()) for p in saved if p.exists())
+
+    def again(self, row):
+        """Run such a function once more, keeping the first files. Limits are results and are not repeated."""
+        n = name(row)
+        first = self.out/"first"/n
+        if first.exists() or not self.killed(row): return
+        for folder in (self.base,self.wide,self.logs):
+            (first/folder.name).mkdir(parents=True)
+            for path in folder.glob(n+"*"): path.rename(first/folder.name/path.name)
+        print("again:",row["project"],row["symbol"],flush=True)
+        self.function(row)
 
     def step(self):
         """One function in its own process, so that a hard limit can end it."""
@@ -248,6 +269,8 @@ class Run:
             print(f"{len(mine)} of {len(self.rows)} functions in shard {i}/{n}",flush=True)
             with ThreadPoolExecutor(self.a.jobs) as pool:
                 list(pool.map(self.function,mine))
+            if self.a.rerun_killed:
+                for row in mine: self.again(row)
             if any(not (self.wide/(name(r)+".score.json")).exists() for r in self.rows):
                 print(f"shard {i}/{n} is complete. Run the other shards, then --tables")
                 return True
@@ -319,6 +342,12 @@ def shard(text):
     return i, n
 
 
+def seeds(text):
+    found = [int(x) for x in text.split(",")]
+    if len(set(found)) != len(found) or min(found) < 0: raise argparse.ArgumentTypeError("expected different numbers, like 0,1")
+    return found
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("set",help="name of a manifest, without .jsonl")
@@ -330,9 +359,14 @@ def main():
     p.add_argument("--retry",action="store_true",help="score functions that ended in an error once more")
     p.add_argument("--rebuilt",action="store_true",help="allow images that differ from the manifest. For disclosed sets only")
     p.add_argument("--development",action="store_true",help="allow uncommitted code or a changed commit. For disclosed sets only")
+    p.add_argument("--train",type=int,default=LIMITS["train"],help="training seed")
+    p.add_argument("--seeds",type=seeds,default=LIMITS["seed"],metavar="A,B",help="scoring seeds, the primary one first")
+    p.add_argument("--rerun-killed",action="store_true",help="run functions whose process was killed by the machine once more, alone. Time limits stand")
     for hidden in ("--step","--symbol","--project"): p.add_argument(hidden,help=argparse.SUPPRESS)
     sys.path.insert(0,str(HERE))
     a = p.parse_args()
+    if a.train in a.seeds: p.error("training and scoring seeds must differ")
+    LIMITS.update(train=a.train,seed=a.seeds)
     if a.read:
         both = [list(csv.DictReader(io.StringIO(Path(f"{a.read}-{arm}.csv").read_text()))) for arm in ("baseline","candidate")]
         text, problems = report(*both)
