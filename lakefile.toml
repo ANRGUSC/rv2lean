@@ -13,8 +13,29 @@ srcDir = "vendor"
 roots = ["Machine.RiscV.Decode.Decode", "Machine.RiscV.Model.Specification"]
 
 [[lean_lib]]
+name = "CC2Lean"
+srcDir = "vendor"
+
+[[lean_lib]]
 name = "RV2Lean"
 globs = ["RV2Lean", "RV2Lean.+"]
+
+[[lean_exe]]
+name = "contract-replay"
+srcDir = "benchmarks/contracts"
+root = "Replay"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "contract-step"
+srcDir = "benchmarks/contracts"
+root = "Step"
+
+[[lean_exe]]
+name = "contract-judge"
+srcDir = "benchmarks/contracts"
+root = "Judge"
+supportInterpreter = true
 
 [[lean_lib]]
 name = "Generated"

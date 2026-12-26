@@ -1,0 +1,132 @@
+#!/bin/bash
+# prove-contract closes two true contracts over linked bytes and none of three broken ones. A theorem
+# that needs the start value of a global is conditional, and a missing symbol is refused.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness CC2Lean contract-judge
+o=build/prove-contract
+rm -rf "$o"
+mkdir -p "$o"
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -fno-inline -ffreestanding -c tests/contract.c -o "$o/split.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_split "$o/split.o" -o "$o/split.elf"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_letter "$o/split.o" -o "$o/letter.elf"
+python3 - "$o" <<'PY'
+import json, pathlib, sys
+o = pathlib.Path(sys.argv[1])
+text = '''import CC2Lean
+open CC2Lean
+namespace split
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | [x], [out] => x.toNat < 2^32 && PRE
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
+  | [x], [out], [out'] => o.ret == 2 && out' == splice out 0 (bytes 2 POST)
+  | _, _, _ => false
+def contract : Contract := ⟨pre, post⟩
+end split
+'''
+size = '2 ≤ out.length && out.length ≤ 16'
+for case, pre, post in (('good', size, 'x.toNat'),
+                        ('wrong', size, '(x.toNat + 1)'),           # another value
+                        ('short', 'out.length ≤ 16', 'x.toNat'),    # the region may be too short
+                        ('empty', 'x != x', 'x.toNat')):            # no input at all
+    d = o / case
+    d.mkdir()
+    (d / 'Contract.lean').write_text(text.replace('PRE', pre).replace('POST', post))
+    (d / 'contract.json').write_text(json.dumps({'id': 'split', 'params': [
+        {'name': 'x', 'kind': 'u32'}, {'name': 'out', 'kind': 'region'}], 'returns': 'u32'}))
+d = o / 'letter'
+d.mkdir()
+(d / 'Contract.lean').write_text('''import CC2Lean
+open CC2Lean
+namespace letter
+def letters : List Nat := (List.range 26).map (65 + ·) ++ (List.range 26).map (97 + ·) ++ (List.range 10).map (48 + ·)
+def pre (i : In) : Bool := match i.scalars with
+  | [d, n] => i.regions.isEmpty && d.toNat < 62 && n.toNat ≤ 100
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [d, n] => o.regions.isEmpty && o.ret.toNat == letters.getD d.toNat 0 + n.toNat
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end letter
+''')
+(d / 'contract.json').write_text(json.dumps({'id': 'letter', 'params': [
+    {'name': 'd', 'kind': 'u32'}, {'name': 'n', 'kind': 'u32'}], 'returns': 'u32'}))
+PY
+prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/${2:-split}.elf" --out "$o/$1/out" --limit 200 > "$o/$1.json"; }
+prove good
+prove letter letter   # a value from a table without a branch, and a loop that runs up to an input
+for case in wrong short empty; do
+  if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
+  grep -q '"label": "inconclusive"' "$o/$case.json"
+done
+sed 's/split/other/' "$o/good/contract.json" > "$o/other.tmp"
+mkdir "$o/other"; mv "$o/other.tmp" "$o/other/contract.json"; cp "$o/good/Contract.lean" "$o/other/"
+if prove other; then echo "a contract without its symbol was proved" >&2; exit 1; fi
+grep -q 'no function symbol cc2lean_other' "$o/other.json"
+mkdir "$o/count"
+cat > "$o/count.c" <<'C'
+static unsigned n = 5;
+unsigned cc2lean_count(void) { return ++n; }
+C
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/count.c" -o "$o/count.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_count "$o/count.o" -o "$o/count.elf"
+echo '{"id": "count", "params": [], "returns": "u32"}' > "$o/count/contract.json"
+cat > "$o/count/Contract.lean" <<'LEAN'
+import CC2Lean
+open CC2Lean
+namespace count
+def pre (_ : In) : Bool := true
+def post (_ : In) (o : Out) : Bool := o.ret == 6
+def contract : Contract := ⟨pre, post⟩
+end count
+LEAN
+if bin/rv2lean prove-contract "$o/count" --elf "$o/count.elf" --out "$o/count/out" --limit 200 > "$o/count.json"; then
+  echo "a theorem about the first call only counts as complete" >&2; exit 1
+fi
+grep -q '"label": "conditional"' "$o/count.json"
+# The statement is the general one, over the bytes of this file, and uses the three standard axioms.
+cat > "$o/Check.lean" <<'LEAN'
+import Meetssplit
+open RV2Lean.Contract RV2Lean.Meetssplit
+example : ∀ i ps s, split.contract.pre i = true → Entry target i ps s →
+    ∃ t, Run (tick target.code) (look s 1) s t ∧ Exit target split.contract i ps s t := meets
+example : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := inhabited
+LEAN
+LEAN_PATH="$PWD/.lake/build/lib/lean:$o/good/out" lean -DwarningAsError=true "$o/Check.lean"
+python3 - "$o" <<'PY'
+import json, sys
+r = json.load(open(f'{sys.argv[1]}/good.json'))
+assert r['label'] == 'unconditional' and set(r['axioms']) <= {'propext', 'Classical.choice', 'Quot.sound'}
+PY
+# A separate process judges the compiled theorem. It refuses other bytes, another claim and an extra axiom.
+judge() { python3 benchmarks/contracts/judge.py "$o/good" "$o/split.elf" "$o/$1/out"; }
+judge good
+python3 - "$o" <<'PY'
+import pathlib, shutil, sys
+o = pathlib.Path(sys.argv[1])
+good = (o / 'good/out/Meetssplit.lean').read_text()
+a, b = good.index('set_option maxHeartbeats 0 in'), good.index('end RV2Lean.Meetssplit')
+fake = 'axiom cheat : False\ntheorem meets : Meets target split.contract := cheat.elim\ntheorem inhabited : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := cheat.elim\n'
+claim = good.replace('theorem inhabited : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := by', 'theorem inhabited : True := trivial\ntheorem other : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := by')
+for case, text in (('axiom', good[:a] + 'set_option maxHeartbeats 0 in\n' + fake + good[b:]), ('claim', claim.replace('#print axioms inhabited', ''))):
+    d = o / case / 'out'
+    d.mkdir(parents=True)
+    shutil.copy(o / 'good/out/Contractsplit.olean', d)
+    (d / 'Meetssplit.lean').write_text(text)
+d = o / 'bytes/out'
+shutil.copytree(o / 'good/out', d)
+# The module on disk is right, and the compiled one is about another entry.
+(d / 'Meetssplit.lean').write_text(good.replace('entry := 0x', 'entry := 0x1', 1).split('set_option maxHeartbeats 0 in')[0] + 'set_option maxHeartbeats 0 in\n' + fake + good[b:])
+(o / 'bytes.lean').write_text(good)
+PY
+for case in axiom claim bytes; do
+  (cd "$o/$case/out" && LEAN_PATH="$OLDPWD/.lake/build/lib/lean:." lean -o Meetssplit.olean Meetssplit.lean > /dev/null)
+done
+cp "$o/bytes.lean" "$o/bytes/out/Meetssplit.lean"
+for case in axiom claim bytes; do
+  if judge "$case" > "$o/$case.judge"; then echo "the judge accepted $case" >&2; exit 1; fi
+done
+grep -q 'uses the axiom' "$o/axiom.judge"
+grep -q 'claims something else' "$o/claim.judge"
+grep -q 'differs from the ELF file' "$o/bytes.judge"
