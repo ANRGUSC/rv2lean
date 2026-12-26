@@ -125,33 +125,33 @@ theorem get_set (f : Nat) (t : Trie α) (k j : Nat) (v : α) (small : k+1 < 2^f)
       by_cases j0 : j = 0 <;> simp [j0]
 
 /-- Combine two maps entry by entry. -/
-def zip (f : Option α → Option α → Option α) : Trie α → Trie α → Trie α
-  | .nil, .nil => .nil
-  | .nil, .node l v r => .node (zip f .nil l) (f none v) (zip f .nil r)
-  | .node l v r, .nil => .node (zip f l .nil) (f v none) (zip f r .nil)
-  | .node l v r, .node l' v' r' => .node (zip f l l') (f v v') (zip f r r')
+def zip (f : Option α → Option α → Option α) (a : Trie α) : Trie α → Trie α :=
+  Trie.rec (motive := fun _ => Trie α → Trie α)
+    (fun b => Trie.rec (motive := fun _ => Trie α) .nil (fun _ v _ l r => .node l (f none v) r) b)
+    (fun _ v _ left right b => Trie.casesOn (motive := fun _ => Trie α) b
+      (.node (left .nil) (f v none) (right .nil))
+      (fun l w r => .node (left l) (f v w) (right r))) a
 
 theorem get_zip (f : Option α → Option α → Option α) (empty : f none none = none) (a b : Trie α)
     (k : Nat) : (zip f a b).get k = f (a.get k) (b.get k) := by
-  have go : ∀ a b : Trie α, ∀ k, (zip f a b).get k = f (a.get k) (b.get k) := by
-    intro a
-    induction a with
-    | nil =>
-      intro b
-      induction b with
-      | nil => intro k; simp only [zip,get_nil]; exact empty.symm
-      | node l v r il ir =>
-        intro k
-        simp only [zip,get_nil,get_cons]
-        cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> simp only [Bool.cond_false,Bool.cond_true]
-        · exact ir _
-        · exact il _
+  induction a generalizing b k with
+  | nil =>
+    induction b generalizing k with
+    | nil => rw [get_nil]; exact empty.symm
     | node l v r il ir =>
-      intro b k
-      cases b <;> simp only [zip,get_nil,get_cons] <;> cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;>
-        simp only [Bool.cond_false,Bool.cond_true]
-      all_goals first | exact ir .nil _ | exact il .nil _ | exact ir _ _ | exact il _ _
-  exact go a b k
+      change (Trie.node (zip f .nil l) (f none v) (zip f .nil r)).get k = _
+      rw [get_cons, get_cons, il, ir]
+      cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> rfl
+  | node l v r il ir =>
+    cases b with
+    | nil =>
+      change (Trie.node (zip f l .nil) (f v none) (zip f r .nil)).get k = _
+      rw [get_cons, get_cons, il, ir]
+      cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> rfl
+    | node l' w r' =>
+      change (Trie.node (zip f l l') (f v w) (zip f r r')).get k = _
+      rw [get_cons, get_cons, get_cons, il, ir]
+      cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> rfl
 end Trie
 
 /-- What both runs know about a 32-bit value. -/
