@@ -34,8 +34,8 @@ env:
 jobs:
   # Only a token with contents: write can read a draft release. The firmware
   # stays on this runner: artifacts of a public repository can be downloaded
-  # by anyone signed in, and the archive is kept private. The token is given
-  # to the download step alone. Checkout does not store it.
+  # by anyone signed in, and the archive is kept private. The token is revoked
+  # before any repository code or installer runs.
   replay:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -65,6 +65,18 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      - name: Revoke the write token before running anything else
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method DELETE /installation/token
+          for _ in 1 2 3 4 5 6; do
+            status="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY")"
+            [[ "$status" == 401 ]] && exit 0
+            sleep 5
+          done
+          echo "::error::the token still works (HTTP $status)"
+          exit 1
       - name: Check and unpack the original pairs
         run: |
           for app in gateway tasmota emonwifi; do
