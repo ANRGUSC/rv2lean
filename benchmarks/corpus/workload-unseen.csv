@@ -1,0 +1,191 @@
+project,symbol,prior,certificate,status,seed,evaluated,undecided,prior_admitted,new_admitted,either,paths,prior_paths,new_paths,either_paths,prior_path_rate,either_path_rate,controls,controls_admitted,selected_paths,instructions,blocked,build_s,certificate_sha256,reason
+monocypher,crypto_eddsa_check,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_eddsa_check,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+expat,XML_MemMalloc,none,restricted-inputs,checked,0,200,0,0,200,200,1,0,1,1,0.0,1.0,40,0,1,2,1,1.0,9f99066983377077d13a343bd79b99158ef64e3d780a480b5563beb7f665a693,
+expat,XML_MemMalloc,none,restricted-inputs,checked,1,200,0,0,200,200,1,0,1,1,0.0,1.0,40,0,1,2,1,1.0,9f99066983377077d13a343bd79b99158ef64e3d780a480b5563beb7f665a693,
+monocypher,crypto_poly1305,inputs,restricted-inputs,checked,0,200,0,198,198,198,9,8,8,8,0.8889,0.8889,20,0,9,471,3,12.4,131a1d95481147cc1e7fe72c6f9e056f599e5e1b8d17e5ae5767fb5028012733,
+monocypher,crypto_poly1305,inputs,restricted-inputs,checked,1,200,0,197,197,197,9,8,8,8,0.8889,0.8889,20,0,9,471,3,12.4,131a1d95481147cc1e7fe72c6f9e056f599e5e1b8d17e5ae5767fb5028012733,
+opus,silk_init_decoder,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+opus,silk_init_decoder,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_aead_init_x,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_aead_init_x,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_x25519_dirty_small,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_x25519_dirty_small,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+expat,XmlInitUnknownEncodingNS,descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+expat,XmlInitUnknownEncodingNS,descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+opus,opus_multistream_decode,restricted-descriptors,restricted-descriptors,checked,0,200,0,40,185,185,41,2,28,28,0.0488,0.6707,20,0,32,630,38,18.1,34b9abfcc010c74c867e4ee30ac6a5b5c344912573aba43daefafb52d19affdd,
+opus,opus_multistream_decode,restricted-descriptors,restricted-descriptors,checked,1,200,0,43,194,194,29,2,23,23,0.069,0.7931,20,0,32,630,38,18.1,34b9abfcc010c74c867e4ee30ac6a5b5c344912573aba43daefafb52d19affdd,
+lwip,tcp_rexmit_rto_commit,restricted-descriptors,restricted-descriptors,checked,0,200,0,56,143,199,7,2,4,6,0.2857,0.8571,18,0,7,89,8,3.4,cc75c6ce735d2694e50fa7aeefa95e436690da0d894ee6746b7ffc6150b7bca9,
+lwip,tcp_rexmit_rto_commit,restricted-descriptors,restricted-descriptors,checked,1,200,0,40,160,200,8,2,6,8,0.25,1.0,19,0,7,89,8,3.4,cc75c6ce735d2694e50fa7aeefa95e436690da0d894ee6746b7ffc6150b7bca9,
+cbor,cbor_value_validate,restricted-descriptors,,no new certificate,0,200,0,0,0,0,25,0,0,0,0.0,0.0,21,0,,,,9.0,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cbor,cbor_value_validate,restricted-descriptors,,no new certificate,1,200,0,0,0,0,20,0,0,0,0.0,0.0,21,0,,,,9.0,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+lwip,ip6_chksum_pseudo_partial,descriptors,restricted-descriptors,checked,0,200,0,195,95,195,16,12,2,12,0.75,0.75,20,0,5,123,6,8.1,3c6c4578c44456fae4e12e16d18a8b4036f2d8ba213b9693e92d318afe13069a,
+lwip,ip6_chksum_pseudo_partial,descriptors,restricted-descriptors,checked,1,200,0,197,102,197,13,11,2,11,0.8462,0.8462,20,0,5,123,6,8.1,3c6c4578c44456fae4e12e16d18a8b4036f2d8ba213b9693e92d318afe13069a,
+opus,ec_dec_update,descriptors,descriptors,checked,0,200,0,166,194,194,7,1,4,4,0.1429,0.5714,20,0,8,51,0,2.4,5b2bd29b3f8918a9629f0ed6eb3874bc4c6cb593c108675573332d62356062a8,
+opus,ec_dec_update,descriptors,descriptors,checked,1,200,0,177,196,196,5,1,3,3,0.2,0.6,20,0,8,51,0,2.4,5b2bd29b3f8918a9629f0ed6eb3874bc4c6cb593c108675573332d62356062a8,
+opus,opus_encoder_get_size,restricted-inputs,restricted-inputs,checked,0,200,0,197,198,198,3,1,2,2,0.3333,0.6667,0,0,2,131,7,3.9,d4a1739e4146940f2b2f6a0c95512f0e28b5aace2dd0790e126f5b3c276e7afa,
+opus,opus_encoder_get_size,restricted-inputs,restricted-inputs,checked,1,200,0,198,198,198,2,1,1,1,0.5,0.5,0,0,2,131,7,3.9,d4a1739e4146940f2b2f6a0c95512f0e28b5aace2dd0790e126f5b3c276e7afa,
+expat,XML_DefaultCurrent,restricted-descriptors,restricted-descriptors,checked,0,200,0,127,200,200,3,2,3,3,0.6667,1.0,22,0,3,6,1,1.2,f62c4139eb8efe17edca1607df2a397c21e080ce8af3bfbbebb1f4c88d9cbbd6,
+expat,XML_DefaultCurrent,restricted-descriptors,restricted-descriptors,checked,1,200,0,140,200,200,3,2,3,3,0.6667,1.0,27,0,3,6,1,1.2,f62c4139eb8efe17edca1607df2a397c21e080ce8af3bfbbebb1f4c88d9cbbd6,
+lwip,icmp6_time_exceeded_with_addrs,restricted-descriptors,restricted-descriptors,checked,0,200,0,153,200,200,4,1,4,4,0.25,1.0,20,0,4,153,10,5.3,e10f47a9b55b7fc214834f5d962be4ff3538f9be3987058b7c8dbe1a75828537,
+lwip,icmp6_time_exceeded_with_addrs,restricted-descriptors,restricted-descriptors,checked,1,200,0,150,200,200,5,1,5,5,0.2,1.0,20,0,4,153,10,5.3,e10f47a9b55b7fc214834f5d962be4ff3538f9be3987058b7c8dbe1a75828537,
+opus,get_right_channel,fields,descriptors,checked,0,200,0,189,190,190,3,1,2,2,0.3333,0.375,20,0,3,19,0,1.4,0bf80ad47f5fac1affe9c6c319d325e8d1132d6756af043caf2134fdc81b4c2d,
+opus,get_right_channel,fields,descriptors,checked,1,200,0,181,181,181,4,2,2,2,0.5,0.5,20,0,3,19,0,1.4,0bf80ad47f5fac1affe9c6c319d325e8d1132d6756af043caf2134fdc81b4c2d,
+opus,ec_dec_icdf16,descriptors,,no new certificate,0,200,0,64,0,64,10,1,0,1,0.1,0.1,20,0,,,,3.0,,10 paths: no accepting layout in budget screen; 4 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen
+opus,ec_dec_icdf16,descriptors,,no new certificate,1,200,0,73,0,73,10,1,0,1,0.1,0.1,20,0,,,,3.0,,10 paths: no accepting layout in budget screen; 4 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen
+opus,opus_multistream_encoder_get_size,restricted-inputs,restricted-inputs,checked,0,200,0,112,200,200,3,2,3,3,0.6667,1.0,0,0,3,163,6,4.7,956af7f940181c4348fd59460ce7e8217e548bd260f1b8b9bd03454e585142ec,
+opus,opus_multistream_encoder_get_size,restricted-inputs,restricted-inputs,checked,1,200,0,106,200,200,3,2,3,3,0.6667,1.0,0,0,3,163,6,4.7,956af7f940181c4348fd59460ce7e8217e548bd260f1b8b9bd03454e585142ec,
+opus,ec_enc_icdf,restricted-descriptors,descriptors,checked,0,6,194,0,3,3,3,0,1,1,0.0,0.3333,0,0,11,97,0,3.9,7e200d9242ea52500f6e0a9e1e44d7bf62c09b5d5e743e8659c7b690ac78e9cd,
+opus,ec_enc_icdf,restricted-descriptors,descriptors,checked,1,10,190,0,3,3,3,0,1,1,0.0,0.3333,0,0,11,97,0,3.9,7e200d9242ea52500f6e0a9e1e44d7bf62c09b5d5e743e8659c7b690ac78e9cd,
+opus,ec_dec_bits,restricted-descriptors,descriptors,checked,0,200,0,111,200,200,6,1,6,6,0.1667,1.0,20,0,5,33,0,1.9,91e8c718f2f8a12e26ca8a8eaedbe526cd7fb5ec78851bb785623d62e5d44587,
+opus,ec_dec_bits,restricted-descriptors,descriptors,checked,1,200,0,114,200,200,5,1,5,5,0.2,1.0,20,0,5,33,0,1.9,91e8c718f2f8a12e26ca8a8eaedbe526cd7fb5ec78851bb785623d62e5d44587,
+lwip,netif_set_down,restricted-descriptors,restricted-descriptors,checked,0,200,0,174,200,200,4,2,4,4,0.5,1.0,13,0,4,95,3,3.7,420fe6b72c21d994a73df0a6225e723c2c5e1d23ac85043712fa790fba52854e,
+lwip,netif_set_down,restricted-descriptors,restricted-descriptors,checked,1,200,0,170,200,200,4,2,4,4,0.5,1.0,19,0,4,95,3,3.7,420fe6b72c21d994a73df0a6225e723c2c5e1d23ac85043712fa790fba52854e,
+opus,opus_extension_iterator_find,restricted-descriptors,restricted-descriptors,checked,0,200,0,161,188,188,22,5,12,12,0.2273,0.5455,20,0,9,201,8,6.5,49debab8cdfb876af2bacbc3457b1551e1093686c3e230d39830f23730391523,
+opus,opus_extension_iterator_find,restricted-descriptors,restricted-descriptors,checked,1,200,0,170,194,194,16,5,10,10,0.3125,0.625,20,0,9,201,8,6.5,49debab8cdfb876af2bacbc3457b1551e1093686c3e230d39830f23730391523,
+lwip,tcp_pcb_purge,restricted-descriptors,restricted-descriptors,checked,0,200,0,182,197,197,5,2,3,3,0.4,0.6,20,0,4,88,6,3.1,61f3c3cac7d961fc4dc7119e273e657cff59e6747ea7e49439b7e2267dddfd66,
+lwip,tcp_pcb_purge,restricted-descriptors,restricted-descriptors,checked,1,200,0,184,199,199,4,2,3,3,0.5,0.75,20,0,4,88,6,3.1,61f3c3cac7d961fc4dc7119e273e657cff59e6747ea7e49439b7e2267dddfd66,
+lwip,memp_init,restricted-descriptors,,no new certificate,0,200,0,0,0,0,1,0,0,0,0.0,0.0,0,0,,,,0.9,,1 paths: no accepting layout in budget screen
+lwip,memp_init,restricted-descriptors,,no new certificate,1,200,0,0,0,0,1,0,0,0,0.0,0.0,0,0,,,,0.9,,1 paths: no accepting layout in budget screen
+lwip,nd6_find_route,restricted-descriptors,restricted-descriptors,checked,0,200,0,0,200,200,1,0,1,1,0.0,1.0,0,0,1,71,4,3.1,2ca6e2e9dc0b8da7d772d3cb08288727991e51ece7fc1372e90938a8b116513f,
+lwip,nd6_find_route,restricted-descriptors,restricted-descriptors,checked,1,200,0,0,200,200,1,0,1,1,0.0,1.0,0,0,1,71,4,3.1,2ca6e2e9dc0b8da7d772d3cb08288727991e51ece7fc1372e90938a8b116513f,
+lwip,memp_free,inputs,descriptors,checked,0,200,0,183,197,197,3,2,3,3,0.6667,0.9412,2,0,3,13,0,1.3,7912e2212483d411d871eb0ce0d159186136b3dc593b58c94b1cf1e5317ac5f3,
+lwip,memp_free,inputs,descriptors,checked,1,200,0,174,189,189,3,2,3,3,0.6667,0.859,0,0,3,13,0,1.3,7912e2212483d411d871eb0ce0d159186136b3dc593b58c94b1cf1e5317ac5f3,
+opus,is_digital_silence,descriptors,,no new certificate,0,0,200,0,0,0,0,0,0,0,,,0,0,,,,3974,,"stopped by hand: preview screening ran over an hour, past the stated 90 s limit"
+opus,is_digital_silence,descriptors,,no new certificate,1,66,134,66,0,66,3,3,0,3,1.0,1.0,0,0,,,,3974,,"stopped by hand: preview screening ran over an hour, past the stated 90 s limit"
+lwip,lwip_strnistr,restricted-descriptors,restricted-descriptors,checked,0,200,0,109,121,122,10,3,4,5,0.2429,0.295,20,0,4,49,2,2.5,df3a6a6af26fee8c1fd0082fb5509ac08c683f3237a12834d5b792c2f048f600,
+lwip,lwip_strnistr,restricted-descriptors,restricted-descriptors,checked,1,200,0,101,115,117,12,3,5,6,0.1896,0.3293,20,0,4,49,2,2.5,df3a6a6af26fee8c1fd0082fb5509ac08c683f3237a12834d5b792c2f048f600,
+lwip,pbuf_memcmp,descriptors,,no new certificate,0,200,0,194,0,194,5,1,0,1,0.2,0.2,20,0,,,,2.3,,3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+lwip,pbuf_memcmp,descriptors,,no new certificate,1,200,0,199,0,199,2,1,0,1,0.5,0.5,20,0,,,,2.3,,3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+lwip,ip4_addr_netmask_valid,restricted-inputs,inputs,checked,0,200,0,160,200,200,4,1,4,4,0.25,1.0,0,0,4,33,0,1.9,5441dfad087d2748574d4a32a2caf3288b103813f71a09f5b81a6b7e7fdb1205,
+lwip,ip4_addr_netmask_valid,restricted-inputs,inputs,checked,1,200,0,165,200,200,5,1,5,5,0.2,1.0,0,0,4,33,0,1.9,5441dfad087d2748574d4a32a2caf3288b103813f71a09f5b81a6b7e7fdb1205,
+lwip,pbuf_chain,descriptors,descriptors,checked,0,200,0,186,198,198,6,4,6,6,0.6667,0.9333,20,0,6,33,0,1.9,2616199c01f7579aee60299374d5f574a0ab0e3dc783ca8586e995f1f6d93069,
+lwip,pbuf_chain,descriptors,descriptors,checked,1,200,0,182,199,199,6,4,6,6,0.6667,0.9167,20,0,6,33,0,1.9,2616199c01f7579aee60299374d5f574a0ab0e3dc783ca8586e995f1f6d93069,
+opus,opus_packet_parse,descriptors,restricted-descriptors,checked,0,200,0,173,199,199,27,21,26,26,0.7704,0.963,19,0,30,225,12,7.3,56a2d4bdf3f0269a0a48593a16878416295593e53ec42eb0856c32f7eaca21a5,
+opus,opus_packet_parse,descriptors,restricted-descriptors,checked,1,200,0,171,196,196,36,22,34,34,0.591,0.9444,20,0,30,225,12,7.3,56a2d4bdf3f0269a0a48593a16878416295593e53ec42eb0856c32f7eaca21a5,
+opus,get_mono_channel,fields,descriptors,checked,0,200,0,190,200,200,3,1,3,3,0.3333,1.0,20,0,4,19,0,2.2,6a1408aa8a378c523904ea11fe2c2a369446b6c59c0efef5ff9403bc0778c9fc,
+opus,get_mono_channel,fields,descriptors,checked,1,200,0,183,198,198,4,2,4,4,0.5,0.8988,20,0,4,19,0,2.2,6a1408aa8a378c523904ea11fe2c2a369446b6c59c0efef5ff9403bc0778c9fc,
+lwip,tcp_segs_free,restricted-descriptors,restricted-descriptors,checked,0,200,0,173,198,198,5,2,5,5,0.4,0.9556,20,0,6,63,3,2.6,faf85584a951e3201d2b537181c8d63d010a483e23811cf61dda17627e7e90b8,
+lwip,tcp_segs_free,restricted-descriptors,restricted-descriptors,checked,1,200,0,174,197,197,6,2,6,6,0.3333,0.875,20,0,6,63,3,2.6,faf85584a951e3201d2b537181c8d63d010a483e23811cf61dda17627e7e90b8,
+opus,opus_encode,restricted-descriptors,restricted-descriptors,checked,0,200,0,62,200,200,4,2,4,4,0.5,1.0,16,0,4,97,3,4.1,0338f4f24bf12bf76fdda928a6ff700a11171f97595c9f308d4c1832d05c08d6,
+opus,opus_encode,restricted-descriptors,restricted-descriptors,checked,1,200,0,55,200,200,4,2,4,4,0.5,1.0,19,0,4,97,3,4.1,0338f4f24bf12bf76fdda928a6ff700a11171f97595c9f308d4c1832d05c08d6,
+opus,ec_encode_bin,restricted-descriptors,restricted-descriptors,checked,0,200,0,189,200,200,8,2,8,8,0.25,1.0,20,0,10,92,1,3.7,070b5a0448af32d3e1973b1d57cafe7354e13573eb8b221163420932f128054f,
+opus,ec_encode_bin,restricted-descriptors,restricted-descriptors,checked,1,200,0,187,200,200,9,2,9,9,0.2222,1.0,20,0,10,92,1,3.7,070b5a0448af32d3e1973b1d57cafe7354e13573eb8b221163420932f128054f,
+lwip,pbuf_try_get_at,descriptors,descriptors,checked,0,200,0,175,155,176,5,2,3,3,0.4,0.4154,20,0,5,15,0,1.5,efc9926049149927c749a5f58ac358e86e77ce6606c77af1e5d5c482f93fb00e,
+lwip,pbuf_try_get_at,descriptors,descriptors,checked,1,200,0,169,167,169,5,2,2,2,0.4,0.4,20,0,5,15,0,1.5,efc9926049149927c749a5f58ac358e86e77ce6606c77af1e5d5c482f93fb00e,
+lwip,lwip_stricmp,descriptors,descriptors,checked,0,200,0,196,199,199,5,3,5,5,0.6,0.9333,20,0,4,16,0,1.5,a611aad05b861ac2032d93a810d30a42ddd0d44d264e712369cb929a21a5cfc0,
+lwip,lwip_stricmp,descriptors,descriptors,checked,1,200,0,194,196,196,4,3,4,4,0.75,0.8333,20,0,4,16,0,1.5,a611aad05b861ac2032d93a810d30a42ddd0d44d264e712369cb929a21a5cfc0,
+lwip,pbuf_free_header,restricted-descriptors,restricted-descriptors,checked,0,200,0,113,125,179,7,3,5,5,0.4286,0.6122,20,0,7,59,2,2.6,7834b2946119e51ec9a610bed51e16fc813b302cc0d4ff4541b56da02c19a386,
+lwip,pbuf_free_header,restricted-descriptors,restricted-descriptors,checked,1,200,0,124,109,177,7,3,4,4,0.4286,0.5714,20,0,7,59,2,2.6,7834b2946119e51ec9a610bed51e16fc813b302cc0d4ff4541b56da02c19a386,
+lwip,ip6addr_ntoa,restricted-descriptors,restricted-descriptors,checked,0,200,0,34,200,200,58,1,58,58,0.0172,1.0,16,0,74,178,3,5.4,72353c2c19cc2afc631f366dbfb95bfb88a4b8ea74f0c1c8a30aa193a7b2fbda,
+lwip,ip6addr_ntoa,restricted-descriptors,restricted-descriptors,checked,1,200,0,29,200,200,70,1,70,70,0.0143,1.0,20,0,74,178,3,5.4,72353c2c19cc2afc631f366dbfb95bfb88a4b8ea74f0c1c8a30aa193a7b2fbda,
+lwip,etharp_get_entry,inputs,restricted-descriptors,checked,0,200,0,192,193,195,2,2,2,2,0.8333,0.8958,0,0,2,13,1,1.3,872add42d2e400f9c75b603a5db6fe9d7fe56e717de9f3b16a36e4704ed5cbf3,
+lwip,etharp_get_entry,inputs,restricted-descriptors,checked,1,200,0,196,194,199,2,2,2,2,0.92,0.98,0,0,2,13,1,1.3,872add42d2e400f9c75b603a5db6fe9d7fe56e717de9f3b16a36e4704ed5cbf3,
+lwip,pbuf_get_at,descriptors,descriptors,checked,0,200,0,175,155,176,5,2,3,3,0.4,0.4154,20,0,5,13,0,1.5,cbb11bb3d5df3ad97615521cd4329df6349a27be70c3936b42ee0c2ad455cc29,
+lwip,pbuf_get_at,descriptors,descriptors,checked,1,200,0,169,167,169,5,2,2,2,0.4,0.4,20,0,5,13,0,1.5,cbb11bb3d5df3ad97615521cd4329df6349a27be70c3936b42ee0c2ad455cc29,
+monocypher,crypto_eddsa_scalarbase,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_eddsa_scalarbase,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+opus,silk_InitDecoder,restricted-inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+opus,silk_InitDecoder,restricted-inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+opus,opus_projection_decode24,restricted-descriptors,restricted-descriptors,checked,0,200,0,3,178,178,37,1,19,19,0.0045,0.5127,20,0,27,622,40,24.0,b263f92d67210d9b1cc77a901409a5ce8450f587311ecfbd79bcc1da4f587ccf,
+opus,opus_projection_decode24,restricted-descriptors,restricted-descriptors,checked,1,200,0,1,187,187,32,1,23,23,0.0014,0.6979,20,0,27,622,40,24.0,b263f92d67210d9b1cc77a901409a5ce8450f587311ecfbd79bcc1da4f587ccf,
+lwip,ipaddr_addr,restricted-descriptors,restricted-descriptors,checked,0,200,0,192,194,194,3,1,2,2,0.3333,0.6667,16,0,3,83,4,2.9,e54e28ee89134ccf759bd7c21d8a63147a4bf4a9e6af519e6e96a8786dfdca45,
+lwip,ipaddr_addr,restricted-descriptors,restricted-descriptors,checked,1,200,0,192,193,193,3,1,2,2,0.3333,0.381,20,0,3,83,4,2.9,e54e28ee89134ccf759bd7c21d8a63147a4bf4a9e6af519e6e96a8786dfdca45,
+lwip,tcp_enqueue_flags,restricted-descriptors,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lwip,tcp_enqueue_flags,restricted-descriptors,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,0,0,,,,0.0,,no sampled execution stays inside the discovered graph
+opus,opus_packet_extensions_count_ext,restricted-inputs,restricted-descriptors,checked,0,200,0,15,185,185,18,2,12,12,0.1111,0.6481,20,0,18,278,5,8.0,0aec96bf5fa9f1e59ea427de57b863ef9da9f705510a0bef2068b7403a48b814,
+opus,opus_packet_extensions_count_ext,restricted-inputs,restricted-descriptors,checked,1,200,0,3,188,188,17,2,14,14,0.1176,0.7941,20,0,18,278,5,8.0,0aec96bf5fa9f1e59ea427de57b863ef9da9f705510a0bef2068b7403a48b814,
+lwip,pbuf_memfind,descriptors,,no new certificate,0,200,0,197,0,197,2,1,0,1,0.5,0.5,20,0,,,,1.6,,2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+lwip,pbuf_memfind,descriptors,,no new certificate,1,200,0,195,0,195,3,1,0,1,0.3333,0.3333,20,0,,,,1.6,,2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cbor,cbor_value_leave_container,restricted-descriptors,restricted-descriptors,checked,0,68,0,30,31,31,11,3,4,4,0.2727,0.2771,22,0,17,245,16,7.1,440dcdb598c3575a74790495ace17da99bd2efbfaac172d6a44161ca215cd19d,
+cbor,cbor_value_leave_container,restricted-descriptors,restricted-descriptors,checked,1,49,0,14,14,14,14,3,3,3,0.2143,0.2143,21,0,17,245,16,7.1,440dcdb598c3575a74790495ace17da99bd2efbfaac172d6a44161ca215cd19d,
+monocypher,crypto_eddsa_reduce,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_eddsa_reduce,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+lwip,udp_send,restricted-descriptors,restricted-descriptors,checked,0,200,0,150,200,200,6,2,6,6,0.3333,1.0,12,0,6,76,7,3.1,6d6d46cd8f5da113de33c7c99faff659406d6ec8735342b864ae0392811dabe3,
+lwip,udp_send,restricted-descriptors,restricted-descriptors,checked,1,200,0,148,200,200,7,2,7,7,0.2857,1.0,14,0,6,76,7,3.1,6d6d46cd8f5da113de33c7c99faff659406d6ec8735342b864ae0392811dabe3,
+opus,silk_reset_decoder,restricted-inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+opus,silk_reset_decoder,restricted-inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cbor,_cbor_value_get_string_chunk,restricted-descriptors,,no new certificate,0,200,0,0,0,0,3,0,0,0,0.0,0.0,20,0,,,,1.8,,3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen
+cbor,_cbor_value_get_string_chunk,restricted-descriptors,,no new certificate,1,200,0,0,0,0,2,0,0,0,0.0,0.0,20,0,,,,1.8,,3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen
+opus,silk_stereo_encode_mid_only,restricted-descriptors,restricted-descriptors,checked,0,141,0,78,102,102,14,1,6,6,0.0714,0.4286,20,0,10,97,1,3.8,2a8418526c1af1dd5af1b3432ee0a2e18d00538e373c1497118fcb7f18725bb9,
+opus,silk_stereo_encode_mid_only,restricted-descriptors,restricted-descriptors,checked,1,122,0,66,82,82,8,1,4,4,0.125,0.5,20,0,10,97,1,3.8,2a8418526c1af1dd5af1b3432ee0a2e18d00538e373c1497118fcb7f18725bb9,
+opus,ec_enc_bits,fields,descriptors,checked,0,200,0,177,200,200,4,4,4,4,0.8083,1.0,20,0,5,35,0,1.9,a505be5451652f75e4eab989684b430046171b449005ec517980106cb706016a,
+opus,ec_enc_bits,fields,descriptors,checked,1,200,0,189,200,200,5,5,5,5,0.945,1.0,20,0,5,35,0,1.9,a505be5451652f75e4eab989684b430046171b449005ec517980106cb706016a,
+expat,XML_MemFree,none,restricted-inputs,checked,0,200,0,0,200,200,1,0,1,1,0.0,1.0,40,0,1,2,1,1.0,ebf8e54e7065b4a4522f13d9d05fffd018259af9daae3c465fc07f28d93408e6,
+expat,XML_MemFree,none,restricted-inputs,checked,1,200,0,0,200,200,1,0,1,1,0.0,1.0,40,0,1,2,1,1.0,ebf8e54e7065b4a4522f13d9d05fffd018259af9daae3c465fc07f28d93408e6,
+monocypher,crypto_ed25519_ph_sign,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_ed25519_ph_sign,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_x25519_to_eddsa,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_x25519_to_eddsa,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_ed25519_check,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_ed25519_check,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cbor,cbor_value_get_half_float_as_float,restricted-descriptors,,no new certificate,0,200,0,0,0,0,3,0,0,0,0.0,0.0,20,0,,,,3.8,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cbor,cbor_value_get_half_float_as_float,restricted-descriptors,,no new certificate,1,200,0,0,0,0,4,0,0,0,0.0,0.0,20,0,,,,3.8,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cbor,cbor_value_advance_fixed,restricted-descriptors,restricted-descriptors,checked,0,200,0,172,172,172,10,1,1,1,0.1,0.1,21,0,6,224,15,6.4,0d110aae1ae61ddf8b25bbfbcc7f0213eac326484b9a6289fd5aa4eca2fa8eee,
+cbor,cbor_value_advance_fixed,restricted-descriptors,restricted-descriptors,checked,1,200,0,166,166,166,10,1,1,1,0.1,0.1,21,0,6,224,15,6.4,0d110aae1ae61ddf8b25bbfbcc7f0213eac326484b9a6289fd5aa4eca2fa8eee,
+monocypher,crypto_poly1305_update,descriptors,descriptors,checked,0,200,0,197,197,197,13,12,12,12,0.8974,0.8974,20,0,18,333,0,9.1,94e688a23df047002d11346e52f23a4dc785f7cce97855414daf53d040e6933f,
+monocypher,crypto_poly1305_update,descriptors,descriptors,checked,1,200,0,200,200,200,16,16,16,16,1.0,1.0,20,0,18,333,0,9.1,94e688a23df047002d11346e52f23a4dc785f7cce97855414daf53d040e6933f,
+expat,XML_GetBuffer,restricted-descriptors,restricted-descriptors,checked,0,200,0,168,197,197,8,3,6,6,0.375,0.75,26,0,10,79,7,3.2,0451fe5255a1d48d9c2469d8d290522848e4bb9f58bd5e6805a065fe4cc3c1ec,
+expat,XML_GetBuffer,restricted-descriptors,restricted-descriptors,checked,1,200,0,176,198,198,7,3,5,5,0.4286,0.7143,25,0,10,79,7,3.2,0451fe5255a1d48d9c2469d8d290522848e4bb9f58bd5e6805a065fe4cc3c1ec,
+cbor,cbor_value_calculate_string_length,restricted-descriptors,,no new certificate,0,89,0,0,0,0,10,0,0,0,0.0,0.0,21,0,,,,5.2,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cbor,cbor_value_calculate_string_length,restricted-descriptors,,no new certificate,1,74,0,0,0,0,5,0,0,0,0.0,0.0,21,0,,,,5.2,,ut in budget screen; 3 paths: no accepting layout in budget screen; 2 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+expat,_INTERNAL_trim_to_complete_utf8_characters,fields,restricted-descriptors,checked,0,200,0,175,200,200,4,1,4,4,0.25,1.0,20,0,5,30,4,1.9,c420b37a9272143633606036f4d9189d6ed301c1eccb2f68f0864453f27c0b15,
+expat,_INTERNAL_trim_to_complete_utf8_characters,fields,restricted-descriptors,checked,1,200,0,171,199,199,6,1,5,5,0.1667,0.8333,20,0,5,30,4,1.9,c420b37a9272143633606036f4d9189d6ed301c1eccb2f68f0864453f27c0b15,
+cbor,_cbor_value_begin_string_iteration,restricted-descriptors,restricted-descriptors,checked,0,200,0,199,200,200,2,1,2,2,0.5,1.0,20,0,2,15,1,1.3,9e9f2d1330542a225e8d9f6709efff2ee7ef0ab8992bc35f779b9026d3c0c938,
+cbor,_cbor_value_begin_string_iteration,restricted-descriptors,restricted-descriptors,checked,1,200,0,199,200,200,2,1,2,2,0.5,1.0,20,0,2,15,1,1.3,9e9f2d1330542a225e8d9f6709efff2ee7ef0ab8992bc35f779b9026d3c0c938,
+monocypher,crypto_x25519,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_x25519,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+expat,XmlInitEncodingNS,descriptors,restricted-descriptors,checked,0,200,0,16,199,199,3,1,2,2,0.3333,0.6667,20,0,3,88,1,3.1,7c82009fa155d5315806bfa6e307273ad8c3d602d196ed5b4f1b8535599fa18b,
+expat,XmlInitEncodingNS,descriptors,restricted-descriptors,checked,1,200,0,10,200,200,3,1,3,3,0.3333,1.0,20,0,3,88,1,3.1,7c82009fa155d5315806bfa6e307273ad8c3d602d196ed5b4f1b8535599fa18b,
+monocypher,crypto_ed25519_key_pair,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_ed25519_key_pair,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+expat,XML_GetBuffer64,restricted-descriptors,restricted-descriptors,checked,0,200,0,167,199,199,8,2,7,7,0.25,0.875,26,0,10,79,6,3.2,85169518446da2ac3f5729976b3479f1f4c0d35f7bf05f04613d6dc531fc55e6,
+expat,XML_GetBuffer64,restricted-descriptors,restricted-descriptors,checked,1,200,0,174,199,199,7,2,6,6,0.2857,0.8571,25,0,10,79,6,3.2,85169518446da2ac3f5729976b3479f1f4c0d35f7bf05f04613d6dc531fc55e6,
+monocypher,crypto_eddsa_key_pair,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_eddsa_key_pair,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cbor,cbor_value_advance,restricted-descriptors,restricted-descriptors,checked,0,200,0,172,172,172,11,1,1,1,0.0909,0.0909,21,0,4,214,17,8.0,b4d83bec1e998c4b02a07ba24e3304ba7d035f5af30ff203c00b4b488f1d81ed,
+cbor,cbor_value_advance,restricted-descriptors,restricted-descriptors,checked,1,200,0,166,166,166,11,1,1,1,0.0909,0.0909,21,0,4,214,17,8.0,b4d83bec1e998c4b02a07ba24e3304ba7d035f5af30ff203c00b4b488f1d81ed,
+monocypher,crypto_aead_lock,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_aead_lock,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cbor,cbor_parser_init_reader,restricted-descriptors,restricted-inputs,checked,0,48,0,1,1,1,10,1,1,1,0.1,0.1,40,0,5,137,9,5.4,005cef68a106155f37b159b1d741b83e5616c65a423cf66a028bf647e0eaa0d4,
+cbor,cbor_parser_init_reader,restricted-descriptors,restricted-inputs,checked,1,56,0,4,4,4,9,1,1,1,0.1111,0.1111,40,0,5,137,9,5.4,005cef68a106155f37b159b1d741b83e5616c65a423cf66a028bf647e0eaa0d4,
+monocypher,crypto_blake2b,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_blake2b,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_chacha20_x,inputs,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_chacha20_x,inputs,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_sha512_hmac,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_sha512_hmac,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+expat,XML_GetInputContext,inputs,descriptors,checked,0,200,0,182,200,200,7,7,7,7,0.9422,1.0,20,0,7,18,0,1.6,ba46de4c54568288adec23a86b987bc6806447a3438a7500c8bd158d1393aaf8,
+expat,XML_GetInputContext,inputs,descriptors,checked,1,200,0,169,200,200,7,7,7,7,0.8687,1.0,20,0,7,18,0,1.6,ba46de4c54568288adec23a86b987bc6806447a3438a7500c8bd158d1393aaf8,
+cbor,cbor_encoder_create_map,restricted-inputs,restricted-descriptors,checked,0,200,0,43,200,200,16,1,16,16,0.0625,1.0,35,0,15,136,4,4.4,2a532c5ceb64a587ef1337ea8068edb77dcc93598dd3cbc880c673119b6b07ad,
+cbor,cbor_encoder_create_map,restricted-inputs,restricted-descriptors,checked,1,200,0,26,199,199,18,1,17,17,0.0556,0.9444,32,0,15,136,4,4.4,2a532c5ceb64a587ef1337ea8068edb77dcc93598dd3cbc880c673119b6b07ad,
+expat,XML_GetCurrentColumnNumber64,restricted-descriptors,restricted-descriptors,checked,0,200,0,106,200,200,3,2,3,3,0.6667,1.0,27,0,3,17,1,1.4,73182ba287a953fc2dce80f3d9aab0bdf004baae35f403e23fc0750bfd459c20,
+expat,XML_GetCurrentColumnNumber64,restricted-descriptors,restricted-descriptors,checked,1,200,0,115,200,200,3,2,3,3,0.6667,1.0,22,0,3,17,1,1.4,73182ba287a953fc2dce80f3d9aab0bdf004baae35f403e23fc0750bfd459c20,
+cbor,cbor_value_reparse,restricted-descriptors,restricted-descriptors,checked,0,200,0,160,162,162,7,1,2,2,0.1429,0.1515,22,0,6,118,11,5.4,7d4407617541d0527c1d4c77761709c375c47ceb8235af33d160f5f1286e70c1,
+cbor,cbor_value_reparse,restricted-descriptors,restricted-descriptors,checked,1,200,0,168,169,169,8,2,3,3,0.25,0.255,21,0,6,118,11,5.4,7d4407617541d0527c1d4c77761709c375c47ceb8235af33d160f5f1286e70c1,
+expat,XML_ResumeParser,restricted-descriptors,restricted-descriptors,checked,0,200,0,158,200,200,3,2,3,3,0.6667,1.0,15,0,3,22,1,1.4,7d3a6db25003dda9c1d89c0c73f9a2378f10ed1de8aaae52be48f5030b3d83b4,
+expat,XML_ResumeParser,restricted-descriptors,restricted-descriptors,checked,1,200,0,169,200,200,3,2,3,3,0.6667,1.0,19,0,3,22,1,1.4,7d3a6db25003dda9c1d89c0c73f9a2378f10ed1de8aaae52be48f5030b3d83b4,
+monocypher,crypto_blake2b_keyed,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_blake2b_keyed,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cbor,_cbor_value_copy_string,restricted-descriptors,,no new certificate,0,102,0,0,0,0,20,0,0,0,0.0,0.0,22,0,,,,5.1,,ut in budget screen; 4 paths: no accepting layout in budget screen; 3 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cbor,_cbor_value_copy_string,restricted-descriptors,,no new certificate,1,82,0,0,0,0,12,0,0,0,0.0,0.0,24,0,,,,5.1,,ut in budget screen; 4 paths: no accepting layout in budget screen; 3 paths: no accepting layout in budget screen; 1 paths: no accepting layout in budget screen
+cbor,cbor_value_validate_basic,restricted-descriptors,restricted-descriptors,checked,0,200,0,170,170,170,11,1,1,1,0.0909,0.0909,21,0,4,227,17,8.2,b59a99e13d446befdaef385a6e310e64e8f28b6508b76bd5ebe742f5d63c10f1,
+cbor,cbor_value_validate_basic,restricted-descriptors,restricted-descriptors,checked,1,200,0,166,166,166,11,1,1,1,0.0909,0.0909,21,0,4,227,17,8.2,b59a99e13d446befdaef385a6e310e64e8f28b6508b76bd5ebe742f5d63c10f1,
+expat,XML_GetInputContext64,inputs,descriptors,checked,0,200,0,182,200,200,7,7,7,7,0.9422,1.0,20,0,7,22,0,1.7,9873e23646578dc3c9cfd4bcb60ad3a11bd7b42dead4244ffbca47729dcd062f,
+expat,XML_GetInputContext64,inputs,descriptors,checked,1,200,0,169,200,200,7,7,7,7,0.8687,1.0,20,0,7,22,0,1.7,9873e23646578dc3c9cfd4bcb60ad3a11bd7b42dead4244ffbca47729dcd062f,
+expat,XML_GetPropertyDouble,descriptors,restricted-descriptors,checked,0,200,0,195,196,196,6,3,4,4,0.5,0.5556,0,0,4,27,2,1.7,c0541fb523ed5da6bb94ae3f5ac083bb02ad9e3d4acd35f78ae5c00589274045,
+expat,XML_GetPropertyDouble,descriptors,restricted-descriptors,checked,1,200,0,194,194,194,5,3,3,3,0.6,0.6,1,0,4,27,2,1.7,c0541fb523ed5da6bb94ae3f5ac083bb02ad9e3d4acd35f78ae5c00589274045,
+cbor,cbor_parser_init,restricted-inputs,restricted-inputs,checked,0,200,0,17,27,27,13,1,3,3,0.0769,0.0974,26,0,6,155,9,7.8,16d6353688c2f6e989eb6b70ad0de00af9a6d15fdada26ce7231dec76f02bfe9,
+cbor,cbor_parser_init,restricted-inputs,restricted-inputs,checked,1,200,0,24,38,38,10,1,3,3,0.1,0.135,21,0,6,155,9,7.8,16d6353688c2f6e989eb6b70ad0de00af9a6d15fdada26ce7231dec76f02bfe9,
+monocypher,crypto_eddsa_to_x25519,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_eddsa_to_x25519,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+cbor,_cbor_value_get_string_chunk_size,restricted-descriptors,restricted-descriptors,checked,0,200,0,199,199,199,2,1,1,1,0.5,0.5,20,0,2,62,4,2.4,7fbcb4f9382bf2e7a2ecf4029a16f2a011ccae1ff2985629ffcd423e65708757,
+cbor,_cbor_value_get_string_chunk_size,restricted-descriptors,restricted-descriptors,checked,1,200,0,200,200,200,1,1,1,1,1.0,1.0,20,0,2,62,4,2.4,7fbcb4f9382bf2e7a2ecf4029a16f2a011ccae1ff2985629ffcd423e65708757,
+cbor,_cbor_value_finish_string_iteration,restricted-descriptors,restricted-descriptors,checked,0,175,0,35,46,46,22,3,6,6,0.1364,0.1588,24,0,14,214,15,7.9,bb70c1daa09c2d1d48dd30c322e45e2e656e71321147f45a99b3f6d39262ab4a,
+cbor,_cbor_value_finish_string_iteration,restricted-descriptors,restricted-descriptors,checked,1,130,0,16,20,20,15,3,5,5,0.2,0.225,25,0,14,214,15,7.9,bb70c1daa09c2d1d48dd30c322e45e2e656e71321147f45a99b3f6d39262ab4a,
+cbor,cbor_value_text_string_equals,restricted-descriptors,,no new certificate,0,200,0,0,0,0,1,0,0,0,0.0,0.0,20,0,,,,0.7,,1 paths: no accepting layout in budget screen
+cbor,cbor_value_text_string_equals,restricted-descriptors,,no new certificate,1,200,0,0,0,0,1,0,0,0,0.0,0.0,20,0,,,,0.7,,1 paths: no accepting layout in budget screen
+monocypher,crypto_ed25519_ph_check,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_ed25519_ph_check,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_sha512_hkdf,none,,no new certificate,0,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph
+monocypher,crypto_sha512_hkdf,none,,no new certificate,1,0,0,0,0,0,0,0,0,0,,,20,0,,,,0.0,,no sampled execution stays inside the discovered graph

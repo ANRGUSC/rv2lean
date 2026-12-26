@@ -1,0 +1,27 @@
+{
+  "cbor": {
+    "repo": "intel/tinycbor",
+    "release": "v7.1",
+    "revision": "da6421f2b5b91e3468c0af7265117427ea73f19e"
+  },
+  "expat": {
+    "repo": "libexpat/libexpat",
+    "release": "R_2_11_0",
+    "revision": "bbdb35e85b68284cb20ad8876c56e9b80175babb"
+  },
+  "lwip": {
+    "repo": "lwip-tcpip/lwip",
+    "release": "STABLE-2_2_1_RELEASE",
+    "revision": "77dcd25a72509eb83f72b033d219b1d40cd8eb95"
+  },
+  "monocypher": {
+    "repo": "LoupVaillant/Monocypher",
+    "release": "4.0.3",
+    "revision": "ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f"
+  },
+  "opus": {
+    "repo": "xiph/opus",
+    "release": "v1.6.1",
+    "revision": "22244de5a79bd1d6d623c32e72bf1954b56235be"
+  }
+}
