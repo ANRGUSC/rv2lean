@@ -16,10 +16,16 @@ elab "contract_arith" : tactic => do
       let ty ← instantiateMVars d.type
       if ← isProp ty then facts := facts ++ (← parts ty d.toExpr)
     let fetches ← IO.mkRef {}
+    let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
+    for (t, h) in facts do
+      if let some (x, n, h) := boundOf t h then
+        match bounds[x]? with
+        | some (m, _) => if n < m then bounds := bounds.insert x (n, h)
+        | none => bounds := bounds.insert x (n, h)
     let e := lit 0
     let cx : Cx := { T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
                      back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
-                     regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := {}, fetches := fetches, leaf := .missing }
+                     regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, leaf := .missing }
     let (r, _) ← ((linear facts t).run cx).run {}
     match r with
     | some h => g.assign h
@@ -56,7 +62,7 @@ macro_rules
   | `(tactic| contract_facts [$xs,*] at $h) => `(tactic| (
       simp only [$[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at $h:ident
       repeat' (first | split at $h:ident | (exfalso; exact Bool.noConfusion $h:ident))
-      all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32] at $h:ident)))
+      all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, -List.getD_eq_getElem?_getD] at $h:ident)))
 
 syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules

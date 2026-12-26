@@ -378,6 +378,19 @@ partial def norm (op : String) (x y : Expr) : M Res := do
       let r ← norm "add" x (lit c)
       return chain u (v2 "add" x (lit c)) (some (lem "sub_lit" #[y, lit c, x, reflNat (lit c),
         mkApp3 (.const ``Nat.le_of_ble_eq_true []) y (lit two32) reflTrue])) r
+    if let some (q, d) := isV "mul" y then
+      for (q, d, sw) in [(q, d, false), (d, q, true)] do
+        for (op, l) in [("div", "sub_div"), ("divu", "sub_divu")] do
+          if let some (n, d') := isV op q then
+            if n == x && d' == d then
+              let hx ← small x
+              let hd ← small d
+              let h := if l == "sub_div" then lem l #[x, d, hx, hd] else lem l #[x, d, hx]
+              let to := v2 (if op == "div" then "rem" else "remu") x d
+              if !sw then return (to, some h)
+              let m := v2 "sub" x (v2 "mul" q d)
+              let e := lem "two" #[.const ``V.sub [], x, y, x, v2 "mul" q d, reflNat x, lem "mul_swap" #[d, q]]
+              return (to, some (lem "trans3" #[u, m, to, e, h]))
     if let some (z, ae) := isV "add" x then
       if (litOf? ae).isSome then
         let inner := v2 "sub" z y
@@ -1413,7 +1426,28 @@ partial def explore (st : St) : M Expr := do
   repeat
     let g := goalE cx.E st
     match ← step st with
-    | .go st' w => ws := ws.push (g, w); st := st'
+    | .go st' w =>
+      if let some f ← IO.getEnv "RV2LEAN_CHECK" then
+        let h ← IO.FS.Handle.mk f .append
+        h.putStr s!"{st.pc} "
+        h.flush
+        let t0 ← IO.monoMsNow
+        let x := w (mkApp2 (.const ``sorryAx [0]) (goalE cx.E st') (.const ``Bool.false []))
+        if (← IO.getEnv "RV2LEAN_ARGS") == some (toString st.pc) then
+          let mut ty ← inferType x.getAppFn
+          let mut n := 0
+          for a in x.getAppArgs do
+            ty ← whnfCore ty
+            let .forallE _ d b _ := ty | break
+            ty := b.instantiate1 a
+            h.putStrLn s!"  arg {n}: {(← ppExpr d).pretty.take 9000}"
+            h.flush
+            n := n + 1
+            if ← isProp d then discard <| mkAuxTheorem d a (cache := false)
+        try discard <| mkAuxTheorem g x (cache := false) catch e => h.putStr s!"FAILED {← e.toMessageData.toString} "
+        h.putStrLn s!"{(← IO.monoMsNow) - t0}"
+      ws := ws.push (g, w)
+      st := st'
     | .done pf => last ← (if cx.dry then pure pf else aux g pf); break
   let mut pf := last
   let mut n := 0
@@ -1549,7 +1583,7 @@ partial def step (st : St) : M Next := do
       let c ← cells st o j n
       let u := cat4 c[0]! c[1]! c[2]! c[3]!
       let (v0, h0) ← normCat c[0]! c[1]! c[2]! c[3]!
-      let (extE, u', r) ← if ext == "" then pure (mkApp (.const ``id [1]) nat, u, (v0, h0)) else do
+      let (extE, u', r) ← if ext == "" then pure (.lam `x nat (.bvar 0) .default, u, (v0, h0)) else do
         let f := Expr.const (vn ext) []
         let r ← normExt ext v0
         pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)

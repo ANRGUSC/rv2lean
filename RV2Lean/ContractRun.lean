@@ -191,9 +191,9 @@ def branch? (g : Nat → Nat) : Instr → Option (Prop × Nat)
 def load? (g : Nat → Nat) : Instr → Option (Nat × Nat × Nat × (Nat → Nat))
   | .lb rd a d => some (rd.val, V.add (g a.val) (unsigned d), 1, V.sx8)
   | .lh rd a d => some (rd.val, V.add (g a.val) (unsigned d), 2, V.sx16)
-  | .lw rd a d => some (rd.val, V.add (g a.val) (unsigned d), 4, id)
-  | .lbu rd a d => some (rd.val, V.add (g a.val) (unsigned d), 1, id)
-  | .lhu rd a d => some (rd.val, V.add (g a.val) (unsigned d), 2, id)
+  | .lw rd a d => some (rd.val, V.add (g a.val) (unsigned d), 4, fun x => x)
+  | .lbu rd a d => some (rd.val, V.add (g a.val) (unsigned d), 1, fun x => x)
+  | .lhu rd a d => some (rd.val, V.add (g a.val) (unsigned d), 2, fun x => x)
   | _ => none
 
 /-- Address, width and value of a store. -/
@@ -406,7 +406,7 @@ theorem Tr.get_put (n : Nat) : ∀ (t : Tr) (k x j : Nat), k + 1 < 2 ^ n →
             · rw [ite_eq_right q, ite_eq_right (by omega)]
 
 /-- Register `r`. Register 0 is never written. -/
-noncomputable def reg (t : Tr) (r : Nat) : Nat := Option.rec 0 (fun x => x) (t.get r)
+noncomputable abbrev reg (t : Tr) (r : Nat) : Nat := Option.rec 0 (fun x => x) (t.get r)
 noncomputable def setReg (t : Tr) (r v : Nat) : Tr := cond (Nat.beq r 0) t (Tr.put 20 t r v)
 
 /-- One block of memory. `start j` is byte `j` at the call. -/
@@ -439,7 +439,7 @@ structure Sym where
   mem : List Tr
 
 /-- Byte `j` of a block now. Its low eight bits count. -/
-noncomputable def cell (t : Tr) (start : Nat → Nat) (j : Nat) : Nat :=
+noncomputable abbrev cell (t : Tr) (start : Nat → Nat) (j : Nat) : Nat :=
   Option.rec (start j) (fun x => x) (t.get j)
 
 noncomputable def nth (l : List Tr) (i : Nat) : Tr :=
@@ -766,11 +766,11 @@ theorem Goal.name {E : Env} {P : Prop} {pc : Nat} {R : Tr} {M : List Tr} (r v : 
 
 /-! ## Memory -/
 
-/-- `n` bytes from `j` on as one number. -/
-def word (n : Nat) (f : Nat → Nat) (j : Nat) : Nat :=
-  cond (Nat.beq n 1) (V.cat (f j) 0 0 0)
-    (cond (Nat.beq n 2) (V.cat (f j) (f (j + 1)) 0 0)
-      (V.cat (f j) (f (j + 1)) (f (j + 2)) (f (j + 3))))
+/-- `n` bytes from `j` on as one number. Written with a recursor so that the kernel reaches
+`V.cat` before it looks inside. -/
+noncomputable abbrev word (n : Nat) (f : Nat → Nat) (j : Nat) : Nat :=
+  Bool.rec (Bool.rec (V.cat (f j) (f (j + 1)) (f (j + 2)) (f (j + 3)))
+    (V.cat (f j) (f (j + 1)) 0 0) (Nat.beq n 2)) (V.cat (f j) 0 0 0) (Nat.beq n 1)
 
 noncomputable def putWord (n : Nat) (t : Tr) (j a b c d : Nat) : Tr :=
   cond (Nat.beq n 1) (Tr.put 20 t j a)
@@ -792,7 +792,8 @@ theorem word_mod {f g : Nat → Nat} (n j : Nat) (h : ∀ k < n, f (j + k) = g (
   have h1 := h 1
   have h2 := h 2
   have h3 := h 3
-  rcases hn with rfl | rfl | rfl <;> simp [word, V.cat] at * <;> omega
+  rcases hn with rfl | rfl | rfl <;>
+    simp only [word_one, word_two, word_four, V.cat] <;> simp at h0 h1 h2 h3 <;> omega
 
 theorem sum_one (f : Nat → Nat) : ((List.range 1).map f).sum = f 0 := by simp [List.range_succ]
 theorem sum_two (f : Nat → Nat) : ((List.range 2).map f).sum = f 0 + f 1 := by
@@ -853,9 +854,9 @@ theorem load_exec {g : Nat → Nat} {s : State} {i : Instr} {w rd a n : Nat} {ex
     refine ⟨Fin.isLt _, by omega, ?_, ?_⟩
   case lb.refine_1 => unfold V.sx8; split <;> omega
   case lh.refine_1 => unfold V.sx16; split <;> omega
-  case lw.refine_1 => simp only [id]; omega
-  case lbu.refine_1 => simp only [id]; omega
-  case lhu.refine_1 => simp only [id]; omega
+  case lw.refine_1 => show x < 4294967296; omega
+  case lbu.refine_1 => show x < 4294967296; omega
+  case lhu.refine_1 => show x < 4294967296; omega
   all_goals simp only [C.execute, exec, loadResult, ad, hx, rr]
   case lb.refine_2 => rw [s8 x small]; exact ⟨_, fin _ _ _⟩
   case lh.refine_2 => rw [s16 x small]; exact ⟨_, fin _ _ _⟩
@@ -863,7 +864,7 @@ theorem load_exec {g : Nat → Nat} {s : State} {i : Instr} {w rd a n : Nat} {ex
 
 theorem word_lt (n : Nat) (f : Nat → Nat) (j : Nat) (hn : n = 1 ∨ n = 2 ∨ n = 4) :
     word n f j < 256 ^ n := by
-  rcases hn with rfl | rfl | rfl <;> simp [word, V.cat] <;> omega
+  rcases hn with rfl | rfl | rfl <;> simp only [word_one, word_two, word_four, V.cat] <;> omega
 
 theorem load_width {g : Nat → Nat} {i : Instr} {rd a n : Nat} {ext : Nat → Nat}
     (h : load? g i = some (rd, a, n, ext)) : n = 1 ∨ n = 2 ∨ n = 4 := by
@@ -895,7 +896,8 @@ theorem Goal.load {E : Env} {P : Prop} {pc : Nat} {R : Tr} {M : List Tr} (ok : E
     have h1 := this 1
     have h2 := this 2
     have h3 := this 3
-    rcases hn with rfl | rfl | rfl <;> simp [word, V.cat] at * <;> omega
+    rcases hn with rfl | rfl | rfl <;>
+      simp only [word_one, word_two, word_four, V.cat] <;> simp at h0 h1 h2 h3 <;> omega
   obtain ⟨hd, _, small, ev, x⟩ := load_exec r.trap (fetch_width hf) r.regs hl e
     (by rw [← hc]; exact word_lt _ _ _ hn)
   rw [hv p] at x small

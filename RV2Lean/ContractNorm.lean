@@ -30,6 +30,45 @@ theorem sub_cancel {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) : V.s
   unfold V.sub V.add; omega
 theorem sub_cancel' {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) : V.sub (V.add y x) x = y := by
   unfold V.sub V.add; omega
+theorem mul_emod (x y : Int) : (x % 4294967296) * (y % 4294967296) % 4294967296 = x * y % 4294967296 := by
+  rw [← Int.mul_emod]
+theorem int_mod {a : Nat} (h : a < 4294967296) : V.int a % 4294967296 = (a : Int) := by
+  unfold V.int; split <;> omega
+theorem nat_cast (x : Int) : ((V.nat x : Nat) : Int) = x % 4294967296 := by unfold V.nat; omega
+/-- The usual way to get a remainder from a quotient. -/
+theorem sub_div {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) :
+    V.sub x (V.mul (V.div x y) y) = V.rem x y := by
+  have key (a b q : Nat) (hq : (q : Int) = Int.tdiv (V.int a) (V.int b) % 4294967296) (ha : a < 4294967296)
+      (hb : b < 4294967296) : ((V.mul q b : Nat) : Int) = (Int.tdiv (V.int a) (V.int b) * V.int b) % 4294967296 := by
+    unfold V.mul
+    rw [Int.natCast_emod, Int.natCast_mul, hq, ← int_mod hb]
+    exact mul_emod _ _
+  unfold V.rem
+  split
+  · rename_i z
+    subst z
+    unfold V.mul V.sub; rw [Nat.mul_zero]; omega
+  · rename_i z
+    have k := key x y (V.div x y) (by unfold V.div; rw [ite_eq_right z]; exact nat_cast _) hx hy
+    have m := Int.tmod_add_mul_tdiv (V.int x) (V.int y)
+    have i := int_mod hx
+    rw [Int.mul_comm] at m
+    apply Int.ofNat.inj
+    change ((V.sub x _ : Nat) : Int) = ((V.nat _ : Nat) : Int)
+    rw [nat_cast]
+    generalize V.mul (V.div x y) y = q at k ⊢
+    generalize Int.tdiv (V.int x) (V.int y) * V.int y = r at k m
+    unfold V.sub
+    omega
+theorem sub_divu {x y : Nat} (hx : x < 4294967296) :
+    V.sub x (V.mul (V.divu x y) y) = V.remu x y := by
+  unfold V.remu V.divu V.mul V.sub
+  split
+  · rename_i z; subst z; rw [Nat.mul_zero]; omega
+  · have d := Nat.div_add_mod x y
+    rw [Nat.mul_comm] at d
+    generalize x / y * y = q at d ⊢
+    omega
 theorem and_mask {m k : Nat} (x : Nat) (h : 2 ^ k - 1 = m) : V.and x m = x % 2 ^ k := by
   subst h; exact Nat.and_two_pow_sub_one_eq_mod x k
 theorem and_id {x m k : Nat} (h : 2 ^ k - 1 = m) (hx : x < 2 ^ k) : V.and x m = x := by
