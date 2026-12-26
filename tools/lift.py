@@ -412,6 +412,8 @@ def main():
                         help="prove a conditional summary over caller-supplied callback contracts with --auto")
     parser.add_argument("--witnessed",action="store_true",
                         help="require kernel-checked nonempty domains and a memory frame (automatic RV32IM)")
+    parser.add_argument("--every-caller", action="store_true",
+                        help="also prove, and require, that the function returns to every aligned caller address")
     parser.add_argument("--adaptive", action="store_true",
                         help="try automatic RV32IM total summaries with increasing budgets (POSIX)")
     parser.add_argument("--wide",type=Path,metavar="FILE",
@@ -449,6 +451,9 @@ def main():
     require(not args.witnessed or args.adaptive or
             (args.auto and args.require_summary and not (args.open_calls or args.layout or args.export_contract)),
             "--witnessed needs --adaptive or --auto --require-summary")
+    require(not args.every_caller or not (args.state_only or args.open_calls or args.export_contract or
+                                          args.layout or args.wide or args.uart_rom),
+            "--every-caller needs a total result and cannot be combined with --wide or conditional modes")
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
     require(not args.prior_report or args.adaptive, "--prior-report needs --adaptive")
@@ -690,6 +695,10 @@ def main():
                 ("domain_inhabited","transform_correct","transform_frame")),
                 "no witnessed, framed total summary")
         require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
+        if args.every_caller:
+            from every import certify
+            code, premise = certify(code,args.name or output.stem)
+            report["every_caller"], verified = premise, True
         if args.check:
             require(output.read_bytes() == code.encode(), "generated file is stale")
         if not verified:

@@ -114,6 +114,35 @@ theorem get_set (f : Nat) (t : Trie α) (k j : Nat) (v : α) (small : k+1 < 2^f)
       subst k
       simp only [Bool.cond_true,left,right,value]
       by_cases j0 : j = 0 <;> simp [j0]
+
+/-- Combine two maps entry by entry. -/
+def zip (f : Option α → Option α → Option α) : Trie α → Trie α → Trie α
+  | .nil, .nil => .nil
+  | .nil, .node l v r => .node (zip f .nil l) (f none v) (zip f .nil r)
+  | .node l v r, .nil => .node (zip f l .nil) (f v none) (zip f r .nil)
+  | .node l v r, .node l' v' r' => .node (zip f l l') (f v v') (zip f r r')
+
+theorem get_zip (f : Option α → Option α → Option α) (empty : f none none = none) (a b : Trie α)
+    (k : Nat) : (zip f a b).get k = f (a.get k) (b.get k) := by
+  have go : ∀ a b : Trie α, ∀ k, (zip f a b).get k = f (a.get k) (b.get k) := by
+    intro a
+    induction a with
+    | nil =>
+      intro b
+      induction b with
+      | nil => intro k; simp only [zip,get]; exact empty.symm
+      | node l v r il ir =>
+        intro k
+        simp only [zip,get]
+        cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;> simp only [Bool.cond_false,Bool.cond_true]
+        · exact ir _
+        · exact il _
+    | node l v r il ir =>
+      intro b k
+      cases b <;> simp only [zip,get] <;> cases Nat.beq k 0 <;> cases Nat.beq (k%2) 1 <;>
+        simp only [Bool.cond_false,Bool.cond_true]
+      all_goals first | exact ir .nil _ | exact il .nil _ | exact ir _ _ | exact il _ _
+  exact go a b k
 end Trie
 
 /-- What both runs know about a 32-bit value. -/
@@ -124,11 +153,20 @@ inductive Val where
   | same
   /-- The caller's address: 0 in one run, `back` in the other. -/
   | link
+  /-- The caller's address on some path only. Never used. -/
+  | any
 
 def Val.Ok (back : Nat) (x y : Nat) : Val → Prop
   | .num n => x = n ∧ y = n
   | .same => x = y
   | .link => x = 0 ∧ y = back
+  | .any => True
+
+/-- The two runs agree on this value. -/
+def Val.plain : Val → Bool
+  | .num _ => true
+  | .same => true
+  | _ => false
 
 inductive Slot where
   | num (x : Nat)
@@ -164,7 +202,7 @@ def Val.byte (v : Val) (k : Nat) : View :=
   match v with
   | .num x => .known (x / 256^k % 256)
   | .same => .same
-  | .link => .taint
+  | _ => .taint
 
 /-- Overwrite one byte. A partly overwritten caller address stays unreadable. -/
 def Slot.patch (s : Option Slot) (k : Nat) (b : Option Nat) : Slot :=
@@ -196,6 +234,7 @@ def Val.slot : Val → Slot
   | .num x => .num x
   | .same => .part none none none none
   | .link => .link
+  | .any => .dirty
 
 /-- The effect of a store on the byte views. -/
 structure Sets (m k : Cells) (p n : Nat) (v : Val) : Prop where
@@ -232,7 +271,7 @@ theorem storeByte_view (m : Cells) (i j : Nat) (b : Option Nat) (small : i < mod
     · rw [ite_eq_right (show j%4 ≠ i%4 by omega), ite_eq_right e]
   · rw [ite_eq_right h, ite_eq_right (show j ≠ i by intro e; exact h (by rw [e]))]
 
-theorem storeBytes_sets (m : Cells) (p n : Nat) (v : Val) (nolink : v ≠ .link) (small : p+n ≤ modulus) :
+theorem storeBytes_sets (m : Cells) (p n : Nat) (v : Val) (plain : v.plain = true) (small : p+n ≤ modulus) :
     Sets m (storeBytes m p v n) p n v := by
   induction n with
   | zero => exact ⟨fun _ _ => rfl, fun i a b => by omega, fun w h => Or.inl ⟨h, fun i a b => by omega⟩⟩
@@ -251,7 +290,7 @@ theorem storeBytes_sets (m : Cells) (p n : Nat) (v : Val) (nolink : v ≠ .link)
         · exact Or.inl rfl
         · right
           rw [e, Nat.add_sub_cancel_left]
-          cases v <;> first | rfl | exact absurd rfl nolink
+          cases v <;> first | rfl | contradiction
       · rw [ite_eq_right e]
         exact ih.inside i lo (by omega)
     · intro w h
@@ -264,7 +303,7 @@ theorem storeBytes_sets (m : Cells) (p n : Nat) (v : Val) (nolink : v ≠ .link)
           by_cases e : i = p+n
           · omega
           · exact a.2 i lo (by omega)
-        · exact absurd a.2.2 nolink
+        · rw [a.2.2] at plain; contradiction
 
 theorem storeWord_sets (m : Cells) (p : Nat) (v : Val) (al : p%4 = 0) (small : p+4 ≤ modulus) :
     Sets m (m.set 32 (p/4) v.slot) p 4 v := by
@@ -281,6 +320,7 @@ theorem storeWord_sets (m : Cells) (p : Nat) (v : Val) (al : p%4 = 0) (small : p
     | num => rfl
     | same => simp only [Val.slot,Slot.view,Val.byte]; split <;> rfl
     | link => rfl
+    | any => rfl
   · intro w h
     rw [Trie.get_set _ _ _ _ _ key] at h
     split at h
@@ -327,6 +367,7 @@ theorem Mem.store {back : Nat} {m k : Cells} {size p n x y : Nat} {r t : List By
         simp only [Option.getD_some] at a b
         cases v with
         | link => trivial
+        | any => trivial
         | num z =>
           obtain ⟨rfl,rfl⟩ := ok
           exact ⟨a, congrArg some (Fin.ext (a.trans b.symm))⟩
@@ -410,4 +451,129 @@ theorem gather_ok {back : Nat} {m : Cells} {size p : Nat} {r t : List Byte}
         subst v
         rw [← show r[p+n]? = t[p+n]? from b]
         exact congrArg (· + _) (agree (ih (by omega) u g))
+
+/-! ### Joining two paths -/
+
+def Val.join : Val → Val → Val
+  | .num x, .num y => if x = y then .num x else .same
+  | .num _, .same => .same
+  | .same, .num _ => .same
+  | .same, .same => .same
+  | .link, .link => .link
+  | _, _ => .any
+
+theorem Val.join_ok {back x y : Nat} {a b : Val} (h : a.Ok back x y ∨ b.Ok back x y) :
+    (a.join b).Ok back x y := by
+  cases a <;> cases b <;> simp only [Val.join] <;> (try trivial)
+  · split
+    next e => subst e; exact h.elim id id
+    next => rcases h with h | h <;> exact h.1.trans h.2.symm
+  · exact h.elim (fun h => h.1.trans h.2.symm) id
+  · exact h.elim id (fun h => h.1.trans h.2.symm)
+  · exact h.elim id id
+  · exact h.elim id id
+
+def View.join : View → View → View
+  | .known a, .known b => if a = b then .known a else .same
+  | .taint, _ => .taint
+  | _, .taint => .taint
+  | _, _ => .same
+
+theorem View.join_ok {x y : Option Byte} {a b : View} (h : a.Ok x y ∨ b.Ok x y) :
+    (a.join b).Ok x y := by
+  cases a <;> cases b <;> simp only [View.join] <;> (try trivial)
+  · split
+    next e => subst e; exact h.elim id id
+    next => rcases h with h | h <;> exact h.2
+  · exact h.elim (·.2) id
+  · exact h.elim id (·.2)
+  · exact h.elim id id
+
+def shown : Option Slot → Nat → View
+  | none, _ => .same
+  | some s, k => s.view k
+
+def View.octet : View → Option Nat
+  | .known b => some b
+  | _ => none
+
+def Slot.join (a b : Option Slot) : Option Slot :=
+  let bytes := fun (_ : Unit) => let g := fun k => ((shown a k).join (shown b k)).octet
+    some (Slot.part (g 0) (g 1) (g 2) (g 3))
+  match a, b with
+  | none, none => none
+  | some .link, some .link => some .link
+  | some .link, _ => some .dirty
+  | _, some .link => some .dirty
+  | some .dirty, _ => some .dirty
+  | _, some .dirty => some .dirty
+  | some (.num x), some (.num y) => if x = y then some (.num x) else bytes ()
+  | _, _ => bytes ()
+
+theorem slot_join_view (a b : Option Slot) (k : Nat) (hk : k < 4) (x y : Option Byte)
+    (h : (shown a k).Ok x y ∨ (shown b k).Ok x y) : (shown (Slot.join a b) k).Ok x y := by
+  have pack : ((shown a k).join (shown b k) ≠ .taint) →
+      (shown (some (Slot.part ((shown a 0).join (shown b 0)).octet ((shown a 1).join (shown b 1)).octet
+        ((shown a 2).join (shown b 2)).octet ((shown a 3).join (shown b 3)).octet)) k).Ok x y := by
+    intro nt
+    have j := View.join_ok h
+    have e : shown (some (Slot.part ((shown a 0).join (shown b 0)).octet ((shown a 1).join (shown b 1)).octet
+        ((shown a 2).join (shown b 2)).octet ((shown a 3).join (shown b 3)).octet)) k =
+        (shown a k).join (shown b k) := by
+      have ks : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 := by omega
+      have back (v : View) (n : v ≠ .taint) : View.of v.octet = v := by
+        cases v <;> first | rfl | exact absurd rfl n
+      rcases ks with rfl | rfl | rfl | rfl <;> exact back _ nt
+    rw [e]; exact j
+  have safe (s : Option Slot) (hs : s ≠ some .link) (hd : s ≠ some .dirty) : shown s k ≠ .taint := by
+    rcases s with _ | (_ | _ | _ | _)
+    · exact View.noConfusion
+    · exact View.noConfusion
+    · simp only [shown,Slot.view]
+      have of (o : Option Nat) : View.of o ≠ .taint := by cases o <;> simp [View.of]
+      split <;> exact of _
+    · exact absurd rfl hs
+    · exact absurd rfl hd
+  have mix (u v : View) (hu : u ≠ .taint) (hv : v ≠ .taint) : u.join v ≠ .taint := by
+    cases u <;> cases v <;> simp only [View.join] <;> first | contradiction | (try split) <;> exact View.noConfusion
+  unfold Slot.join
+  dsimp only
+  split
+  · exact h.elim id id
+  · trivial
+  · trivial
+  · trivial
+  · trivial
+  · trivial
+  next p q =>
+    split
+    next e => subst e; exact h.elim id id
+    next => exact pack (mix _ _ (safe _ (by simp) (by simp)) (safe _ (by simp) (by simp)))
+  next =>
+    exact pack (mix _ _ (safe _ (by assumption) (by assumption)) (safe _ (by assumption) (by assumption)))
+
+theorem Mem.join {back : Nat} {m k : Cells} {n o : Nat} {r t : List Byte}
+    (h : Mem back m n r t ∨ Mem back k o r t) :
+    Mem back (Trie.zip Slot.join m k) (min n o) r t := by
+  refine ⟨?_,h.elim Mem.length Mem.length,?_,?_⟩
+  · exact h.elim (fun h => Nat.le_trans (Nat.min_le_left ..) h.size) (fun h => Nat.le_trans (Nat.min_le_right ..) h.size)
+  · intro i
+    have view_shown (m : Cells) : view m i = shown (m.get (i/4)) (i%4) := by
+      unfold view; cases m.get (i/4) <;> rfl
+    rw [view_shown, Trie.get_zip _ rfl]
+    apply slot_join_view _ _ _ (Nat.mod_lt _ (by decide))
+    rw [← view_shown, ← view_shown]
+    exact h.imp (fun h => h.bytes i) (fun h => h.bytes i)
+  · intro w hw
+    rw [Trie.get_zip _ rfl] at hw
+    have both : m.get w = some .link ∧ k.get w = some .link := by
+      revert hw
+      generalize m.get w = a
+      generalize k.get w = b
+      intro hw
+      unfold Slot.join at hw
+      dsimp only at hw
+      split at hw <;> first | exact ⟨rfl,rfl⟩ | (exfalso; simp at hw; done) | (exfalso; split at hw <;> simp at hw)
+    exact h.elim (fun h => h.links w both.1) (fun h => h.links w both.2)
+
 end RV2Lean.Return

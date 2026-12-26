@@ -342,6 +342,10 @@ def adaptive(args):
                                 limit_seconds=args.adaptive_seconds,
                                 exhausted=remaining is not None and remaining<=0)
         code = paths[best].read_bytes() if ok else None
+        if ok and getattr(args,"every_caller",False):
+            from every import certify
+            module, data["every_caller"] = certify(code.decode(),args.name or output.stem)
+            code = module.encode()
         joined = None
         if wide:
             joined, data["joined"] = widened(args,elf,wide.stem,code,data.get("certificate"))

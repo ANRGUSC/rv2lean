@@ -359,6 +359,8 @@ structure Pair (back : Nat) (a : Abs) (s t : State) : Prop where
 
 inductive Res where
   | next (a : Abs)
+  /-- Data decides the branch. Both sides have to return. -/
+  | split (a b : Abs)
   | done (a : Abs)
   | bad
 
@@ -402,18 +404,14 @@ def Abs.fetch (a : Abs) (p n : Nat) : Option Val :=
 def Abs.store (a : Abs) (pc p n : Nat) (v : Val) : Res :=
   if n = 4 ∧ p%4 = 0 then
     Trie.put 32 a.mem (p/4) v.slot fun mem => .next {a with pc, mem}
-  else match v with
-  | .link => .bad
-  | v => .next {a with pc, mem := storeBytes a.mem p v n}
+  else bif v.plain then .next {a with pc, mem := storeBytes a.mem p v n} else .bad
 
 def Kind.check (al w : Nat) (k : Kind) (a : Abs) : Res :=
   match k with
   | .pure d x y f =>
     match a.reg x, a.reg y with
-    | .link, _ => .bad
-    | _, .link => .bad
     | .num u, .num v => a.assign (mask (a.pc+w)) d (.num (mask (f a.pc u v)))
-    | _, _ => a.assign (mask (a.pc+w)) d .same
+    | p, q => bif p.plain && q.plain then a.assign (mask (a.pc+w)) d .same else .bad
   | .move d x => a.assign (mask (a.pc+w)) d (a.reg x)
   | .jal d off =>
     force (unsigned (Int.ofNat a.pc + off)) fun t =>
@@ -424,7 +422,7 @@ def Kind.check (al w : Nat) (k : Kind) (a : Abs) : Res :=
       force (unsigned (signed32 x + off) &&& 0xfffffffe) fun t =>
       if t % al = 0 then a.assign t d (.num (mask (a.pc+w))) else .bad
     | .link => if d = 0 ∧ off = 0 then .done a else .bad
-    | .same => .bad
+    | _ => .bad
   | .br x y p off =>
     match a.reg x, a.reg y with
     | .num u, .num v =>
@@ -432,7 +430,11 @@ def Kind.check (al w : Nat) (k : Kind) (a : Abs) : Res :=
         force (unsigned (Int.ofNat a.pc + off)) fun t =>
         if t % al = 0 then .next {a with pc := t} else .bad
       else force (mask (a.pc+w)) fun t => .next {a with pc := t}
-    | _, _ => .bad
+    | u, v =>
+      bif u.plain && v.plain then
+        force (unsigned (Int.ofNat a.pc + off)) fun t =>
+        if t % al = 0 then force (mask (a.pc+w)) fun q => .split {a with pc := q} {a with pc := t} else .bad
+      else .bad
   | .lw d r off =>
     match a.reg r with
     | .num x =>
@@ -517,11 +519,12 @@ theorem Pair.goto {back : Nat} {a : Abs} {s t : State} (h : Pair back a s t) (pc
     Pair back {a with pc} {s with pc := p} {t with pc := q} :=
   ⟨h.sl,h.tl,h.regs,h.mem,h.events⟩
 
-theorem Val.Ok.agree {back x y : Nat} {v : Val} (h : v.Ok back x y) (n : v ≠ .link) : x = y := by
+theorem Val.Ok.agree {back x y : Nat} {v : Val} (h : v.Ok back x y) (n : v.plain = true) : x = y := by
   cases v with
   | num => exact h.1.trans h.2.symm
   | same => exact h
-  | link => exact absurd rfl n
+  | link => contradiction
+  | any => contradiction
 
 theorem read_small (s : State) (r : Reg) : mask (Machine.RiscV.read s r) = Machine.RiscV.read s r :=
   read_mask s r
@@ -588,18 +591,21 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
       · rw [← log_nil]; simp only [Kind.act,onward',write_pc,pt]
     simp only [Kind.check] at ok
     split at ok
-    · contradiction
-    · contradiction
     next u v eu ev =>
       rw [eu] at hx
       rw [ev] at hy
       refine finish ?_ ok
       rw [ps,pt,hx.1,hx.2,hy.1,hy.2]
       exact ⟨rfl,rfl⟩
-    next nx ny _ =>
-      refine finish (v := .same) ?_ ok
-      rw [ps,pt,hx.agree nx, hy.agree ny]
-      rfl
+    next =>
+      cases c : (a.reg x).plain && (a.reg y).plain with
+      | false => rw [c] at ok; contradiction
+      | true =>
+        rw [c] at ok
+        obtain ⟨nx,ny⟩ := Bool.and_eq_true_iff.mp c
+        refine finish (v := .same) ?_ ok
+        rw [ps,pt,hx.agree nx, hy.agree ny]
+        rfl
   | move d x =>
     refine h.write (x := Machine.RiscV.read s x) (y := Machine.RiscV.read t x) (p := mask (a.pc+w)) (q := mask (a.pc+w))
       ?_ [] [] rfl ok ?_ ?_ rfl rfl
@@ -652,7 +658,10 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
         refine ⟨_,_,?_,?_,h.goto _ _ _,rfl,rfl⟩
         · simp only [Kind.act,onward',ps,hx.1,hy.1]; rw [ite_eq_right c]
         · simp only [Kind.act,onward',pt,hx.2,hy.2]; rw [ite_eq_right c]
-    · contradiction
+    next =>
+      cases c : (a.reg x).plain && (a.reg y).plain with
+      | false => rw [c] at ok; contradiction
+      | true => rw [c] at ok; simp only [Bool.cond_true] at ok; split at ok <;> contradiction
   | lw d r off =>
     simp only [Kind.check,force_eq] at ok
     have hr := h.regs r
@@ -684,6 +693,7 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
           | num z => exact absurd rfl (nn z)
           | same => exact congrArg mask g
           | link => rw [g.1,g.2]; exact ⟨rfl,Nat.mod_eq_of_lt small⟩
+          | any => trivial
       · contradiction
     · contradiction
   | load d r off n ext =>
@@ -750,13 +760,63 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
           obtain ⟨rfl,al4⟩ := c
           exact finish (storeWord_sets _ _ _ al4 fit.2)
         next =>
-          split at ok
-          · contradiction
-          next nl =>
+          cases nl : (a.reg x).plain with
+          | false => rw [nl] at ok; contradiction
+          | true =>
+            rw [nl] at ok
             cases ok
             exact finish (storeBytes_sets _ _ _ _ nl fit.2)
       · contradiction
     · contradiction
+
+theorem check_split {back al w : Nat} {k : Kind} {a b c : Abs} {s t : State} (h : Pair back a s t)
+    (ps : s.pc = a.pc) (pt : t.pc = a.pc) (ok : k.check al w a = .split b c) :
+    Step back al w k s t b b.pc b.pc ∨ Step back al w k s t c c.pc c.pc := by
+  have none (d v pc) (e : a.assign pc d v = .split b c) : False := by rw [assign_eq] at e; contradiction
+  cases k with
+  | br x y p off =>
+    simp only [Kind.check,force_eq] at ok
+    have hx := h.regs x
+    have hy := h.regs y
+    split at ok
+    · split at ok
+      · split at ok <;> contradiction
+      · contradiction
+    next =>
+      cases pl : (a.reg x).plain && (a.reg y).plain with
+      | false => rw [pl] at ok; contradiction
+      | true =>
+        rw [pl] at ok
+        obtain ⟨nx,ny⟩ := Bool.and_eq_true_iff.mp pl
+        simp only [Bool.cond_true] at ok
+        split at ok
+        next al0 =>
+          cases ok
+          have ex := hx.agree nx
+          have ey := hy.agree ny
+          by_cases z : p (Machine.RiscV.read s x) (Machine.RiscV.read s y) = true
+          · right
+            refine ⟨_,_,?_,?_,h.goto _ _ _,rfl,rfl⟩
+            · simp only [Kind.act,ps]; rw [ite_eq_left z, ite_eq_left al0]
+            · simp only [Kind.act,pt,← ex,← ey]; rw [ite_eq_left z, ite_eq_left al0]
+          · left
+            refine ⟨_,_,?_,?_,h.goto _ _ _,rfl,rfl⟩
+            · simp only [Kind.act,onward',ps]; rw [ite_eq_right z]
+            · simp only [Kind.act,onward',pt,← ex,← ey]; rw [ite_eq_right z]
+        · contradiction
+  | _ =>
+    exfalso
+    simp only [Kind.check,Abs.store,Trie.put_eq,force_eq] at ok
+    first
+      | contradiction
+      | exact none _ _ _ ok
+      | (repeat' split at ok
+         all_goals first
+           | contradiction
+           | exact none _ _ _ ok
+           | (revert ok; generalize Val.plain _ = z; intro ok; cases z <;> first | contradiction | exact none _ _ _ ok)
+           | (revert ok; generalize (Val.plain _ && Val.plain _) = z; intro ok
+              cases z <;> first | contradiction | exact none _ _ _ (by simpa using ok)))
 
 theorem check_done {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : Pair back a s t)
     (small : back < modulus) (aligned : back % al = 0) (even : al = 2 ∨ al = 4)
@@ -786,8 +846,16 @@ theorem check_done {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
   | _ =>
     exfalso
     simp only [Kind.check,Abs.store,Trie.put_eq,force_eq] at ok
-    repeat' split at ok
-    all_goals first | contradiction | exact none _ _ _ ok
+    first
+      | contradiction
+      | exact none _ _ _ ok
+      | (repeat' split at ok
+         all_goals first
+           | contradiction
+           | exact none _ _ _ ok
+           | (revert ok; generalize Val.plain _ = z; intro ok; cases z <;> first | contradiction | exact none _ _ _ ok)
+           | (revert ok; generalize (Val.plain _ && Val.plain _) = z; intro ok
+              cases z <;> first | contradiction | exact none _ _ _ (by simpa using ok) | (simp only [Bool.cond_true] at ok; split at ok <;> contradiction)))
 
 /-! ### Programs -/
 
@@ -834,62 +902,197 @@ theorem index_mem (es : List Entry) (t : Table) (pc : Nat) (e : Nat × Instr)
         next => exact Or.inr a
       next => exact Or.inr a
 
-/-- Follow the caller's address until it is jumped to. -/
-def follow (al : Nat) (table : Table) : Nat → Abs → Option Abs
-  | 0, _ => none
-  | n+1, a =>
+def Val.joined (a b : Option Val) : Option Val :=
+  match a, b with
+  | none, none => none
+  | _, _ => some ((a.getD .same).join (b.getD .same))
+
+/-- One state that covers both. -/
+def Abs.join (a b : Abs) : Abs where
+  pc := a.pc
+  size := min a.size b.size
+  regs := Trie.zip Val.joined a.regs b.regs
+  mem := Trie.zip Slot.join a.mem b.mem
+
+theorem Pair.join {back : Nat} {a b : Abs} {s t : State} (h : Pair back a s t ∨ Pair back b s t) :
+    Pair back (a.join b) s t := by
+  refine ⟨h.elim Pair.sl Pair.sl,h.elim Pair.tl Pair.tl,?_,Mem.join (h.imp Pair.mem Pair.mem),
+    h.elim Pair.events Pair.events⟩
+  intro r
+  have regs := h.imp (fun h => h.regs r) (fun h => h.regs r)
+  unfold Abs.reg at regs ⊢
+  simp only [Abs.join]
+  cases e : Nat.beq r.val 0 with
+  | true => rw [e] at regs; exact regs.elim id id
+  | false =>
+    rw [e] at regs
+    simp only [Bool.cond_false] at regs ⊢
+    rw [Trie.get_zip _ rfl]
+    have j := Val.join_ok regs
+    unfold Val.joined
+    split
+    next x y => rw [x,y] at j; exact j
+    next => exact j
+
+/-- Deeper calls go first, then lower addresses. Paths then meet again where
+    the code joins. The order only affects cost. -/
+def Abs.before (a b : Abs) : Bool :=
+  match a.reg 2, b.reg 2 with
+  | .num x, .num y => bif Nat.beq x y then Nat.blt a.pc b.pc else Nat.blt x y
+  | _, _ => Nat.blt a.pc b.pc
+
+def Abs.meets (a b : Abs) : Bool :=
+  Nat.beq a.pc b.pc && match a.reg 2, b.reg 2 with
+    | .num x, .num y => Nat.beq x y
+    | _, _ => true
+
+def place (a : Abs) : List Abs → List Abs
+  | [] => [a]
+  | b::bs => bif a.meets b then a.join b :: bs else bif a.before b then a::b::bs else b :: place a bs
+
+theorem place_covers {back : Nat} {a c : Abs} {bs : List Abs} {s t : State} (m : c = a ∨ c ∈ bs)
+    (h : Pair back c s t) : ∃ d ∈ place a bs, Pair back d s t ∧ d.pc = c.pc := by
+  induction bs with
+  | nil =>
+    rcases m with rfl | m
+    · exact ⟨c,List.mem_cons_self ..,h,rfl⟩
+    · contradiction
+  | cons b bs ih =>
+    unfold place
+    cases e : a.meets b with
+    | true =>
+      have pc : a.pc = b.pc := Nat.eq_of_beq_eq_true (Bool.and_eq_true_iff.mp e).1
+      rcases m with rfl | m
+      · exact ⟨_,List.mem_cons_self ..,Pair.join (.inl h),rfl⟩
+      · rcases List.mem_cons.mp m with rfl | m
+        · exact ⟨_,List.mem_cons_self ..,Pair.join (.inr h),pc⟩
+        · exact ⟨c,List.mem_cons_of_mem _ m,h,rfl⟩
+    | false =>
+      cases a.before b with
+      | true =>
+        rcases m with rfl | m
+        · exact ⟨c,List.mem_cons_self ..,h,rfl⟩
+        · exact ⟨c,List.mem_cons_of_mem _ m,h,rfl⟩
+      | false =>
+        have deeper (m : c = a ∨ c ∈ bs) : ∃ d ∈ b :: place a bs, Pair back d s t ∧ d.pc = c.pc := by
+          obtain ⟨d,md,hd⟩ := ih m
+          exact ⟨d,List.mem_cons_of_mem _ md,hd⟩
+        rcases m with rfl | m
+        · exact deeper (.inl rfl)
+        · rcases List.mem_cons.mp m with rfl | m
+          · exact ⟨c,List.mem_cons_self ..,h,rfl⟩
+          · exact deeper (.inr m)
+
+/-- Follow the caller's address on every open path until it is jumped to.
+    The result lists the states after the return. -/
+def follow (al : Nat) (table : Table) : Nat → List Abs → List Abs → Option (List Abs)
+  | 0, _, _ => none
+  | _+1, [], out => some out
+  | n+1, a::rest, out =>
     if a.pc = 0 then none else
     match table.get a.pc with
     | none => none
     | some (w,op) =>
       match (kind op).check al w a with
-      | .next b => follow al table n b
-      | .done b => some b
+      | .next b => follow al table n (place b rest) out
+      | .split b c => follow al table n (place b (place c rest)) out
+      | .done b => follow al table n rest (b::out)
       | .bad => none
 
-theorem follow_sound {tick : Action} {c : Isa} {es : List Entry} (listed : Listed tick c es)
-    {back : Nat} (env : Caller tick c.align back) {n : Nat} {a b : Abs} {s t : State}
-    (h : Pair back a s t) (ps : s.pc = a.pc) (pt : t.pc = a.pc)
-    (ok : follow c.align (index' es .nil) n a = some b) :
-    ∃ k u v, drive tick 0 k s = .returned u ∧ drive tick back k t = .returned v ∧ Pair back b u v := by
-  induction n generalizing a s t with
+theorem follow_keeps {al : Nat} {table : Table} {n : Nat} {pend out res : List Abs}
+    (ok : follow al table n pend out = some res) : ∀ b ∈ out, b ∈ res := by
+  induction n generalizing pend out with
   | zero => contradiction
   | succ n ih =>
-    rw [follow] at ok
-    split at ok
-    · contradiction
-    next nz =>
+    cases pend with
+    | nil => cases ok; exact fun _ m => m
+    | cons a rest =>
+      rw [follow] at ok
+      repeat' split at ok
+      all_goals first
+        | contradiction
+        | exact ih ok
+        | exact fun b m => ih ok b (List.mem_cons_of_mem _ m)
+
+/-- Both runs return, and some final state describes them. -/
+def Ends (tick : Action) (back : Nat) (s t : State) (res : List Abs) : Prop :=
+  ∃ k u v, ∃ b ∈ res, drive tick 0 k s = .returned u ∧ drive tick back k t = .returned v ∧ Pair back b u v
+
+theorem follow_sound {tick : Action} {c : Isa} {es : List Entry} (listed : Listed tick c es)
+    {back : Nat} (env : Caller tick c.align back) {n : Nat} {pend out res : List Abs}
+    (ok : follow c.align (index' es .nil) n pend out = some res) :
+    ∀ a ∈ pend, ∀ s t, Pair back a s t → s.pc = a.pc → t.pc = a.pc → Ends tick back s t res := by
+  induction n generalizing pend out with
+  | zero => contradiction
+  | succ n ih =>
+    cases pend with
+    | nil => intro _ m; contradiction
+    | cons a rest =>
+      rw [follow] at ok
       split at ok
       · contradiction
-      next w op found =>
-        have mem : (a.pc,w,op) ∈ es := by
-          rcases index_mem _ _ _ _ found with m | m
-          · exact m
-          · contradiction
-        obtain ⟨width,es'⟩ := listed.reads (ps ▸ mem)
-        have et := (listed.reads (s := t) (pt ▸ mem)).2
-        have liveS : (s.halted || s.trap.isSome) = false := by simp [h.sl.1,h.sl.2]
-        have liveT : (t.halted || t.trap.isSome) = false := by simp [h.tl.1,h.tl.2]
-        have one {u v : State} (hu : (kind op).act c.align w s = some u)
-            (hv : (kind op).act c.align w t = some v) (k : Nat) :
-            drive tick 0 (k+1) s = drive tick 0 k u ∧ drive tick back (k+1) t = drive tick back k v := by
-          constructor
-          · rw [drive,liveS,es',act_step c width h.sl.2 hu]
-            simp [ps,nz]
-          · exact stepAt env v liveT (et.trans (act_step c width h.tl.2 hv))
+      next nz =>
         split at ok
-        next b' e =>
-          obtain ⟨u,v,hu,hv,p,pu,pv⟩ := check_next h ps pt env.small e
-          obtain ⟨k,x,y,hx,hy,q⟩ := ih p pu pv ok
-          exact ⟨k+1,x,y,(one hu hv k).1.trans hx,(one hu hv k).2.trans hy,q⟩
-        next b' e =>
-          cases ok
-          obtain ⟨u,v,hu,hv,p,pu,pv⟩ := check_done h env.small env.aligned
-            (by unfold Isa.align; split <;> simp) e
-          refine ⟨1,u,v,(one hu hv 0).1.trans ?_,(one hu hv 0).2.trans ?_,p⟩
-          · simp [drive,p.sl.1,p.sl.2,pu]
-          · simp [drive,p.tl.1,p.tl.2,pv]
         · contradiction
+        next w op found =>
+          have mem : (a.pc,w,op) ∈ es := by
+            rcases index_mem _ _ _ _ found with m | m
+            · exact m
+            · contradiction
+          have one {s t u v : State} (h : Pair back a s t) (ps : s.pc = a.pc) (pt : t.pc = a.pc)
+              (hu : (kind op).act c.align w s = some u)
+              (hv : (kind op).act c.align w t = some v) (k : Nat) :
+              drive tick 0 (k+1) s = drive tick 0 k u ∧ drive tick back (k+1) t = drive tick back k v := by
+            obtain ⟨width,es'⟩ := listed.reads (ps ▸ mem)
+            have et := (listed.reads (s := t) (pt ▸ mem)).2
+            have liveS : (s.halted || s.trap.isSome) = false := by simp [h.sl.1,h.sl.2]
+            have liveT : (t.halted || t.trap.isSome) = false := by simp [h.tl.1,h.tl.2]
+            constructor
+            · rw [drive,liveS,es',act_step c width h.sl.2 hu]
+              simp [ps,nz]
+            · exact stepAt env v liveT (et.trans (act_step c width h.tl.2 hv))
+          have onto {b : Abs} {new : List Abs} {out : List Abs}
+              (ok : follow c.align (index' es .nil) n new out = some res)
+              {s t : State} (h : Pair back a s t) (ps : s.pc = a.pc) (pt : t.pc = a.pc)
+              (cov : ∀ u v, Pair back b u v → ∃ d ∈ new, Pair back d u v ∧ d.pc = b.pc)
+              (st : Step back c.align w (kind op) s t b b.pc b.pc) : Ends tick back s t res := by
+            obtain ⟨u,v,hu,hv,p,pu,pv⟩ := st
+            obtain ⟨d,md,hd,pc⟩ := cov u v p
+            obtain ⟨k,x,y,z,mz,hx,hy,q⟩ := ih ok d md u v hd (pu.trans pc.symm) (pv.trans pc.symm)
+            exact ⟨k+1,x,y,z,mz,(one h ps pt hu hv k).1.trans hx,(one h ps pt hu hv k).2.trans hy,q⟩
+          split at ok
+          next b e =>
+            intro x mx s t h ps pt
+            rcases List.mem_cons.mp mx with rfl | mx
+            · exact onto ok h ps pt (fun _ _ q => place_covers (.inl rfl) q) (check_next h ps pt env.small e)
+            · obtain ⟨d,md,hd,pc⟩ := place_covers (a := b) (.inr mx) h
+              exact ih ok d md s t hd (ps.trans pc.symm) (pt.trans pc.symm)
+          next b b' e =>
+            have both (x : Abs) (mx : x = b ∨ x = b' ∨ x ∈ rest) (s t : State) (h : Pair back x s t) :
+                ∃ d ∈ place b (place b' rest), Pair back d s t ∧ d.pc = x.pc := by
+              rcases mx with rfl | mx
+              · exact place_covers (.inl rfl) h
+              · obtain ⟨d,md,hd,pc⟩ := place_covers (a := b') mx h
+                obtain ⟨d',md',hd',pc'⟩ := place_covers (a := b) (.inr md) hd
+                exact ⟨d',md',hd',pc'.trans pc⟩
+            intro x mx s t h ps pt
+            rcases List.mem_cons.mp mx with rfl | mx
+            · rcases check_split h ps pt e with st | st
+              · exact onto ok h ps pt (fun u v q => both b (.inl rfl) u v q) st
+              · exact onto ok h ps pt (fun u v q => both b' (.inr (.inl rfl)) u v q) st
+            · obtain ⟨d,md,hd,pc⟩ := both x (.inr (.inr mx)) s t h
+              exact ih ok d md s t hd (ps.trans pc.symm) (pt.trans pc.symm)
+          next b e =>
+            intro x mx s t h ps pt
+            rcases List.mem_cons.mp mx with rfl | mx
+            · obtain ⟨u,v,hu,hv,p,pu,pv⟩ := check_done h env.small env.aligned
+                (by unfold Isa.align; split <;> simp) e
+              refine ⟨1,u,v,b,follow_keeps ok b (List.mem_cons_self ..),
+                (one h ps pt hu hv 0).1.trans ?_,(one h ps pt hu hv 0).2.trans ?_,p⟩
+              · simp [drive,p.sl.1,p.sl.2,pu]
+              · simp [drive,p.tl.1,p.tl.2,pv]
+            · exact ih ok x mx s t h ps pt
+          · contradiction
 
 /-! ### Entry states -/
 
@@ -901,7 +1104,7 @@ theorem learn_sets (m : Cells) (p : Nat) (x : Nat) (small : p+4 ≤ modulus) :
   unfold learn
   split
   next al => exact storeWord_sets _ _ _ al small
-  next => exact storeBytes_sets _ _ _ _ Val.noConfusion small
+  next => exact storeBytes_sets _ _ _ _ rfl small
 
 def words : List (Nat × Nat) → Cells
   | [] => .nil

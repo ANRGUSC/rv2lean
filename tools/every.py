@@ -145,3 +145,28 @@ theorem every_caller_loaded (rom : Image) (loaded : Sparse.Loaded image rom)
         raise ValueError("no total result that the every-caller theorem can use")
     first = re.search(r"^import .+\n",code,re.M)
     return code[:first.start()]+IMPORT+code[first.start():].removesuffix(end)+text+"\n"+end, kind
+
+
+def certify(code, name, *, seconds=1800):
+    """Attach the theorem and check the whole module. Raise ValueError if Lean refuses."""
+    from pathlib import Path
+    import subprocess
+    import sys
+    import tempfile
+    from budget import ROOT, bounded
+    module, kind = attach(code,name)
+    subprocess.run(["lake","build","RV2Lean.LeafReturn"],cwd=ROOT,check=True,stdout=sys.stderr)
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder)/"Candidate.lean"
+        path.write_text(module)
+        command = ["lake","env","lean","-j1","-M6144","-s131072","-DwarningAsError=true",str(path)]
+        try:
+            trial = bounded(command,seconds)
+        except subprocess.TimeoutExpired:
+            raise ValueError("the every-caller check ran out of time") from None
+    if trial.returncode:
+        log = (trial.stdout+trial.stderr).replace(str(path),"Candidate.lean")
+        if "is false" in log:
+            raise ValueError("the witness run does not end in a jump to its caller's address")
+        raise ValueError("no every-caller theorem: "+log[:600])
+    return module, kind

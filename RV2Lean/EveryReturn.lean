@@ -347,27 +347,28 @@ theorem cListed (rom : C.Image) : Listed (C.machine rom) imc (cListing rom) wher
 /-- An upper limit on the steps that the check follows. -/
 def limit : Nat := 1000000000
 
-/-- Follow the caller's address from an observed entry state to the return. -/
-def trace (c : Isa) (es : List Entry) (pc : Nat) (l : Flow.Layout) : Option Abs :=
-  load es .nil fun table => follow c.align table limit (start pc l)
+/-- Follow the caller's address from an observed entry state to every return. -/
+def trace (c : Isa) (es : List Entry) (pc : Nat) (l : Flow.Layout) : Option (List Abs) :=
+  load es .nil fun table => follow c.align table limit [start pc l] []
 
 /-- Neither the result nor a preserved register may hold the caller's address. -/
 def Abs.clean (a : Abs) : Bool :=
   (10 :: Flow.Layout.Cert.preserved).all fun r => match a.reg r with
-    | .link => false
-    | _ => true
+    | .num _ => true
+    | .same => true
+    | _ => false
 
-/-- The run from this public layout ends in a jump to the address that the
+/-- Every path from this public layout ends in a jump to the address that the
     caller left in ra. -/
 def keeps (c : Isa) (es : List Entry) (pc : Nat) (l : Flow.Layout) : Bool :=
   match trace c es pc l with
-  | some a => a.clean
+  | some ends => ends.all Abs.clean
   | none => false
 
 /-- Bytes that can still hold a part of the caller's address after the return. -/
 def leftover (c : Isa) (es : List Entry) (pc : Nat) (l : Flow.Layout) (i : Nat) : Bool :=
   match trace c es pc l with
-  | some a => match view a.mem i with
+  | some ends => ends.any fun a => match view a.mem i with
     | .taint => true
     | _ => false
   | none => false
@@ -383,9 +384,9 @@ def ToEveryCaller (tick : Action) (align : Nat) (s : State) (v : Nat) (m : List 
       (logs back).map outline = log.map outline
 
 theorem Pair.unlinked {back : Nat} {a : Abs} {s t : State} (h : Pair back a s t) {r : Reg}
-    (n : (match a.reg r with | .link => false | _ => true) = true) :
+    (n : (match a.reg r with | .num _ => true | .same => true | _ => false) = true) :
     Machine.RiscV.read s r = Machine.RiscV.read t r :=
-  (h.regs r).agree (by intro e; rw [e] at n; contradiction)
+  (h.regs r).agree (by revert n; cases a.reg r <;> simp [Val.plain])
 
 theorem frame_called (back : Nat) (s : State) : frame (calledFrom back s) = frame s := by
   unfold frame
@@ -411,7 +412,7 @@ theorem every_caller {tick : Action} {c : Isa} {es : List Entry} (listed : Liste
     ToEveryCaller tick c.align (v.atPC pc) x m log (leftover c es pc (Flow.Layout.observe ps v)) := by
   unfold keeps at ok
   split at ok
-  next a tr =>
+  next ends tr =>
     have each : ∀ back, Caller tick c.align back → ∃ (n : List Byte) (l : List Event),
         TotalAt tick back (calledFrom back (v.atPC pc)) x n l ∧ n.length = m.length ∧
         (∀ i, leftover c es pc (Flow.Layout.observe ps v) i = false → n[i]? = m[i]?) ∧
@@ -420,8 +421,8 @@ theorem every_caller {tick : Action} {c : Isa} {es : List Entry} (listed : Liste
       have tr' := tr
       unfold trace at tr'
       rw [load_eq] at tr'
-      obtain ⟨k,s,t,hs,ht,p⟩ := follow_sound listed env
-        (start_pair env.small v pc ps link) rfl rfl tr'
+      obtain ⟨k,s,t,a,ma,hs,ht,p⟩ := follow_sound listed env tr' _ (List.mem_cons_self ..) _ _
+        (start_pair env.small v pc ps link) rfl rfl
       obtain ⟨n,r⟩ := run
       cases e : drive tick 0 n (v.atPC pc) with
       | returned s' =>
@@ -429,7 +430,7 @@ theorem every_caller {tick : Action} {c : Isa} {es : List Entry} (listed : Liste
         rw [e] at r
         simp only [observe,Option.some.injEq,Prod.mk.injEq] at r
         obtain ⟨rx,rf,rm,rl⟩ := r
-        have cl := List.all_eq_true.mp ok
+        have cl := List.all_eq_true.mp (List.all_eq_true.mp ok a ma)
         have fr : frame t = frame s := by
           unfold frame
           apply List.map_congr_left
@@ -443,6 +444,7 @@ theorem every_caller {tick : Action} {c : Isa} {es : List Entry} (listed : Liste
         · intro i hi
           unfold leftover at hi
           rw [tr] at hi
+          have hi := Bool.eq_false_iff.mpr fun e => Bool.eq_false_iff.mp hi (List.any_eq_true.mpr ⟨a,ma,e⟩)
           have b := p.mem.bytes i
           rw [← rm]
           cases w : view a.mem i with
