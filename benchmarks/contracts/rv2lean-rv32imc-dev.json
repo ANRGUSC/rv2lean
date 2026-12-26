@@ -125,7 +125,7 @@
    "import": false,
    "agree": 0,
    "admitted": 0,
-   "cause": "documented input breaks the contract on the final file in Unicorn: {\"a\": [-2, 300]} with requirement 1; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000aaa",
+   "cause": "the original code breaks its documentation on an intended input, confirmed in Unicorn on the final file",
    "label": "contradicted",
    "seconds": 300.2
   },
@@ -133,7 +133,7 @@
    "import": false,
    "agree": 0,
    "admitted": 0,
-   "cause": "documented input breaks the contract on the final file in Unicorn: array head with 65534 members; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000aaa",
+   "cause": "the original code breaks its documentation on an intended input, confirmed in Unicorn on the final file",
    "label": "contradicted",
    "seconds": 2.3
   },
@@ -141,7 +141,7 @@
    "import": false,
    "agree": 0,
    "admitted": 0,
-   "cause": "documented input breaks the contract on the final file in Unicorn: {_ 1:5, -2^64:0, 2:7}, label 2; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000aaa",
+   "cause": "the original code breaks its documentation on an intended input, confirmed in Unicorn on the final file",
    "label": "contradicted",
    "seconds": 300.1
   },
@@ -149,7 +149,7 @@
    "import": false,
    "agree": 0,
    "admitted": 0,
-   "cause": "documented input breaks the contract on the final file in Unicorn: nb = 0: the manual promises EINVAL; import refused, indirect call or jump in reached code (RV32IMC import takes direct calls only): unsupported indirect transfer at 0x10000102",
+   "cause": "the original code breaks its documentation on an intended input, confirmed in Unicorn on the final file",
    "label": "contradicted",
    "seconds": 39.6
   },
@@ -327,7 +327,7 @@
    "import": true,
    "agree": 200,
    "admitted": 0,
-   "cause": "documented input breaks the contract on the final file in Unicorn: negative mode: the manual promises EINVAL",
+   "cause": "the original code breaks its documentation on an intended input, confirmed in Unicorn on the final file",
    "label": "contradicted",
    "seconds": 4.1
   },
