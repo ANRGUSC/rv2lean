@@ -37,6 +37,8 @@ def reflFalse : Expr := mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (.const
 def eqNat (a b : Expr) : Expr := mkApp3 (.const ``Eq [1]) nat a b
 def symNat (a b h : Expr) : Expr := mkApp4 (.const ``Eq.symm [1]) nat a b h
 
+def hinted (type pf : Expr) : Expr := mkApp2 (.const ``id [0]) type pf
+
 /-- Raw literals print and compare well in the kernel. The arithmetic tactics want `OfNat`. -/
 def numeral (n : Nat) : Expr := mkNatLit n
 
@@ -129,6 +131,7 @@ structure Cx where
   facts : Array (Expr × Expr)
   bounds : Std.HashMap Expr (Nat × Expr)
   fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))
+  shapes : IO.Ref (Std.HashMap Nat Expr)
   leaf : Syntax
   dry : Bool := false
   maxSteps : Nat := 60000
@@ -168,6 +171,32 @@ def St.factProof (st : St) (k : Nat) (p : Expr) : Expr :=
 /-- A proof made at depth `d`, used at the present depth. -/
 def St.lift (st : St) (d : Nat) (f : Expr) : Expr := .app f (projs (st.facts.size - d) (.bvar 0))
 def under (st : St) (body : Expr) : Expr := .lam `p st.P body .default
+
+/-- `x ? n` or `n ? x` for a constant `n`, read as `x ≠ n`, `x = n`, `x < n` or `n ≤ x`. The last part turns a
+proof of the fact into one of the comparison. -/
+inductive Cmp where
+  | eq (n : Nat)
+  | ne (n : Nat)
+  | lt (n : Nat)
+  | ge (n : Nat)
+
+def compared (c : Expr) : Option (Expr × Cmp) :=
+  let two (a b : Expr) (l : Nat → Cmp) (r : Nat → Cmp) : Option (Expr × Cmp) := match litOf? a, litOf? b with
+    | none, some n => some (a, l n)
+    | some n, none => some (b, r n)
+    | _, _ => none
+  match c.not? with
+  | some f => match f.getAppFn.constName?, f.getAppArgs with
+    | some ``Eq, #[_, a, b] => two a b .ne .ne
+    | some ``V.ltu, #[a, b] => two a b .ge fun n => .lt (n + 1)
+    | _, _ => none
+  | none => match c.getAppFn.constName?, c.getAppArgs with
+    | some ``Eq, #[_, a, b] => two a b .eq .eq
+    | some ``Ne, #[_, a, b] => two a b .ne .ne
+    | some ``V.ltu, #[a, b] => two a b .lt fun n => .ge (n + 1)
+    | some ``LT.lt, #[_, _, a, b] => two a b .lt fun n => .ge (n + 1)
+    | some ``LE.le, #[_, _, a, b] => two a b (fun n => .lt (n + 1)) .ge
+    | _, _ => none
 
 def ceilPow (n : Nat) : Nat := if n ≤ 1 then 0 else (n - 1).log2 + 1
 
@@ -466,7 +495,7 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           if let some (a, b, c, d) := isCat x then
             let r ← normCat a b (lit 0) (lit 0)
             return chain u (cat4 a b (lit 0) (lit 0)) (some (lem "mask16" #[a, b, c, d])) r
-        return (modN x (lit (2 ^ k)), some (lem "and_mask" #[y, lit k, x, reflNat y]))
+        return chain u (modN x (lit (2 ^ k))) (some (lem "and_mask" #[y, lit k, x, reflNat y])) (← normMod x (2 ^ k))
       let k := ceilPow (two32 - m)
       if k < 32 && 2 ^ k = two32 - m then
         let hx ← small x
@@ -499,6 +528,14 @@ partial def norm (op : String) (x y : Expr) : M Res := do
         let e3 := lem "four" #[orN a a', orN b b', orN c c', orN d d', r0.1, r1.1, r2.1, r3.1, r0.2.get!, r1.2.get!, r2.2.get!, r3.2.get!]
         let r ← normCat r0.1 r1.1 r2.1 r3.1
         return chain u m e (chain m m2 (some e2) (chain m2 m3 (some e3) r))
+    if lx.isSome then return ← swap "or_swap"
+    if let some m := ly then
+      let (n, h) ← ub x
+      let k := ceilPow n
+      if k < 32 && 0 < m && m % 2 ^ k == 0 && m < two32 then
+        let h := if n == 2 ^ k then h else lem "lt_trans" #[x, lit n, lit (2 ^ k), h, reflTrue]
+        let r ← norm "add" x y
+        return chain u (v2 "add" x y) (some (lem "or_high" #[x, lit k, y, h, leProof (k + 1) 32, reflNat y])) r
     -- low bits below a shifted value
     let shifted (e : Expr) : Option (Expr × Nat) := match isV "shl" e with
       | some (z, k) => (litOf? k).map (z, ·)
@@ -559,6 +596,12 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           let t := if k == 8 then (b, c, d, z) else if k == 16 then (c, d, z, z) else (d, z, z, z)
           let r ← normCat t.1 t.2.1 t.2.2.1 t.2.2.2
           return chain u (cat4 t.1 t.2.1 t.2.2.1 t.2.2.2) (some (lem s!"shr{k}" #[a, b, c, d])) r
+      if let some (z, me) := isV "add" x then
+        if let some m := litOf? me then
+          let q := 2 ^ (k % 32)
+          if m % q == 0 && m + q ≤ two32 then
+            if let some h ← below z q then
+              return (lit (m / q), some (lem "shr_high" #[z, y, me, lit q, lit (m / q), h, reflNat (lit q), reflNat me, leProof (m + q) two32]))
       if let some (z, me) := isV "mulhu" x then
         if let some mm := litOf? me then
           if k < 32 then
@@ -583,6 +626,14 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           if a == 16 && k == 24 then
             let r ← norm "byte" z (lit 1)
             return chain u (v2 "byte" z (lit 1)) (some (lem "shl_shr_byte" #[z])) r
+          if a < 32 && k < 32 then
+            let q := 2 ^ (32 - a)
+            let (op, d, l, top) := if k < a then ("shl", a - k, "shl_shr_up", a) else ("shr", k - a, "shl_shr_down", k)
+            let m := modN z (lit q)
+            let i ← normMod z q
+            let r ← norm op i.1 (lit d)
+            return chain u (v2 op m (lit d)) (some (lem l #[z, ae, y, lit q, lit d, leProof (top + 1) 32, reflNat (lit q), reflNat (lit top)]))
+              (chain (v2 op m (lit d)) (v2 op i.1 (lit d)) (congr2 (.const (vn op) []) m (lit d) i (lit d, none)) r)
     return stay
   | "sra" =>
     if let some h ← below x 2147483648 then
@@ -667,6 +718,18 @@ partial def normMod (x : Expr) (q : Nat) : M Res := do
   if q == 256 then
     let r ← norm "byte" x (lit 0)
     return chain (modN x (lit q)) (v2 "byte" x (lit 0)) (some (lem "mod_byte" #[x])) r
+  if let some (z, me) := isV "add" x then
+    if let some m := litOf? me then
+      if q != 0 && two32 % q == 0 && m % q == 0 then
+        return chain (modN x (lit q)) (modN z (lit q)) (some (lem "mod_high" #[z, me, lit q, reflNat (lit 0), reflNat (lit 0)])) (← normMod z q)
+  if let some (a, b) := isV "xor" x then
+    if q == 2 ^ ceilPow q then
+      let ra ← normMod a q
+      let rb ← normMod b q
+      let m := v2 "xor" (modN a (lit q)) (modN b (lit q))
+      let r ← norm "xor" ra.1 rb.1
+      return chain (modN x (lit q)) m (some (lem "mod_xor" #[a, b, lit q, lit (ceilPow q), reflNat (lit q)]))
+        (chain m (v2 "xor" ra.1 rb.1) (congr2 (.const ``V.xor []) (modN a (lit q)) (modN b (lit q)) ra rb) r)
   return (modN x (lit q), none)
 
 partial def normExt (f : String) (x : Expr) : M Res := do
@@ -693,6 +756,8 @@ partial def normCat (a b c d : Expr) : M Res := do
       if is b 1 && is c 2 && is d 3 then return (x, some (lem "cat_bytes" #[x, ← small x]))
       if is b 1 && z c && z d then
         if let some h ← below x 65536 then return (x, some (lem "cat_bytes2" #[x, h]))
+      if is b 1 && is c 2 && z d then
+        if let some h ← below x 16777216 then return (x, some (lem "cat_bytes3" #[x, h]))
   return (u, none)
 end
 
@@ -1045,19 +1110,6 @@ def direct (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr
     if (← rootsOf t).all want.contains then fs := fs.push (t, h)
   return fs
 
-/-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
-share inputs with the goal, directly or through other facts, are used. -/
-def prove? (st : St) (goal : Expr) : M (Option Expr) := do
-  let cx ← read
-  withLocalDeclD `p st.P fun p => do
-    let mut all := cx.facts
-    for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
-    let fs ← relevant all goal
-    match ← linear fs goal with
-    | none => return none
-    | some h => return some (h.abstract #[p])
-
-
 /-! ## Known values -/
 
 /-- Rebuild a value with the values known on this path. Proofs use bound variable 0. -/
@@ -1102,6 +1154,53 @@ partial def reval (st : St) (e : Expr) (force := false) : M Res := do
     return (e, none)
   | none => return (e, none)
 
+/-- Powers and entries of constant lists whose index is known on this path, each with its value. -/
+partial def lookups (st : St) (facts : Array (Expr × Expr)) (goal p : Expr) : M (Array (Expr × Expr)) := do
+  if st.known.isEmpty then return #[]
+  let mut out := #[]
+  let mut seen : Std.HashSet Expr := {}
+  let mut todo := #[goal] ++ facts.map (·.1)
+  while !todo.isEmpty do
+    let e := todo.back!
+    todo := todo.pop
+    if seen.contains e || e.hasLooseBVars then continue
+    seen := seen.insert e
+    let index? := if e.isAppOfArity ``HPow.hPow 6 && e.getArg! 0 == nat && (numOf? (e.getArg! 4)).isSome then some 5
+      else if e.isAppOfArity ``List.getD 4 && e.getArg! 0 == nat && !(e.getArg! 1).hasFVar then some 2 else none
+    match index? with
+    | some k =>
+      let x := e.getArg! k
+      if (litOf? x).isSome then continue
+      let (n, some h) ← reval st x | continue
+      let some i := litOf? n | continue
+      let at' (x : Expr) := mkAppN e.getAppFn (e.getAppArgs.set! k x)
+      let v ← if k == 5 then pure (some ((numOf? (e.getArg! 4)).get! ^ i)) else entry (e.getArg! 1) i (e.getArg! 3)
+      let some v := v | continue
+      let t := eqNat e (lit v)
+      let f := Expr.lam `x nat (at' (.bvar 0)) .default
+      out := out.push (t, hinted t (mkApp6 (.const ``congrArg [1, 1]) nat nat x n f (h.instantiate1 p)))
+    | none => for a in e.getAppArgs do todo := todo.push a
+  return out
+where
+  entry (l : Expr) (i : Nat) (d : Expr) : M (Option Nat) := do
+    match l.app3? ``List.cons, i with
+    | some (_, x, _), 0 => return numOf? x
+    | some (_, _, t), i + 1 => entry t i d
+    | none, _ => return if l.isAppOf ``List.nil then numOf? d else none
+
+/-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
+share inputs with the goal, directly or through other facts, are used. -/
+def prove? (st : St) (goal : Expr) : M (Option Expr) := do
+  let cx ← read
+  withLocalDeclD `p st.P fun p => do
+    let mut all := cx.facts
+    for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
+    let fs ← relevant (all ++ (← lookups st all goal p)) goal
+    match ← linear fs goal with
+    | none => return none
+    | some h => return some (h.abstract #[p])
+
+
 /-! ## Steps -/
 
 def symE (st : St) : Expr :=
@@ -1116,9 +1215,25 @@ def pairT (a b : Expr) : Expr := mkApp2 (.const ``Prod [0, 0]) a b
 def pairE (ta tb a b : Expr) : Expr := mkApp4 (.const ``Prod.mk [0, 0]) ta tb a b
 def reflSome (ty x : Expr) : Expr := mkApp2 (.const ``Eq.refl [1]) (.app (.const ``Option [0]) ty) (someE ty x)
 
+/-- A theorem of its own for `pf : type`, over the free variables in it. `mkAuxTheorem` would check the
+term twice, first with the slower checker of `MetaM`. The kernel may work in the background, unless `now` is set. -/
+def addTheorem (type pf : Expr) (now := false) : MetaM Expr := do
+  let mut vars := Lean.collectFVars (Lean.collectFVars {} type) pf
+  let mut k := 0
+  while k < vars.fvarIds.size do
+    vars := Lean.collectFVars vars (← vars.fvarIds[k]!.getType)
+    k := k + 1
+  let lctx ← getLCtx
+  let xs := (vars.fvarIds.filterMap lctx.find?).qsort (·.index < ·.index) |>.map (·.toExpr)
+  let name ← mkAuxDeclName `part
+  let decl := .thmDecl { name, levelParams := [], type := ← mkForallFVars xs type, value := ← mkLambdaFVars xs pf }
+  if now then withOptions (Elab.async.set · false) (addDecl decl) else addDecl decl
+  return mkAppN (.const name []) xs
+
 def aux (type pf : Expr) : M Expr := do
   if (← read).dry then return pf
-  mkAuxTheorem type pf
+  let r ← addTheorem type pf
+  return r
 
 def fetchAt (pc : Nat) : M (Nat × Machine.RiscV.Instr × Expr × Expr) := do
   let cx ← read
@@ -1133,6 +1248,26 @@ def fetchAt (pc : Nat) : M (Nat × Machine.RiscV.Instr × Expr × Expr) := do
   let r := (w, i, iE, pf)
   cx.fetches.modify (·.insert pc r)
   return r
+
+def natFn : Expr := .forallE `a nat nat .default
+
+/-- `reads (reg R) = some v` for the instruction at `pc`. It is one theorem for all register files, so that
+the kernel looks into the instruction once and not at each visit. `v` is given for the register file `bvar 0`. -/
+def reading (st : St) (reads : Expr → Expr) (ty v : Expr) : M Expr := do
+  let cx ← read
+  let R := mkApp (.const ``reg []) st.regs.expr
+  if cx.dry then return default
+  let thm ← match (← cx.shapes.get)[st.pc]? with
+    | some thm => pure thm
+    | none =>
+      let type := Expr.forallE `g natFn (mkApp3 (.const ``Eq [1]) (.app (.const ``Option [0]) ty) (reads (.bvar 0)) (someE ty v)) .default
+      let thm ← addTheorem type (.lam `g natFn (reflSome ty v) .default)
+      cx.shapes.modify (·.insert st.pc thm)
+      pure thm
+  return .app thm R
+
+/-- The registers of an unknown register file `bvar 0`. -/
+def anyRegs : TN := (List.range 32).foldl (fun t r => t.put r (.app (.bvar 0) (lit r))) .nil
 
 /-- Either a way to go on, with the wrapper for the proof, or a finished proof. -/
 inductive Next where
@@ -1155,6 +1290,122 @@ def learn (st : St) : St :=
     | some n, none => {st with known := st.known.push (b, n, d, under st (symNat a b p))}
     | _, _ => st
   | none => st
+
+/-- The same comparison with constants on one side: `y = 5` for `V.add y 3 = 8`, and `j = k` for `V.add p j = V.add p k`. -/
+def solved (c : Expr) : Option Expr := do
+  let (neg, c) := match c.not? with
+    | some f => (true, f)
+    | none => (false, c)
+  let sides (a b : Expr) : Option (Expr × Expr) := match isV "add" a, isV "add" b with
+    | some (z, x), some (z', y) => if z == z' then some (x, y) else none
+    | some (z, k), none => do
+      let k ← litOf? k
+      let n ← litOf? b
+      guard (k ≤ n)
+      return (z, lit (n - k))
+    | none, some (z, k) => do
+      let k ← litOf? k
+      let n ← litOf? a
+      guard (k ≤ n)
+      return (lit (n - k), z)
+    | none, none => none
+  match c.getAppFn.constName?, c.getAppArgs with
+  | some ``Eq, #[_, a, b] => let (a, b) ← sides a b; return if neg then notE (eqNat a b) else eqNat a b
+  | some ``Ne, #[_, a, b] => let (a, b) ← sides a b; return notE (eqNat a b)
+  | some ``V.ltu, #[a, b] => let (a, b) ← sides a b; return if neg then leN b a else ltN a b
+  | _, _ => none
+
+/-- Keep the path condition short. The newest fact may make older ones about the same value redundant, and a value
+that is not the least or the greatest one left moves the bound. A loop that counts up to an input then has a
+condition of constant size. The wrapper goes back to the longer condition. -/
+def tidy (E : Expr) (st : St) : M (St × (Expr → Expr)) := do
+  let same : St × (Expr → Expr) := (st, id)
+  let some c0 := st.facts.back? | return same
+  let mut c := c0
+  let mut cPf : Option Expr := none
+  if let some c' := solved c0 then
+    if let some h ← prove? st c' then
+      c := c'
+      cPf := some h
+  let some (x, new) := compared c | return same
+  let last := st.facts.size - 1
+  let mut lo := 0
+  let top ← match (← read).bounds[x]? with
+    | some (n, _) => pure n
+    | none => try pure (← ub x).1 catch _ => pure two32
+  let mut hi := top
+  let mut old : Array Nat := #[]
+  let mut gone : Array Nat := #[]
+  for k in [0:last] do
+    if let some (y, r) := compared st.facts[k]! then
+      if y == x then
+        old := old.push k
+        match r with
+        | .lt n => hi := min hi n
+        | .ge n => lo := max lo n
+        | .ne n => gone := gone.push n
+        | .eq _ => return same
+  if old.isEmpty && cPf.isNone then return same
+  -- the facts to keep, each by its number or with a proof of its own under the old condition
+  let mut merged : Array Expr := #[]
+  match new with
+  | .eq _ => pure ()
+  | .ne n => gone := gone.push n
+  | .lt n => hi := min hi n
+  | .ge n => lo := max lo n
+  while lo < hi && gone.contains lo do lo := lo + 1
+  while lo < hi && gone.contains (hi - 1) do hi := hi - 1
+  let mut middle := false
+  if let .ne n := new then
+    if lo ≤ n && n < hi then
+      -- other facts may rule out the few values below
+      if n - lo > 4 && gone.size > 3 then middle := true
+      else if (← prove? st (leN (lit (n + 1)) x)).isNone then middle := true
+      else lo := n + 1
+  if middle && cPf.isNone then return same
+  let mut isEq := new matches .eq _
+  if !isEq && lo + 1 == hi then
+    isEq := true
+    c := eqNat x (lit lo)
+    let some h ← prove? st c | return same
+    cPf := some h
+  unless isEq do
+    if middle then merged := #[c] else
+    if lo != 0 then merged := merged.push (leN (lit lo) x)
+    if hi != top then merged := merged.push (ltN x (lit hi))
+  let hyp : Expr := .bvar 0
+  let blocks := (← read).blocks
+  let mut Q : Expr := .const ``True []
+  let mut pf : Expr := .const ``True.intro []
+  let mut st' : St := {st with facts := #[], known := #[], fits := #[], P := Q}
+  let add (Q pf t h : Expr) : Expr × Expr := (mkApp2 (.const ``And []) Q t, mkApp4 (.const ``And.intro []) Q t pf h)
+  let mut keep : Array (Expr × Expr) := #[]
+  for (k, m, d, f) in st.fits do
+    unless st.fits.any fun (k', m', _) => k' == k && m' > m do
+      keep := keep.push (leN (lit m) blocks[k + 1]!.len, st.lift d f)
+  for k in [0:last] do
+    let stale := old.contains k && !middle && (isEq || match compared st.facts[k]! with
+      | some (_, .ne n) => n < lo || hi ≤ n
+      | _ => true)
+    -- `fits` holds the lengths already
+    let len := (compared st.facts[k]!).any fun (y, r) => r matches .ge _ && blocks.any fun b => b.kind matches .region _ && b.len == y
+    unless stale || len do keep := keep.push (st.facts[k]!, st.factProof k hyp)
+  if isEq then keep := keep.push (c, cPf.getD (st.factProof last hyp))
+  for t in merged do
+    let some h ← prove? st t | return same
+    keep := keep.push (t, h)
+  for (t, h) in keep do
+    if st'.facts.contains t then continue
+    (Q, pf) := add Q pf t h
+    st' := learn {st' with P := Q, facts := st'.facts.push t}
+  for (k, m, _, _) in st.fits do
+    let t := leN (lit m) blocks[k + 1]!.len
+    if let some i := st'.facts.findIdx? (· == t) then
+      unless st'.fits.any fun (k', _) => k' == k do
+        st' := {st' with fits := st'.fits.push (k, m, st'.facts.size, .lam `p st'.P (st'.factProof i (.bvar 0)) .default)}
+  let imp := .lam `p st.P pf .default
+  let final := st'
+  return (final, fun k => mkAppN (.const ``Goal.weaken []) #[E, st.P, final.P, symE final, imp, k])
 
 /-- After something new is known, rewrite the registers. -/
 def refresh (E : Expr) (st : St) : M (St × (Expr → Expr)) := do
@@ -1236,6 +1487,25 @@ inductive Place where
   | split (e : Expr)
 
 
+/-- An input with few values that the facts about `e` depend on, the one with the fewest first. -/
+partial def governing (st : St) (e : Expr) : M (Option Expr) := do
+  let cx ← read
+  let facts := cx.facts ++ st.facts.map (·, default)
+  for fs in [← direct facts (eqNat e e), ← relevant facts (eqNat e e)] do
+    let mut best : Option (Nat × Expr) := none
+    let mut seen : Std.HashSet Expr := {}
+    let mut todo := fs.map (·.1)
+    while !todo.isEmpty do
+      let x := todo.back!
+      todo := todo.pop
+      if seen.contains x || x.hasLooseBVars then continue
+      seen := seen.insert x
+      if let some (n, _) := cx.bounds[x]? then
+        if n ≤ 66 && !st.known.any (·.1 == x) && (best.map fun b => decide (n < b.1)).getD true then best := some (n, x)
+      for a in x.getAppArgs do todo := todo.push a
+    if let some (_, x) := best then return some x
+  return none
+
 /-- `m ≤ length of region k` under the path condition. -/
 def regionFits (st : St) (k m : Nat) : M (Expr × St) := do
   let cx ← read
@@ -1271,7 +1541,10 @@ def locate (st : St) (a : Expr) (n : Nat) : M (Place × St) := do
       if let .data _ := b.kind then
         if let some z := b.size then
           if b.base ≤ v && v + n ≤ b.base + z then
-            return (.known i (v - b.base) (reflNat a) (leProof (v - b.base + n) z), st)
+            let j := v - b.base
+            -- the kernel's own arithmetic, which it doesn't use on terms with variables such as `b`
+            let at' := lem "at_data" #[b.expr, lit b.base, lit j, a, reflNat (lit b.base), reflNat a]
+            return (.known i j at' (leProof (j + n) z), st)
     throwError "address {v} is outside the file's data at pc {st.pc}"
   let (root, c) := match isV "add" a with
     | some (b, ce) => match litOf? ce with
@@ -1292,7 +1565,10 @@ def locate (st : St) (a : Expr) (n : Nat) : M (Place × St) := do
     return (.known 0 j pf fits, st)
   if let some k := cx.ptrs.findIdx? (· == root) then
     let j := c.getD 0
-    let (fits, st) ← regionFits st k (j + n)
+    let (fits, st) ← try regionFits st k (j + n) catch ex =>
+      match ← governing st cx.blocks[k + 1]!.len with
+      | some x => return (.split x, st)
+      | none => throw ex
     let len := cx.blocks[k + 1]!.len
     let pf := match c with
       | some _ => lem "at_region" #[root, cE, lit n, len, cx.memLen, cx.roomR[k]!, cx.size, reflTrue, fits]
@@ -1463,22 +1739,13 @@ def onlyValue (st : St) (x : Expr) : M (Option Nat) := do
   if let some (n, _) := (← read).bounds[x]? then hi := min hi n
   let mut gone : Std.HashSet Nat := {}
   for f in st.facts do
-    let (neg, c) := match f.not? with
-      | some c => (true, c)
-      | none => (false, f)
-    match c.getAppFn.constName?, c.getAppArgs with
-    | some ``V.ltu, #[a, b] =>
-      if a == x then if let some n := litOf? b then if neg then lo := max lo n else hi := min hi n
-      if b == x then if let some n := litOf? a then if neg then hi := min hi (n + 1) else lo := max lo (n + 1)
-    | some ``Eq, #[_, a, b] =>
-      if neg then
-        if a == x then if let some n := litOf? b then gone := gone.insert n
-        if b == x then if let some n := litOf? a then gone := gone.insert n
-    | some ``Ne, #[_, a, b] =>
-      if !neg then
-        if a == x then if let some n := litOf? b then gone := gone.insert n
-        if b == x then if let some n := litOf? a then gone := gone.insert n
-    | _, _ => pure ()
+    if let some (y, r) := compared f then
+      if y == x then
+        match r with
+        | .lt n => hi := min hi n
+        | .ge n => lo := max lo n
+        | .ne n => gone := gone.insert n
+        | .eq _ => pure ()
   let left := (List.range' lo (hi - lo)).filter fun n => !gone.contains n
   match left with
   | [n] => return some n
@@ -1742,10 +2009,10 @@ partial def explore (st : St) : M Expr := do
   let mut ws : Array (Expr × (Expr → Expr)) := #[]
   let mut last : Expr := default
   repeat
-    let g := goalE cx.E st
+    let g := if cx.dry then default else goalE cx.E st
     match ← step st with
     | .go st' w =>
-      ws := ws.push (g, w)
+      unless cx.dry do ws := ws.push (g, w)
       st := st'
     | .done pf => last ← (if cx.dry then pure pf else aux g pf); break
   let mut pf := last
@@ -1770,8 +2037,9 @@ partial def pick (st : St) (e : Expr) : M Next := do
         let bad := .lam `q st'.P (.app (no.instantiate1 (.proj ``And 0 (.bvar 0))) (.proj ``And 1 (.bvar 0))) .default
         pure (mkApp4 (.const ``Goal.absurd []) cx.E st'.P (symE st') bad)
       | none =>
+        let (st', w0) ← tidy cx.E st'
         let (st'', w) ← refresh cx.E st'
-        pure (w (← explore st''))
+        pure (w0 (w (← explore st'')))
     let v := if lo = 0 then .bvar 0 else addN (lit lo) (.bvar 0)
     let sofar := mkApp2 (.const ``Below []) (lit j) (.lam `j nat (mkApp3 (.const ``Goal []) cx.E
       (mkApp2 (.const ``And []) st.P (eqNat e v)) (symE st)) .default)
@@ -1801,12 +2069,16 @@ partial def step (st : St) : M Next := do
           let (v, h) ← norm op x y
           pure (v2 op x y, v, h)
     let ty := pairT nat nat
-    let ha := reflSome ty (pairE nat nat (lit rd) u)
+    let shape := match aluOf {st with regs := anyRegs} st.pc i with
+      | some (_, .inr (op, x, y)) => v2 op x y
+      | _ => u
+    let ha ← reading st (fun g => mkApp3 (.const ``alu []) g (lit st.pc) iE) ty (pairE nat nat (lit rd) shape)
     let args := base ++ #[lit rd, u, v, hf, ha, under st (h.getD (reflNat u))]
     let st' := {st with pc := next, regs := if rd == 0 then st.regs else st.regs.put rd v}
     return .go st' fun k => mkAppN (.const ``Goal.alu []) (args.push k)
   if let some c := condOf st i then
-    let hb := reflSome branchTy (pairE (.sort 0) nat c.cond (lit c.off))
+    let shape := ((condOf {st with regs := anyRegs} i).map (·.cond)).getD c.cond
+    let hb ← reading st (fun g => mkApp2 (.const ``branch? []) g iE) branchTy (pairE (.sort 0) nat shape (lit c.off))
     let args := base ++ #[c.cond, lit c.off, hf, hb]
     let one (yes : Bool) (h : Expr) : Next :=
       .go {st with pc := if yes then V.add st.pc c.off else next} fun k =>
@@ -1824,12 +2096,14 @@ partial def step (st : St) : M Next := do
         if let some e ← few c.cond then return ← pick st e
       let sy ← (do
         let s1 := learn (fact {st with pc := V.add st.pc c.off} c.yes)
+        let (s1, t1) ← tidy cx.E s1
         let (s1', w1) ← refresh cx.E s1
         let k1 ← explore s1'
         let s2 := learn (fact {st with pc := next} c.no)
+        let (s2, t2) ← tidy cx.E s2
         let (s2', w2) ← refresh cx.E s2
         let k2 ← explore s2'
-        pure (w1 k1, w2 k2))
+        pure (t1 (w1 k1), t2 (w2 k2)))
       let ha := under st (.lam `h c.cond (.bvar 0) .default)
       let hn := under st (.lam `h (notE c.cond) (c.noPf (.bvar 0)) .default)
       return .done (mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, sy.1, sy.2]))
@@ -1867,6 +2141,7 @@ partial def step (st : St) : M Next := do
     | _ => none
   let some (isLoad, rd, a, d, n, ext) := mem? | throwError "trap instruction at pc {st.pc}"
   let (raw, (x, hx)) ← addrOf st a d
+  let rawG := v2 "add" (.app (.bvar 0) (lit a.val)) (lit (Machine.RiscV.unsigned d))
   let (pl, st) ← locate st x n
   match pl with
   | .split e =>
@@ -1886,8 +2161,8 @@ partial def step (st : St) : M Next := do
           pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
         let (v, h) := chain u' r.1 r.2 (← reval st r.1)
         let fT := Expr.forallE `a nat nat .default
-        let hl := reflSome loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
-          (pairE nat (pairT nat fT) raw (pairE nat fT (lit n) extE)))
+        let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
+          (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
         let args := base ++ #[lit rd.val, raw, lit n, u, v, extE, lit o, b.expr, j, hf, hl, b.here,
           under st goalAddr, under st fits, reflNat u, under st (h.getD (reflNat v))]
         return .go {st with pc := next, regs := if rd.val == 0 then st.regs else st.regs.put rd.val v} fun k =>
@@ -1908,8 +2183,8 @@ partial def step (st : St) : M Next := do
         pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
       let (v, h) := chain u' r.1 r.2 (← reval st r.1)
       let fT := Expr.forallE `a nat nat .default
-      let hl := reflSome loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
-        (pairE nat (pairT nat fT) raw (pairE nat fT (lit n) extE)))
+      let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
+        (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
       let args := base ++ #[lit rd.val, raw, lit n, u, v, extE, lit o, b.expr, lit j, hf, hl, b.here,
         under st goalAddr, under st fits, reflNat u, under st (h.getD (reflNat v))]
       return .go {st with pc := next, regs := if rd.val == 0 then st.regs else st.regs.put rd.val v} fun k =>
@@ -1937,7 +2212,7 @@ partial def step (st : St) : M Next := do
           pure (#[p.1, q.1, r.1, t.1], lem "splits" #[lit 4, y, p.1, q.1, r.1, t.1, p.2, q.2, r.2, t.2, leProof 4 4])
       let mut t := st.mem[o]!
       for k in [0:n] do t := t.put (j + k) cs[k]!
-      let hs' := reflSome storeTy (pairE nat (pairT nat nat) raw (pairE nat nat (lit n) y))
+      let hs' ← reading st (fun g => mkApp2 (.const ``store? []) g iE) storeTy (pairE nat (pairT nat nat) rawG (pairE nat nat (lit n) (.app (.bvar 0) (lit rd.val))))
       let args := base ++ #[raw, lit n, y, cs[0]!, cs[1]!, cs[2]!, cs[3]!, lit o, b.expr, lit j, hf, hs', b.here, reflTrue,
         under st goalAddr, under st fits, under st hs]
       return .go {st with pc := next, mem := st.mem.set! o t} fun k => mkAppN (.const ``Goal.store []) (args.push k)
@@ -1968,8 +2243,6 @@ partial def parts (t h : Expr) : MetaM (Array (Expr × Expr)) := do
         if let some (p, i) := a.app2? ``Decidable.decide then
           return ← parts p (mkApp3 (.const ``of_decide_eq_true []) p i h)
     return #[(t, h)]
-
-def hinted (type pf : Expr) : Expr := mkApp2 (.const ``id [0]) type pf
 
 partial def listOf (e : Expr) : MetaM (Array Expr) := do
   let e ← whnfR e
@@ -2093,7 +2366,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     let hereT := mkApp3 (.const ``Eq [1]) (mkApp (.const ``Option [0]) objT)
       (mkAppN (.const ``GetElem?.getElem? [0, 0, 0]) #[mkApp (.const ``List [0]) objT, nat, objT, .lam `l (mkApp (.const ``List [0]) objT) (.lam `i nat (ltN (.bvar 0) (mkApp2 (.const ``List.length [0]) objT (.bvar 1))) .default) .default,
         mkApp (.const ``List.instGetElem?NatLtLength [0]) objT, mkApp (.const ``Env.objs []) E, lit k]) (someE objT b)
-    let here ← if dry then pure default else mkAuxTheorem hereT (reflSome objT b)
+    let here ← if dry then pure default else addTheorem hereT (reflSome objT b)
     if k = 0 then
       let wv := ws.toArray
       let byte (j : Nat) : Expr :=
@@ -2118,6 +2391,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
       blocks := blocks.push { kind := .data (k - 1 - regions.size), expr := b, here, base := d.seg.base, size := some d.seg.size, len := lit d.seg.size, byte }
   let ok := mkApp6 (.const ``env_ok []) T c i ps s e
   let fetches ← IO.mkRef {}
+  let shapes ← IO.mkRef {}
   let mut regs : TN := .nil
   for r in [1:32] do
     let v := if 10 ≤ r ∧ r < 18 then ((ws.toArray[r - 10]?).join).getD (look r) else look r
@@ -2127,7 +2401,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     T := T, target := target, contract := c, input := i, ptrsE := ps, s := s, entry := e, E := E, ok := ok
     back := back, backEven := even, sp := sp, room := room, top := top, size := size, above := ab
     memLen := memLen, ptrs := ptrs, roomR := roomR, regions := regions, scalars := scalars, blocks := blocks
-    hpre := hpre, facts := facts, bounds := bounds, fetches := fetches, leaf := leaf, dry := dry, maxSteps := steps }
+    hpre := hpre, facts := facts, bounds := bounds, fetches := fetches, shapes := shapes, leaf := leaf, dry := dry, maxSteps := steps }
   -- arguments in their shortest form first
   let go : M Expr := do
     let mut st := st
