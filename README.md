@@ -314,6 +314,8 @@ tools/vote.sh /path/to/espnow-protocols-rust
 
 The [2PC case study](examples/protocol/) checks six Rust entry points, including the vote handler, the decoder on all 65,536 two-byte inputs, frame encoding and participant decisions. [WireContract.distributed](examples/protocol/WireProof.lean) proves agreement under arbitrary interleaving, delay, duplication and loss. One authentic decision delivery per peer suffices for permanent convergence. A checked stale-commit example shows why the surrounding system must isolate transactions.
 
+To check a frozen CC2Lean contract over a compiled shim, see [prove-contract](docs/prove-contract.md).
+
 Further details are in the [feasibility study](docs/feasibility.md), [upstream build ledger](docs/builds.md) and [validation notes](docs/validation.md).
 
 ## License

@@ -215,6 +215,35 @@ elab "contract_each" : tactic => do
     g := g'
   replaceMainGoal [g]
 
+partial def shifted (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``V.sra 2 && !e.hasLooseBVars && (numOf? (e.getArg! 0)).isNone then acc.insert (e.getArg! 0) else acc
+    return shifted a (shifted f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return shifted b (shifted t acc)
+  | .mdata _ e | .proj _ _ e => return shifted e acc
+  | _ => return acc
+
+/-- Note which words under an arithmetic shift are not negative. -/
+elab "contract_sign" : tactic => do
+  let mut g ← getMainGoal
+  let news ← g.withContext do
+    let (cx, facts) ← leafCx
+    let mut ts : Std.HashSet Expr := {}
+    for (t, _) in facts do ts := shifted t ts
+    let mut out : Array (Expr × Expr) := #[]
+    if ts.size > 8 then return out
+    for t in ts do
+      let lt := ltN t (numeral 2147483648)
+      let (r, _) ← ((do linear (← direct facts lt) lt).run cx).run {}
+      if let some h := r then out := out.push (lt, h)
+    return out
+  for (t, h) in news do
+    g ← g.assert `sign t h
+    let (_, g') ← g.intro1P
+    g := g'
+  replaceMainGoal [g]
+
 /-- Put the word operations of named values in normal form again, now that more bounds are known. -/
 elab "contract_norm" : tactic => do
   let mut g ← getMainGoal
@@ -335,6 +364,7 @@ macro_rules
       all_goals contract_min
       all_goals contract_slices
       all_goals contract_each
+      all_goals contract_sign
       all_goals contract_norm
       all_goals contract_mod
       all_goals (repeat' split)

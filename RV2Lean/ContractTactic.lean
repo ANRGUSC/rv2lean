@@ -797,7 +797,9 @@ partial def atom (e : Expr) (type : Expr := nat) : OM Expr := do
   | some ``V.sltu => lemma (lem "sltu_or" a)
   | some ``V.slt => lemma (lem "slt_or" a)
   | some ``V.slti => lemma (lem "slti_or" a)
-  | some ``V.sra => if (litOf? a[1]!).isSome then lemma (lem "sra_or" a)
+  | some ``V.sra => if let some n := litOf? a[1]! then
+      let m := lit (2 ^ (n % 32))
+      lemma (lem "sra_lit" #[a[1]!, m, a[0]!, reflNat m])
   | some ``V.sx8 => lemma (lem "sx8_or" a)
   | some ``V.sx16 => lemma (lem "sx16_or" a)
   | some ``V.int => lemma (lem "int_or" a)
@@ -1738,28 +1740,6 @@ partial def explore (st : St) : M Expr := do
     let g := goalE cx.E st
     match ← step st with
     | .go st' w =>
-      if let some f ← IO.getEnv "RV2LEAN_CHECK" then
-        let h ← IO.FS.Handle.mk f .append
-        h.putStr s!"{st.pc} "
-        h.flush
-        let t0 ← IO.monoMsNow
-        let x := w (mkApp2 (.const ``sorryAx [0]) (goalE cx.E st') (.const ``Bool.false []))
-        if (← IO.getEnv "RV2LEAN_ARGS") == some (toString st.pc) then
-          let mut ty ← inferType x.getAppFn
-          let mut n := 0
-          for a in x.getAppArgs do
-            ty ← whnfCore ty
-            let .forallE _ d b _ := ty | break
-            ty := b.instantiate1 a
-            h.putStrLn s!"  arg {n}: {(← ppExpr d).pretty.take 60}"
-            h.flush
-            n := n + 1
-            let t0 ← IO.monoNanosNow
-            if ← isProp d then
-              for _ in [0:20] do discard <| mkAuxTheorem d a (cache := false)
-            h.putStrLn s!"     {((← IO.monoNanosNow) - t0) / 20000} us"
-        try discard <| mkAuxTheorem g x (cache := false) catch e => h.putStr s!"FAILED {← e.toMessageData.toString} "
-        h.putStrLn s!"{(← IO.monoMsNow) - t0}"
       ws := ws.push (g, w)
       st := st'
     | .done pf => last ← (if cx.dry then pure pf else aux g pf); break
@@ -1801,9 +1781,6 @@ partial def step (st : St) : M Next := do
     let t ← get
     throwError "more than {cx.maxSteps} symbolic steps ({t.paths} paths done, {t.calls} calls to omega in {t.omegaMs} ms)"
   if (← IO.checkCanceled) then throwError "stopped"
-  if let some f ← IO.getEnv "RV2LEAN_TRACE" then
-    let h ← IO.FS.Handle.mk f .append
-    h.putStrLn s!"{(← get).steps} paths {(← get).paths} pc {st.pc} facts {st.facts.size} omega {(← get).calls} {(← get).omegaMs} ms {← IO.monoMsNow}"
   let (w, i, iE, hf) ← fetchAt st.pc
   let R := st.regs.expr
   let Mx := memE st

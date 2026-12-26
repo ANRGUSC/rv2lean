@@ -37,6 +37,7 @@ tests/coverage.sh
 tests/flow.sh
 tests/auto.sh
 tests/contracts.sh
+tests/contract.sh
 tests/explore.sh
 tests/dispatch.sh
 tests/sparse.sh

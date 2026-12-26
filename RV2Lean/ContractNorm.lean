@@ -186,6 +186,8 @@ theorem slti_lit {a c : Nat} {x : Int} (ha : a < 4294967296) (hc : c < 429496729
 theorem sra_or (x n : Nat) : (x < 2147483648 ∧ V.sra x n = x / 2 ^ (n % 32)) ∨
     (¬ x < 2147483648 ∧ V.sra x n = 4294967295 - (4294967295 - x) / 2 ^ (n % 32)) := by
   unfold V.sra; split <;> simp_all
+theorem sra_lit {n m : Nat} (x : Nat) (h : 2 ^ (n % 32) = m) : (x < 2147483648 ∧ V.sra x n = x / m) ∨
+    (¬ x < 2147483648 ∧ V.sra x n = 4294967295 - (4294967295 - x) / m) := h ▸ sra_or x n
 theorem add_exact {a b m n : Nat} (h : a < m) (k : b < n) (l : m + n ≤ 4294967297) : V.add a b = a + b := by
   unfold V.add; exact Nat.mod_eq_of_lt (by omega)
 theorem shl_exact {a b m : Nat} (h : a < m) (l : (m - 1) * 2 ^ (b % 32) ≤ 4294967295) : V.shl a b = a * 2 ^ (b % 32) := by

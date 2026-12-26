@@ -11,13 +11,15 @@ import RV2Lean.Wire
 import RV2Lean.ESP32C3
 import RV2Lean.Caller
 import RV2Lean.JoinedReturn
+import RV2Lean.ContractLeaf
+import RV2Lean.ContractWitness
 import Advanced
 open Lean
 
 -- Inspect transitive kernel dependencies of all theorems in project namespaces.
 set_option maxHeartbeats 8000000 in
 run_meta do
-  let mustExist := [``RV2Lean.Flow.Layout.admitted_iff, ``RV2Lean.Flow.Layout.admitted_inputs_iff,
+  let mustExist := [``RV2Lean.Contract.Meets.of_run, ``RV2Lean.Contract.Room.entry, ``RV2Lean.Flow.Layout.admitted_iff, ``RV2Lean.Flow.Layout.admitted_inputs_iff,
     ``RV2Lean.Flow.Layout.Cert.observable_total, ``RV2Lean.Flow.Arm.retain, ``RV2Lean.Flow.Arm.strict,
     ``RV2Lean.Flow.Arm.correct, ``RV2Lean.Flow.Arm.frame_union, ``RV2Lean.Flow.Layout.Cert.domain_frame,
     ``RV2Lean.EveryCaller.total, ``RV2Lean.EveryCaller.correct, ``RV2Lean.Caller.of_image, ``RV2Lean.strays,

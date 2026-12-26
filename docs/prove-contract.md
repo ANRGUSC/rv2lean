@@ -1,0 +1,88 @@
+# Proving a frozen contract
+
+```sh
+lake build
+bin/rv2lean prove-contract CONTRACT_DIR --elf image.elf --samples inputs.bin --out build/contract
+```
+
+`CONTRACT_DIR` holds a [CC2Lean](../vendor/CC2Lean.lean) contract: `contract.json` with the parameter
+kinds, and `Contract.lean` with `pre` and `post`. `image.elf` is the linked RV32IMC executable of the
+compiled shim. The command looks for a proof that the bytes in the file meet the contract. It prints one
+JSON record and exits 0 only if Lean accepted the proof. Nobody has to write an invariant or a hint.
+
+The contract text is copied, not changed. Contracts written for another Lean version are elaborated under
+Lean 4.35, against the same `CC2Lean` interface. The record says so if one doesn't elaborate.
+
+## The theorem
+
+The generated module `MeetsID.lean` ends in two theorems. [`Meets`](../RV2Lean/ContractMeets.lean) unfolds to this.
+
+```lean
+theorem meets : ∀ i ps s, contract.pre i = true → Entry target i ps s →
+    ∃ t, Run (tick target.code) (look s 1) s t ∧ Exit target contract i ps s t
+
+theorem inhabited : ∃ i ps s, contract.pre i = true ∧ Entry target i ps s
+```
+
+`i` is the input, `ps` the addresses of the regions and `s` the machine state at the call. `Run` says that
+the machine fetches from the literal bytes of the code segment, and that `t` is the first state whose PC is the return address in `ra`.
+`target` holds the bytes, the entry address, the parameter kinds and the number of stack bytes used below `sp`.
+
+There is no bound on the input beyond `pre`, and no path is left out. `Entry` is the whole list of other premises:
+
+| Field | Meaning |
+|---|---|
+| `halted`, `trap`, `pc` | The machine runs and is at the entry of the function |
+| `size` | Memory has at most 2³² bytes |
+| `fit`, `count` | Each scalar fits the width of its kind, and there is one region per `region` parameter |
+| `even`, `outside` | The return address is even and not in the code segment |
+| `align`, `room`, `top` | `sp` is a multiple of 16, the frame fits below it and stack arguments lie in memory |
+| `args` | Arguments are placed by the ILP32 convention: `a0` to `a7`, then the stack |
+| `regions` | Each region lies in memory at its address and holds the input bytes. An empty region may have any address |
+| `data` | Constants and initial data of the file that the run reads are in memory |
+| `apart` | The frame, the regions and the file's data that the run uses don't overlap |
+
+`Exit` says that `post` holds for the result and the final regions, that `sp`, `gp`, `tp` and `s0` to `s11`
+have their old values, and that memory keeps its size. Every byte also keeps its value unless it is in a
+region, in the frame, in the stack arguments or in a data segment that `target` marks as written.
+A result narrower than 32 bits is read from the low bits of `a0`, as the interface declares it.
+
+`inhabited` shows that the premises don't exclude every call. [`Room.entry`](../RV2Lean/ContractWitness.lean)
+builds the state from an input and a placement. The input is one of the shortest frozen samples, or a simple
+guess without `--samples`. The command requires both theorems and allows only the axioms propext,
+Classical.choice and Quot.sound.
+
+## How the proof is found
+
+1. A [symbolic run](../RV2Lean/ContractTactic.lean) follows the bytes from the entry. It asks which branches are
+   possible under the facts so far, and splits where both are. A pointer or table entry must have finitely many
+   possible values, so calls through tables need no separate import. A first dry run finds the frame size and the data segments in use.
+2. A second run builds the proof. Each instruction is one use of a [step lemma](../RV2Lean/ContractRun.lean) that Lean checks against the machine model.
+3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
+   and linear arithmetic close `post`. No rule names a function.
+
+The search itself is untrusted. If it makes a mistake, Lean rejects the module.
+
+## Limits
+
+* Loops are unrolled. A loop must have a bound that `pre` gives and must stay within `--steps` instructions over
+  all paths. Contracts over long buffers or with an unbounded number of rounds end at a limit.
+* `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
+* An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
+* Equations that need reasoning about products of unknown words, or about XOR beyond bytes and masks, often stay open.
+* `inconclusive` means that no proof was found. It says nothing about the function. `cause` gives the first obstacle.
+* Regions don't overlap each other. A contract that allows aliasing isn't covered.
+
+## Measuring a cohort
+
+```sh
+python3 tools/contract_cohort.py --cohort dev-v1 --images images --base old-row.json --out build/cohort --row row.json
+```
+
+This runs every contract once, two at a time with two cores, 6 GB and five minutes each. Lean evaluates `pre` on
+the frozen samples to count how many a theorem admits. In the row, `agree` and `forms` come from the earlier
+measurement of the machine model. So does `import`, except that a proved function counts as imported, because its
+theorem is about the bytes. The evidence for a contradicted contract is also the earlier one.
+
+[The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong
+result, a region that may be too short and a precondition without inputs aren't proved.
