@@ -5,6 +5,7 @@ import RV2Lean.Windows
 import RV2Lean.Observation
 import RV2Lean.Counted
 import RV2Lean.Indexed
+import RV2Lean.ReachedRun
 import RV2Lean.Admission
 import Lean
 import RV2Lean.Wire
@@ -31,6 +32,8 @@ run_meta do
     ``RV2Lean.Flow.Layout.Matches.paged, ``RV2Lean.Flow.Layout.Banks.read_record,
     ``RV2Lean.Flow.Layout.Windows.inhabited, ``RV2Lean.Flow.Layout.Windows.exact_store,
     ``RV2Lean.Sparse.Linked.atI, ``RV2Lean.Sparse.Tree.atI, ``RV2Lean.Sparse.Tree.member, ``RV2Lean.Sparse.Tree.ordered,
+    ``RV2Lean.C.Reached.specialize, ``RV2Lean.C.Reached.Closed.step, ``RV2Lean.C.Reached.pair,
+    ``RV2Lean.C.Reached.indirect, ``RV2Lean.C.Reached.outside, ``RV2Lean.C.Reached.Loaded.returned, ``RV2Lean.C.Reached.run_correct,
     ``RV2Lean.Sparse.specialize, ``RV2Lean.Sparse.atI, ``RV2Lean.Sparse.Loaded.of_check, ``RV2Lean.Sparse.Loaded.step,
     ``RV2Lean.Sparse.Loaded.returned, ``RV2Lean.Sparse.Loaded.total,
     ``RV2Lean.Flow.Sound.returns, ``RV2Lean.Flow.Domain.total, ``RV2Lean.Flow.Layout.Cert.total,

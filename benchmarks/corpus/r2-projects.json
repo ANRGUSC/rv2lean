@@ -1,0 +1,176 @@
+{
+  "chosen": {
+    "coremqtt": {
+      "domain": "network protocols",
+      "repo": "FreeRTOS/coreMQTT",
+      "release": "v5.0.2",
+      "revision": "04845c6a8e5f9cf2d232f1c6e80baeb81302e690",
+      "licence": "MIT",
+      "eligible": 75
+    },
+    "jansson": {
+      "domain": "data encoding",
+      "repo": "akheron/jansson",
+      "release": "v2.15.1",
+      "revision": "dbb5fb3636e155fccfce4cd215de752779bd6971",
+      "licence": "MIT",
+      "eligible": 33
+    },
+    "libjpegturbo": {
+      "domain": "audio and image",
+      "repo": "libjpeg-turbo/libjpeg-turbo",
+      "release": "3.2.2",
+      "revision": "1c00544ba99ec151c3f4aa3c93c099f9079950cc",
+      "licence": "IJG, BSD-3-Clause and zlib",
+      "eligible": 54
+    },
+    "libsodium": {
+      "domain": "cryptography",
+      "repo": "jedisct1/libsodium",
+      "release": "1.0.23-RELEASE",
+      "revision": "b31e16007ab367999aa20228e6e47bb069dd0693",
+      "licence": "ISC",
+      "eligible": 90
+    },
+    "liquid": {
+      "domain": "signal processing",
+      "repo": "jgaeddert/liquid-dsp",
+      "release": "v1.8.4",
+      "revision": "edae350e2973d706620608c7aeee7a91ca792219",
+      "licence": "MIT",
+      "eligible": 453
+    },
+    "nghttp2": {
+      "domain": "name resolution and web",
+      "repo": "nghttp2/nghttp2",
+      "release": "v1.72.0",
+      "revision": "f3ba7e87e1c7fa901030199c88bb519ce8f56151",
+      "licence": "MIT",
+      "eligible": 233
+    },
+    "openjpeg": {
+      "domain": "audio and image",
+      "repo": "uclouvain/openjpeg",
+      "release": "v2.5.4",
+      "revision": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
+      "licence": "BSD-2-Clause",
+      "eligible": 94
+    },
+    "pcre2": {
+      "domain": "text and patterns",
+      "repo": "PCRE2Project/pcre2",
+      "release": "pcre2-10.50",
+      "revision": "0553d50c83f3862d5100518110f83ff7f7fe3e49",
+      "licence": "BSD-3-Clause WITH PCRE2-exception",
+      "eligible": 43
+    },
+    "wren": {
+      "domain": "language runtimes and storage",
+      "repo": "wren-lang/wren",
+      "release": "0.4.0",
+      "revision": "4a18fc489f9ea3d253b20dd40f4cdad0d6bb40eb",
+      "licence": "MIT",
+      "eligible": 93
+    },
+    "xz": {
+      "domain": "compression",
+      "repo": "tukaani-project/xz",
+      "release": "v5.8.5",
+      "revision": "4ff438ec456af147cd881dc2e168c7d555ef5b51",
+      "licence": "0BSD (liblzma)",
+      "eligible": 65
+    }
+  },
+  "skipped": [
+    {
+      "project": "heatshrink",
+      "repo": "atomicobject/heatshrink",
+      "domain": "compression",
+      "reason": "only 6 eligible functions"
+    },
+    {
+      "project": "bzip2",
+      "repo": "libarchive/bzip2",
+      "domain": "compression",
+      "reason": "only 6 eligible functions"
+    },
+    {
+      "project": "cifra",
+      "repo": "ctz/cifra",
+      "domain": "cryptography",
+      "reason": "only 28 eligible functions"
+    },
+    {
+      "project": "tinyaes",
+      "repo": "kokke/tiny-AES-c",
+      "domain": "cryptography",
+      "reason": "only 4 eligible functions"
+    },
+    {
+      "project": "libcoap",
+      "repo": "obgm/libcoap",
+      "domain": "network protocols",
+      "reason": "31 of 31 library files do not compile. First error: include/coap3/libcoap.h:42:10: fatal error: 'netinet/in.h' file not found"
+    },
+    {
+      "project": "libsrtp",
+      "repo": "cisco/libsrtp",
+      "domain": "network protocols",
+      "reason": "16 of 18 library files do not compile. First error: crypto/include/datatypes.h:62:2: error: \"Platform not recognized\""
+    },
+    {
+      "project": "cares",
+      "repo": "c-ares/c-ares",
+      "domain": "name resolution and web",
+      "reason": "89 of 91 library files do not compile. First error: include/ares.h:86:12: fatal error: 'netinet/in.h' file not found"
+    },
+    {
+      "project": "picohttpparser",
+      "repo": "h2o/picohttpparser",
+      "domain": "name resolution and web",
+      "reason": "only 2 eligible functions"
+    },
+    {
+      "project": "utf8proc",
+      "repo": "JuliaStrings/utf8proc",
+      "domain": "text and patterns",
+      "reason": "only 14 eligible functions"
+    },
+    {
+      "project": "tinyregex",
+      "repo": "kokke/tiny-regex-c",
+      "domain": "text and patterns",
+      "reason": "only 2 eligible functions"
+    },
+    {
+      "project": "libmodbus",
+      "repo": "stephane/libmodbus",
+      "domain": "control and field buses",
+      "reason": "3 of 4 library files do not compile. First error: /usr/lib/picolibc/riscv64-unknown-elf/include/termios.h:37:10: fatal error: 'sys/termios.h' file not found"
+    },
+    {
+      "project": "libcanard",
+      "repo": "OpenCyphal/libcanard",
+      "domain": "control and field buses",
+      "reason": "only 22 eligible functions"
+    },
+    {
+      "project": "canopennode",
+      "repo": "CANopenNode/CANopenNode",
+      "domain": "control and field buses",
+      "reason": "only 26 eligible functions"
+    },
+    {
+      "project": "corejson",
+      "repo": "FreeRTOS/coreJSON",
+      "domain": "data encoding",
+      "reason": "only 1 eligible functions"
+    },
+    {
+      "project": "mruby",
+      "repo": "mruby/mruby",
+      "domain": "language runtimes and storage",
+      "reason": "its symbol headers come only from running its own Ruby build program"
+    }
+  ]
+}

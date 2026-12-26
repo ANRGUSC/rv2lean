@@ -32,6 +32,7 @@ tests/provider_bank.sh
 python3 tests/test_rescue.py -v
 python3 tests/test_admission.py -v
 python3 tests/test_score_wide.py -v
+python3 tests/test_r2.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
 tests/flow.sh
@@ -40,6 +41,7 @@ tests/contracts.sh
 tests/explore.sh
 tests/dispatch.sh
 tests/sparse.sh
+tests/reached.sh
 tests/adaptive.sh
 tests/every.sh
 tests/frontier.sh

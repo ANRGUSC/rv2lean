@@ -1,0 +1,30 @@
+{
+ "set": "r2",
+ "manifest_sha256": "0077bf0501b1ce7be82516a17092c69dd5b465c6ea724e59c6f65c74fefea71a",
+ "functions": 300,
+ "baseline": "054741ea247190d062474a3366f79efbca3b443f",
+ "candidate": "32d29d9670f68991df88f30a8ac353667a43e5c9",
+ "changed": [],
+ "lean": "leanprover/lean4:v4.35.0",
+ "limits": {
+  "adaptive_seconds": 90,
+  "train": 301,
+  "seed": [
+   10,
+   11
+  ],
+  "samples": 200,
+  "seconds": 90,
+  "total": 300,
+  "arms": 4,
+  "audit_seconds": 120
+ },
+ "hard": {
+  "baseline": 600,
+  "build": 1200,
+  "score": 900
+ },
+ "z3": "5.5.0.0",
+ "rebuilt": false,
+ "development": false
+}
