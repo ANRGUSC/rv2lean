@@ -3,7 +3,8 @@
 
 Training states come from one seed and only choose what to try. Every reported
 rate uses other seeds. Each state is decided for the adaptive certificate as
-published, for its observable domain, and for the joined certificate.
+published, for its observable domain, and for the joined certificate, first with
+the fixed descriptor lists of its arms and then on its whole domain.
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -22,9 +23,9 @@ sys.path.insert(0,str(ROOT/"tools"))
 import admission
 import workload
 
-COLUMNS = ("project","symbol","prior","joined","status","seed","evaluated","undecided","prior_admitted","prior_observable","admitted",
-           "lost","paths","prior_paths","observable_paths","joined_paths","prior_path_rate","observable_path_rate","joined_path_rate",
-           "controls","controls_admitted","arms","closed_arms","trained","build_s","elf_sha256","prior_sha256","joined_sha256","reason")
+COLUMNS = ("project","symbol","prior","joined","status","seed","evaluated","undecided","prior_admitted","prior_observable","published","admitted",
+           "lost","paths","prior_paths","observable_paths","joined_paths","prior_path_rate","observable_path_rate","published_path_rate","joined_path_rate",
+           "controls","controls_admitted","arms","closed_arms","zero_measure","trained","build_s","elf_sha256","prior_sha256","joined_sha256","reason")
 
 
 def short(certificate):
@@ -70,8 +71,13 @@ def case(row, a):
         out.update(status="no joined certificate",reason=result["error"].replace("\n"," ")[-160:])
     else:
         kinds = [short(d["certificate"]) for d in result["arms"]]
+        ranks = [d["ranks"] if "ranks" in d else json.loads(prior.with_suffix(".json").read_text()).get("flow",{}).get("ranks",{})
+                 for d in result["arms"]]
+        zero = ["v.get 0" in r.values() for r,k in zip(ranks,kinds) if not k.startswith("restricted")]
         out.update(status="checked",joined=short(result["certificate"]),arms=len(kinds),
                    closed_arms=sum(not k.startswith("restricted") for k in kinds),
+                   # A zero measure admits no repeat, which is a refusal in effect.
+                   zero_measure=int(bool(zero) and all(zero)),
                    trained=f"{result['training']['joined']}/{result['training']['states']}",
                    joined_sha256=hashlib.sha256(module.read_bytes()).hexdigest())
     samples = [([],[],{})]*len(a.seed)
@@ -99,16 +105,16 @@ def case(row, a):
         x, y = old[at:at+n], new[at:at+n]
         groups = {}
         for s,p,q in zip(good,x,y):
-            g = groups.setdefault(frozenset(s["edges"]),[0]*4)
-            for i,v in enumerate((1,p[0],p[1],q[1])): g[i] += v
+            g = groups.setdefault(frozenset(s["edges"]),[0]*5)
+            for i,v in enumerate((1,p[0],p[1],q[0],q[1])): g[i] += v
         total = lambda j: sum(g[j] for g in groups.values())
         reached = lambda j: sum(g[j] > 0 for g in groups.values())
         rate = lambda j: round(sum(g[j]/g[0] for g in groups.values())/len(groups),4) if groups else ""
         negative = range(at+len(good),min(both,at+len(good)+len(bad)))
         rows.append({**out,"seed":seed,"evaluated":n,"undecided":len(good)-n,"prior_admitted":total(1),"prior_observable":total(2),
-            "admitted":total(3),"lost":sum(any(p) and not q[1] for p,q in zip(x,y)),"paths":len(groups),"prior_paths":reached(1),
-            "observable_paths":reached(2),"joined_paths":reached(3),"prior_path_rate":rate(1),"observable_path_rate":rate(2),
-            "joined_path_rate":rate(3),"controls":len(negative),"controls_admitted":sum(any(old[i]) or any(new[i]) for i in negative)})
+            "published":total(3),"admitted":total(4),"lost":sum(any(p) and not q[1] for p,q in zip(x,y)),"paths":len(groups),"prior_paths":reached(1),
+            "observable_paths":reached(2),"joined_paths":reached(4),"prior_path_rate":rate(1),"observable_path_rate":rate(2),
+            "published_path_rate":rate(3),"joined_path_rate":rate(4),"controls":len(negative),"controls_admitted":sum(any(old[i]) or any(new[i]) for i in negative)})
         at += len(good)+len(bad)
     compiled.unlink(missing_ok=True)
     return rows
