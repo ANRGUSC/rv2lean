@@ -106,3 +106,12 @@ const struct node *seek(const struct node *p, unsigned tag) {
     p = p->parent;
   return p;
 }
+
+/* Every run takes about 4,000 steps, more than one training run usually may. */
+unsigned grind(unsigned x) {
+  for (unsigned i = 0; i < 900; i++) {
+    x = (x ^ i)*33;
+    __asm__("" : "+r"(x));
+  }
+  return x;
+}

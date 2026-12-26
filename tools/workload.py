@@ -35,7 +35,14 @@ from widen import decoded
 FIELDS = 96
 STRUCTURE = ("inner exits","irreducible","external or recursive call")
 LISTED = 512  # words in the fixed list of a joined certificate
+LONG = 40000  # step limit for training when no run returns within the usual one
 WHOLE = 1200  # larger graphs rarely check in time, so go straight to sampled paths
+
+
+def workspace():
+    """A folder that Git ignores, so that a killed run leaves nothing to commit."""
+    (ROOT/"build").mkdir(exist_ok=True)
+    return tempfile.TemporaryDirectory(dir=ROOT/"build")
 
 
 def graph(raw, entry, size=None, targets=(), runs=()):
@@ -199,7 +206,7 @@ def candidates(raw, name, entry, states, *, size=None, steps=2048):
 def build(raw, name, entry, states, output, *, size=None, seconds=120, steps=2048):
     """Return the first candidate accepted by Lean, or raise ValueError."""
     log = []
-    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+    with workspace() as folder:
         candidate = Path(folder)/"Candidate.lean"
         cmd = ["lake","env","lean","-DwarningAsError=true",str(candidate)]
         for config,attempts,n in candidates(raw,name,entry,states,size=size,steps=steps):
@@ -233,6 +240,9 @@ def training(program, entry, *, seed=101, samples=1000, attempts=10000, steps=20
     draw = lambda n: admission.collect(program,entry,seed=seed,samples=samples,attempts=n,steps=steps,controls=0,memory=False)[0]
     # The sequence is fixed by the seed, so a short prefix decides whether to go on.
     good = draw(attempts//5) and draw(attempts)
+    if not good:
+        # Fixed large loops outlast the usual limit on every input.
+        good = admission.collect(program,entry,seed=seed,samples=24,attempts=200,steps=LONG,controls=0,memory=False)[0]
     groups = {}
     for s in good:
         groups.setdefault(frozenset(s["edges"]),[]).append(s)
@@ -535,8 +545,9 @@ def widen(raw, output, entry, prior=None, *, states=None, seed=101, size=None, t
         states = training(program,entry,seed=seed,steps=steps)
     if not states and not prior:
         raise ValueError("no sampled input returns")
+    steps = max([steps,*(s["steps"]+1 for s in states)])
     names, sources, rows, detail = [], [], [False]*len(states), []
-    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+    with workspace() as folder:
         folder = Path(folder)
         def decide(source):
             (folder/"Joined.lean").write_text(source)

@@ -25,7 +25,7 @@ import workload
 
 COLUMNS = ("project","symbol","prior","joined","status","seed","evaluated","undecided","prior_admitted","prior_observable","published","admitted",
            "lost","paths","prior_paths","observable_paths","joined_paths","prior_path_rate","observable_path_rate","published_path_rate","joined_path_rate",
-           "controls","controls_admitted","arms","closed_arms","zero_measure","trained","build_s","elf_sha256","prior_sha256","joined_sha256","reason")
+           "controls","controls_undecided","prior_controls_admitted","controls_admitted","arms","closed_arms","zero_measure","trained","build_s","elf_sha256","prior_sha256","joined_sha256","reason")
 
 
 def short(certificate):
@@ -41,11 +41,35 @@ def waiting(megabytes=3500):
         time.sleep(5)
 
 
-def case(row, a):
+def paths(row, a):
+    """The ELF, the adaptive module, the joined module and its report."""
     name = "C"+row["sha256"][:12]
-    elf = HERE/"build"/row["project"]/"images"/(row["symbol"]+".elf")
-    prior, module, report = a.folder/(name+".lean"), a.output_folder/(name+"Wide.lean"), a.output_folder/(name+".json")
-    compiled = a.output_folder/(name+"Wide.olean")
+    return (HERE/"build"/row["project"]/"images"/(row["symbol"]+".elf"),a.folder/(name+".lean"),
+            a.output_folder/(name+"Wide.lean"),a.output_folder/(name+".json"))
+
+
+def make(row, a):
+    """Build the joined certificate once. A failure is recorded in the report."""
+    elf, prior, module, report = paths(row,a)
+    if report.exists():
+        return
+    raw = elf.read_bytes()
+    waiting()
+    start = time.monotonic()
+    given = (prior.stem,prior.read_text(),json.loads(prior.with_suffix(".json").read_text())["certificate"]) if prior.exists() else None
+    try:
+        code, result = workload.widen(raw,module.stem,int.from_bytes(raw[24:28],"little"),given,seed=a.train,
+                                      seconds=a.seconds,total=a.total,arms=a.arms,olean=module.with_suffix(".olean"))
+        module.write_text(code)
+    except (ValueError,subprocess.SubprocessError) as error:
+        result = dict(error=str(error)[-600:])
+    result["build_s"] = round(time.monotonic()-start,1)
+    report.write_text(json.dumps(result,indent=1)+"\n")
+
+
+def case(row, a):
+    elf, prior, module, report = paths(row,a)
+    compiled = module.with_suffix(".olean")
     raw = elf.read_bytes()
     entry = int.from_bytes(raw[24:28],"little")
     program = admission.Program(raw)
@@ -54,17 +78,7 @@ def case(row, a):
     if prior.exists():
         out["prior"] = short(json.loads(prior.with_suffix(".json").read_text())["certificate"])
         out["prior_sha256"] = hashlib.sha256(prior.read_bytes()).hexdigest()
-    if not report.exists():
-        waiting()
-        start = time.monotonic()
-        given = (name,prior.read_text(),json.loads(prior.with_suffix(".json").read_text())["certificate"]) if prior.exists() else None
-        try:
-            code, result = workload.widen(raw,name+"Wide",entry,given,seed=a.train,seconds=a.seconds,total=a.total,arms=a.arms,olean=compiled)
-            module.write_text(code)
-        except (ValueError,subprocess.SubprocessError) as error:
-            result = dict(error=str(error)[-600:])
-        result["build_s"] = round(time.monotonic()-start,1)
-        report.write_text(json.dumps(result,indent=1)+"\n")
+    make(row,a)
     result = json.loads(report.read_text())
     out["build_s"] = result["build_s"]
     if "error" in result:
@@ -82,42 +96,39 @@ def case(row, a):
                    zero_measure=int(bool(zero) and all(zero)),
                    trained=f"{result['training']['joined']}/{result['training']['states']}",
                    joined_sha256=hashlib.sha256(module.read_bytes()).hexdigest())
-    samples = [([],[],{})]*len(a.seed)
-    if out["reason"] == "no sampled input returns":
+    samples = [admission.collect(program,entry,seed=seed,samples=a.samples) for seed in a.seed]
+    if out["reason"] == "no sampled input returns" and not any(good for good,_,_ in samples):
         out["status"] = "no clean run"
-    else:
-        samples = [admission.collect(program,entry,seed=seed,samples=a.samples) for seed in a.seed]
-    states = [s for good,bad,_ in samples for s in good+bad]
     if prior.exists() and module.exists() and re.sub(r"^import .+\n","",prior.read_text(),flags=re.M) not in module.read_text():
         raise ValueError("the joined module does not contain the adaptive certificate")
-    # The joined module contains the adaptive source unchanged as its first arm,
-    # so one checked module answers for both. A missing certificate admits nothing.
-    if states and module.exists():
-        decided = admission.evaluate(module,program.base,states,seconds=a.audit_seconds,parts=True,olean=compiled)
-        old = [d[:2] if prior.exists() else (False,False) for d in decided]
-        new = [d[2:] for d in decided]
-    elif states and prior.exists():
-        old = admission.evaluate(prior,program.base,states,seconds=a.audit_seconds)
-        new = [(entry,entry) for entry,_ in old]  # only the published certificate stands
-    else:
-        old = new = [(False,False)]*len(states)
-    both, at, rows = len(new), 0, []
+    rows = []
     for seed,(good,bad,_) in zip(a.seed,samples):
-        n = max(0,min(both-at,len(good)))
-        x, y = old[at:at+n], new[at:at+n]
+        states = good+bad
+        # The joined module contains the adaptive source unchanged as its first arm,
+        # so one checked module answers for both. A missing certificate admits nothing.
+        if states and module.exists():
+            decided = admission.evaluate(module,program.base,states,seconds=a.audit_seconds,parts=True,olean=compiled)
+            old = [d[:2] if prior.exists() else (False,False) for d in decided]
+            new = [d[2:] for d in decided]
+        elif states and prior.exists():
+            old = admission.evaluate(prior,program.base,states,seconds=a.audit_seconds)
+            new = [(entry,entry) for entry,_ in old]  # only the published certificate stands
+        else:
+            old = new = [(False,False)]*len(states)
+        n = min(len(new),len(good))
         groups = {}
-        for s,p,q in zip(good,x,y):
+        for s,p,q in zip(good,old,new):
             g = groups.setdefault(frozenset(s["edges"]),[0]*5)
             for i,v in enumerate((1,p[0],p[1],q[0],q[1])): g[i] += v
         total = lambda j: sum(g[j] for g in groups.values())
         reached = lambda j: sum(g[j] > 0 for g in groups.values())
         rate = lambda j: round(sum(g[j]/g[0] for g in groups.values())/len(groups),4) if groups else ""
-        negative = range(at+len(good),min(both,at+len(good)+len(bad)))
+        negative = range(len(good),len(new))
         rows.append({**out,"seed":seed,"evaluated":n,"undecided":len(good)-n,"prior_admitted":total(1),"prior_observable":total(2),
-            "published":total(3),"admitted":total(4),"lost":sum(any(p) and not q[1] for p,q in zip(x,y)),"paths":len(groups),"prior_paths":reached(1),
+            "published":total(3),"admitted":total(4),"lost":sum(any(p) and not q[1] for p,q in zip(old,new[:n])),"paths":len(groups),"prior_paths":reached(1),
             "observable_paths":reached(2),"joined_paths":reached(4),"prior_path_rate":rate(1),"observable_path_rate":rate(2),
-            "published_path_rate":rate(3),"joined_path_rate":rate(4),"controls":len(negative),"controls_admitted":sum(any(old[i]) or any(new[i]) for i in negative)})
-        at += len(good)+len(bad)
+            "published_path_rate":rate(3),"joined_path_rate":rate(4),"controls":len(negative),"controls_undecided":len(states)-max(len(good),len(new)),
+            "prior_controls_admitted":sum(any(old[i]) for i in negative),"controls_admitted":sum(any(old[i]) or any(new[i]) for i in negative)})
     compiled.unlink(missing_ok=True)
     return rows
 

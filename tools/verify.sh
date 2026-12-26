@@ -31,6 +31,7 @@ tests/broaden.sh
 tests/provider_bank.sh
 python3 tests/test_rescue.py -v
 python3 tests/test_admission.py -v
+python3 tests/test_score_wide.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
 tests/flow.sh
