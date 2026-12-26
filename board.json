@@ -182,8 +182,8 @@
       "depends_on": [],
       "kind": "development",
       "lease": {
-        "branch": "agent/claude/s20261225-campaign/claims-triage",
-        "expires": 1798252399,
+        "branch": "multi-agent",
+        "expires": 1798256791,
         "owner": "claude-s20261225-campaign",
         "scopes": [
           "path/README.md",
@@ -195,7 +195,7 @@
           "path/benchmarks/firmware-c3/Tasmota.md",
           "path/docs"
         ],
-        "token": "4b21701e4d6b40a482c1886d00adf351"
+        "token": "19a29790d8274b0c8ed762ac9e120345"
       },
       "notes": [
         {
@@ -207,6 +207,16 @@
           "at": 1798237999,
           "author": "claude-s20261225-campaign",
           "text": "Started."
+        },
+        {
+          "at": 1798256191,
+          "author": "ledger",
+          "text": "Expired claim by claude-s20261225-campaign on agent/claude/s20261225-campaign/claims-triage. Resume from its notes."
+        },
+        {
+          "at": 1798256191,
+          "author": "claude-s20261225-campaign",
+          "text": "Closing after merge."
         }
       ],
       "scopes": [
@@ -1594,5 +1604,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798256189
+  "updated": 1798256191
 }
