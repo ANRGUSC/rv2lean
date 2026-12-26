@@ -77,7 +77,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: more than 400000 symbolic steps (660 paths done, 4945 calls to omega in 51011 ms)",
+   "cause": "symbolic run: more than 400000 symbolic steps",
    "seconds": {
     "build": 0.4,
     "import": 1.8,
@@ -130,7 +130,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: address 4 is outside the file's data at pc 268443056",
+   "cause": "symbolic run: an address is not in a region, the frame or the data of the file",
    "seconds": {
     "build": 0.3,
     "import": 9.6,
@@ -236,7 +236,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: it reaches a trap instruction",
+   "cause": "symbolic run: a path is not followed to its end",
    "seconds": {
     "build": 0.6,
     "import": 11.0,
@@ -287,7 +287,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: address 41872 is outside the file's data at pc 268445672",
+   "cause": "symbolic run: an address is not in a region, the frame or the data of the file",
    "seconds": {
     "build": 0.3,
     "import": 4.1,
@@ -322,7 +322,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: no small range for V.cat (byteAt s.memory (look s 2 - 4096 + 4012)) (byteAt s.memory (look s 2 - 4096 + 4013)) (byteAt s.memory (look s 2 - 4096 + 4014)) (byteAt s.memory (look s 2 - 4096 + 4015)) at pc 268443440",
+   "cause": "symbolic run: no small range for a value that is used as an address or a bound",
    "seconds": {
     "build": 0.4,
     "import": 10.9,
@@ -339,7 +339,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: more than 400000 symbolic steps (3573 paths done, 44089 calls to omega in 123400 ms)",
+   "cause": "symbolic run: more than 400000 symbolic steps",
    "seconds": {
     "build": 0.4,
     "import": 2.5,
@@ -374,7 +374,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: address 100 is outside the file's data at pc 268441632",
+   "cause": "symbolic run: an address is not in a region, the frame or the data of the file",
    "seconds": {
     "build": 0.3,
     "import": 10.1,
@@ -391,7 +391,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: region 0 may be shorter than 2 bytes at pc 268436086",
+   "cause": "symbolic run: the length of a region is not derived",
    "seconds": {
     "build": 0.1,
     "import": 1.9,
@@ -426,7 +426,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: more than 400000 symbolic steps (319 paths done, 9249 calls to omega in 140047 ms)",
+   "cause": "symbolic run: more than 400000 symbolic steps",
    "seconds": {
     "build": 0.5,
     "import": 24.4,
@@ -443,7 +443,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: no small range for V.shr v0.toNat 8 at pc 268440536",
+   "cause": "symbolic run: no small range for a value that is used as an address or a bound",
    "seconds": {
     "build": 0.8,
     "import": 1.7,
@@ -496,7 +496,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: region 2 may be shorter than 25 bytes at pc 268445352",
+   "cause": "symbolic run: the length of a region is not derived",
    "seconds": {
     "build": 0.8,
     "import": 12.0,
@@ -531,7 +531,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "proof: contract_arith: open v0\u271d v1\u271d : BitVec 64 s\u271d : Machine.RiscV.State f\u271d\u2076 : v0\u271d.toNat < 65536 f\u271d\u2075 : v1\u271d.toNat < 256 f\u271d\u2074 : look s\u271d 2 % 16 = 0 f\u271d\u00b3 : look s\u271d 2 \u2264 s\u271d.memory.length f\u271d\u00b2 : s\u271d.memory.length \u2264 4294967296 f\u271d\u00b9 : V.xor v1\u271d.toNat (V.shr v0\u271d.toNat 8) = 0 x0\u271d : Nat hx\u271d : x0\u271d = V.cat 0 (V.byte v0\u271d.toNat 0) 0 0 hpre\u271d : v0\u271d.toNat < 65536 \u2227 v1\u271d.toNat < 256 f\u271d : True \u22a2 x0\u271d = (Nat.repeat D30.step 8 (BitVe",
+   "cause": "proof: an arithmetic goal at the end of a path stays open",
    "seconds": {
     "build": 0.5,
     "import": 1.2,
@@ -548,7 +548,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: no small range for V.shr v0.toNat 8 at pc 268440536",
+   "cause": "symbolic run: no small range for a value that is used as an address or a bound",
    "seconds": {
     "build": 1.0,
     "import": 1.7,
@@ -597,7 +597,7 @@
    "agree": 200,
    "admitted": 0,
    "label": "inconclusive",
-   "cause": "symbolic run: region 0 may be shorter than 1 bytes at pc 268444334",
+   "cause": "symbolic run: the length of a region is not derived",
    "seconds": {
     "build": 0.4,
     "import": 1.6,
@@ -922,6 +922,7 @@
   }
  },
  "notes": [
-  "contradicted: an input that satisfies pre was run on the imported model and in Unicorn, both agree, and Lean evaluates post to false. The inputs are the frozen samples and random changes of them, for at most 90 seconds. The search looks at neither the function nor the contract text, so it can miss a contradiction. There is no Lean proof of the failure, and the input is not published"
+  "contradicted: an input that satisfies pre was run on the imported model and in Unicorn, both agree, and Lean evaluates post to false. The inputs are the frozen samples and random changes of them, for at most 90 seconds. The search looks at neither the function nor the contract text, so it can miss a contradiction. There is no Lean proof of the failure, and the input is not published",
+  "The words of the causes were made plain after the run. No count changed."
  ]
 }
