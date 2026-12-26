@@ -17,6 +17,8 @@ if lift null_jump NullJump --every-caller 2>/dev/null; then exit 1; fi
 
 lift twice Twice --every-caller --report build/twice.json
 lift twice Twice --every-caller --check
+bin/rv2lean build/every.elf build/TwiceSparse.lean --symbol twice --auto --require-summary --sparse --witnessed --every-caller
+grep -q "theorem every_caller_loaded" build/TwiceSparse.lean
 lift either Either --every-caller --report build/either.json
 lift around Around --every-caller --report build/around.json
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e around build/every.o -o build/joined.elf
