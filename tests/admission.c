@@ -73,3 +73,21 @@ unsigned descend(unsigned n) {
   __asm__("" : "+r"(r));
   return r+n;
 }
+
+/* The inner loop can return, or go on with the outer one in two ways. */
+unsigned scan(const unsigned char *p, unsigned n) {
+  unsigned full = 0;
+  n &= 7;
+  for (unsigned i = 0; i < n; i++, p += 4) {
+    unsigned j = 0;
+    for (; j < 4; j++) {
+      if (p[j] == 255)
+        return 100+i;
+      if (!p[j])
+        break;
+    }
+    if (j == 4)
+      full++;
+  }
+  return full;
+}

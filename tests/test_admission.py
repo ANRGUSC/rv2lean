@@ -148,7 +148,7 @@ class Certificates(unittest.TestCase):
         obj = cls.dir/"x.o"
         subprocess.run(["clang-19","--target=riscv32-unknown-elf","-march=rv32im","-mabi=ilp32","-Os","-ffreestanding",
                         "-ffunction-sections","-c",ROOT/"tests/admission.c","-o",obj],check=True)
-        for name in ("walk","pick","forward","token","stride","scale","rare","apply","descend"):
+        for name in ("walk","pick","forward","token","stride","scale","rare","apply","descend","scan"):
             subprocess.run(["ld.lld-19","-m","elf32lriscv","--gc-sections","--build-id=none","-Ttext=0x20000",
                             "-u",name,"-e",name,obj,"-o",cls.dir/(name+".elf")],check=True)
         subprocess.run(["lake","build","RV2Lean.Joined","RV2Lean.Counted"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
@@ -249,6 +249,17 @@ class Certificates(unittest.TestCase):
             (self.dir/"Extra.lean").write_text(code)
             r = a.audit(self.dir/(name+".elf"),self.dir/"Extra.lean",seed=7,samples=80)
             self.assertEqual((r["observable"],r["fault_controls_admitted"],r["null_controls_admitted"]),(80,0,0),(name,report))
+
+    def test_inner_loop_with_unrelated_exits(self):
+        raw = (self.dir/"scan.elf").read_bytes()
+        code,report = workload.widen(raw,"Scan",0x20000)
+        self.assertIn("Flow.cycle ",code)
+        self.assertFalse(report["certificate"].startswith("total restricted"),report)
+        (self.dir/"Scan.lean").write_text(code)
+        r = a.audit(self.dir/"scan.elf",self.dir/"Scan.lean",seed=7,samples=80)
+        self.assertEqual((r["observable"],r["fault_controls_admitted"]),(80,0),report)
+        subprocess.run(["lake","env","lean","-DwarningAsError=true","tests/Repeat.lean"],cwd=ROOT,check=True,
+                       stdout=subprocess.DEVNULL)
 
     def test_forged_call_target_fails(self):
         """The sampled destination is a hint. Its guard must match the call."""

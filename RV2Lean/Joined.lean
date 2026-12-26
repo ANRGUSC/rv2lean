@@ -1,5 +1,6 @@
 import RV2Lean.Admission
 import RV2Lean.Portfolio
+import RV2Lean.Repeat
 
 /-! Join any number of certificates for one entry on their observable domains.
 

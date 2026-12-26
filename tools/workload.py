@@ -263,7 +263,7 @@ def simpler(found, keep, walks, cut):
     return dict(reentries=min(max(depth,1),4),_cut_edges=edges)
 
 
-PREVIEW = """import RV2Lean.Counted
+PREVIEW = """import RV2Lean.Repeat
 import RV2Lean.Admission
 open Machine.RiscV RV2Lean RV2Lean.Flow RV2Lean.Flow.Layout
 set_option maxRecDepth 32768
@@ -392,6 +392,8 @@ class Search:
         else:
             self.misfits[key] = failed
             raise ValueError(failed)
+        if "Flow.cycle " in code:
+            code = code.replace("import RV2Lean.Counted\n","import RV2Lean.Repeat\n",1)
         rows = rehearse(config["_preview"],self.program.base,self.states,self.seconds)
         return SimpleNamespace(label=label,config=config,code=code,plans=plans,rows=rows,
                                closed=not config["flow"]["blocked"],instructions=len(keep))

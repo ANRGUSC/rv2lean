@@ -409,7 +409,7 @@ structure Preview where
         check = code.split("theorem witness_ok",1)[1].split(":",1)[1].split(" = true :=",1)[0].strip()
         source += f"\nnamespace Probe{i}\n{code[start:stop]}#eval {check}\nend Probe{i}\n"
     if report.get("expanded"):
-        source = source.replace("import RV2Lean.Sparse","import RV2Lean.Counted")
+        source = source.replace("import RV2Lean.Sparse","import RV2Lean."+("Repeat" if "Flow.cycle " in preview else "Counted"),1)
     candidate.write_text(source)
     limits = ["-M4096","-s131072"] if report.get("extended_check") else ["-M1600","-s65536"]
     # Screens are only search hints. A hit still requires the witness
