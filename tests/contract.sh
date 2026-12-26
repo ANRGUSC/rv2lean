@@ -1,0 +1,56 @@
+#!/bin/bash
+# prove-contract closes a true contract over linked bytes and none of three broken ones.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness CC2Lean
+o=build/prove-contract
+rm -rf "$o"
+mkdir -p "$o"
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -fno-inline -ffreestanding -c tests/contract.c -o "$o/split.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_split "$o/split.o" -o "$o/split.elf"
+python3 - "$o" <<'PY'
+import json, pathlib, sys
+o = pathlib.Path(sys.argv[1])
+text = '''import CC2Lean
+open CC2Lean
+namespace split
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | [x], [out] => x.toNat < 2^32 && PRE
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
+  | [x], [out], [out'] => o.ret == 2 && out' == splice out 0 (bytes 2 POST)
+  | _, _, _ => false
+def contract : Contract := ⟨pre, post⟩
+end split
+'''
+size = '2 ≤ out.length && out.length ≤ 16'
+for case, pre, post in (('good', size, 'x.toNat'),
+                        ('wrong', size, '(x.toNat + 1)'),           # another value
+                        ('short', 'out.length ≤ 16', 'x.toNat'),    # the region may be too short
+                        ('empty', 'x != x', 'x.toNat')):            # no input at all
+    d = o / case
+    d.mkdir()
+    (d / 'Contract.lean').write_text(text.replace('PRE', pre).replace('POST', post))
+    (d / 'contract.json').write_text(json.dumps({'id': 'split', 'params': [
+        {'name': 'x', 'kind': 'u32'}, {'name': 'out', 'kind': 'region'}], 'returns': 'u32'}))
+PY
+prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/split.elf" --out "$o/$1/out" --limit 200 > "$o/$1.json"; }
+prove good
+for case in wrong short empty; do
+  if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
+  grep -q '"label": "inconclusive"' "$o/$case.json"
+done
+# The statement is the general one, over the bytes of this file, and uses the three standard axioms.
+cat > "$o/Check.lean" <<'LEAN'
+import Meetssplit
+open RV2Lean.Contract RV2Lean.Meetssplit
+example : ∀ i ps s, split.contract.pre i = true → Entry target i ps s →
+    ∃ t, Run (tick target.code) (look s 1) s t ∧ Exit target split.contract i ps s t := meets
+example : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := inhabited
+LEAN
+LEAN_PATH="$PWD/.lake/build/lib/lean:$o/good/out" lean -DwarningAsError=true "$o/Check.lean"
+python3 - "$o" <<'PY'
+import json, sys
+r = json.load(open(f'{sys.argv[1]}/good.json'))
+assert r['label'] == 'unconditional' and set(r['axioms']) <= {'propext', 'Classical.choice', 'Quot.sound'}
+PY

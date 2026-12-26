@@ -539,6 +539,13 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           let t := if k == 8 then (z, a, b, c) else if k == 16 then (z, z, a, b) else (z, z, z, a)
           let r ← normCat t.1 t.2.1 t.2.2.1 t.2.2.2
           return chain u m e (chain m (cat4 t.1 t.2.1 t.2.2.1 t.2.2.2) (some (lem s!"shl{k}" #[a, b, c, d])) r)
+      if let some (z, ae) := isV "shl" x then
+        if let some a := litOf? ae then
+          let c := a % 32 + k % 32
+          if c < 32 then
+            let r ← norm "shl" z (lit c)
+            return chain u (v2 "shl" z (lit c)) (some (lem "shl_shl" #[z, ae, y, lit c, reflNat (lit c), leProof (c + 1) 32])) r
+          return (lit 0, some (lem "shl_out" #[z, ae, y, leProof 32 c]))
     return stay
   | "shr" =>
     if ly == some 0 then return (x, some (lem "shr_zero" #[x]))
@@ -634,6 +641,18 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           let j := a % 32 / 8
           let r ← norm "byte" z (lit (j + k))
           return chain u (v2 "byte" z (lit (j + k))) (some (lem "byte_shr" #[z, ae, y, lit j, reflNat (lit (a % 32))])) r
+    if let some (hi, lo) := isV "add" x then if let some (z, ce) := isV "shl" hi then
+      if let some c := litOf? ce then
+        if 8 * (k + 1) ≤ c % 32 then
+          let r ← norm "byte" lo y
+          return chain u (v2 "byte" lo y) (some (lem "byte_add_shl" #[z, ce, lo, y, leProof (8 * (k + 1)) (c % 32)])) r
+    if x.isAppOfArity ``HMod.hMod 6 then
+      let z := x.getArg! 4
+      let me := x.getArg! 5
+      if let some m := litOf? me then
+        if m != 0 && m % 256 ^ (k + 1) == 0 && (← below z two32).isSome then
+          let r ← norm "byte" z y
+          return chain u (v2 "byte" z y) (some (lem "byte_mod" #[z, me, y, reflNat (lit 0)])) r
     return stay
   | _ => return stay
 

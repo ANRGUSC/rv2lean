@@ -112,6 +112,39 @@ elab "contract_min" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
+partial def iteTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``ite 5 && !(e.getArg! 1).hasLooseBVars && !(e.getArg! 2).hasLooseBVars
+      then acc.insert (mkApp2 (.const ``And []) (e.getArg! 1) (e.getArg! 2)) else acc
+    return iteTerms a (iteTerms f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return iteTerms b (iteTerms t acc)
+  | .mdata _ e | .proj _ _ e => return iteTerms e acc
+  | _ => return acc
+
+/-- Take the branch of a conditional that the facts decide. -/
+elab "contract_ite" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let ts := iteTerms (← instantiateMVars (← g.getType)) {}
+    if ts.isEmpty then return #[]
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    for t in ts do
+      let c := t.getArg! 0
+      let no := mkApp (.const ``Not []) c
+      for (p, l) in [(c, ``eq_true), (no, ``eq_false)] do
+        let (r, _) ← ((do linear (← relevant facts p) p).run cx).run {}
+        if let some h := r then
+          out := out.push (← mkAppM l #[h])
+          break
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+    evalTactic (← `(tactic| all_goals (try simp only [↓reduceIte, not_true_eq_false, not_false_eq_true, true_and, and_true])))
+
 /-- Spell out short pieces of a region that stays whole. -/
 elab "contract_slices" : tactic => do
   let g ← getMainGoal
@@ -295,15 +328,17 @@ macro_rules
       contract_pin
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
       simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
-        Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq] at *
+        Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
+      all_goals contract_ite
       all_goals contract_min
       all_goals contract_slices
       all_goals contract_each
       all_goals contract_norm
       all_goals contract_mod
       all_goals (repeat' split)
-      all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.cons.injEq, true_and, and_true])
+      all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
+        Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
-      all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat]))
+      all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
       all_goals contract_arith))
 end RV2Lean.Contract.Auto

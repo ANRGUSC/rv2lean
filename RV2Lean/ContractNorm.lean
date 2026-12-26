@@ -117,6 +117,30 @@ theorem shr_none {x n m : Nat} (h : x < m) (k : m ≤ 2 ^ (n % 32)) : V.shr x n 
   Nat.div_eq_of_lt (Nat.lt_of_lt_of_le h k)
 theorem shr_shr {x a b c : Nat} (h : a % 32 + b % 32 = c) (hc : c < 32) : V.shr (V.shr x a) b = V.shr x c := by
   unfold V.shr; rw [Nat.div_div_eq_div_mul, ← Nat.pow_add, h, Nat.mod_eq_of_lt hc]
+theorem byte_low {a b k : Nat} (h : a % 256 ^ (k + 1) = b % 256 ^ (k + 1)) : V.byte a k = V.byte b k := by
+  have e (x : Nat) : V.byte x k = x % 256 ^ (k + 1) / 256 ^ k := by
+    unfold V.byte; rw [Nat.pow_succ, Nat.mod_mul_right_div_self]
+  rw [e, e, h]
+/-- A shifted summand doesn't reach the low bytes. -/
+theorem byte_add_shl {h c y k : Nat} (l : 8 * (k + 1) ≤ c % 32) : V.byte (V.add (V.shl h c) y) k = V.byte y k := by
+  have p : (256 : Nat) = 2 ^ 8 := by decide
+  have d : 256 ^ (k + 1) ∣ 2 ^ (c % 32) := by rw [p, ← Nat.pow_mul]; exact Nat.pow_dvd_pow 2 l
+  have m : 256 ^ (k + 1) ∣ 4294967296 :=
+    Nat.dvd_trans d (Nat.pow_dvd_pow 2 (Nat.le_of_lt (Nat.mod_lt c (by decide))) : 2 ^ (c % 32) ∣ 2 ^ 32)
+  refine byte_low ?_
+  unfold V.add V.shl
+  rw [Nat.mod_mod_of_dvd _ m, Nat.add_mod, Nat.mod_mod_of_dvd _ m,
+    Nat.mod_eq_zero_of_dvd (Nat.dvd_trans d (Nat.dvd_mul_left _ h)), Nat.zero_add, Nat.mod_mod]
+theorem byte_mod {x m k : Nat} (d : m % 256 ^ (k + 1) = 0) : V.byte (x % m) k = V.byte x k :=
+  byte_low (Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero d))
+theorem shl_twice (x a b : Nat) : V.shl (V.shl x a) b = x * 2 ^ (a % 32 + b % 32) % 4294967296 := by
+  unfold V.shl; rw [Nat.mod_mul_mod, Nat.mul_assoc, ← Nat.pow_add]
+theorem shl_shl {x a b c : Nat} (h : a % 32 + b % 32 = c) (hc : c < 32) : V.shl (V.shl x a) b = V.shl x c := by
+  rw [shl_twice, h]; unfold V.shl; rw [Nat.mod_eq_of_lt hc]
+theorem shl_out {x a b : Nat} (h : 32 ≤ a % 32 + b % 32) : V.shl (V.shl x a) b = 0 := by
+  rw [shl_twice]
+  refine Nat.mod_eq_zero_of_dvd (Nat.dvd_trans ?_ (Nat.dvd_mul_left _ x))
+  exact Nat.pow_dvd_pow 2 h
 theorem mul_one {x : Nat} (h : x < 4294967296) : V.mul x 1 = x := by unfold V.mul; omega
 theorem mul_zero (x : Nat) : V.mul x 0 = 0 := by unfold V.mul; simp
 theorem mul_swap (x y : Nat) : V.mul x y = V.mul y x := by unfold V.mul; rw [Nat.mul_comm]

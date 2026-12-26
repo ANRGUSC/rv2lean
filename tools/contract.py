@@ -166,11 +166,11 @@ theorem meets : Meets target {name}.contract := by
     return out + f'\nend RV2Lean.Meets{name}\n'
 
 
-def lean(args, cwd, env, log, limit, memory):
+def lean(args, cwd, env, log, limit, memory, cpus=None):
     """Run Lean in its own process group under a time and memory limit."""
     t = time.time()
     with open(log, 'w') as f:
-        p = sp.Popen(['lean', *map(str, args)], cwd=cwd, env=env, stdout=f, stderr=f, start_new_session=True)
+        p = sp.Popen([*(['taskset', '-c', cpus] if cpus else []), 'lean', *map(str, args)], cwd=cwd, env=env, stdout=f, stderr=f, start_new_session=True)
         why = None
         while p.poll() is None:
             rows = sp.run(['ps', '-o', 'pgid=,rss=', '-A'], capture_output=True, text=True).stdout.splitlines()
@@ -200,7 +200,7 @@ def first_error(log):
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
-def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None):
+def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None, cpus=None):
     t0 = time.time()
     left = lambda: max(1, limit - (time.time() - t0))
     d, out = pathlib.Path(contract_dir), pathlib.Path(out).resolve()
@@ -221,21 +221,21 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None
 
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
     shutil.copyfile(d / 'Contract.lean', out / f'Contract{name}.lean')     # the frozen text, unchanged
-    r, log = lean(['-o', out / f'Contract{name}.olean', out / f'Contract{name}.lean'], out, env, out / f'{name}.contract.log', left(), memory)
+    r, log = lean(['-o', out / f'Contract{name}.olean', out / f'Contract{name}.lean'], out, env, out / f'{name}.contract.log', left(), memory, cpus)
     if r != 0:
         return done('unsupported', f'the contract does not elaborate: {r if isinstance(r, str) else first_error(log)}')
     probe = out / f'Probe{name}.lean'
     probe.write_text(module(image, contract, text, f'Contract{name}', [(g, True, True) for g in image.data], 4096, True, steps, entry))
-    r, log = lean([probe], out, env, out / f'{name}.probe.log', left(), memory)
+    r, log = lean([probe], out, env, out / f'{name}.probe.log', left(), memory, cpus)
     s = stats(log)
     if not s:
-        return done('inconclusive', f'symbolic run: {r if isinstance(r, str) else first_error(log)}')
+        return done('inconclusive', f'symbolic run: {r if isinstance(r, str) else first_error(log) or 'nothing to run, pre may hold for no input'}')
     row['probe'] = s
     data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
     frame = (s['frame'] + 15) // 16 * 16
     m = out / f'Meets{name}.lean'
     m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds)))
-    r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory)
+    r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
     row['run'] = stats(log)
     if r != 0:
         return done('inconclusive', f'proof: {r if isinstance(r, str) else first_error(log)}')
