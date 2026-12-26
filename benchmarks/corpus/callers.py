@@ -6,7 +6,7 @@ is extended by tools/every.py and checked by Lean from scratch.
 """
 import argparse
 import csv
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -74,7 +74,8 @@ def main():
         a.keep = a.keep.resolve()
     todo = [r for r in rows if (r["project"],r["symbol"]) not in done]
     with ThreadPoolExecutor(a.jobs) as pool:
-        for r in pool.map(lambda r:check(r,a.modules,a.keep,a.seconds,a.joined),todo):
+        for job in as_completed([pool.submit(check,r,a.modules,a.keep,a.seconds,a.joined) for r in todo]):
+            r = job.result()
             done[r["project"],r["symbol"]] = r
             print(r["project"],r["symbol"],r["result"],r.get("premise",""),r.get("reason","")[:100],r.get("seconds",""),flush=True)
             with a.output.open("w",newline="") as f:
