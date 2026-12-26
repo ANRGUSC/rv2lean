@@ -18,6 +18,7 @@ structure Seg where
   base : Nat
   size : Nat
   bits : Nat
+  deriving Inhabited
 
 def Seg.byte (g : Seg) (j : Nat) : Nat := g.bits >>> (8 * j) % 256
 

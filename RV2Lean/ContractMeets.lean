@@ -51,12 +51,29 @@ def Fit : List Kind → List (BitVec 64) → Prop
   | [], [] => True
   | _, _ => False
 
+theorem Fit.count : ∀ {ks : List Kind} {vs : List (BitVec 64)}, Fit ks vs →
+    vs.length = (ks.filter (· ≠ .region)).length := by
+  intro ks
+  induction ks with
+  | nil => intro vs h; cases vs with
+    | nil => rfl
+    | cons => exact h.elim
+  | cons k ks ih =>
+    intro vs h
+    cases k
+    case region => exact ih h
+    all_goals
+      cases vs with
+      | nil => exact h.elim
+      | cons v vs => simp [ih h.2]
+
 /-- A part of the file outside the code. `loaded`: its bytes are in memory at the call.
 `written`: the code may change it. -/
 structure Data where
   seg : Seg
   loaded : Bool
   written : Bool
+  deriving Inhabited
 
 /-- What is fixed by the file and the build. `frame` is the stack room below `sp`. -/
 structure Target where
@@ -108,6 +125,7 @@ structure Entry (T : Target) (i : CC2Lean.In) (ps : List Nat) (s : State) : Prop
   pc : s.pc = T.entry
   size : s.memory.length ≤ 4294967296
   fit : Fit T.face.params i.scalars
+  count : i.regions.length = (T.face.params.filter (· = .region)).length
   /-- The return address is any even address outside the program's own code. -/
   even : look s 1 % 2 = 0
   outside : ¬ (T.code.base ≤ look s 1 ∧ look s 1 < T.code.base + T.code.size)
@@ -522,6 +540,13 @@ theorem clean_cell {M : List Tr} : ∀ (ds : List Data) (k j : Nat) (d : Data), 
     cases j with
     | zero => simp only [List.getElem?_cons_zero, Option.some.injEq] at h; subst h; exact c.1
     | succ j => have := ih (k + 1) j d c.2 (by simpa using h); rwa [show k + 1 + j = k + (j + 1) by omega] at this
+
+theorem cons_of_length {α : Type} {l : List α} {n : Nat} (h : l.length = n + 1) :
+    ∃ x t, l = x :: t ∧ t.length = n := by
+  cases l with
+  | nil => simp at h
+  | cons x t => exact ⟨x, t, rfl, by simpa using h⟩
+theorem nil_of_length {α : Type} {l : List α} (h : l.length = 0) : l = [] := List.eq_nil_of_length_eq_zero h
 
 /-- The end of a path: compare registers and regions with the contract. -/
 theorem finish {T c i ps s} {P : Prop} {R : Tr} {M : List Tr} {a b : Nat} {rs : List (List (BitVec 8))}

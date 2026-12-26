@@ -1,2 +1,4 @@
 #!/bin/sh
-exec python3 "$(dirname "$0")/../tools/lift.py" "$@"
+here=$(dirname "$0")/../tools
+if [ "$1" = prove-contract ]; then shift; exec python3 "$here/contract.py" "$@"; fi
+exec python3 "$here/lift.py" "$@"

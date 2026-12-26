@@ -57,6 +57,76 @@ theorem mul_zero (x : Nat) : V.mul x 0 = 0 := by unfold V.mul; simp
 theorem mul_swap (x y : Nat) : V.mul x y = V.mul y x := by unfold V.mul; rw [Nat.mul_comm]
 theorem mulhu_swap (x y : Nat) : V.mulhu x y = V.mulhu y x := by unfold V.mulhu; rw [Nat.mul_comm]
 
+theorem and_swap (x y : Nat) : V.and x y = V.and y x := Nat.and_comm x y
+theorem or_swap (x y : Nat) : V.or x y = V.or y x := Nat.or_comm x y
+theorem and_byte (x : Nat) : V.and x 255 = V.byte x 0 := by
+  rw [and_mask (k := 8) _ rfl]; unfold V.byte; rw [Nat.pow_zero, Nat.div_one]
+theorem mod_byte (x : Nat) : x % 256 = V.byte x 0 := by
+  unfold V.byte; rw [Nat.pow_zero, Nat.div_one]
+theorem divu_lit {c : Nat} (x : Nat) (h : Nat.beq c 0 = false) : V.divu x c = x / c := by
+  unfold V.divu; rw [ite_eq_right (fun e => by subst e; cases h)]
+theorem remu_lit {c : Nat} (x : Nat) (h : Nat.beq c 0 = false) : V.remu x c = x % c := by
+  unfold V.remu; rw [ite_eq_right (fun e => by subst e; cases h)]
+theorem mod_id {x m : Nat} (h : x < m) : x % m = x := Nat.mod_eq_of_lt h
+theorem shl_shr {x a m : Nat} (ha : Nat.blt a 32 = true) (h : 2 ^ (32 - a) = m) :
+    V.shr (V.shl x a) a = x % m := by
+  have ha : a < 32 := Nat.le_of_ble_eq_true ha
+  subst h
+  unfold V.shr V.shl
+  rw [Nat.mod_eq_of_lt ha, show 4294967296 = 2 ^ (32 - a) * 2 ^ a by
+      rw [← Nat.pow_add, Nat.sub_add_cancel (Nat.le_of_lt ha)],
+    Nat.mul_mod_mul_right, Nat.mul_div_cancel _ (Nat.two_pow_pos a)]
+theorem shl_shr_byte (x : Nat) : V.shr (V.shl x 16) 24 = V.byte x 1 := by
+  unfold V.shr V.shl V.byte
+  rw [show 2 ^ (16 % 32) = 65536 by decide, show 2 ^ (24 % 32) = 16777216 by decide]; omega
+theorem shl_sra8 (x : Nat) : V.sra (V.shl x 24) 24 = V.sx8 (V.byte x 0) := by
+  unfold V.sra V.shl V.byte V.sx8
+  rw [show 2 ^ (24 % 32) = 16777216 by decide, Nat.pow_zero, Nat.div_one]
+  split <;> split <;> omega
+theorem shl_sra16 (x : Nat) : V.sra (V.shl x 16) 16 = V.sx16 (x % 65536) := by
+  unfold V.sra V.shl V.sx16
+  rw [show 2 ^ (16 % 32) = 65536 by decide]
+  split <;> split <;> omega
+theorem slti_lit {a c : Nat} {x : Int} (ha : a < 4294967296) (hc : c < 4294967296) (h : V.int c = x) :
+    V.slti a x = V.slt a c := by
+  subst h
+  unfold V.slti V.slt
+  have : V.lts a c = (V.int a < V.int c) := by rw [← V.lts_eq ha hc, V.int_eq ha, V.int_eq hc]
+  simp only [this]
+theorem sra_or (x n : Nat) : (x < 2147483648 ∧ V.sra x n = x / 2 ^ (n % 32)) ∨
+    (¬ x < 2147483648 ∧ V.sra x n = 4294967295 - (4294967295 - x) / 2 ^ (n % 32)) := by
+  unfold V.sra; split <;> simp_all
+theorem not_ne {a b : Nat} (h : ¬ a ≠ b) : a = b := Classical.not_not.mp h
+
+/-! Addresses -/
+theorem at_region {p c n len m : Nat} (room : len = 0 ∨ p + len ≤ m) (size : m ≤ 4294967296)
+    (hn : Nat.ble 1 n = true) (hb : c + n ≤ len) : V.add p c = p + c := by
+  have := Nat.le_of_ble_eq_true hn
+  unfold V.add; omega
+theorem at_stack {sp c N j n ab m : Nat} (room : N ≤ sp) (top : sp + ab ≤ m) (size : m ≤ 4294967296)
+    (h : (c + N) % 4294967296 = j) (hn : Nat.ble 1 n = true) (hN : N < 4294967296)
+    (hb : j + n ≤ N + ab) : V.add sp c = sp - N + j := by
+  have := Nat.le_of_ble_eq_true hn
+  unfold V.add; omega
+theorem at_stack0 {sp N : Nat} (room : N ≤ sp) : sp = sp - N + N := by omega
+theorem ret {ra : Nat} (h : ra < 4294967296) (e : ra % 2 = 0) :
+    V.and (V.add ra 0) 4294967294 = ra ∧ ra % 2 = 0 := by
+  refine ⟨?_, e⟩
+  rw [add_zero h]
+  unfold V.and
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and]
+  by_cases z : i = 0
+  · subst z
+    rw [Nat.testBit_zero, e]; rfl
+  · by_cases l : i < 32
+    · have : ∀ i < 32, i ≠ 0 → (4294967294 : Nat).testBit i = true := by decide
+      rw [this i l z, Bool.and_true]
+    · rw [Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le h (by
+        rw [show 4294967296 = 2 ^ 32 by decide]; exact Nat.pow_le_pow_right (by decide) (by omega)))]
+      rfl
+
 /-! Bytes -/
 theorem cat_one {a : Nat} (h : a < 256) : V.cat a 0 0 0 = a := by unfold V.cat; omega
 theorem to_cat {a : Nat} (h : a < 256) : a = V.cat a 0 0 0 := (cat_one h).symm
@@ -203,6 +273,42 @@ theorem sx8_or (x : Nat) : (x < 128 ∧ V.sx8 x = x) ∨ (¬ x < 128 ∧ V.sx8 x
   unfold V.sx8; split <;> simp_all
 theorem sx16_or (x : Nat) : (x < 32768 ∧ V.sx16 x = x) ∨ (¬ x < 32768 ∧ V.sx16 x = x + 4294901760) := by
   unfold V.sx16; split <;> simp_all
+
+theorem even_lit {u t : Nat} (h : u = t) (e : Nat.beq (t % 2) 0 = true) : u = t ∧ t % 2 = 0 :=
+  ⟨h, Nat.eq_of_beq_eq_true e⟩
+
+/-! Decided conditions -/
+theorem eq_f {a b : Nat} (h : Nat.beq a b = false) : ¬ a = b := Nat.ne_of_beq_eq_false h
+theorem nn {a b : Nat} (h : a = b) : ¬ a ≠ b := fun k => k h
+theorem ltu_t {a b : Nat} (h : Nat.blt a b = true) : V.ltu a b := Nat.le_of_ble_eq_true h
+theorem ltu_f {a b : Nat} (h : Nat.blt a b = false) : ¬ V.ltu a b := fun k => by
+  have := Nat.ble_eq_true_of_le (show a + 1 ≤ b from k)
+  unfold Nat.blt at h; rw [this] at h; cases h
+theorem lts_t {a b : Nat} (h : Nat.blt ((a + 2147483648) % 4294967296) ((b + 2147483648) % 4294967296) = true) :
+    V.lts a b := Nat.le_of_ble_eq_true h
+theorem lts_f {a b : Nat} (h : Nat.blt ((a + 2147483648) % 4294967296) ((b + 2147483648) % 4294967296) = false) :
+    ¬ V.lts a b := ltu_f h
+theorem nnn {c : Prop} (h : c) : ¬ ¬ c := fun k => k h
+
+/-! Leaves -/
+theorem cons_congr {α : Type} {a b : α} {l m : List α} (h : a = b) (k : l = m) : a :: l = b :: m := by rw [h, k]
+theorem first_all (r : List (BitVec 8)) (m : Nat) (h : r.length = m) :
+    r = (List.range m).map fun j => r.getD j 0 := by
+  have := first_cons r m (Nat.le_of_eq h.symm)
+  rwa [List.drop_of_length_le (Nat.le_of_eq h), List.append_nil] at this
+theorem last_all {M : List Tr} {k m : Nat} {r : List (BitVec 8)} {rs xs : List (List (BitVec 8))}
+    {l : List (BitVec 8)} (hm : r.length = m)
+    (hl : ((List.range m).map fun j => BitVec.ofNat 8 (cell (nth M k) (fun j => (r.getD j 0).toNat) j)) = l)
+    (h : last M (k + 1) rs = xs) : last M k (r :: rs) = l :: xs := by
+  unfold last; rw [h, ← hl, hm]
+theorem kept {R : Tr} {s : Machine.RiscV.State} (h : reg R 2 = look s 2 ∧ reg R 3 = look s 3 ∧ reg R 4 = look s 4 ∧
+    reg R 8 = look s 8 ∧ reg R 9 = look s 9 ∧ reg R 18 = look s 18 ∧ reg R 19 = look s 19 ∧ reg R 20 = look s 20 ∧
+    reg R 21 = look s 21 ∧ reg R 22 = look s 22 ∧ reg R 23 = look s 23 ∧ reg R 24 = look s 24 ∧ reg R 25 = look s 25 ∧
+    reg R 26 = look s 26 ∧ reg R 27 = look s 27) : ∀ r ∈ saved, reg R r.val = look s r := by
+  intro r hr
+  simp only [saved, List.mem_cons, List.not_mem_nil, or_false] at hr
+  obtain ⟨h2, h3, h4, h8, h9, a, b, c, d, e, f, g, i, j, k⟩ := h
+  rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
 
 end RV2Lean.Contract.N
 
