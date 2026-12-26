@@ -30,11 +30,12 @@ OWN = "evaluation/nfm2027/"
 MANIFEST, STATEMENTS = OWN + "manifest.json", OWN + "statements.json"
 FIRMWARE, AUDIT = OWN + "firmware-evidence.json", OWN + "proof-audit.json"
 CORPUS = "benchmarks/corpus/"
+TASMOTA = "benchmarks/firmware-c3/Tasmota.md"
 RELEASE = "v0.3.0"
 RELEASE_EVIDENCE = "benchmarks/firmware-c3/development-evidence.json"
 UNSEEN_COMMIT = "362e0dc2bd951a7818cc9193ae0196e60e4d0ee1"
 ROLES = {
-    "development": "used to build or tune the tool",
+    "development": "used to build or tune the tool, or tuned on after its results were seen",
     "held out at first run": "fixed before the tool's first run on it, and this is that first run",
     "disclosed later": "a later run on a cohort whose earlier results were already known",
     "unseen": "projects never used before, with a protocol and pass mark pushed before the run",
@@ -364,7 +365,7 @@ def function_cohorts(s: Source) -> tuple[list, dict]:
                    counts(c, closed_rows(s.table("adaptive.csv")), conditional=False)),
         evaluation("timed run with history hints", "development", CORPUS + "SPEED.md",
                    counts(c, closed_rows(final), conditional=False)),
-        evaluation("best proof per function over all campaigns", "development", CORPUS + "COMPOSITION.md",
+        evaluation("best proof per function through the composition study", "development", CORPUS + "COMPOSITION.md",
                    counts(c, union, conditional=True), uses_supplied_layouts=True,
                    linked={"file": CORPUS + "composition.csv", "conditional_callers_with_a_checked_example_provider":
                            sum(r["status"] == "linked" for r in s.table("composition.csv"))}),
@@ -401,10 +402,10 @@ def function_cohorts(s: Source) -> tuple[list, dict]:
         evaluation("frozen prospective run", "held out at first run", CORPUS + "BLIND.md",
                    counts(c, frozen, conditional=True), implementation=revision, passes=passes,
                    unresolved_functions=["/".join(k) for k in sorted(set(c) - set(frozen))]),
-        evaluation("with proofs found after disclosure", "disclosed later", CORPUS + "ADVANCES.md",
+        evaluation("with proofs found after disclosure", "development", CORPUS + "ADVANCES.md",
                    counts(c, {**frozen, **later}, conditional=True),
                    linked=linked_callers(s, "post-providers.csv", {k for k, v in frozen.items() if v == "conditional"})),
-        evaluation("input coverage audit", "disclosed later", CORPUS + "ADMISSION.md",
+        evaluation("input coverage audit", "development", CORPUS + "ADMISSION.md",
                    counts(c, certificates, conditional=False), coverage=seen)])
 
     c = keys["unseen-200"]
@@ -515,8 +516,14 @@ def firmware(s: Source, audit: dict) -> dict:
         "images": images,
         "development": {"role": "development", "denominator": len(claims), "closed": verdicts["closed"],
                         "verdicts": dict(sorted(verdicts.items())), "claims": claims},
-        "held_out": {"role": "held out, never opened", "denominator": len(record["held_out"]),
-                     "verdicts": dict(sorted(Counter(record["held_out"].values()).items()))},
+        "held_out": {"role": "held out", "denominator": len(record["held_out"]), "closed": 0,
+                     "recorded_verdicts": dict(sorted(Counter(record["held_out"].values()).items())),
+                     "recorded_verdicts_note": "The evaluator prints a fixed value here. The first touch below is not in it.",
+                     "unopened_images": ["GW-H", "EM-H"],
+                     "first_touch": {
+                         "image": "TS-H", "checker": "TS-OFF only", "outcome": "rejected, no certificate transferred",
+                         "source": quote(s, TASMOTA, "TS-H was compared once, on 2026-12-25, in [run 51691752540]"),
+                         "unresolved": quote(s, TASMOTA, "TS-OFF and TS-PERSIST are both unresolved on TS-H.")}},
         "release_baseline": {"tag": RELEASE, "commit": s.git("rev-parse", RELEASE + "^{commit}").decode().strip(),
                              "file": RELEASE_EVIDENCE, "sha256": digest(s.record(RELEASE_EVIDENCE)),
                              "same_images": same, "sources": len(old["sources"]), "modules": len(old["modules"]),
@@ -547,7 +554,10 @@ def misses(cohorts: list, fw: dict, s: Source) -> list:
          "met": dev["closed"] == dev["denominator"]},
         {"what": "firmware claims disproved in the model",
          "measured": [k for k, v in dev["claims"].items() if v["verdict"] == "disproved-in-model"]},
-        {"what": "held-out firmware claims not attempted", "measured": fw["held_out"]["verdicts"].get("unattempted", 0)}]
+        {"what": "held-out firmware claims closed", "measured": fw["held_out"]["closed"],
+         "target": fw["held_out"]["denominator"], "met": False},
+        {"what": "held-out image TS-H, first touch by the frozen TS-OFF checker",
+         "measured": fw["held_out"]["first_touch"]["outcome"], "source": fw["held_out"]["first_touch"]["source"]}]
     return result
 
 

@@ -15,7 +15,7 @@ You need Git and Python 3.11 or later. Use a full clone, because the check reads
 and the `v0.3.0` tag.
 
 ```sh
-git clone https://github.com/ANRGUSC/rv2lean.git && cd rv2lean
+git clone --branch multi-agent https://github.com/ANRGUSC/rv2lean.git && cd rv2lean
 python3 evaluation/nfm2027/freeze.py --check
 ```
 
@@ -56,15 +56,13 @@ used 4.6 GB.
 ## 4. Regenerate the firmware record, needs the three image pairs
 
 The record ties the proofs to the exact ELF and app files. The images are not in the repository.
-Their hashes are in the manifest under `firmware.images`. GitHub keeps the originals only
-[until January 4, 2027](https://github.com/ANRGUSC/rv2lean/actions/runs/50679508275), and only for
-signed-in users. After that you need a copy from the maintainers. A new build has other hashes and is rejected.
+Their hashes are in the manifest under `firmware.images`. The originals
+are kept in a draft release that people with write access can open. Others need a copy from the
+maintainers. A new build has other hashes and is rejected. The
+[firmware guide](../../benchmarks/firmware-c3/README.md#rebind-all-proof-inputs-to-the-original-firmware)
+has the download and unpacking commands, which fill `build/pairs`.
 
 ```sh
-for app in gateway tasmota emonwifi; do
-  gh run download 50679508275 --repo ANRGUSC/rv2lean \
-    --name "$app-c3-paired-executables" --dir "build/pairs/$app"
-done
 python3 evaluation/nfm2027/regenerate.py build/pairs
 ```
 
@@ -74,7 +72,10 @@ results are bound to the current commit. It runs the evaluation, audits the libr
 The [v0.3.0 record](../../benchmarks/firmware-c3/development-evidence.json) is never touched, and the
 check fails if it changes.
 
-An independent run on another machine must give the same bytes. Compare its SHA-256 with
+An independent run on another machine must give the same bytes. The
+[replay workflow](../../.github/workflows/original-pairs.yml) does this on GitHub when it is started with
+`against` set to `evaluation/nfm2027/firmware-evidence.json`. By hand, go to the frozen commit, and
+return with `git checkout -` afterwards. Compare its SHA-256 with
 `firmware.record.sha256`:
 
 ```sh
@@ -113,5 +114,7 @@ outcomes, so a slower or busier machine can close fewer functions.
   most entry bytes match but full ELF hashes differ.
 - **Figures under `quoted_figures`.** The emulator run counts, the matching entry bytes and the 95%
   interval were published without the raw data. The manifest quotes them with their source line.
-- **Held-out firmware.** Its six claims are unattempted, and its images have not been opened.
+- **Held-out firmware.** None of its six claims is closed. The Tasmota image was compared once with the
+  frozen TS-OFF checker and rejected, so a later attempt on it is not a first look. The gateway and
+  ESPHome images have not been opened.
 - **Hardware.** Nothing here was run on a physical ESP32-C3.
