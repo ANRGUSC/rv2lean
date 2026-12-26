@@ -20,6 +20,17 @@ srcDir = "vendor"
 name = "RV2Lean"
 globs = ["RV2Lean", "RV2Lean.+"]
 
+[[lean_exe]]
+name = "contract-replay"
+srcDir = "benchmarks/contracts"
+root = "Replay"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "contract-step"
+srcDir = "benchmarks/contracts"
+root = "Step"
+
 [[lean_lib]]
 name = "Generated"
 globs = ["Generated.+"]
