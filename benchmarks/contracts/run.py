@@ -252,6 +252,25 @@ def keep(out, evidence):
     (out / 'evidence.json').write_text(json.dumps(evidence, indent=1) + '\n')
 
 
+PLAIN = (('contract_arith', 'proof: an arithmetic goal at the end of a path stays open'),
+         ('no small range', 'symbolic run: no small range for a value that is used as an address or a bound'),
+         ('may be shorter than', 'symbolic run: the length of a region is not derived'),
+         ("outside the file's data", 'symbolic run: an address is not in a region, the frame or the data of the file'),
+         ('trap instruction', 'symbolic run: a path is not followed to its end'))
+
+
+def plain(cause):
+    """The first obstacle without terms of the contract or addresses. The full text stays in the work folder."""
+    for part, text in PLAIN:
+        if part in cause:
+            return text
+    stage, _, rest = cause.partition(': ')
+    if stage in ('symbolic run', 'proof', 'the contract does not elaborate') and not re.match(r'time limit|memory limit|axioms beyond', rest):
+        steps = re.match(r'more than \d+ symbolic steps', rest)
+        return f"{stage}: {steps[0] if steps else 'Lean stops with an error'}"
+    return cause
+
+
 def one(cohort, tools, name, out, cpus):
     """The row of one function. A stage that fails leaves its cause, and the later ones still run where they can."""
     row = {'import': False, 'agree': 0, 'admitted': 0, 'label': 'unsupported', 'cause': '', 'seconds': {}}
@@ -293,7 +312,7 @@ def one(cohort, tools, name, out, cpus):
         row['agree'], why, evidence = compared or (0, bad, None)
         if why:
             row['disagree'] = why
-    row.update(label=r['label'], cause=r['cause'])
+    row.update(label=r['label'], cause=plain(r['cause']))
     if r['label'] in ('unconditional', 'conditional'):
         row.update(theorem=f'RV2Lean.Meets{name}.meets', module_sha256=r['module_sha256'])
         if evidence:
@@ -311,7 +330,7 @@ def one(cohort, tools, name, out, cpus):
         keep(out, evidence)
         row.update(label='contradicted', cause=CONTRADICTED)
     elif no_import:
-        row.update(label='unsupported', cause=f"{no_import}; {r['cause']}")
+        row.update(label='unsupported', cause=f"{no_import}; {plain(r['cause'])}")
     return row
 
 

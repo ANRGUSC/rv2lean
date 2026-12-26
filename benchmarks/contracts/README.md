@@ -25,12 +25,13 @@ For each function:
 `forms` runs 200 vectors for each instruction form of the [frozen list](rv32imc.json) on the model and in Unicorn.
 
 **Contradicted** needs a concrete input. The search takes the samples and random changes of them (edge values, cut, grown or
-overwritten regions) for at most 90 seconds. Lean evaluates `pre` and drops the inputs outside it. The rest run on the model. If `post` is false afterwards,
-or the run traps, and Unicorn ends in the same state, the label is `contradicted`. The input goes to `evidence.json` in the work folder and never into the row, because it may show a
+overwritten regions) for at most 90 seconds. Lean evaluates `pre` and drops the inputs outside it. The rest run on the model. If `post` is false afterwards
+and Unicorn ends in the same state, the label is `contradicted`. A run that traps isn't counted. The input goes to `evidence.json` in the work folder and never into the row, because it may show a
 fault of another project that is not public yet. The search looks at neither the function nor its contract text. It can miss a
 contradiction, and then the label stays `inconclusive`. `searched` gives the number of inputs in `pre` that were tried, or the error that stopped the search.
 
 `unsupported` means that the build or the import failed. Functions without a contract or with a failed stage stay in the row with their cause.
+`cause` names the first obstacle in fixed words. The full text is in the work folder.
 
 **Limits:** two functions at a time, two cores each. Proof, import and comparison have 300 seconds and 6 GB each. There is no second try.
 If a sample breaks a contract that was proved, the command stops without a row.
