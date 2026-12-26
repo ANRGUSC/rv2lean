@@ -711,15 +711,7 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": {
-        "branch": "multi-agent",
-        "expires": 1798245790,
-        "owner": "claude-s20261225-certify",
-        "scopes": [
-          "path/.github/workflows/certify.yml"
-        ],
-        "token": "c2b2f65a6dfd431298b7f55e2068c3de"
-      },
+      "lease": null,
       "notes": [
         {
           "at": 1798215983,
@@ -741,12 +733,18 @@
           "at": 1798245490,
           "author": "claude-s20261225-certify",
           "text": "Closing after integration."
+        },
+        {
+          "at": 1798245492,
+          "author": "claude-s20261225-certify",
+          "checkpoint": "e447549ca0dcb0d8821a96947b8afa8d37abb0ac",
+          "text": "PR 30 was merged into multi-agent at the reviewed head 7a12f31. Acceptance criteria met. No open work remains here."
         }
       ],
       "scopes": [
         "path/.github/workflows/certify.yml"
       ],
-      "status": "open",
+      "status": "done",
       "title": "Certify the whole RV2Lean library weekly and fail when it does not certify"
     },
     "release-030": {
@@ -1585,5 +1583,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798245490
+  "updated": 1798245492
 }
