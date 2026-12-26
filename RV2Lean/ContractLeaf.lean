@@ -35,6 +35,20 @@ where
     back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
     regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing }
 
+/-- A proof of a side condition. The equations that name final values come last, since most conditions don't
+need them and they make `omega` slow. -/
+def settle (cx : Cx) (facts : Array (Expr × Expr)) (goal : Expr) : MetaM (Option Expr) := do
+  let ask (fs : Array (Expr × Expr)) : MetaM (Option Expr) := do return (← ((linear fs goal).run cx).run {}).1
+  let (near, _) ← ((direct facts goal).run cx).run {}
+  if let some h ← ask near then return some h
+  let (all, _) ← ((relevant facts goal).run cx).run {}
+  let (some', _) ← ((relevant (facts.filter fun (t, _) => match t.app3? ``Eq with
+    | some (_, x, _) => !x.isFVar
+    | none => true) goal).run cx).run {}
+  if some'.size != near.size then if let some h ← ask some' then return some h
+  if all.size == some'.size then return none
+  ask all
+
 /-- `omega` after the word operations are written out, on the hypotheses of the goal. -/
 elab "contract_arith" : tactic => do
   let g ← getMainGoal
@@ -105,7 +119,7 @@ elab "contract_min" : tactic => do
       let b := t.getArg! 3
       for (p, q, l) in [(a, b, ``Nat.min_eq_left), (b, a, ``Nat.min_eq_right)] do
         let le := leN p q
-        let (r, _) ← ((do linear (← relevant facts le) le).run cx).run {}
+        let r ← settle cx facts le
         if let some h := r then
           out := out.push (← mkAppM l #[h])
           break
@@ -137,7 +151,7 @@ elab "contract_ite" : tactic => do
       let c := t.getArg! 0
       let no := mkApp (.const ``Not []) c
       for (p, l) in [(c, ``eq_true), (no, ``eq_false)] do
-        let (r, _) ← ((do linear (← relevant facts p) p).run cx).run {}
+        let r ← settle cx facts p
         if let some h := r then
           out := out.push (← mkAppM l #[h])
           break
@@ -170,6 +184,27 @@ elab "contract_range" : tactic => do
   | some g => replaceMainGoal [g]
   | none => replaceMainGoal []
 
+partial def stringTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app (.const ``String.toList _) (.lit (.strVal _)) => return acc.insert e
+  | .app f a => return stringTerms a (stringTerms f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return stringTerms b (stringTerms t acc)
+  | .mdata _ e | .proj _ _ e => return stringTerms e acc
+  | _ => return acc
+
+/-- Write out the characters of string literals. Fails if there is none. -/
+elab "contract_strings" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    (stringTerms (← instantiateMVars (← g.getType)) {}).toArray.mapM fun t => do
+      let .lit (.strVal s) := t.appArg! | throwError "not a literal"
+      let l ← mkListLit (.const ``Char []) (s.toList.map toExpr)
+      return mkApp2 (.const ``id [0]) (← mkEq t l) (.app (.const ``String.toList_ofList []) l)
+  if hs.isEmpty then throwError "contract_strings: nothing to write out"
+  match ← g.withContext (rewriteAll g hs) with
+  | some g => replaceMainGoal [g]
+  | none => replaceMainGoal []
+
 /-- Spell out short pieces of a region that stays whole. -/
 elab "contract_slices" : tactic => do
   let g ← getMainGoal
@@ -184,7 +219,7 @@ elab "contract_slices" : tactic => do
       let l := (t.getArg! 2).getArg! 2
       unless t.getArg! 0 == mkApp (.const ``BitVec []) (numeral 8) && n ≤ 64 do continue
       let le := leN (addN i (numeral n)) (mkApp2 (.const ``List.length [0]) (mkApp (.const ``BitVec []) (numeral 8)) l)
-      let (r, _) ← ((do linear (← relevant facts le) le).run cx).run {}
+      let r ← settle cx facts le
       if let some h := r then
         let at' (k : Nat) : MetaM Expr := do
           let j := if k = 0 then i else match i.getAppFn.constName?, i.getAppArgs with
@@ -226,7 +261,7 @@ elab "contract_each" : tactic => do
       let l := q[5]!
       let i := q[6]!
       let lt := ltN i (mkApp2 (.const ``List.length [0]) (mkApp (.const ``BitVec []) (numeral 8)) l)
-      let (r, _) ← ((do linear (← relevant facts lt) lt).run cx).run {}
+      let r ← settle cx facts lt
       if let some hi := r then
         for h in alls do
           try out := out.push (← mkAppM ``N.all_at #[h, hi]) catch _ => pure ()
@@ -539,11 +574,13 @@ macro_rules
       intros
       contract_pin
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+      try contract_strings
       simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
       all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
         CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
       all_goals contract_ite
+      all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min
       all_goals contract_slices
       all_goals contract_each
@@ -552,6 +589,7 @@ macro_rules
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' split)
+      all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)

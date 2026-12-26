@@ -495,7 +495,7 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           if let some (a, b, c, d) := isCat x then
             let r ← normCat a b (lit 0) (lit 0)
             return chain u (cat4 a b (lit 0) (lit 0)) (some (lem "mask16" #[a, b, c, d])) r
-        return (modN x (lit (2 ^ k)), some (lem "and_mask" #[y, lit k, x, reflNat y]))
+        return chain u (modN x (lit (2 ^ k))) (some (lem "and_mask" #[y, lit k, x, reflNat y])) (← normMod x (2 ^ k))
       let k := ceilPow (two32 - m)
       if k < 32 && 2 ^ k = two32 - m then
         let hx ← small x
@@ -528,6 +528,14 @@ partial def norm (op : String) (x y : Expr) : M Res := do
         let e3 := lem "four" #[orN a a', orN b b', orN c c', orN d d', r0.1, r1.1, r2.1, r3.1, r0.2.get!, r1.2.get!, r2.2.get!, r3.2.get!]
         let r ← normCat r0.1 r1.1 r2.1 r3.1
         return chain u m e (chain m m2 (some e2) (chain m2 m3 (some e3) r))
+    if lx.isSome then return ← swap "or_swap"
+    if let some m := ly then
+      let (n, h) ← ub x
+      let k := ceilPow n
+      if k < 32 && 0 < m && m % 2 ^ k == 0 && m < two32 then
+        let h := if n == 2 ^ k then h else lem "lt_trans" #[x, lit n, lit (2 ^ k), h, reflTrue]
+        let r ← norm "add" x y
+        return chain u (v2 "add" x y) (some (lem "or_high" #[x, lit k, y, h, leProof (k + 1) 32, reflNat y])) r
     -- low bits below a shifted value
     let shifted (e : Expr) : Option (Expr × Nat) := match isV "shl" e with
       | some (z, k) => (litOf? k).map (z, ·)
@@ -588,6 +596,12 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           let t := if k == 8 then (b, c, d, z) else if k == 16 then (c, d, z, z) else (d, z, z, z)
           let r ← normCat t.1 t.2.1 t.2.2.1 t.2.2.2
           return chain u (cat4 t.1 t.2.1 t.2.2.1 t.2.2.2) (some (lem s!"shr{k}" #[a, b, c, d])) r
+      if let some (z, me) := isV "add" x then
+        if let some m := litOf? me then
+          let q := 2 ^ (k % 32)
+          if m % q == 0 && m + q ≤ two32 then
+            if let some h ← below z q then
+              return (lit (m / q), some (lem "shr_high" #[z, y, me, lit q, lit (m / q), h, reflNat (lit q), reflNat me, leProof (m + q) two32]))
       if let some (z, me) := isV "mulhu" x then
         if let some mm := litOf? me then
           if k < 32 then
@@ -704,6 +718,10 @@ partial def normMod (x : Expr) (q : Nat) : M Res := do
   if q == 256 then
     let r ← norm "byte" x (lit 0)
     return chain (modN x (lit q)) (v2 "byte" x (lit 0)) (some (lem "mod_byte" #[x])) r
+  if let some (z, me) := isV "add" x then
+    if let some m := litOf? me then
+      if q != 0 && two32 % q == 0 && m % q == 0 then
+        return chain (modN x (lit q)) (modN z (lit q)) (some (lem "mod_high" #[z, me, lit q, reflNat (lit 0), reflNat (lit 0)])) (← normMod z q)
   if let some (a, b) := isV "xor" x then
     if q == 2 ^ ceilPow q then
       let ra ← normMod a q

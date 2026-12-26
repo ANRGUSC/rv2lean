@@ -359,6 +359,15 @@ theorem cat_bytes3 {x : Nat} (h : x < 16777216) : V.cat (V.byte x 0) (V.byte x 1
 theorem mod_xor {a b m : Nat} (k : Nat) (h : 2 ^ k = m) : V.xor a b % m = V.xor (a % m) (b % m) := by
   subst h; exact Nat.xor_mod_two_pow
 
+theorem shr_high {x k m q c : Nat} (hx : x < q) (hq : 2 ^ (k % 32) = q) (hc : c * q = m) (hm : m + q ≤ 4294967296) :
+    V.shr (V.add x m) k = c := by
+  unfold V.shr V.add
+  subst hc
+  rw [Nat.mod_eq_of_lt (by omega), hq, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hx, Nat.zero_add]
+theorem mod_high {x m q : Nat} (hq : 4294967296 % q = 0) (hm : m % q = 0) : V.add x m % q = x % q := by
+  unfold V.add
+  rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hq), Nat.add_mod, hm, Nat.add_zero, Nat.mod_mod]
+
 /-! Addresses -/
 theorem at_data {b : Obj} {n j a : Nat} (hb : b.base = n) (h : n + j = a) : a = b.base + j := by rw [hb, h]
 theorem at_region {p c n len m : Nat} (room : len = 0 ∨ p + len ≤ m) (size : m ≤ 4294967296)
@@ -444,6 +453,11 @@ theorem or_shl {z k y : Nat} (hk : k < 32) (h : y < 2 ^ k) :
     omega
   unfold V.or V.add
   rw [Nat.mod_eq_of_lt l, e, Nat.two_pow_add_eq_or_of_lt h]
+/-- Setting high bits above a small number adds them. -/
+theorem or_high {x k m : Nat} (hx : x < 2 ^ k) (hk : k + 1 ≤ 32) (hm : V.shl (m / 2 ^ k) k = m) : V.or x m = V.add x m := by
+  rw [or_swap, add_swap]
+  have := or_shl (z := m / 2 ^ k) (y := x) hk hx
+  rwa [hm] at this
 theorem and_high {x k m : Nat} (hx : x < 4294967296) (hk : k < 32) (h : 4294967296 - 2 ^ k = m) :
     V.and x m = V.shl (V.shr x k) k := by
   have e : V.shl (V.shr x k) k = 2 ^ k * (x / 2 ^ k) := by
