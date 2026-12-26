@@ -254,25 +254,31 @@ def keep(out, evidence):
     (out / 'evidence.json').write_text(json.dumps(evidence, indent=1) + '\n')
 
 
-PLAIN = (('contract_arith', 'proof: an arithmetic goal at the end of a path stays open'),
-         ('no small range', 'symbolic run: no small range for a value that is used as an address or a bound'),
-         ('may be shorter than', 'symbolic run: the length of a region is not derived'),
-         ("outside the file's data", 'symbolic run: an address is not in a region, the frame or the data of the file'),
-         ('trap instruction', 'symbolic run: a path is not followed to its end'))
+PLAIN = {'contract_arith': 'proof: an arithmetic goal at the end of a path stays open',
+         'no small range': 'symbolic run: no small range for a value that is used as an address or a bound',
+         'may be shorter than': 'symbolic run: the length of a region is not derived',
+         "outside the file's data": 'symbolic run: an address is not in a region, the frame or the data of the file',
+         'trap instruction': 'symbolic run: a path is not followed to its end'}
 
 
 def plain(cause):
     """The first obstacle without terms of the contract or addresses. The full text stays in the work folder."""
-    for part, text in PLAIN:
+    for part, text in PLAIN.items():
         if part in cause:
             return text
     stage, _, rest = cause.partition(': ')
     if stage in ('build', 'import', 'load', 'compare', 'admit', 'search', 'judge'):
-        return f"{stage}: {rest if re.match(r'time limit|memory limit', rest) else 'this stage failed'}"
-    if stage in ('symbolic run', 'proof', 'the contract does not elaborate') and not re.match(r'time limit|memory limit|axioms beyond', rest):
+        return f"{stage}: {rest if re.match(r'time limit$|memory limit of \d+ GB$', rest) else 'this stage failed'}"
+    if stage in ('symbolic run', 'proof', 'the contract does not elaborate') and not re.match(r'time limit$|memory limit of \d+ GB$', rest):
         steps = re.match(r'more than \d+ symbolic steps', rest)
         return f"{stage}: {steps[0] if steps else 'Lean stops with an error'}"
-    return cause
+    if stage in ('symbolic run', 'proof', 'the contract does not elaborate'):
+        return cause
+    if cause.startswith('assumes that the writable data'):
+        return 'assumes that writable data still holds its start value'
+    if not cause or cause in PLAIN.values():
+        return cause
+    return 'the ELF has no symbol for this contract' if 'no function symbol' in cause else 'a stage failed'
 
 
 def one(cohort, tools, name, out, cpus):
@@ -285,7 +291,7 @@ def one(cohort, tools, name, out, cpus):
         t = time.time()
         try:
             return f(), ''
-        except Exception as e:
+        except (Exception, SystemExit) as e:
             (out / f'{what}.error').write_text(traceback.format_exc())
             return None, f'{what}: {type(e).__name__ + ": " if not isinstance(e, RuntimeError) else ""}{" ".join(str(e).split())[:400]}'
         finally:
@@ -324,9 +330,10 @@ def one(cohort, tools, name, out, cpus):
         if evidence:
             keep(out, evidence)
             return {**row, 'label': 'inconclusive', 'cause': 'FAULT IN THE TOOL: proved, and a sample breaks the contract'}
-        refused, bad = stage('judge', lambda: judge(out, name, LIMIT, MEMORY, cpus))
-        if refused or bad:
+        judged, bad = stage('judge', lambda: judge(d, path, out, LIMIT, MEMORY, cpus))
+        if bad or judged[0] or judged[1]['conditional'] != (r['label'] == 'conditional'):
             return {**row, 'label': 'inconclusive', 'cause': 'the separate judge refuses the theorem'}
+        row['frame'] = judged[1]['frame']
         n, bad = stage('admit', lambda: admitted(name, out, kinds, samples_file))
         row['admitted' if r['label'] == 'unconditional' else 'admitted_conditional'] = n or 0
         if bad:
@@ -374,7 +381,7 @@ def main():
         cpus = slots.get()
         try:
             r = one(cohort, tools, name, out / name, cpus)
-        except Exception as e:
+        except (Exception, SystemExit):
             r = {'import': False, 'agree': 0, 'admitted': 0, 'label': 'unsupported', 'cause': 'the runner failed on this function'}
             (out / f'{name}.crash').write_text(traceback.format_exc())
         finally:

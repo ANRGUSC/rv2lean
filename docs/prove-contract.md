@@ -52,9 +52,11 @@ builds the state from an input and a placement. The input is one of the shortest
 guess without `--samples`. The command requires both theorems and allows only the axioms propext,
 Classical.choice and Quot.sound.
 
-The command reads this from Lean's output for a module that imports the contract. If a contract file isn't trusted,
-add `python3 benchmarks/contracts/judge.py OUT ID`. It checks the compiled theorem in a separate process that
-doesn't elaborate the contract file. The cohort command always does this.
+The command reads this from Lean's output for a module that imports the contract, and a Lean file can change what
+later text means. `python3 benchmarks/contracts/judge.py CONTRACT_DIR ELF OUT` checks the compiled theorem in a separate
+process that doesn't elaborate the contract file. It writes the target again from the ELF file and prints the frame
+size that the theorem assumes. The cohort command always does this. This is no sandbox: Lean runs code from a contract file
+while it compiles it. Read a contract from a source you don't trust before you run it.
 
 ## How the proof is found
 

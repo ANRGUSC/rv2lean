@@ -100,7 +100,7 @@ r = json.load(open(f'{sys.argv[1]}/good.json'))
 assert r['label'] == 'unconditional' and set(r['axioms']) <= {'propext', 'Classical.choice', 'Quot.sound'}
 PY
 # A separate process judges the compiled theorem. It refuses other bytes, another claim and an extra axiom.
-judge() { python3 benchmarks/contracts/judge.py "$o/$1/out" split; }
+judge() { python3 benchmarks/contracts/judge.py "$o/good" "$o/split.elf" "$o/$1/out"; }
 judge good
 python3 - "$o" <<'PY'
 import pathlib, shutil, sys
@@ -116,11 +116,14 @@ for case, text in (('axiom', good[:a] + 'set_option maxHeartbeats 0 in\n' + fake
     (d / 'Meetssplit.lean').write_text(text)
 d = o / 'bytes/out'
 shutil.copytree(o / 'good/out', d)
-(d / 'Meetssplit.lean').write_text(good.replace('entry := 0x', 'entry := 0x1', 1))
+# The module on disk is right, and the compiled one is about another entry.
+(d / 'Meetssplit.lean').write_text(good.replace('entry := 0x', 'entry := 0x1', 1).split('set_option maxHeartbeats 0 in')[0] + 'set_option maxHeartbeats 0 in\n' + fake + good[b:])
+(o / 'bytes.lean').write_text(good)
 PY
-for case in axiom claim; do
+for case in axiom claim bytes; do
   (cd "$o/$case/out" && LEAN_PATH="$OLDPWD/.lake/build/lib/lean:." lean -o Meetssplit.olean Meetssplit.lean > /dev/null)
 done
+cp "$o/bytes.lean" "$o/bytes/out/Meetssplit.lean"
 for case in axiom claim bytes; do
   if judge "$case" > "$o/$case.judge"; then echo "the judge accepted $case" >&2; exit 1; fi
 done

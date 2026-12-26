@@ -18,7 +18,7 @@ For each function:
 | build | The shim is compiled for RV32IMC with the kit's flags and linked to one ELF file | `elf_sha256`, `absent_symbols` |
 | import | `lift.py --reached --state-only` imports all code the entry can reach. Lean checks the module, and its bytes are compared with the file | `import` |
 | prove | [`prove-contract`](../../docs/prove-contract.md) looks for the theorem over the same file | `label`, `theorem`, `cause` |
-| judge | [Judge.lean](Judge.lean) reads the compiled theorem in a process of its own, without elaborating the contract file. The kernel checks it again. The target must be the one written from the ELF file, both claims must be the general ones, and only the three standard axioms may occur | A refused theorem is `inconclusive` |
+| judge | [Judge.lean](Judge.lean) reads the compiled theorem in a process of its own, without elaborating the contract file. The kernel checks it again. The target must be the one that the judge writes again from the ELF file, both claims must be the general ones, and only the three standard axioms may occur | `frame`, the stack bytes that the theorem asks for. A refused theorem is `inconclusive` |
 | compare | The imported model and Unicorn run the 200 samples. Exit, PC, all registers and all of RAM must agree | `agree`, `disagree` |
 | admit | Lean counts the samples that satisfy `pre` of a proved contract | `admitted`, or `admitted_conditional` |
 | search | Only without a proof: look for an input that breaks the contract | `searched` |
