@@ -412,8 +412,12 @@ def main():
                         help="prove a conditional summary over caller-supplied callback contracts with --auto")
     parser.add_argument("--witnessed",action="store_true",
                         help="require kernel-checked nonempty domains and a memory frame (automatic RV32IM)")
+    parser.add_argument("--every-caller", action="store_true",
+                        help="also prove, and require, that the function returns to every aligned caller address")
     parser.add_argument("--adaptive", action="store_true",
                         help="try automatic RV32IM total summaries with increasing budgets (POSIX)")
+    parser.add_argument("--wide",type=Path,metavar="FILE",
+                        help="with --adaptive, also join the result with proofs from sampled runs in a second module")
     parser.add_argument("--prior-report",type=Path,
                         help="try a prior adaptive winner first on the same ELF, always rechecking Lean")
     parser.add_argument("--adaptive-seconds", type=int,
@@ -441,15 +445,21 @@ def main():
                         help="also require the segment to fit ESP32-C3 IROM or IRAM")
     parser.add_argument("--idf-app", type=Path,
                         help="verify a selected ESP32-C3 function against a matching ESP-IDF app.bin")
+    parser.add_argument("--reached", action="store_true",
+                        help="import only the RV32IMC code an entry can reach, indirect transfers included (--state-only)")
     parser.add_argument("--uart-rom", action="store_true",
                         help="allow the C3 UART ROM call as an explicit external exit")
     args = parser.parse_args()
     require(not args.witnessed or args.adaptive or
             (args.auto and args.require_summary and not (args.open_calls or args.layout or args.export_contract)),
             "--witnessed needs --adaptive or --auto --require-summary")
+    require(not args.every_caller or not (args.state_only or args.open_calls or args.export_contract or
+                                          args.layout or args.uart_rom),
+            "--every-caller needs a total result and cannot be combined with --layout or conditional modes")
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
     require(not args.prior_report or args.adaptive, "--prior-report needs --adaptive")
+    require(not args.wide or (args.adaptive and args.witnessed), "--wide needs --adaptive --witnessed")
     require(not args.require_unblocked or args.sparse or args.explore,
             "--require-unblocked needs --sparse or --explore")
     require(not args.extended_check or args.refine,"--extended-check needs --refine")
@@ -480,6 +490,10 @@ def main():
         require(args.auto and (args.require_summary or (args.open_calls and args.expanded)) and not (args.export_contract or args.idf_app),
                 "--sparse needs --auto and either --require-summary or --expanded --open-calls without export or IDF images")
         args.explore = True
+    if args.reached:
+        require(args.state_only and (args.symbol or args.address is not None) and
+                not (args.auto or args.include or args.esp32_c3 or args.idf_app or args.uart_rom or args.layout),
+                "--reached needs --state-only and --symbol or --address, without --auto, --include, --layout or C3 options")
     if args.export_contract:
         require(args.auto and not (args.open_calls or args.explore or args.layout or args.require_summary
                                    or args.state_only or args.require_scalar),
@@ -502,9 +516,12 @@ def main():
     byte_mode = args.rescue in ("deep","wide","callee","latch")
     target = ("RV2Lean.Counted" if args.expanded else "RV2Lean.Bytes" if byte_mode
               else "RV2Lean.Sparse" if args.sparse
+              else "RV2Lean.Reached" if args.reached
               else "RV2Lean.Explore" if args.explore else "RV2Lean.Fields" if args.auto else "RV2Lean.Layout")
     if not prepared:
-        subprocess.run(["lake", "build", target], cwd=ROOT, check=True, stdout=sys.stderr)
+        # A reached-code file also imports the rules, which RV2Lean.Reached does not.
+        targets = [target, "RV2Lean.Rules"] if args.reached else [target]
+        subprocess.run(["lake", "build", *targets], cwd=ROOT, check=True, stdout=sys.stderr)
     raw = args.elf.read_bytes()
     report = dict(sha256=hashlib.sha256(raw).hexdigest())
     if args.witnessed:
@@ -554,8 +571,14 @@ def main():
                 "--uart-rom needs --esp32-c3 --state-only and an RV32IMC selection")
     if prepared:
         report["_prepared"] = True
-    code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
-                    report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
+    if args.reached:
+        from reached import generate_reached
+        name = args.name or output.stem
+        require(re.fullmatch("[A-Z][A-Za-z0-9_]*", name), "use a capitalized Lean namespace")
+        code = generate_reached(raw, name, selection, report, decode_words, lit)
+    else:
+        code = generate(raw, args.name or output.stem, args.state_only, args.require_scalar,
+                        report=report, selection=selection, uart=args.uart_rom, auto=args.auto)
     report.pop("_prepared",None)
     if args.require_unblocked:
         require(not report.get("flow",{}).get("blocked"),"candidate still has explicit refusals")
@@ -566,7 +589,8 @@ def main():
     if args.explore and "def layoutCheck :" not in code:
         report.pop("proposals",None)
     if data:
-        code=code.replace("def image :",data+"def image :",1)
+        anchor = "def entry :" if args.reached else "def image :"
+        code=code.replace(anchor,data+anchor,1)
     if args.layout:
         require(args.layout.resolve() != output and (not args.report or args.layout.resolve() != args.report.resolve()),
                 "cannot overwrite layout")
@@ -687,6 +711,10 @@ def main():
                 ("domain_inhabited","transform_correct","transform_frame")),
                 "no witnessed, framed total summary")
         require(layer or not args.require_summary, "no total summary for this control flow or memory pattern")
+        if args.every_caller:
+            from every import certify
+            code, premise = certify(code,args.name or output.stem)
+            report["every_caller"], verified = premise, True
         if args.check:
             require(output.read_bytes() == code.encode(), "generated file is stale")
         if not verified:

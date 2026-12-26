@@ -48,20 +48,30 @@ ASSESSMENTS = {
         "live storage frames and coverage of every intervening runtime path."),
     "TS-OFF": (
         "path-restricted", ["TasmotaOff.command", "TasmotaOff.anyAdditionalRegions",
-                            "TasmotaOff.callbackEffects", "TasmotaOff.stateTokenCases"],
-        "Power1 OFF from both relay states and eight case variants at token recognition. "
-        "Fixed provisioning, callback models, "
-        "an unaligned load and additional command spellings require review."),
+                            "TasmotaOff.callbackEffects", "TasmotaOff.stateTokenCases",
+                            "TasmotaOff.Drivers.xdrvXsnsCall27_compiled",
+                            "TasmotaOff.Drivers.xdrvCall207_compiled",
+                            "TasmotaOff.Gpio.digitalWrite_to_mmio",
+                            "TasmotaOff.Complete.executeCommand_off_complete",
+                            "TasmotaOff.Complete.executeCommand_aligned_zero_unaligned",
+                            "TasmotaOff.Entry.entry_exists", "TasmotaOff.Entry.executeCommand_witness"],
+        "Ten command and source pairs from the command buffer through the compiled driver and sensor "
+        "callbacks to exactly one GPIO register store, for both relay states and polarities, five policies "
+        "and two energy drivers. Eight case variants at token recognition. "
+        "Modeled service calls, reachability of the entry state from boot, an unaligned load, "
+        "other spellings and sources, scheduling and interrupts remain open."),
     # Maintainer decision, 2026-12-23. An NVS-only commit is a successful
     # durable write under the frozen claim.
     "TS-PERSIST": (
         "disproved-in-model", ["TasmotaPersist.latestRefuted", "TasmotaPersist.OpenFailure.mountedRefuted",
                                "TasmotaPersist.OpenFailure.staleFile", "TasmotaPersist.OpenFailure.bothWritten",
+                               "TasmotaPersist.Heap.fragmentedRefuted", "TasmotaPersist.Heap.staleFile",
                                "TasmotaPersist.sameCommittedBytes", "TasmotaPersist.failedCommit",
                                "TasmotaPersist.completeRecord", "TasmotaPersist.Matrix.latestPolicyIff",
                                "TasmotaPersist.Matrix.saveDecision"],
         "The storage model refutes the claim. After a skipped file save and a successful NVS commit, "
         "boot can select the older file, with or without a change of mount state. "
+        "In the linked open path one refused 659-byte allocation skips the file save. "
         "Occurrence on a device is not shown. If both saves succeed, the checked cases select the new policy. "
         "Omitted setup code and the storage contracts remain unvalidated."),
     "EM-CHANNEL": (
@@ -77,10 +87,11 @@ ASSESSMENTS = {
                         "EmonEntry.supportedObservation", "EmonEntry.Examples.serviced",
                         "EmonHistory.serialized", "FirmwareObservation.pair",
                         "FirmwareObservation.servicedPair", "EmonContinuity.consecutive",
-                        "EmonResume.handoff", "EmonResume.throughVersionCall"],
+                        "EmonResume.handoff", "EmonResume.throughVersionCall",
+                        "EmonLoopReentry.acrossCalls", "EmonLoopReentry.Checked.serviced"],
         "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. "
         "Requires active input, initialized memory, logger ABI and scheduler capture contracts. "
-        "Version parsing, loop resumption and linked runtime correspondence remain open."),
+        "Interference between calls of loop() and linked runtime correspondence remain open."),
 }
 
 

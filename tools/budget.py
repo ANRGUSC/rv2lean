@@ -46,6 +46,18 @@ def measure(command, log, seconds, *, env=None, sample=None):
                 rss_kib=usage.ru_maxrss//(1024 if sys.platform=="darwin" else 1))
 
 
+def bounded(command, seconds, *, cwd=ROOT):
+    """Like `subprocess.run`, but a timeout also stops Lean under `lake env`."""
+    proc = subprocess.Popen(command,cwd=cwd,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+    try:
+        out, err = proc.communicate(timeout=seconds)
+    except BaseException:
+        os.killpg(proc.pid,signal.SIGKILL)
+        proc.communicate()
+        raise
+    return subprocess.CompletedProcess(command,proc.returncode,out,err)
+
+
 def attempt(elf, module, selection, flags, seconds):
     report, log = module.with_suffix(".json"), module.with_suffix(".log")
     for path in (module,report):
@@ -259,6 +271,14 @@ def adaptive(args):
         raise ValueError("need a separate .lean output")
     if args.report and args.report.resolve() in (output,elf):
         raise ValueError("report must use a separate path")
+    wide = getattr(args,"wide",None)
+    if wide:
+        import re
+        wide = wide.resolve()
+        if wide.suffix!=".lean" or wide in (output,elf) or args.report and wide==args.report.resolve():
+            raise ValueError("--wide needs a separate .lean output")
+        if not re.fullmatch("[A-Z][A-Za-z0-9_]*",wide.stem) or wide.stem==(args.name or output.stem):
+            raise ValueError("--wide needs its own capitalized Lean namespace")
     selection = ["--symbol",args.symbol] if args.symbol else ["--address",str(args.address)]
     if args.size is not None:
         selection += ["--size",str(args.size)]
@@ -321,12 +341,31 @@ def adaptive(args):
                                 rss_kib=max(r["rss_kib"] for r in rows),
                                 limit_seconds=args.adaptive_seconds,
                                 exhausted=remaining is not None and remaining<=0)
+        code = paths[best].read_bytes() if ok else None
+        joined = None
+        if wide:
+            joined, data["joined"] = widened(args,elf,wide.stem,code,data.get("certificate"))
+        if getattr(args,"every_caller",False):
+            # Required for each module that would be written.
+            from every import certify
+            if ok:
+                module, data["every_caller"] = certify(code.decode(),args.name or output.stem)
+                code = module.encode()
+            if joined:
+                joined, data["joined"]["every_caller"] = certify(joined,wide.stem,joined=True)
         if args.report:
             args.report.parent.mkdir(exist_ok=True,parents=True)
             args.report.write_text(json.dumps(data,indent=2)+"\n")
+        if joined and args.check:
+            if wide.read_text()!=joined:
+                raise ValueError("joined file is stale")
+        elif joined:
+            wide.parent.mkdir(exist_ok=True,parents=True)
+            wide.write_text(joined)
+        if joined:
+            print(f"checked {wide} ({data['joined']['certificate']}, {len(data['joined']['arms'])} arms)")
         if not ok:
-            raise ValueError("all adaptive attempts failed")
-        code = paths[best].read_bytes()
+            raise ValueError("all adaptive attempts failed"+("; only the joined module was written" if joined else ""))
         if args.check:
             if output.read_bytes()!=code:
                 raise ValueError("generated file is stale")
@@ -336,12 +375,31 @@ def adaptive(args):
         print(f"checked {output} ({data['certificate']})")
 
 
-def screen(report, attempts, candidate, cmd, cache=None):
+def widened(args, elf, name, code, certificate):
+    """The guided stage. It never changes the ordinary output or its report fields."""
+    import workload
+    from firmware import select
+    from types import SimpleNamespace
+    raw = elf.read_bytes()
+    chosen = SimpleNamespace(symbol=args.symbol,address=args.address,size=args.size,auto=True,include=[],target=args.target,
+                             explore=True,sparse=True,esp32_c3=False,idf_app=None)
+    prior = (args.name or args.output.stem,code.decode(),certificate) if code else None
+    subprocess.run(["lake","build","RV2Lean.Joined"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
+    try:
+        (_,entry,_,_),_ = select(raw,chosen,{})
+        return workload.widen(raw,name,entry,prior,size=args.size,targets=args.target)
+    except (ValueError,KeyError,IndexError) as error:
+        print(f"no joined module: {str(error)[:300]}",file=sys.stderr)
+        return None, dict(error=str(error)[:300],arms=[])
+
+
+def screen(report, attempts, candidate, cmd, cache=None, seconds=None):
     """Untrusted fast rejection. Never pass this temporary module to the caller.
 
     Evaluate only the generated layout functions before asking Lean to elaborate
     large instruction proofs. Inconclusive screens fall back to the full checks.
     Every accepted candidate must still prove witness_ok by kernel reduction.
+    Callers without an outer deadline pass `seconds`.
     """
     preview = report.pop("_preview")
     source = """import RV2Lean.Sparse
@@ -359,7 +417,7 @@ structure Preview where
         check = code.split("theorem witness_ok",1)[1].split(":",1)[1].split(" = true :=",1)[0].strip()
         source += f"\nnamespace Probe{i}\n{code[start:stop]}#eval {check}\nend Probe{i}\n"
     if report.get("expanded"):
-        source = source.replace("import RV2Lean.Sparse","import RV2Lean.Counted")
+        source = source.replace("import RV2Lean.Sparse","import RV2Lean."+("Repeat" if "Flow.cycle " in preview or "Flow.chain " in preview else "Counted"),1)
     candidate.write_text(source)
     limits = ["-M4096","-s131072"] if report.get("extended_check") else ["-M1600","-s65536"]
     # Screens are only search hints. A hit still requires the witness
@@ -371,8 +429,12 @@ structure Preview where
         results = path.read_text().splitlines()
         report["screen_reused"] = True
     else:
-        probe = subprocess.run(cmd[:-1]+["-j1",*limits,cmd[-1]], cwd=ROOT,
-                               capture_output=True,text=True)
+        command = cmd[:-1]+["-j1",*limits,cmd[-1]]
+        try:
+            probe = (subprocess.run(command,cwd=ROOT,capture_output=True,text=True) if seconds is None
+                     else bounded(command,seconds))
+        except subprocess.TimeoutExpired:
+            raise ValueError("preview screening timed out") from None
         results = [] if probe.returncode else probe.stdout.splitlines()
     if len(results)!=len(attempts) or set(results)-{"true","false"}:
         report["screen"] = "inconclusive"

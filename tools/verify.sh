@@ -30,6 +30,9 @@ python3 benchmarks/corpus/blind_report.py
 tests/broaden.sh
 tests/provider_bank.sh
 python3 tests/test_rescue.py -v
+python3 tests/test_admission.py -v
+python3 tests/test_score_wide.py -v
+python3 tests/test_r2.py -v
 python3 tests/check_compressed.py
 tests/coverage.sh
 tests/flow.sh
@@ -38,7 +41,9 @@ tests/contracts.sh
 tests/explore.sh
 tests/dispatch.sh
 tests/sparse.sh
+tests/reached.sh
 tests/adaptive.sh
+tests/every.sh
 tests/frontier.sh
 tests/reuse.sh
 tests/realize.sh
@@ -46,6 +51,7 @@ if python3 -c "import z3" 2>/dev/null; then tests/rescue.sh; fi
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 lake env lean -DwarningAsError=true tests/EveryCaller.lean
+lake env lean -DwarningAsError=true tests/EveryReturn.lean
 tools/compile.sh
 tools/compile-imc.sh
 (cd artifacts/imc && sha256sum -c SHA256SUMS)

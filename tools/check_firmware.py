@@ -70,6 +70,18 @@ REQUIRED = (
     "EmonContinuity.Checked.serviced",
     "EmonResume.handoff",
     "EmonResume.throughVersionCall",
+    "EmonContinuity.observeFrom",
+    "EmonLoopFrame.path_leaves",
+    "EmonLoopFrame.steps_sound",
+    "EmonVersionTail.parserReturns",
+    "EmonVersionTail.throughTail",
+    "EmonVersionTail.leave",
+    "EmonLoopReentry.reenters",
+    "EmonLoopReentry.drains",
+    "EmonLoopReentry.countsAndReturns",
+    "EmonLoopReentry.acrossCalls",
+    "EmonLoopReentry.Checked.follows",
+    "EmonLoopReentry.Checked.serviced",
     "EmonStream.pollCorrect",
     "EmonStream.drainCorrect",
     "EmonStream.reportsCorrect",
@@ -142,6 +154,16 @@ REQUIRED = (
     "TasmotaPersist.OpenFailure.latestIff",
     "TasmotaPersist.OpenFailure.mountedRefuted",
     "TasmotaPersist.OpenFailure.bothWritten",
+    "TasmotaPersist.Heap.openRefused",
+    "TasmotaPersist.Heap.requests659",
+    "TasmotaPersist.Heap.granted",
+    "TasmotaPersist.Heap.everyOpen",
+    "TasmotaPersist.Heap.refusedSave",
+    "TasmotaPersist.Heap.staleFile",
+    "TasmotaPersist.Heap.latestIff",
+    "TasmotaPersist.Heap.fragmentedRefuted",
+    "TasmotaPersist.Heap.fragmentedWitness",
+    "TasmotaPersist.Heap.onlyLookups",
     "EmonStream.readArrayRequest",
     "EmonStream.readArrayReturn",
     "EmonStream.loopTailCorrect",
@@ -222,7 +244,7 @@ run_meta do
 def replay_batches(names: list[str]) -> list[list[str]]:
     """Bound peak memory per process and make long kernel checks visible in CI."""
     large = {"TasmotaMatrix", "TasmotaOffCheckpoints", "EmonStreamRoute",
-             "TasmotaOffComplete", "TasmotaOffDrivers", "TasmotaOffEntry"}
+             "TasmotaOffComplete", "TasmotaOffDrivers", "TasmotaOffEntry", "TasmotaHeapFailure"}
     batches = [[name] for name in names if name in large]
     rest = [name for name in names if name not in large]
     batches.extend(rest[i:i+8] for i in range(0, len(rest), 8))
@@ -245,7 +267,8 @@ def main() -> None:
         subprocess.run(["lake", *args], cwd=ROOT, env=env, check=True)
 
     # Keep the large instruction replays out of each other's peak memory.
-    for target in ("TasmotaOffEntry", "TasmotaOffWitness", "EmonStreamRoute", "TasmotaMatrix"):
+    for target in ("TasmotaOffEntry", "TasmotaOffWitness", "EmonStreamRoute", "TasmotaMatrix",
+                   "TasmotaHeapFailure"):
         run("build", target)
     run("build", "Firmware")
     with tempfile.TemporaryDirectory() as tmp:

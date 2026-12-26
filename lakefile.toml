@@ -1,5 +1,5 @@
 name = "rv2lean"
-version = "0.2.0"
+version = "0.3.0"
 defaultTargets = ["RV2Lean", "Advanced"]
 
 [[lean_lib]]
@@ -41,6 +41,8 @@ roots = [
   "EmonEntry",
   "EmonAvailability",
   "EmonHistory",
+  "EmonLoopFrame",
+  "EmonLoopReentry",
   "EmonOracle",
   "EmonReceiveFrame",
   "EmonRefresh",
@@ -69,6 +71,7 @@ roots = [
   "EmonTimerCallback",
   "EmonTimerCore",
   "EmonTimerRequest",
+  "EmonVersionTail",
   "EmonWindows",
   "FirmwareBytes",
   "FirmwareHeap",
@@ -127,6 +130,8 @@ roots = [
   "GatewayService",
   "GatewayTraceBridge",
   "GatewayTwoRecords",
+  "TasmotaHeapFailure",
+  "TasmotaHeapImage",
   "TasmotaImage",
   "TasmotaLatest",
   "TasmotaMatrix",

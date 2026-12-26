@@ -82,9 +82,10 @@ def discover(f, entry, length, report, targets, symbols, limit=2048, *, sparse=F
     require(text is not None, "missing executable segment")
     base, data = text["p_vaddr"], text.data()
     regions = [(p["p_vaddr"],p.data()) for p in segments if p["p_flags"] in (4,6)]
-    alternate = report.get("rescue")=="callee"
+    callee = report.get("rescue")=="callee"
+    alternate = callee or bool(report.get("millicode"))
     auto_targets = ()
-    if alternate:
+    if callee:
         from deep import callback_candidates,materialized
         refs = materialized(data,base,symbols,entry)
         auto_targets = tuple(dict.fromkeys([*callback_candidates(f,symbols,entry),*refs]))

@@ -70,7 +70,9 @@ def table_guards(g, tables):
 
 def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=(), feedback=None,
            branches=None, layout=None, sp=SIZE, field_limit=24, stops=None, visit=None,
-           literal_fields=False):
+           literal_fields=False, shadow=None):
+    """With a `shadow` dict, dependencies also follow bytes through memory.
+    Without it, a byte reloaded from inside a stored word loses its origin."""
     reg = [0]*32
     reg[2], reg[10:18] = sp, args
     # Track dependencies on initial memory separately from pointer origins.
@@ -188,11 +190,23 @@ def search(g, args, fill, patches, steps, *, record=False, retries=None, guards=
                         return None
                     trace = deps[base] | {loc}
                     if n == 4: tag = f"(readWord {loc})", 0, None, p
+                if shadow is not None and tag is None:
+                    trace = trace | deps[base]
+                    for j in range(p,p+n):
+                        if j in mem:
+                            trace |= shadow.get(j,frozenset())
+                        elif origin[base] and not literal_fields:
+                            # A split word needs each of its remaining bytes.
+                            byte = f"(addImm {origin[base][0]} ({origin[base][1]+a[2]+j-p}))"
+                            trace |= {byte if len(byte)<=256 else hex(j)}
+                        else:
+                            trace |= {hex(j)}
             else:
                 for q in range(p-3,p+n):
                     spills.pop(q,None)
                 for j in range(n):
                     mem[p+j] = (reg[src] >> (8*j)) & 255
+                    if shadow is not None: shadow[p+j] = deps[src]
                 if n == 4: spills[p] = origin[src], deps[src]
                 d = 0
         else:

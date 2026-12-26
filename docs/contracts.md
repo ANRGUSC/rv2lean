@@ -275,6 +275,113 @@ domain can describe an early error return or inputs that violate the
 source library's API. Proving the desired application property and
 coverage of its intended input set remains a separate task.
 
+## Covering more inputs
+
+An adaptive result can be restricted to the path of one probe, or limited to a
+list of memory words fixed in advance. Add `--wide` to join it with proofs for
+the inputs it misses.
+
+```sh
+bin/rv2lean app.elf build/Selected.lean --symbol selected --adaptive --witnessed \
+  --wide build/SelectedWide.lean --report result.json
+python3 tools/admission.py app.elf build/SelectedWide.lean --seed 7
+```
+
+`Selected.lean` is the same file as without the option. `SelectedWide.lean`
+repeats it, adds zero or more further proofs called arms, and ends with these
+theorems.
+
+* **`preserve`** shows that every input accepted before is still accepted.
+* **`retain`** shows that the result on those inputs is unchanged, including all
+  registers.
+* **`transform_correct`** covers every state for which *some* arm accepts *some*
+  finite list of initial memory words. Its only premises are the instruction
+  bytes of the arms. They hold for the given ELF, and the tool compares them.
+* **`transform_frame`** bounds the memory that can change, using any accepted
+  list of any arm.
+
+* **`tested`** gives a Boolean test that suffices. It reads a fixed list of words,
+  computed from the arguments and from other listed words.
+
+Prefer `test` when it accepts your inputs. The full domain is wider, but it only
+asks that a suitable list exists, so it has no general test. To use it, supply
+the words that your caller knows. `Flow.Arm.member` in
+[Joined.lean](../RV2Lean/Joined.lean) checks proposed lists on a concrete state,
+and `member_sound` turns a positive answer into the precondition. That check
+evaluates the function's abstract semantics on the state, so it says little about
+a whole class of inputs.
+
+The arms come from sampled executions. The stage first tries the whole function
+with loop measures learned from many runs. If that yields no proof or misses
+some runs, it tries the sampled paths together and then smaller groups, up to
+four arms. When no run returns within 2,048 steps, training follows runs of up to
+40,000 steps. Sampled runs also supply destinations of indirect calls, recursion
+depths and single bytes that a run reads back from its stack. All of these are
+hints. A wrong one makes Lean reject the arm.
+
+Within this stage, an inner loop may have exits that never meet again, for
+example a `return` inside two loops. [Repeat.lean](../RV2Lean/Repeat.lean) gives
+the rule. The other stages still decline such a loop. A walk along `next` or
+`parent` links is measured by the number of links left, up to 4,095. A cyclic
+list has no such measure and stays outside the domain.
+
+The stage needs an RV32IM image linked below address `0x80000`, because the
+sampler places its objects there. It adds seconds to minutes per function.
+
+## Returning to every caller
+
+An ordinary certificate starts with `ra = 0` and stops at PC 0. A jump through a
+null pointer reaches the same PC, so it counts as a return. Add `--every-caller`
+to prove, and require, a return to every aligned address outside the program. A caller
+inside the same image is not covered.
+
+```sh
+bin/rv2lean app.elf build/Selected.lean --symbol selected --adaptive --witnessed --every-caller
+```
+
+The module keeps its usual theorems and gains `returns_to_every_caller`. Which form
+you get depends on the code.
+
+| Code | Extra premise | Conclusion |
+|---|---|---|
+| Never touches ra except in the final `ret`, and has no other indirect jump | None | `EveryCaller`, with the same result, memory and events for every caller |
+| Any other | `callerConditions v` | `ToEveryCaller`, the same with memory that differs only where the caller's address was saved |
+
+The result named in the theorem is the one that `transform_correct` already
+names. `every_caller_inhabited` shows that some state meets all conditions.
+
+**What `callerConditions` asks.** Lean follows the caller's address through
+registers and the stack, on the same public words that the certificate reads. Every
+path must end in a jump to exactly that address. A branch on unknown data is
+followed on both sides. `null_link` in [the test](../tests/every.sh) is `mv ra, a1; ret`.
+It has an ordinary certificate for `a1 = 0`, and the flag refuses it.
+
+**Why it is needed.** The ordinary conditions can admit a pointer to the saved
+return address. A store of 0 through it makes the function return to 0. The
+ordinary theorem accepts that state, and the stricter one is false there. So for code that spills ra,
+the stricter theorem can cover fewer states than the ordinary one.
+
+The proof is general. [`Return.every_caller`](../RV2Lean/EveryReturn.lean) runs the
+original bytes twice, with return address 0 and with an arbitrary one, and shows
+that the runs stay in step. A module only evaluates the check. Its instruction
+proofs are not repeated. [`Return.leaf_every_caller`](../RV2Lean/LeafReturn.lean) covers
+code that leaves ra alone, on RV32IM and RV32IMC.
+
+- `Return.leftover` lists the bytes that can still hold a part of the caller's
+  address after the return. Loads, stores, addresses and their order in the log do
+  not depend on the caller. The theorem says nothing about the values stored in the log.
+- Sparse modules also get `every_caller_loaded` for a full image with the same bytes.
+- With `--wide`, the joined module gets the theorem as well. One arm has to follow
+  the caller's address.
+- Return addresses are 4-byte aligned for RV32IM and 2-byte aligned for RV32IMC.
+- `--layout`, `--open-calls`, `--export-contract` and `--state-only` are not supported.
+  Neither is the direct-call template behind `call_correct`. The two bundled functions of
+  that kind are proved by hand, in [EveryCaller.lean](../tests/EveryCaller.lean) and
+  [EveryReturn.lean](../tests/EveryReturn.lean).
+
+[CALLERS.md](../benchmarks/corpus/CALLERS.md) counts the certificates that get it.
+Published counts elsewhere keep the ordinary definition.
+
 ## Late witness search
 
 The adaptive policy only considers these stages after refinement fails with

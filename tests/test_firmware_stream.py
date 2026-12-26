@@ -25,7 +25,9 @@ class StreamBinding(unittest.TestCase):
         for name, pc in (("retryTest", 0x42011076), ("receive", 0x4201128C), ("ingest", 0x420112A4),
                          ("accumulate", 0x42011368), ("advance", 0x4201133E),
                          ("callbackLaunch", 0x42010F10), ("iterator", 0x420117DA),
-                         ("findKey", 0x420116EE), ("resolveSlot", 0x42010B82)):
+                         ("findKey", 0x420116EE), ("resolveSlot", 0x42010B82),
+                         ("versionLine", 0x420110D2), ("versionLine", 0x420111B8),
+                         ("loopPrologue", 0x420111D6)):
             self.assertLessEqual(regions[name][0], pc)
             self.assertLess(pc, regions[name][1])
 
@@ -48,6 +50,41 @@ class StreamBinding(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "differs from the recorded build"):
                     generate(*mutated, startup=startup)
                 self.assertNotEqual(generate(*mutated, compare_build=True, startup=startup), source)
+
+    def test_version_parser_and_loop_windows_are_contiguous(self):
+        # The two ranges meet each other and the epilogue. A gap would leave
+        # part of the return path unbound.
+        regions = {name: (start, end) for name, start, end in CODE}
+        self.assertEqual(regions["versionLine"], (0x420110AC, 0x420111BA))
+        self.assertEqual(regions["loopPrologue"], (0x420111BA, 0x420111E2))
+        self.assertEqual(regions["loopEntry"][0], regions["loopPrologue"][1])
+
+    @unittest.skipUnless(os.getenv("RV2LEAN_EMON_PAIR"), "requires EM-D pair")
+    def test_every_instruction_of_the_return_path_is_bound(self):
+        root = Path(os.environ["RV2LEAN_EMON_PAIR"])
+        raw = (root / "firmware.elf").read_bytes()
+        app = (root / "firmware.bin").read_bytes()
+        ident = preflight(raw, app)
+        source = TARGET.read_bytes()
+        count = 0
+        for name, start, end in CODE:
+            if name not in ("versionLine", "loopPrologue"):
+                continue
+            section, = [s for s in ident["executable_sections"]
+                        if 0 <= start - int(s["address"], 16) < s["size"]]
+            base = section["elf_offset"] - int(section["address"], 16)
+            pc = start
+            while pc < end:
+                width = 4 if raw[base + pc] & 3 == 3 else 2
+                with self.subTest(name=name, pc=hex(pc)):
+                    mutated = changed_pair(raw, app, ident, pc, base + pc, width)
+                    with self.assertRaisesRegex(ValueError, "differs from the recorded build"):
+                        generate(*mutated)
+                    self.assertNotEqual(generate(*mutated, compare_build=True), source)
+                pc += width
+                count += 1
+            self.assertEqual(pc, end)
+        self.assertEqual(count, 95 + 18)
 
     # This compares Lean and host arithmetic only. It uses no firmware bytes.
     @unittest.skipUnless(shutil.which("lake"), "requires the pinned Lean toolchain")

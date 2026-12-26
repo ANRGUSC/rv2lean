@@ -20,6 +20,8 @@ INIT = (
 CODE = (
     ("afterStore", 0x4201105E, 0x42011060),
     ("handlerReturn", 0x42011066, 0x42011072),
+    ("versionLine", 0x420110AC, 0x420111BA),
+    ("loopPrologue", 0x420111BA, 0x420111E2),
     ("loopEntry", 0x420111E2, 0x42011254),
     ("afterHandler", 0x42011334, 0x4201133E),
     ("retryTest", 0x42011072, 0x42011078),

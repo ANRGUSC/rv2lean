@@ -1,0 +1,2530 @@
+{
+ "schema": 1,
+ "venue": "NASA Formal Methods 2027",
+ "source": {
+  "commit": "3a1cbb43e82039905cca380f3a1f111e183d1a00",
+  "lean_toolchain": "leanprover/lean4:v4.35.0"
+ },
+ "tools": [
+  {
+   "name": "lean",
+   "role": "proof checker",
+   "version": "4.35.0",
+   "file": "lean-toolchain"
+  },
+  {
+   "name": "clang, llvm, lld",
+   "role": "corpus compiler",
+   "version": "1:19.1.7-3+b1",
+   "file": "benchmarks/corpus/README.md"
+  },
+  {
+   "name": "clang",
+   "role": "compiler of the images rebuilt for the six-project and development coverage audits",
+   "version": "19.1.1",
+   "file": "benchmarks/corpus/ADMISSION.md"
+  },
+  {
+   "name": "clang",
+   "role": "compiler of the unseen five-project images",
+   "version": "19.1.1",
+   "file": "benchmarks/corpus/UNSEEN-PROTOCOL.md"
+  },
+  {
+   "name": "gcc-riscv64-unknown-elf",
+   "role": "libgcc and GCC probes",
+   "version": "14.2.0+19",
+   "file": "benchmarks/corpus/README.md"
+  },
+  {
+   "name": "picolibc-riscv64-unknown-elf",
+   "role": "C library",
+   "version": "1.8.10-2",
+   "file": "benchmarks/corpus/README.md"
+  },
+  {
+   "name": "rustc",
+   "role": "Rust probes and bundled images",
+   "version": "1.85.0",
+   "file": "docs/validation.md"
+  },
+  {
+   "name": "pyelftools",
+   "role": "ELF parser",
+   "version": "0.33",
+   "file": "requirements.txt"
+  },
+  {
+   "name": "qemu-user",
+   "role": "emulator",
+   "version": "10.0.13",
+   "file": "docs/validation.md"
+  },
+  {
+   "name": "spike",
+   "role": "emulator, Git revision",
+   "version": "6e069e9faefe19a68502cc884e8414513fbd0a98",
+   "file": ".github/workflows/check.yml"
+  },
+  {
+   "name": "sail-riscv",
+   "role": "emulator, Git revision, local runs only",
+   "version": "f352d8b70e2ad3d0796c3771c57a42f60138057a",
+   "file": "docs/upstream.lock"
+  },
+  {
+   "name": "Espressif QEMU",
+   "role": "TS-PERSIST emulator replay, not part of the gate",
+   "version": "esp_develop_9.2.2_20250817",
+   "file": "benchmarks/firmware-c3/Tasmota.md"
+  }
+ ],
+ "roles": {
+  "development": "used to build or tune the tool, or tuned on after its results were seen",
+  "held out at first run": "fixed before the tool's first run on it, and this is that first run",
+  "disclosed later": "a later run on a cohort whose earlier results were already known",
+  "unseen": "projects never used before, with a protocol and pass mark pushed before the run"
+ },
+ "columns": {
+  "closed": "RV2Lean closed summary: Lean checked a return for every input in a generated domain. It equals the next two columns together",
+  "closed_without_refusals": "closed with no explicitly blocked path. Entry conditions still apply",
+  "restricted": "closed, with at least one explicitly blocked path",
+  "conditional": "proved only under an assumed callback contract. Never counted as closed",
+  "unresolved": "everything else in the denominator, failures and timeouts included"
+ },
+ "rules": [
+  "Cohorts, and evaluations of one cohort, are never added or averaged together.",
+  "null means not measured. It is not zero.",
+  "These are RV2Lean's own measures. They fill no measure of the CC2Lean scorecard."
+ ],
+ "cohorts": [
+  {
+   "name": "development-800",
+   "unit": "RV32IM C function in its own linked ELF",
+   "input_list": {
+    "file": "benchmarks/corpus/dev.jsonl",
+    "sha256": "585625fb2ceeec31b3ece6741222669610e709884ff6b35f12e8d7e20ebf817f",
+    "denominator": 800,
+    "projects": {
+     "cJSON": 25,
+     "libyaml": 14,
+     "littlefs": 12,
+     "lua": 82,
+     "lvgl": 240,
+     "lz4": 39,
+     "mbedtls": 240,
+     "nanopb": 26,
+     "zstd": 122
+    }
+   },
+   "evaluations": [
+    {
+     "name": "first automatic version",
+     "role": "development",
+     "record": "benchmarks/corpus/RESULTS.md",
+     "counts": {
+      "closed": 278,
+      "closed_without_refusals": null,
+      "restricted": null,
+      "conditional": null,
+      "unresolved": 522,
+      "not_measured": {
+       "closed_without_refusals": "this run recorded total summaries only",
+       "restricted": "this run recorded total summaries only",
+       "conditional": "this run recorded total summaries only"
+      }
+     },
+     "input_coverage": null,
+     "baseline_closed": 207
+    },
+    {
+     "name": "adaptive budgets, one campaign",
+     "role": "development",
+     "record": "benchmarks/corpus/ADAPTIVE.md",
+     "counts": {
+      "closed": 711,
+      "closed_without_refusals": 483,
+      "restricted": 228,
+      "conditional": null,
+      "unresolved": 89,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": null
+    },
+    {
+     "name": "timed run with history hints",
+     "role": "development",
+     "record": "benchmarks/corpus/SPEED.md",
+     "counts": {
+      "closed": 644,
+      "closed_without_refusals": 437,
+      "restricted": 207,
+      "conditional": null,
+      "unresolved": 156,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": null
+    },
+    {
+     "name": "best proof per function through the composition study",
+     "role": "development",
+     "record": "benchmarks/corpus/COMPOSITION.md",
+     "counts": {
+      "closed": 790,
+      "closed_without_refusals": 489,
+      "restricted": 301,
+      "conditional": 10,
+      "unresolved": 0
+     },
+     "input_coverage": null,
+     "uses_supplied_layouts": true,
+     "linked": {
+      "file": "benchmarks/corpus/composition.csv",
+      "conditional_callers_with_a_checked_example_provider": 10
+     }
+    },
+    {
+     "name": "input coverage audit",
+     "role": "development",
+     "record": "benchmarks/corpus/ADMISSION.md",
+     "counts": {
+      "closed": 778,
+      "closed_without_refusals": 491,
+      "restricted": 287,
+      "conditional": null,
+      "unresolved": 22,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": {
+      "metric": "share of sampled clean inputs that the certificate's entry conditions admit, averaged over measured functions",
+      "samples_per_function": 200,
+      "training_seed": 101,
+      "scoring_seeds": [
+       0,
+       1
+      ],
+      "guided_file": "benchmarks/corpus/workload-dev.csv",
+      "functions_with_a_guided_certificate": 224,
+      "of_these_without_an_adaptive_certificate": 3,
+      "seeds": {
+       "0": {
+        "file": "benchmarks/corpus/admission-dev.csv",
+        "all": {
+         "functions": 665,
+         "mean_inputs_covered": 0.836253,
+         "with_guided_certificates": 0.93438,
+         "uncovered_share_removed": 0.599259,
+         "path_weighted": 0.754668,
+         "path_weighted_with_guided": 0.876824,
+         "fully_covered": [
+          414,
+          489
+         ],
+         "below_half": [
+          97,
+          38
+         ],
+         "none_covered": [
+          34,
+          18
+         ]
+        },
+        "closed_without_refusals": {
+         "functions": 454,
+         "mean_inputs_covered": 0.927455,
+         "with_guided_certificates": 0.975976,
+         "uncovered_share_removed": 0.668838,
+         "path_weighted": 0.880661,
+         "path_weighted_with_guided": 0.942185,
+         "fully_covered": [
+          352,
+          384
+         ],
+         "below_half": [
+          25,
+          8
+         ],
+         "none_covered": [
+          3,
+          2
+         ]
+        },
+        "restricted": {
+         "functions": 211,
+         "mean_inputs_covered": 0.640018,
+         "with_guided_certificates": 0.84488,
+         "uncovered_share_removed": 0.569089,
+         "path_weighted": 0.483573,
+         "path_weighted_with_guided": 0.736189,
+         "fully_covered": [
+          62,
+          105
+         ],
+         "below_half": [
+          72,
+          30
+         ],
+         "none_covered": [
+          31,
+          16
+         ]
+        },
+        "projects": {
+         "cJSON": {
+          "functions": 25,
+          "mean_inputs_covered": 0.8776,
+          "with_guided_certificates": 0.957,
+          "uncovered_share_removed": 0.648693,
+          "path_weighted": 0.840672,
+          "path_weighted_with_guided": 0.942516,
+          "fully_covered": [
+           16,
+           21
+          ],
+          "below_half": [
+           4,
+           1
+          ],
+          "none_covered": [
+           1,
+           1
+          ]
+         },
+         "libyaml": {
+          "functions": 14,
+          "mean_inputs_covered": 1.0,
+          "with_guided_certificates": 1.0,
+          "uncovered_share_removed": null,
+          "path_weighted": 1.0,
+          "path_weighted_with_guided": 1.0,
+          "fully_covered": [
+           14,
+           14
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "littlefs": {
+          "functions": 12,
+          "mean_inputs_covered": 0.542917,
+          "with_guided_certificates": 0.745417,
+          "uncovered_share_removed": 0.443026,
+          "path_weighted": 0.249392,
+          "path_weighted_with_guided": 0.6039,
+          "fully_covered": [
+           1,
+           3
+          ],
+          "below_half": [
+           6,
+           4
+          ],
+          "none_covered": [
+           1,
+           1
+          ]
+         },
+         "lua": {
+          "functions": 75,
+          "mean_inputs_covered": 0.815053,
+          "with_guided_certificates": 0.924048,
+          "uncovered_share_removed": 0.589333,
+          "path_weighted": 0.707857,
+          "path_weighted_with_guided": 0.833736,
+          "fully_covered": [
+           41,
+           48
+          ],
+          "below_half": [
+           10,
+           4
+          ],
+          "none_covered": [
+           3,
+           2
+          ]
+         },
+         "lvgl": {
+          "functions": 166,
+          "mean_inputs_covered": 0.807162,
+          "with_guided_certificates": 0.915046,
+          "uncovered_share_removed": 0.559455,
+          "path_weighted": 0.671872,
+          "path_weighted_with_guided": 0.831848,
+          "fully_covered": [
+           89,
+           111
+          ],
+          "below_half": [
+           25,
+           13
+          ],
+          "none_covered": [
+           13,
+           8
+          ]
+         },
+         "lz4": {
+          "functions": 23,
+          "mean_inputs_covered": 0.820652,
+          "with_guided_certificates": 0.958913,
+          "uncovered_share_removed": 0.770909,
+          "path_weighted": 0.793478,
+          "path_weighted_with_guided": 0.959661,
+          "fully_covered": [
+           18,
+           21
+          ],
+          "below_half": [
+           5,
+           1
+          ],
+          "none_covered": [
+           2,
+           0
+          ]
+         },
+         "mbedtls": {
+          "functions": 220,
+          "mean_inputs_covered": 0.874944,
+          "with_guided_certificates": 0.954113,
+          "uncovered_share_removed": 0.633071,
+          "path_weighted": 0.807419,
+          "path_weighted_with_guided": 0.907295,
+          "fully_covered": [
+           148,
+           171
+          ],
+          "below_half": [
+           25,
+           9
+          ],
+          "none_covered": [
+           9,
+           3
+          ]
+         },
+         "nanopb": {
+          "functions": 26,
+          "mean_inputs_covered": 0.692202,
+          "with_guided_certificates": 0.776689,
+          "uncovered_share_removed": 0.274489,
+          "path_weighted": 0.577923,
+          "path_weighted_with_guided": 0.669465,
+          "fully_covered": [
+           13,
+           13
+          ],
+          "below_half": [
+           7,
+           4
+          ],
+          "none_covered": [
+           3,
+           2
+          ]
+         },
+         "zstd": {
+          "functions": 104,
+          "mean_inputs_covered": 0.857454,
+          "with_guided_certificates": 0.972475,
+          "uncovered_share_removed": 0.806907,
+          "path_weighted": 0.849196,
+          "path_weighted_with_guided": 0.947867,
+          "fully_covered": [
+           74,
+           87
+          ],
+          "below_half": [
+           15,
+           2
+          ],
+          "none_covered": [
+           2,
+           1
+          ]
+         }
+        },
+        "not_measured": {
+         "error": 3,
+         "evaluation limit": 2,
+         "no certificate": 22,
+         "no clean run": 108
+        },
+        "controls": {
+         "faulting_or_null_transfer_states": 12843,
+         "admitted": 0
+        }
+       },
+       "1": {
+        "file": "benchmarks/corpus/admission-dev-seed1.csv",
+        "all": {
+         "functions": 660,
+         "mean_inputs_covered": 0.836483,
+         "with_guided_certificates": 0.936529,
+         "uncovered_share_removed": 0.611838,
+         "path_weighted": 0.760206,
+         "path_weighted_with_guided": 0.883927,
+         "fully_covered": [
+          416,
+          491
+         ],
+         "below_half": [
+          94,
+          38
+         ],
+         "none_covered": [
+          32,
+          16
+         ]
+        },
+        "closed_without_refusals": {
+         "functions": 452,
+         "mean_inputs_covered": 0.92524,
+         "with_guided_certificates": 0.973688,
+         "uncovered_share_removed": 0.648049,
+         "path_weighted": 0.882467,
+         "path_weighted_with_guided": 0.940768,
+         "fully_covered": [
+          352,
+          381
+         ],
+         "below_half": [
+          24,
+          9
+         ],
+         "none_covered": [
+          3,
+          2
+         ]
+        },
+        "restricted": {
+         "functions": 208,
+         "mean_inputs_covered": 0.643607,
+         "with_guided_certificates": 0.855779,
+         "uncovered_share_removed": 0.595332,
+         "path_weighted": 0.494522,
+         "path_weighted_with_guided": 0.760405,
+         "fully_covered": [
+          64,
+          110
+         ],
+         "below_half": [
+          70,
+          29
+         ],
+         "none_covered": [
+          29,
+          14
+         ]
+        },
+        "projects": {
+         "cJSON": {
+          "functions": 25,
+          "mean_inputs_covered": 0.8744,
+          "with_guided_certificates": 0.9568,
+          "uncovered_share_removed": 0.656051,
+          "path_weighted": 0.821624,
+          "path_weighted_with_guided": 0.925344,
+          "fully_covered": [
+           16,
+           18
+          ],
+          "below_half": [
+           4,
+           1
+          ],
+          "none_covered": [
+           1,
+           1
+          ]
+         },
+         "libyaml": {
+          "functions": 14,
+          "mean_inputs_covered": 1.0,
+          "with_guided_certificates": 1.0,
+          "uncovered_share_removed": null,
+          "path_weighted": 1.0,
+          "path_weighted_with_guided": 1.0,
+          "fully_covered": [
+           14,
+           14
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "littlefs": {
+          "functions": 12,
+          "mean_inputs_covered": 0.526667,
+          "with_guided_certificates": 0.743333,
+          "uncovered_share_removed": 0.457746,
+          "path_weighted": 0.229992,
+          "path_weighted_with_guided": 0.597725,
+          "fully_covered": [
+           1,
+           4
+          ],
+          "below_half": [
+           6,
+           4
+          ],
+          "none_covered": [
+           1,
+           1
+          ]
+         },
+         "lua": {
+          "functions": 72,
+          "mean_inputs_covered": 0.841121,
+          "with_guided_certificates": 0.942754,
+          "uncovered_share_removed": 0.639688,
+          "path_weighted": 0.755378,
+          "path_weighted_with_guided": 0.896757,
+          "fully_covered": [
+           43,
+           51
+          ],
+          "below_half": [
+           8,
+           3
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "lvgl": {
+          "functions": 165,
+          "mean_inputs_covered": 0.808604,
+          "with_guided_certificates": 0.91932,
+          "uncovered_share_removed": 0.578468,
+          "path_weighted": 0.67748,
+          "path_weighted_with_guided": 0.841715,
+          "fully_covered": [
+           90,
+           111
+          ],
+          "below_half": [
+           24,
+           12
+          ],
+          "none_covered": [
+           13,
+           7
+          ]
+         },
+         "lz4": {
+          "functions": 23,
+          "mean_inputs_covered": 0.818043,
+          "with_guided_certificates": 0.961304,
+          "uncovered_share_removed": 0.787336,
+          "path_weighted": 0.797122,
+          "path_weighted_with_guided": 0.9618,
+          "fully_covered": [
+           18,
+           21
+          ],
+          "below_half": [
+           5,
+           1
+          ],
+          "none_covered": [
+           2,
+           0
+          ]
+         },
+         "mbedtls": {
+          "functions": 220,
+          "mean_inputs_covered": 0.869564,
+          "with_guided_certificates": 0.951792,
+          "uncovered_share_removed": 0.63041,
+          "path_weighted": 0.809862,
+          "path_weighted_with_guided": 0.90067,
+          "fully_covered": [
+           148,
+           171
+          ],
+          "below_half": [
+           24,
+           9
+          ],
+          "none_covered": [
+           8,
+           3
+          ]
+         },
+         "nanopb": {
+          "functions": 26,
+          "mean_inputs_covered": 0.677422,
+          "with_guided_certificates": 0.773683,
+          "uncovered_share_removed": 0.298411,
+          "path_weighted": 0.572608,
+          "path_weighted_with_guided": 0.697404,
+          "fully_covered": [
+           13,
+           15
+          ],
+          "below_half": [
+           8,
+           6
+          ],
+          "none_covered": [
+           4,
+           3
+          ]
+         },
+         "zstd": {
+          "functions": 103,
+          "mean_inputs_covered": 0.856177,
+          "with_guided_certificates": 0.971678,
+          "uncovered_share_removed": 0.803078,
+          "path_weighted": 0.843424,
+          "path_weighted_with_guided": 0.944024,
+          "fully_covered": [
+           73,
+           86
+          ],
+          "below_half": [
+           15,
+           2
+          ],
+          "none_covered": [
+           3,
+           1
+          ]
+         }
+        },
+        "not_measured": {
+         "error": 1,
+         "evaluation limit": 3,
+         "no certificate": 22,
+         "no clean run": 112
+        },
+        "controls": {
+         "faulting_or_null_transfer_states": 13667,
+         "admitted": 0
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "held-out-200",
+   "unit": "RV32IM C function in its own linked ELF",
+   "input_list": {
+    "file": "benchmarks/corpus/test.jsonl",
+    "sha256": "4a9a39477ff963d1d8002f636887483dcc2557e17483d27e139d499c77ba01f1",
+    "denominator": 200,
+    "projects": {
+     "freetype": 43,
+     "libpng": 42,
+     "libtommath": 35,
+     "u8g2": 42,
+     "zlib": 38
+    }
+   },
+   "evaluations": [
+    {
+     "name": "frozen first run",
+     "role": "held out at first run",
+     "record": "benchmarks/corpus/RESULTS.md",
+     "counts": {
+      "closed": 66,
+      "closed_without_refusals": null,
+      "restricted": null,
+      "conditional": null,
+      "unresolved": 134,
+      "not_measured": {
+       "closed_without_refusals": "this run recorded total summaries only",
+       "restricted": "this run recorded total summaries only",
+       "conditional": "this run recorded total summaries only"
+      }
+     },
+     "input_coverage": null,
+     "baseline_closed": 54
+    },
+    {
+     "name": "replay with the later tool",
+     "role": "disclosed later",
+     "record": "benchmarks/corpus/HELDOUT.md",
+     "counts": {
+      "closed": 195,
+      "closed_without_refusals": 119,
+      "restricted": 76,
+      "conditional": 5,
+      "unresolved": 0
+     },
+     "input_coverage": null,
+     "implementation": "7a768c70f75a0354bc3080c6c80416d527bc37f6",
+     "passes": {
+      "heldout-15": {
+       "attempted": 200,
+       "new_closed": 134,
+       "seconds_per_function": 15
+      },
+      "heldout-90": {
+       "attempted": 66,
+       "new_closed": 59,
+       "seconds_per_function": 90
+      },
+      "heldout-600": {
+       "attempted": 7,
+       "new_closed": 2,
+       "seconds_per_function": 600
+      },
+      "heldout-callbacks": {
+       "attempted": 5,
+       "new_conditional": 5
+      }
+     },
+     "closed_with_nonvacuity_evidence": 195,
+     "linked": {
+      "file": "benchmarks/corpus/replay-providers.csv",
+      "conditional_callers_with_a_checked_example_provider": 5
+     }
+    }
+   ]
+  },
+  {
+   "name": "fresh-200",
+   "unit": "RV32IM C function in its own linked ELF",
+   "input_list": {
+    "file": "benchmarks/corpus/fresh.jsonl",
+    "sha256": "9b91be321e762acb079a87965881c3be60eff65969849d9dffc7d7bfc4f78c01",
+    "denominator": 200,
+    "projects": {
+     "libtomcrypt": 59,
+     "miniz": 37,
+     "mpack": 71,
+     "parson": 26,
+     "yyjson": 7
+    }
+   },
+   "evaluations": [
+    {
+     "name": "frozen two-stage run",
+     "role": "held out at first run",
+     "record": "benchmarks/corpus/DOMAINS.md",
+     "counts": {
+      "closed": 162,
+      "closed_without_refusals": 99,
+      "restricted": 63,
+      "conditional": null,
+      "unresolved": 38,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": null
+    }
+   ]
+  },
+  {
+   "name": "six-project-200",
+   "unit": "RV32IM C function in its own linked ELF",
+   "input_list": {
+    "file": "benchmarks/corpus/blind.jsonl",
+    "sha256": "c6923150ebbe604a02cc20da6b1ae2d0fc88917574715e599e3f9fb3e6ff1a66",
+    "denominator": 200,
+    "projects": {
+     "brotli": 32,
+     "fixmath": 21,
+     "ogg": 34,
+     "protobuf": 4,
+     "toml": 11,
+     "webp": 98
+    }
+   },
+   "evaluations": [
+    {
+     "name": "frozen prospective run",
+     "role": "held out at first run",
+     "record": "benchmarks/corpus/BLIND.md",
+     "counts": {
+      "closed": 186,
+      "closed_without_refusals": 152,
+      "restricted": 34,
+      "conditional": 11,
+      "unresolved": 3
+     },
+     "input_coverage": null,
+     "implementation": "2c8c8cabfdcb7c4bb3dba3be4cbb75e6d8ae7e84",
+     "passes": {
+      "blind-15": {
+       "attempted": 200,
+       "new_closed": 159,
+       "seconds_per_function": 15
+      },
+      "blind-90": {
+       "attempted": 41,
+       "new_closed": 26,
+       "seconds_per_function": 90
+      },
+      "blind-600": {
+       "attempted": 15,
+       "new_closed": 1,
+       "seconds_per_function": 600
+      },
+      "blind-callbacks": {
+       "attempted": 14,
+       "new_conditional": 11
+      }
+     },
+     "unresolved_functions": [
+      "fixmath/fix16_sqrt",
+      "fixmath/fix16_ssub",
+      "fixmath/fix16_sub"
+     ]
+    },
+    {
+     "name": "with proofs found after disclosure",
+     "role": "development",
+     "record": "benchmarks/corpus/ADVANCES.md",
+     "counts": {
+      "closed": 189,
+      "closed_without_refusals": 154,
+      "restricted": 35,
+      "conditional": 11,
+      "unresolved": 0
+     },
+     "input_coverage": null,
+     "linked": {
+      "file": "benchmarks/corpus/post-providers.csv",
+      "conditional_callers_with_a_checked_example_provider": 11
+     }
+    },
+    {
+     "name": "input coverage audit",
+     "role": "development",
+     "record": "benchmarks/corpus/ADMISSION.md",
+     "counts": {
+      "closed": 189,
+      "closed_without_refusals": 154,
+      "restricted": 35,
+      "conditional": null,
+      "unresolved": 11,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": {
+      "metric": "share of sampled clean inputs that the certificate's entry conditions admit, averaged over measured functions",
+      "samples_per_function": 200,
+      "training_seed": 101,
+      "scoring_seeds": [
+       0,
+       1
+      ],
+      "guided_file": "benchmarks/corpus/workload-blind.csv",
+      "functions_with_a_guided_certificate": 57,
+      "of_these_without_an_adaptive_certificate": 4,
+      "seeds": {
+       "0": {
+        "file": "benchmarks/corpus/admission-blind.csv",
+        "all": {
+         "functions": 185,
+         "mean_inputs_covered": 0.908087,
+         "with_guided_certificates": 0.975929,
+         "uncovered_share_removed": 0.738111,
+         "path_weighted": 0.831186,
+         "path_weighted_with_guided": 0.936555,
+         "fully_covered": [
+          132,
+          153
+         ],
+         "below_half": [
+          13,
+          4
+         ],
+         "none_covered": [
+          3,
+          0
+         ]
+        },
+        "closed_without_refusals": {
+         "functions": 151,
+         "mean_inputs_covered": 0.977443,
+         "with_guided_certificates": 0.990622,
+         "uncovered_share_removed": 0.584244,
+         "path_weighted": 0.920989,
+         "path_weighted_with_guided": 0.959168,
+         "fully_covered": [
+          124,
+          132
+         ],
+         "below_half": [
+          2,
+          1
+         ],
+         "none_covered": [
+          0,
+          0
+         ]
+        },
+        "restricted": {
+         "functions": 34,
+         "mean_inputs_covered": 0.600064,
+         "with_guided_certificates": 0.910676,
+         "uncovered_share_removed": 0.776654,
+         "path_weighted": 0.432353,
+         "path_weighted_with_guided": 0.836129,
+         "fully_covered": [
+          8,
+          21
+         ],
+         "below_half": [
+          11,
+          3
+         ],
+         "none_covered": [
+          3,
+          0
+         ]
+        },
+        "projects": {
+         "brotli": {
+          "functions": 24,
+          "mean_inputs_covered": 0.931495,
+          "with_guided_certificates": 0.958161,
+          "uncovered_share_removed": 0.389264,
+          "path_weighted": 0.882338,
+          "path_weighted_with_guided": 0.924004,
+          "fully_covered": [
+           20,
+           21
+          ],
+          "below_half": [
+           2,
+           1
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "fixmath": {
+          "functions": 21,
+          "mean_inputs_covered": 0.802381,
+          "with_guided_certificates": 0.945952,
+          "uncovered_share_removed": 0.726506,
+          "path_weighted": 0.759,
+          "path_weighted_with_guided": 0.9099,
+          "fully_covered": [
+           15,
+           17
+          ],
+          "below_half": [
+           4,
+           1
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "ogg": {
+          "functions": 34,
+          "mean_inputs_covered": 0.975588,
+          "with_guided_certificates": 0.996765,
+          "uncovered_share_removed": 0.86747,
+          "path_weighted": 0.902518,
+          "path_weighted_with_guided": 0.963709,
+          "fully_covered": [
+           28,
+           30
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "protobuf": {
+          "functions": 3,
+          "mean_inputs_covered": 0.876667,
+          "with_guided_certificates": 0.933333,
+          "uncovered_share_removed": 0.459459,
+          "path_weighted": 0.372533,
+          "path_weighted_with_guided": 0.664467,
+          "fully_covered": [
+           1,
+           1
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "toml": {
+          "functions": 11,
+          "mean_inputs_covered": 0.986364,
+          "with_guided_certificates": 0.998636,
+          "uncovered_share_removed": 0.9,
+          "path_weighted": 0.899709,
+          "path_weighted_with_guided": 0.929291,
+          "fully_covered": [
+           8,
+           9
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "webp": {
+          "functions": 92,
+          "mean_inputs_covered": 0.892828,
+          "with_guided_certificates": 0.97838,
+          "uncovered_share_removed": 0.798271,
+          "path_weighted": 0.814721,
+          "path_weighted_with_guided": 0.94562,
+          "fully_covered": [
+           60,
+           75
+          ],
+          "below_half": [
+           7,
+           2
+          ],
+          "none_covered": [
+           3,
+           0
+          ]
+         }
+        },
+        "not_measured": {
+         "evaluation limit": 2,
+         "no certificate": 11,
+         "no clean run": 2
+        },
+        "controls": {
+         "faulting_or_null_transfer_states": 2745,
+         "admitted": 0
+        }
+       },
+       "1": {
+        "file": "benchmarks/corpus/admission-blind-seed1.csv",
+        "all": {
+         "functions": 186,
+         "mean_inputs_covered": 0.906784,
+         "with_guided_certificates": 0.975732,
+         "uncovered_share_removed": 0.739657,
+         "path_weighted": 0.829704,
+         "path_weighted_with_guided": 0.927071,
+         "fully_covered": [
+          133,
+          154
+         ],
+         "below_half": [
+          13,
+          4
+         ],
+         "none_covered": [
+          3,
+          0
+         ]
+        },
+        "closed_without_refusals": {
+         "functions": 152,
+         "mean_inputs_covered": 0.975151,
+         "with_guided_certificates": 0.988671,
+         "uncovered_share_removed": 0.544083,
+         "path_weighted": 0.919056,
+         "path_weighted_with_guided": 0.950054,
+         "fully_covered": [
+          125,
+          132
+         ],
+         "below_half": [
+          2,
+          1
+         ],
+         "none_covered": [
+          0,
+          0
+         ]
+        },
+        "restricted": {
+         "functions": 34,
+         "mean_inputs_covered": 0.601143,
+         "with_guided_certificates": 0.917887,
+         "uncovered_share_removed": 0.794128,
+         "path_weighted": 0.430247,
+         "path_weighted_with_guided": 0.824324,
+         "fully_covered": [
+          8,
+          22
+         ],
+         "below_half": [
+          11,
+          3
+         ],
+         "none_covered": [
+          3,
+          0
+         ]
+        },
+        "projects": {
+         "brotli": {
+          "functions": 24,
+          "mean_inputs_covered": 0.933583,
+          "with_guided_certificates": 0.957958,
+          "uncovered_share_removed": 0.367001,
+          "path_weighted": 0.875567,
+          "path_weighted_with_guided": 0.922067,
+          "fully_covered": [
+           20,
+           20
+          ],
+          "below_half": [
+           2,
+           1
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "fixmath": {
+          "functions": 21,
+          "mean_inputs_covered": 0.805476,
+          "with_guided_certificates": 0.952619,
+          "uncovered_share_removed": 0.756426,
+          "path_weighted": 0.757405,
+          "path_weighted_with_guided": 0.909114,
+          "fully_covered": [
+           15,
+           17
+          ],
+          "below_half": [
+           4,
+           1
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "ogg": {
+          "functions": 34,
+          "mean_inputs_covered": 0.970735,
+          "with_guided_certificates": 0.993676,
+          "uncovered_share_removed": 0.78392,
+          "path_weighted": 0.885785,
+          "path_weighted_with_guided": 0.92725,
+          "fully_covered": [
+           28,
+           28
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "protobuf": {
+          "functions": 3,
+          "mean_inputs_covered": 0.843333,
+          "with_guided_certificates": 0.886667,
+          "uncovered_share_removed": 0.276596,
+          "path_weighted": 0.375,
+          "path_weighted_with_guided": 0.591667,
+          "fully_covered": [
+           1,
+           1
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "toml": {
+          "functions": 11,
+          "mean_inputs_covered": 0.982273,
+          "with_guided_certificates": 0.996364,
+          "uncovered_share_removed": 0.794872,
+          "path_weighted": 0.897945,
+          "path_weighted_with_guided": 0.909091,
+          "fully_covered": [
+           8,
+           9
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "webp": {
+          "functions": 93,
+          "mean_inputs_covered": 0.892482,
+          "with_guided_certificates": 0.97941,
+          "uncovered_share_removed": 0.808498,
+          "path_weighted": 0.820287,
+          "path_weighted_with_guided": 0.945298,
+          "fully_covered": [
+           61,
+           79
+          ],
+          "below_half": [
+           7,
+           2
+          ],
+          "none_covered": [
+           3,
+           0
+          ]
+         }
+        },
+        "not_measured": {
+         "evaluation limit": 1,
+         "no certificate": 11,
+         "no clean run": 2
+        },
+        "controls": {
+         "faulting_or_null_transfer_states": 2972,
+         "admitted": 0
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "unseen-200",
+   "unit": "RV32IM C function in its own linked ELF",
+   "input_list": {
+    "file": "benchmarks/corpus/unseen.jsonl",
+    "sha256": "d982d774716260abc67e1403903b134072ad3598a119332a6905c540c6e67840",
+    "denominator": 200,
+    "projects": {
+     "cbor": 30,
+     "expat": 47,
+     "lwip": 46,
+     "monocypher": 31,
+     "opus": 46
+    }
+   },
+   "evaluations": [
+    {
+     "name": "locked coverage test",
+     "role": "unseen",
+     "record": "benchmarks/corpus/UNSEEN-RESULTS.md",
+     "counts": {
+      "closed": 182,
+      "closed_without_refusals": 112,
+      "restricted": 70,
+      "conditional": null,
+      "unresolved": 18,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": {
+      "metric": "share of sampled clean inputs that the certificate's entry conditions admit, averaged over measured functions",
+      "samples_per_function": 200,
+      "training_seed": 101,
+      "scoring_seeds": [
+       0,
+       1
+      ],
+      "guided_file": "benchmarks/corpus/workload-unseen.csv",
+      "functions_with_a_guided_certificate": 60,
+      "of_these_without_an_adaptive_certificate": 2,
+      "seeds": {
+       "0": {
+        "file": "benchmarks/corpus/admission-unseen.csv",
+        "all": {
+         "functions": 173,
+         "mean_inputs_covered": 0.84636,
+         "with_guided_certificates": 0.921318,
+         "uncovered_share_removed": 0.487881,
+         "path_weighted": 0.738601,
+         "path_weighted_with_guided": 0.849631,
+         "fully_covered": [
+          105,
+          125
+         ],
+         "below_half": [
+          22,
+          12
+         ],
+         "none_covered": [
+          9,
+          7
+         ]
+        },
+        "closed_without_refusals": {
+         "functions": 106,
+         "mean_inputs_covered": 0.971557,
+         "with_guided_certificates": 0.988868,
+         "uncovered_share_removed": 0.608624,
+         "path_weighted": 0.908103,
+         "path_weighted_with_guided": 0.943419,
+         "fully_covered": [
+          84,
+          89
+         ],
+         "below_half": [
+          2,
+          1
+         ],
+         "none_covered": [
+          0,
+          0
+         ]
+        },
+        "restricted": {
+         "functions": 67,
+         "mean_inputs_covered": 0.648287,
+         "with_guided_certificates": 0.814447,
+         "uncovered_share_removed": 0.472432,
+         "path_weighted": 0.470434,
+         "path_weighted_with_guided": 0.701251,
+         "fully_covered": [
+          21,
+          36
+         ],
+         "below_half": [
+          20,
+          11
+         ],
+         "none_covered": [
+          9,
+          7
+         ]
+        },
+        "projects": {
+         "cbor": {
+          "functions": 30,
+          "mean_inputs_covered": 0.644067,
+          "with_guided_certificates": 0.674986,
+          "uncovered_share_removed": 0.086867,
+          "path_weighted": 0.50244,
+          "path_weighted_with_guided": 0.55222,
+          "fully_covered": [
+           13,
+           15
+          ],
+          "below_half": [
+           11,
+           10
+          ],
+          "none_covered": [
+           6,
+           6
+          ]
+         },
+         "expat": {
+          "functions": 44,
+          "mean_inputs_covered": 0.940455,
+          "with_guided_certificates": 0.998977,
+          "uncovered_share_removed": 0.982824,
+          "path_weighted": 0.899836,
+          "path_weighted_with_guided": 0.973802,
+          "fully_covered": [
+           34,
+           40
+          ],
+          "below_half": [
+           1,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "lwip": {
+          "functions": 45,
+          "mean_inputs_covered": 0.865444,
+          "with_guided_certificates": 0.957333,
+          "uncovered_share_removed": 0.682907,
+          "path_weighted": 0.69906,
+          "path_weighted_with_guided": 0.866022,
+          "fully_covered": [
+           23,
+           29
+          ],
+          "below_half": [
+           4,
+           1
+          ],
+          "none_covered": [
+           2,
+           1
+          ]
+         },
+         "monocypher": {
+          "functions": 12,
+          "mean_inputs_covered": 0.997917,
+          "with_guided_certificates": 0.997917,
+          "uncovered_share_removed": 0.0,
+          "path_weighted": 0.982192,
+          "path_weighted_with_guided": 0.982192,
+          "fully_covered": [
+           10,
+           10
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "opus": {
+          "functions": 42,
+          "mean_inputs_covered": 0.828528,
+          "with_guided_certificates": 0.955438,
+          "uncovered_share_removed": 0.740121,
+          "path_weighted": 0.711143,
+          "path_weighted_with_guided": 0.876548,
+          "fully_covered": [
+           25,
+           31
+          ],
+          "below_half": [
+           6,
+           1
+          ],
+          "none_covered": [
+           1,
+           0
+          ]
+         }
+        },
+        "not_measured": {
+         "evaluation limit": 1,
+         "no certificate": 18,
+         "no clean run": 8
+        },
+        "controls": {
+         "faulting_or_null_transfer_states": 2840,
+         "admitted": 0
+        }
+       },
+       "1": {
+        "file": "benchmarks/corpus/admission-unseen-seed1.csv",
+        "all": {
+         "functions": 174,
+         "mean_inputs_covered": 0.844806,
+         "with_guided_certificates": 0.918983,
+         "uncovered_share_removed": 0.477967,
+         "path_weighted": 0.742845,
+         "path_weighted_with_guided": 0.851468,
+         "fully_covered": [
+          105,
+          124
+         ],
+         "below_half": [
+          22,
+          13
+         ],
+         "none_covered": [
+          9,
+          7
+         ]
+        },
+        "closed_without_refusals": {
+         "functions": 107,
+         "mean_inputs_covered": 0.970047,
+         "with_guided_certificates": 0.988131,
+         "uncovered_share_removed": 0.603744,
+         "path_weighted": 0.91631,
+         "path_weighted_with_guided": 0.94798,
+         "fully_covered": [
+          86,
+          90
+         ],
+         "below_half": [
+          2,
+          1
+         ],
+         "none_covered": [
+          0,
+          0
+         ]
+        },
+        "restricted": {
+         "functions": 67,
+         "mean_inputs_covered": 0.644794,
+         "with_guided_certificates": 0.808554,
+         "uncovered_share_removed": 0.461028,
+         "path_weighted": 0.465818,
+         "path_weighted_with_guided": 0.697336,
+         "fully_covered": [
+          19,
+          34
+         ],
+         "below_half": [
+          20,
+          12
+         ],
+         "none_covered": [
+          9,
+          7
+         ]
+        },
+        "projects": {
+         "cbor": {
+          "functions": 30,
+          "mean_inputs_covered": 0.634841,
+          "with_guided_certificates": 0.667366,
+          "uncovered_share_removed": 0.089072,
+          "path_weighted": 0.50154,
+          "path_weighted_with_guided": 0.55,
+          "fully_covered": [
+           12,
+           13
+          ],
+          "below_half": [
+           11,
+           10
+          ],
+          "none_covered": [
+           6,
+           6
+          ]
+         },
+         "expat": {
+          "functions": 44,
+          "mean_inputs_covered": 0.941705,
+          "with_guided_certificates": 0.998864,
+          "uncovered_share_removed": 0.980507,
+          "path_weighted": 0.898905,
+          "path_weighted_with_guided": 0.97738,
+          "fully_covered": [
+           34,
+           40
+          ],
+          "below_half": [
+           1,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "lwip": {
+          "functions": 45,
+          "mean_inputs_covered": 0.860778,
+          "with_guided_certificates": 0.954444,
+          "uncovered_share_removed": 0.672785,
+          "path_weighted": 0.693727,
+          "path_weighted_with_guided": 0.855004,
+          "fully_covered": [
+           22,
+           29
+          ],
+          "below_half": [
+           4,
+           1
+          ],
+          "none_covered": [
+           2,
+           1
+          ]
+         },
+         "monocypher": {
+          "functions": 12,
+          "mean_inputs_covered": 0.99875,
+          "with_guided_certificates": 0.99875,
+          "uncovered_share_removed": 0.0,
+          "path_weighted": 0.990742,
+          "path_weighted_with_guided": 0.990742,
+          "fully_covered": [
+           11,
+           11
+          ],
+          "below_half": [
+           0,
+           0
+          ],
+          "none_covered": [
+           0,
+           0
+          ]
+         },
+         "opus": {
+          "functions": 43,
+          "mean_inputs_covered": 0.832465,
+          "with_guided_certificates": 0.953422,
+          "uncovered_share_removed": 0.721979,
+          "path_weighted": 0.73373,
+          "path_weighted_with_guided": 0.890386,
+          "fully_covered": [
+           26,
+           31
+          ],
+          "below_half": [
+           6,
+           2
+          ],
+          "none_covered": [
+           1,
+           0
+          ]
+         }
+        },
+        "not_measured": {
+         "no certificate": 18,
+         "no clean run": 8
+        },
+        "controls": {
+         "faulting_or_null_transfer_states": 3004,
+         "admitted": 0
+        }
+       }
+      }
+     },
+     "records_first_published_at": "362e0dc2bd951a7818cc9193ae0196e60e4d0ee1",
+     "note": "Input coverage is the pre-set measure. The proof counts were not a pre-set measure."
+    }
+   ]
+  },
+  {
+   "name": "compiler-probes-51",
+   "unit": "one function per compiler (Clang, GCC, rustc)",
+   "input_list": {
+    "file": "benchmarks/results.json",
+    "sha256": "50147a7a862723f219a524137bc8954445c83bb9b9f8b00fc11750c2779361c2",
+    "denominator": 51
+   },
+   "evaluations": [
+    {
+     "name": "baseline",
+     "role": "development",
+     "record": "benchmarks/README.md",
+     "counts": {
+      "closed": 15,
+      "closed_without_refusals": null,
+      "restricted": null,
+      "conditional": null,
+      "unresolved": 36,
+      "not_measured": {
+       "closed_without_refusals": "not recorded by this suite",
+       "restricted": "not recorded by this suite",
+       "conditional": "not recorded by this suite"
+      },
+      "unresolved_by_outcome": {
+       "rejected": 5,
+       "state-only": 31
+      }
+     },
+     "input_coverage": null
+    },
+    {
+     "name": "current",
+     "role": "development",
+     "record": "benchmarks/README.md",
+     "counts": {
+      "closed": 48,
+      "closed_without_refusals": null,
+      "restricted": null,
+      "conditional": null,
+      "unresolved": 3,
+      "not_measured": {
+       "closed_without_refusals": "not recorded by this suite",
+       "restricted": "not recorded by this suite",
+       "conditional": "not recorded by this suite"
+      },
+      "unresolved_by_outcome": {
+       "rejected": 3
+      }
+     },
+     "input_coverage": null
+    }
+   ]
+  },
+  {
+   "name": "espressif-builds-60",
+   "unit": "one function per compiler and optimization level",
+   "input_list": {
+    "files": {
+     "benchmarks/esp32/results.json": "aa249fc356075930cf5494bc5b6355dd0e5c2b96be61b63126ba426965b590f8",
+     "benchmarks/esp32/results-O2.json": "00146ebeb65e89bc57f93dcd5fb247f2b80a22b889efca36f58eb6ebd57cab73"
+    },
+    "denominator": 60
+   },
+   "evaluations": [
+    {
+     "name": "current",
+     "role": "development",
+     "record": "benchmarks/esp32/README.md",
+     "counts": {
+      "closed": 60,
+      "closed_without_refusals": null,
+      "restricted": null,
+      "conditional": null,
+      "unresolved": 0,
+      "not_measured": {
+       "closed_without_refusals": "not recorded by this suite",
+       "restricted": "not recorded by this suite",
+       "conditional": "not recorded by this suite"
+      },
+      "unresolved_by_outcome": {},
+      "closed_with_a_supplied_layout": 16
+     },
+     "input_coverage": null
+    }
+   ]
+  }
+ ],
+ "cohort_separation": {
+  "pairs_checked": 10,
+  "shared_projects_symbols_or_code": 0
+ },
+ "bundled_proofs": {
+  "images": 18,
+  "images_with_a_result_theorem": 18,
+  "result_theorems": {
+   "array_correct": 2,
+   "call_correct": 2,
+   "scalar_correct": 14
+  },
+  "library_theorems_audited": 1143,
+  "library_audit_roots": "Audit.lean",
+  "axioms": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ],
+  "note": "The theorem count includes declarations that Lean generates. It measures audit size, not coverage.",
+  "modules": [
+   {
+    "image": "artifacts/c_bigger.elf",
+    "sha256": "7b39d42f651e226d9014adfee965504d0074c709bf1d4a5120465275f31ebd82",
+    "module": "Generated/CBigger.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/c_bump.elf",
+    "sha256": "641c644c3d433f0d6569d46984a6cfbff712730d495540ed613d8b1c67f147c1",
+    "module": "Generated/CBump.lean",
+    "result_theorem": "array_correct"
+   },
+   {
+    "image": "artifacts/c_caller.elf",
+    "sha256": "2bd101594a826ccc509af1cdacd33ac0844e7b37ec5327ab5c847f46ede4f925",
+    "module": "Generated/CCaller.lean",
+    "result_theorem": "call_correct"
+   },
+   {
+    "image": "artifacts/c_mix.elf",
+    "sha256": "c4701a08263afc6bc706d5ce0ac53832721ba7450799ddc46bd1e5ebcf4fab57",
+    "module": "Generated/CMix.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/c_nested.elf",
+    "sha256": "c79d1ae2aa302a700cc53b3fe2500e7b34ff94dfde11775c27fdb1ed54d45048",
+    "module": "Generated/CNested.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/c_square_n.elf",
+    "sha256": "60a0ca1e4d77454b6bbb373247ff90f399bd382bb7af125245089f5e2daae410",
+    "module": "Generated/CSquareN.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/imc/c_bigger.elf",
+    "sha256": "0c1860eb99aee733382363ad02cc31642688b5d774afaef0b9db3126888517a0",
+    "module": "Generated/IMCCBigger.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/imc/c_bump.elf",
+    "sha256": "f6c78de5624d8b70fd9367ccb272c017e0d1f718e792ba55ff24f72cc50a4b79",
+    "module": "Generated/IMCCBump.lean",
+    "result_theorem": "array_correct"
+   },
+   {
+    "image": "artifacts/imc/c_caller.elf",
+    "sha256": "83b04e95572f030552efaa0138cd6ab0d294df6af6954f674673dd03b9723340",
+    "module": "Generated/IMCCCaller.lean",
+    "result_theorem": "call_correct"
+   },
+   {
+    "image": "artifacts/imc/c_mix.elf",
+    "sha256": "c21663d319934881da223061a1ef175943edfd5f7ab27ee075afca021cd17054",
+    "module": "Generated/IMCCMix.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/imc/c_nested.elf",
+    "sha256": "f458111b9a77b7b3861849cc08ae3e2686473446f826be7d5442c6ecca97c606",
+    "module": "Generated/IMCCNested.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/imc/c_square_n.elf",
+    "sha256": "da3e1b412181cf32b45a0aba2d0114df08c4f045fdc9cf16d98b2610d768fd8b",
+    "module": "Generated/IMCCSquareN.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/imc/rust_bigger.elf",
+    "sha256": "a0c20d2bb80b1290ca05070288e622b5828d8da51a22e087f36984bd0489c225",
+    "module": "Generated/IMCRustBigger.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/imc/rust_mix.elf",
+    "sha256": "4fb77aa339a2c44279497dea4829b8e39f312dcb447bbd214366bff5213352cd",
+    "module": "Generated/IMCRustMix.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/imc/rust_square_n.elf",
+    "sha256": "341a4ed09e7634a1d556263cff4708ca07aa45dd79831073f9b8e62bf1810038",
+    "module": "Generated/IMCRustSquareN.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/rust_bigger.elf",
+    "sha256": "7035ab4f5d1db3729483a7c123894ed13809c7c00bdbcaf1332b22feb44730a8",
+    "module": "Generated/RustBigger.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/rust_mix.elf",
+    "sha256": "db0620a54b3bf9d164b9ecd8fa0a8bb0c0f586b5bf62d64cd32e225af34c048b",
+    "module": "Generated/RustMix.lean",
+    "result_theorem": "scalar_correct"
+   },
+   {
+    "image": "artifacts/rust_square_n.elf",
+    "sha256": "84697f6e6be7f2c7230a994ac6a9ef23cec0afb6b323571422c513c9bd334d9b",
+    "module": "Generated/RustSquareN.lean",
+    "result_theorem": "scalar_correct"
+   }
+  ]
+ },
+ "firmware": {
+  "protocol": "benchmarks/firmware-c3/FIRST_TOUCH.md",
+  "record": {
+   "file": "evaluation/nfm2027/firmware-evidence.json",
+   "sha256": "7513a3bfd1db6f8b85ef7c1aa524690589c0277976be73092f34ec3f599a7f69",
+   "sources": 236,
+   "modules": 113,
+   "theorems_audited": 6402,
+   "tests_run": 69
+  },
+  "images": {
+   "emonwifi": {
+    "elf_sha256": "d0f82aa3009453b8f8dad4f897ab1546b015849138c3fd94c6a72b71e9813d02",
+    "app_sha256": "cc2785ff0836ac45c5c5e2991c8c21fde5ce5a3e0a3c4bcfaef59466f75730d6"
+   },
+   "gateway": {
+    "elf_sha256": "1c7f1cafd589e27cc12e9e4b1ff834676434189d7925bd8a466976fbf5fce83b",
+    "app_sha256": "7051d62967dc8622a6ce798fd5e7f7229dc3a5255f77b8d81f88c2ff4c1d402d"
+   },
+   "tasmota": {
+    "elf_sha256": "b347df7d4dcb3b747e5e900de74ee0518c387f52791fa2e76912a59be2115434",
+    "app_sha256": "5e092824920caef2b9f2aa335f46fb9ec6341428ef06a5caa5e0f87860826c85"
+   }
+  },
+  "development": {
+   "role": "development",
+   "denominator": 6,
+   "closed": 0,
+   "verdicts": {
+    "conditional": 3,
+    "disproved-in-model": 1,
+    "path-restricted": 2
+   },
+   "claims": {
+    "EM-CHANNEL": {
+     "verdict": "path-restricted",
+     "scope": "Finite UART report sequences through JSON entry and unsigned publication use driver and ROM contracts. General JSON parsing, all numeric forms and unique routing remain open.",
+     "theorems": [
+      "EmonStream.batchFixtureToJSON",
+      "EmonStream.batchToJSON",
+      "EmonStreamRoute.voltage",
+      "EmonStream.reportsToJSON",
+      "EmonStreamRoute.shortCorrect",
+      "EmonStreamRoute.power",
+      "EmonStreamRoute.energy",
+      "EmonStreamScalar.unsignedToPublication",
+      "EmonBinary32.publish"
+     ]
+    },
+    "EM-RESTART": {
+     "verdict": "conditional",
+     "scope": "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. Requires active input, initialized memory, logger ABI and scheduler capture contracts. Version parsing, loop resumption and linked runtime correspondence remain open.",
+     "theorems": [
+      "EmonStartup.configured",
+      "EmonTimer.compiledRefresh",
+      "EmonTimer.Checked.nonvacuous",
+      "EmonEntry.compiledFromCaller",
+      "EmonEntry.supportedObservation",
+      "EmonEntry.Examples.serviced",
+      "EmonHistory.serialized",
+      "FirmwareObservation.pair",
+      "FirmwareObservation.servicedPair",
+      "EmonContinuity.consecutive",
+      "EmonResume.handoff",
+      "EmonResume.throughVersionCall"
+     ]
+    },
+    "GW-ACCOUNT": {
+     "verdict": "conditional",
+     "scope": "Prefix conservation assumes coherent sampling, mutex and task correspondence, live storage frames and coverage of every intervening runtime path.",
+     "theorems": [
+      "GatewayAdmissionSchedule.everyPrefixFrom",
+      "GatewayAdmission.Rejected.sound",
+      "GatewayAdmissionSchedule.firstOperations",
+      "GatewayAdmissionInterleave.resume",
+      "GatewayScheduleDispatch.compiledDispatch",
+      "GatewayAdmissionWitness.compiledGuardedService",
+      "GatewayAdmissionRace.staleFull",
+      "GatewayPrefixes.interval",
+      "GatewayPrefixes.crossCallback"
+     ]
+    },
+    "GW-ORDER": {
+     "verdict": "conditional",
+     "scope": "Ordered removals and classified attempts for represented schedules. Complete serializer, allocation, copy, parser and caller correspondence remains open.",
+     "theorems": [
+      "GatewayAdmissionSchedule.everyPrefixFrom",
+      "GatewayContent.readerWindow",
+      "GatewayContentHeap.throughReader",
+      "GatewayContentBytes.loopToReader",
+      "GatewayRecenter.serviceStep",
+      "GatewayScheduleWitness.compiledSchedule",
+      "GatewayScheduleDispatch.compiledDispatch",
+      "GatewayTwoRecords.compiledOrder",
+      "GatewayTwoRecords.onlyFront"
+     ]
+    },
+    "TS-OFF": {
+     "verdict": "path-restricted",
+     "scope": "Power1 OFF from both relay states and eight case variants at token recognition. Fixed provisioning, callback models, an unaligned load and additional command spellings require review.",
+     "theorems": [
+      "TasmotaOff.command",
+      "TasmotaOff.anyAdditionalRegions",
+      "TasmotaOff.callbackEffects",
+      "TasmotaOff.stateTokenCases"
+     ]
+    },
+    "TS-PERSIST": {
+     "verdict": "disproved-in-model",
+     "scope": "The storage model refutes the claim. After a skipped file save and a successful NVS commit, boot can select the older file, with or without a change of mount state. Occurrence on a device is not shown. If both saves succeed, the checked cases select the new policy. Omitted setup code and the storage contracts remain unvalidated.",
+     "theorems": [
+      "TasmotaPersist.latestRefuted",
+      "TasmotaPersist.OpenFailure.mountedRefuted",
+      "TasmotaPersist.OpenFailure.staleFile",
+      "TasmotaPersist.OpenFailure.bothWritten",
+      "TasmotaPersist.sameCommittedBytes",
+      "TasmotaPersist.failedCommit",
+      "TasmotaPersist.completeRecord",
+      "TasmotaPersist.Matrix.latestPolicyIff",
+      "TasmotaPersist.Matrix.saveDecision"
+     ]
+    }
+   }
+  },
+  "held_out": {
+   "role": "held out",
+   "denominator": 6,
+   "closed": 0,
+   "recorded_verdicts": {
+    "unattempted": 6
+   },
+   "recorded_verdicts_note": "The evaluator prints a fixed value here. The first touch below is not in it.",
+   "unopened_images": [
+    "GW-H",
+    "EM-H"
+   ],
+   "first_touch": {
+    "image": "TS-H",
+    "checker": "TS-OFF only",
+    "outcome": "rejected, no certificate transferred",
+    "source": {
+     "file": "benchmarks/firmware-c3/Tasmota.md",
+     "line": 119,
+     "quote": "TS-H was compared once, on 2026-12-25, in [run 51691752540]"
+    },
+    "unresolved": {
+     "file": "benchmarks/firmware-c3/Tasmota.md",
+     "line": 128,
+     "quote": "TS-OFF and TS-PERSIST are both unresolved on TS-H."
+    }
+   }
+  },
+  "release_baseline": {
+   "tag": "v0.3.0",
+   "commit": "674022be51a0ec34b43f199c234813b130b8546e",
+   "file": "benchmarks/firmware-c3/development-evidence.json",
+   "sha256": "1e3c1341f88604f6d2c4e729b18c553d50bc1bbf2342a6f5196c8c51833cc182",
+   "same_images": true,
+   "sources": 226,
+   "modules": 107,
+   "verdicts_changed_since": []
+  }
+ },
+ "assumptions": [
+  {
+   "id": "machine-model",
+   "applies_to": "all proofs",
+   "statement": "The machine is the local Lean RV32IM(C) model: immutable code and separate, bounded, zero-based little-endian data RAM.",
+   "file": "README.md",
+   "line": 278,
+   "quote": "immutable code and separate, bounded, zero-based little-endian data RAM"
+  },
+  {
+   "id": "misaligned-access",
+   "applies_to": "function proofs",
+   "statement": "The base machine permits misaligned data access.",
+   "file": "README.md",
+   "line": 278,
+   "quote": "Misaligned data access is permitted."
+  },
+  {
+   "id": "loader",
+   "applies_to": "all proofs",
+   "statement": "A loader puts the proved bytes at the proved addresses. The loader itself is not verified.",
+   "file": "README.md",
+   "line": 278,
+   "quote": "A loader must supply the displayed bytes at the stated addresses and a compatible data environment."
+  },
+  {
+   "id": "source-language",
+   "applies_to": "all proofs",
+   "statement": "Compiler correctness, source semantics and the ELF-to-memory mapping are outside the theorems.",
+   "file": "README.md",
+   "line": 278,
+   "quote": "Compiler correctness, source-language semantics and the ELF-to-memory mapping remain outside the theorem."
+  },
+  {
+   "id": "isa-correspondence",
+   "applies_to": "all proofs",
+   "statement": "Correspondence of the model with the full ISA is not proved.",
+   "file": "README.md",
+   "line": 149,
+   "quote": "Full ISA correspondence and the external ELF loader remain outside the guarantee."
+  },
+  {
+   "id": "return-address-zero",
+   "applies_to": "function proofs",
+   "statement": "Whole-function summaries start with ra = 0 and stop at PC 0, so a jump through a null pointer also counts as a return.",
+   "file": "README.md",
+   "line": 251,
+   "quote": "**The return address is fixed at zero.**"
+  },
+  {
+   "id": "entry-conditions",
+   "applies_to": "closed summaries",
+   "statement": "A closed summary holds only for inputs that satisfy its generated entry conditions, even when it has no explicit refusals.",
+   "file": "benchmarks/corpus/ADVANCES.md",
+   "line": 13,
+   "quote": "Every closed proof still has a domain."
+  },
+  {
+   "id": "restricted",
+   "applies_to": "restricted summaries",
+   "statement": "A restricted summary also blocks named paths.",
+   "file": "benchmarks/corpus/ADVANCES.md",
+   "line": 13,
+   "quote": "A refusal is an explicitly blocked path."
+  },
+  {
+   "id": "conditional-callers",
+   "applies_to": "conditional results",
+   "statement": "A conditional result needs a contract for a callback that the image does not supply. It is never counted as closed.",
+   "file": "benchmarks/corpus/BLIND.md",
+   "line": 14,
+   "quote": "Its results require external contracts and do not contribute to the primary score."
+  },
+  {
+   "id": "no-functional-specification",
+   "applies_to": "closed summaries",
+   "statement": "Closed summaries do not show that a library function meets its intended specification.",
+   "file": "benchmarks/corpus/ADVANCES.md",
+   "line": 13,
+   "quote": "No row establishes total correctness on all possible machine states or verifies the application's intended semantics."
+  },
+  {
+   "id": "sample-population",
+   "applies_to": "function cohorts",
+   "statement": "The samples are small, globally visible RV32IM C functions. They do not estimate coverage of arbitrary firmware.",
+   "file": "benchmarks/corpus/BLIND.md",
+   "line": 5,
+   "quote": "This is a project-disjoint sample of small, globally visible RV32IM C functions."
+  },
+  {
+   "id": "input-distribution",
+   "applies_to": "input coverage",
+   "statement": "Coverage rates depend on the sampler's input distribution. API preconditions are not modeled.",
+   "file": "benchmarks/corpus/ADMISSION.md",
+   "line": 160,
+   "quote": "The rates depend on this input distribution."
+  },
+  {
+   "id": "callback-inputs",
+   "applies_to": "input coverage",
+   "statement": "The sampler supplies no callable function pointers, so callback paths are mostly unmeasured.",
+   "file": "benchmarks/corpus/ADMISSION.md",
+   "line": 163,
+   "quote": "The sampler supplies no callable function pointers"
+  },
+  {
+   "id": "nonvacuity",
+   "applies_to": "first runs of development-800 and held-out-200",
+   "statement": "These counts were not checked for an input that satisfies the generated precondition. Later runs were.",
+   "file": "benchmarks/corpus/PROTOCOL.md",
+   "line": 5,
+   "quote": "A precondition is not evidence that an input satisfying it exists."
+  },
+  {
+   "id": "null-transfer-control",
+   "applies_to": "input coverage",
+   "statement": "The controls with no admitted state cannot see a program that returns through a zeroed ra.",
+   "file": "benchmarks/corpus/ADMISSION.md",
+   "line": 133,
+   "quote": "So it cannot see `mv ra, a1; ret`"
+  },
+  {
+   "id": "unseen-design",
+   "applies_to": "unseen-200",
+   "statement": "The author of the input sampler also wrote the producer, and nobody else reviewed the protocol before the run.",
+   "file": "benchmarks/corpus/UNSEEN-PROTOCOL.md",
+   "line": 47,
+   "quote": "The sampler author also wrote the producer, and no one else has reviewed this"
+  },
+  {
+   "id": "lean-kernel",
+   "applies_to": "all proofs",
+   "statement": "leanchecker replays declarations with Lean's own kernel. It is an extra integrity check and not a second kernel.",
+   "file": "docs/validation.md",
+   "line": 35,
+   "quote": "This is an additional integrity check using the same kernel."
+  },
+  {
+   "id": "gw-model",
+   "applies_to": "GW-ORDER, GW-ACCOUNT",
+   "statement": "The schedule theorem needs coherent multiword samples, actual return states for modeled calls and serialized consumer behavior.",
+   "file": "benchmarks/firmware-c3/README.md",
+   "line": 208,
+   "quote": "The schedule requires coherent multiword distance samples, actual return"
+  },
+  {
+   "id": "gw-runtime",
+   "applies_to": "GW-ORDER, GW-ACCOUNT",
+   "statement": "No proof connects those assumptions to all runtime paths.",
+   "file": "benchmarks/firmware-c3/README.md",
+   "line": 211,
+   "quote": "queue. These assumptions still require a correspondence proof for all"
+  },
+  {
+   "id": "firmware-placement",
+   "applies_to": "all firmware claims",
+   "statement": "Memory placements are checked on modeled allocations. Allocator success, stack ownership and task initialization are assumed.",
+   "file": "benchmarks/firmware-c3/README.md",
+   "line": 126,
+   "quote": "They leave allocator success, stack ownership and task initialization open."
+  },
+  {
+   "id": "ts-off-entry",
+   "applies_to": "TS-OFF",
+   "statement": "Entry assumes a direct single relay, GPIO5 bus token 6 and the listed settings, callback state and permissions.",
+   "file": "benchmarks/firmware-c3/Tasmota.md",
+   "line": 76,
+   "quote": "Entry assumes a direct single relay, GPIO5 bus token 6, a zero word at"
+  },
+  {
+   "id": "ts-off-boot",
+   "applies_to": "TS-OFF",
+   "statement": "Boot reachability, scheduling, interrupts and concurrent commands are outside the result.",
+   "file": "benchmarks/firmware-c3/Tasmota.md",
+   "line": 80,
+   "quote": "at runtime although the image initializes them to one. Boot reachability,"
+  },
+  {
+   "id": "ts-off-services",
+   "applies_to": "TS-OFF",
+   "statement": "Freedom of the modeled services from GPIO side effects is a premise.",
+   "file": "benchmarks/firmware-c3/Tasmota.md",
+   "line": 94,
+   "quote": "including freedom from GPIO side effects, remains an implementation premise."
+  },
+  {
+   "id": "ts-off-unaligned",
+   "applies_to": "TS-OFF",
+   "statement": "The replay assumes that one unaligned load succeeds.",
+   "file": "benchmarks/firmware-c3/Tasmota.md",
+   "line": 195,
+   "quote": "read. The replay assumes that the load succeeds and assembles four"
+  },
+  {
+   "id": "ts-persist-model",
+   "applies_to": "TS-PERSIST",
+   "statement": "The disproof is in the storage model. The storage contracts and occurrence on hardware are not verified.",
+   "file": "benchmarks/firmware-c3/README.md",
+   "line": 135,
+   "quote": "Occurrence on hardware, the flash contract and omitted setup remain unverified."
+  },
+  {
+   "id": "em-environment",
+   "applies_to": "EM-CHANNEL, EM-RESTART",
+   "statement": "The line logger and JSON handler are assumed to return under the calling convention and to leave the listed state unchanged.",
+   "file": "benchmarks/firmware-c3/EmonEvidence.md",
+   "line": 167,
+   "quote": "also assumes that the line logger and"
+  },
+  {
+   "id": "em-resumes",
+   "applies_to": "EM-RESTART",
+   "statement": "Loop resumption between two lines is an open premise.",
+   "file": "benchmarks/firmware-c3/EmonEvidence.md",
+   "line": 148,
+   "quote": "**`Resumes` is an open premise.**"
+  },
+  {
+   "id": "em-uart",
+   "applies_to": "EM-RESTART",
+   "statement": "The UART boundary is the call to write_array. No physical transmission is claimed.",
+   "file": "benchmarks/firmware-c3/EmonEvidence.md",
+   "line": 197,
+   "quote": "There is no claim of physical transmission."
+  }
+ ],
+ "known_misses": [
+  {
+   "what": "unseen-200 coverage test, seed 0, primary measure",
+   "measured": 0.487881,
+   "pass_mark": 0.5,
+   "source": {
+    "file": "benchmarks/corpus/UNSEEN-PROTOCOL.md",
+    "line": 31,
+    "quote": "guided certificates remove at least half of the uncovered share."
+   },
+   "met": false
+  },
+  {
+   "what": "unseen-200 coverage test, seed 1",
+   "measured": 0.477967,
+   "pass_mark": 0.5,
+   "source": {
+    "file": "benchmarks/corpus/UNSEEN-PROTOCOL.md",
+    "line": 31,
+    "quote": "guided certificates remove at least half of the uncovered share."
+   },
+   "met": false
+  },
+  {
+   "what": "unseen-200 functions with no sampled input covered, seed 0, by project",
+   "measured": {
+    "cbor": 6,
+    "lwip": 1
+   }
+  },
+  {
+   "what": "six-project-200 functions unresolved at the frozen run",
+   "measured": [
+    "fixmath/fix16_sqrt",
+    "fixmath/fix16_ssub",
+    "fixmath/fix16_sub"
+   ]
+  },
+  {
+   "what": "fresh-200 functions without a closed summary",
+   "measured": 38
+  },
+  {
+   "what": "compiler probes not closed",
+   "measured": {
+    "rejected": 3
+   }
+  },
+  {
+   "what": "whole-application firmware guarantees closed",
+   "measured": 0,
+   "target": 6,
+   "source": {
+    "file": "benchmarks/firmware-c3/FIRST_TOUCH.md",
+    "line": 66,
+    "quote": "A release qualification report requires 6/6 in each partition under the"
+   },
+   "met": false
+  },
+  {
+   "what": "firmware claims disproved in the model",
+   "measured": [
+    "TS-PERSIST"
+   ]
+  },
+  {
+   "what": "held-out firmware claims closed",
+   "measured": 0,
+   "target": 6,
+   "met": false
+  },
+  {
+   "what": "held-out image TS-H, first touch by the frozen TS-OFF checker",
+   "measured": "rejected, no certificate transferred",
+   "source": {
+    "file": "benchmarks/firmware-c3/Tasmota.md",
+    "line": 119,
+    "quote": "TS-H was compared once, on 2026-12-25, in [run 51691752540]"
+   }
+  }
+ ],
+ "quoted_figures": {
+  "note": "Published figures that the committed records cannot recompute.",
+  "items": [
+   {
+    "about": "95% interval of the unseen primary measure. The resampling script and its seed are not in the repository.",
+    "file": "benchmarks/corpus/UNSEEN-RESULTS.md",
+    "line": 13,
+    "quote": "Resampling the 173 functions gives a 95% interval of 34% to 65% for the primary"
+   },
+   {
+    "about": "Unseen protocol deviation: one function was stopped by hand.",
+    "file": "benchmarks/corpus/UNSEEN-RESULTS.md",
+    "line": 56,
+    "quote": "`is_digital_silence` it ran for over an hour, past the stated 90 s. It was"
+   },
+   {
+    "about": "Unseen QEMU replay.",
+    "file": "benchmarks/corpus/UNSEEN-RESULTS.md",
+    "line": 49,
+    "quote": "QEMU matched all 1,751 replayed runs on the 200 images."
+   },
+   {
+    "about": "Six-project QEMU replay.",
+    "file": "benchmarks/corpus/ADMISSION.md",
+    "line": 127,
+    "quote": "of 1,892 runs on all 200 images"
+   },
+   {
+    "about": "Entry bytes of the rebuilt six-project images that match the input list.",
+    "file": "benchmarks/corpus/ADMISSION.md",
+    "line": 170,
+    "quote": "the manifest for 193 of 200 functions. Full ELF hashes differ."
+   },
+   {
+    "about": "Entry bytes of the rebuilt development images that match the input list.",
+    "file": "benchmarks/corpus/ADMISSION.md",
+    "line": 87,
+    "quote": "entry bytes match the manifest for 786 of the 800 functions."
+   },
+   {
+    "about": "Development QEMU replay.",
+    "file": "benchmarks/corpus/ADMISSION.md",
+    "line": 85,
+    "quote": "3,310 runs on 799 development images matched QEMU."
+   },
+   {
+    "about": "Differential tests of the bundled images.",
+    "file": "docs/validation.md",
+    "line": 21,
+    "quote": "1,440 vectors across Python, Lean, QEMU and Spike."
+   }
+  ]
+ },
+ "records": {
+  "benchmarks/baseline.json": "5b62a93c751455188a4eb66f8f510fa4ef98bc074eac30194640aa75f461ef56",
+  "benchmarks/corpus/adaptive.csv": "219162c6785eddc9d42cd55d05350d7378e3cfd72b821b3a9889fe69b2d3e8d0",
+  "benchmarks/corpus/admission-blind-seed1.csv": "6b87a6f39697eaca06d14f8e1ce1140dfe25453ec4c12df30bb525ef65f99174",
+  "benchmarks/corpus/admission-blind.csv": "aed4935b4d3f563fbfd6f92b4583dc33526d84f45ba09143efd11170fbe26d4e",
+  "benchmarks/corpus/admission-dev-seed1.csv": "f6bf41cc69d757a32f4450ac0827b09a10b247d977e4d2d7e4ce3c43aacbad59",
+  "benchmarks/corpus/admission-dev.csv": "3bdaa260ef10ff81c35ba770d6535711cc0f1f8a4fc93ad9ff9bf919a7f0109e",
+  "benchmarks/corpus/admission-unseen-seed1.csv": "9328d8bd5327fc4bd45890604bef9656a88138f0aa2d33aee7c73641bd5f064d",
+  "benchmarks/corpus/admission-unseen.csv": "992377be9c32d66aee2fb565c7fdfa66894a2d9fd72b4db111b2ef5ea772efba",
+  "benchmarks/corpus/blind-15-pool.json": "334659049cc798551518835d897a11b5f3c5e99aab7fe7944758eb943774f2bd",
+  "benchmarks/corpus/blind-15.csv": "560dd802d72c4016078f6a6f18c1ac18826ac56620cffb693e258c9de42fadaa",
+  "benchmarks/corpus/blind-600-pool.json": "0342af1a95af3ee8feb09f42bee00ff3b839d236ac2df3f6fc06df91c3a3886d",
+  "benchmarks/corpus/blind-600.csv": "bbb7073b060b0cf4bc3ad94ca9ebc8df8f0cab86190ae9fa02127eb817f64b7e",
+  "benchmarks/corpus/blind-90-pool.json": "2d70656eeadba5db1d7fd3c16498f1870111dcac9e231b52fc8561fd7ba94082",
+  "benchmarks/corpus/blind-90.csv": "9d9c86877925372689c8d7fea2e5e1548aed15a2ddd7d148b067d6ff70da6c4f",
+  "benchmarks/corpus/blind-callbacks.csv": "ffbe42ea16b659a57d5efbec22be4461ee3aae9dd52dba1b276a264cb9f59735",
+  "benchmarks/corpus/blind.jsonl": "c6923150ebbe604a02cc20da6b1ae2d0fc88917574715e599e3f9fb3e6ff1a66",
+  "benchmarks/corpus/composition.csv": "3c84f883a59c71c9c2306729e5fc9c51b5cfce31608d53cc2d3ac2cef3c5908a",
+  "benchmarks/corpus/dev-results.csv": "2ad869d26d0f49c452af27449aabb7ba56ac280ad1d6f8ba9178ef31aa2f97e0",
+  "benchmarks/corpus/dev.jsonl": "585625fb2ceeec31b3ece6741222669610e709884ff6b35f12e8d7e20ebf817f",
+  "benchmarks/corpus/fresh-domains.csv": "73196776a12b6f4b1cd8581c0ead584ea0dd47041794a234593f14ffad9e6583",
+  "benchmarks/corpus/fresh.jsonl": "9b91be321e762acb079a87965881c3be60eff65969849d9dffc7d7bfc4f78c01",
+  "benchmarks/corpus/frontier.csv": "c6fd83dab8c7e9cb92b42cd66ecb8ffb35b00a4f1a0c312b1ba7cfcd95351107",
+  "benchmarks/corpus/heldout-15-pool.json": "539aa10784bbd81648d9e11347fa6460e318f6067554ac539b4d3b9244b21064",
+  "benchmarks/corpus/heldout-15.csv": "d2c078c47b07eb203c5f7dd5c4e002876e46b862093b379a7b95133d2fbad5bc",
+  "benchmarks/corpus/heldout-600-pool.json": "fb7b8d6e1f2b4d90b819c2f4c4eb1d43cb6abc4bb1702729f35ca762ade94cd9",
+  "benchmarks/corpus/heldout-600.csv": "a1660864f9a43a43c44c8c2d05641243ed82105d3bee95bddc38798f4cc8613d",
+  "benchmarks/corpus/heldout-90-pool.json": "9a5500aa562264b7880161e76dda55196ca2809e09cb34114c1eaa35e7af1d3f",
+  "benchmarks/corpus/heldout-90.csv": "a0aa9d66f0d98f945a097748443219f789a82faa4dc22e94f6a73cb48aa68039",
+  "benchmarks/corpus/heldout-callbacks.csv": "6258ce8068a7c83a04c490f2b4bc52341f5eb697505431b10bf7f542dbc7caa9",
+  "benchmarks/corpus/heldout-inhabitation.csv": "dee985bfbd5d47936d283e2a5638a0e553066d01ee17be923d3056246cf9ffeb",
+  "benchmarks/corpus/heldout-witness-retry.csv": "3d1dbdd68ab6b32c931cf7d6740d29b6ea5fd9f321f4e387e71b1946fa50e91c",
+  "benchmarks/corpus/late.csv": "9f983eab3eb22674248584498ea21594544e690b0a656d42aa4f003082de11b6",
+  "benchmarks/corpus/memory.csv": "680ac2c6e1d460bf2612df2974e6cccb2518a51cfc233e26cbe5993205f7abe8",
+  "benchmarks/corpus/post-blind.csv": "70bdfe6e6f8a48d6fdaeabc36a5ecf1fddde9871fcc961ad7ecf939583ef2311",
+  "benchmarks/corpus/post-providers.csv": "163dabb98412a5f1817f7ca37fd98ccec566884787aab6b572520705e1b30f5f",
+  "benchmarks/corpus/replay-providers.csv": "81b2f42199208d03b6a8473abdad8c20f6d797d10f01f6ecd5d3daca118979cc",
+  "benchmarks/corpus/speed-after.csv": "ae4f21c52ed699b54e1bc3448e835ecde15953f99889b6573b8e28b5c6c63b03",
+  "benchmarks/corpus/speed-final.csv": "296848f88739e949d91c8e27b287ebd6726388e4b5500ced6a23caf8c9b7979f",
+  "benchmarks/corpus/speed-forward.csv": "43dc06c6179711f7ff9928f811dccb89998dc63c31b713f9dcbfb98e6ed79f50",
+  "benchmarks/corpus/speed-large.csv": "805ac3739bcc24ba6e0dd293745031625d5c504d690b1e61eca062bf830112bc",
+  "benchmarks/corpus/speed-precision.csv": "7dcf717bb50330b71ac79a83e46d0a99d41c04cdb59ef4d40b311a9a73a9afec",
+  "benchmarks/corpus/speed-recovery.csv": "bcbdc870c7d01c337365a1ccfecb80c0e5a41b861af42a3abc2e8abe86b6d9e8",
+  "benchmarks/corpus/test-results.csv": "1e590013b495d1fb313ee2ab9a283f970449e2869ea64fbd0e8f5f51f7ffb567",
+  "benchmarks/corpus/test.jsonl": "4a9a39477ff963d1d8002f636887483dcc2557e17483d27e139d499c77ba01f1",
+  "benchmarks/corpus/unseen.jsonl": "d982d774716260abc67e1403903b134072ad3598a119332a6905c540c6e67840",
+  "benchmarks/corpus/workload-blind.csv": "4efce9b0a62f90f787ae1a5ea4430e0de3b98cd7ac582aa32f359f9dfaf5aab8",
+  "benchmarks/corpus/workload-dev.csv": "fb31bfd8f33e0a56bcdc2fe55a7108948ac227d3c17caff72997c933fd62e29c",
+  "benchmarks/corpus/workload-unseen.csv": "7b7df82090a7be7a17886aefd3edd1a215d7d260f9becf09cc6863d9f4dff752",
+  "benchmarks/esp32/results-O2.json": "00146ebeb65e89bc57f93dcd5fb247f2b80a22b889efca36f58eb6ebd57cab73",
+  "benchmarks/esp32/results.json": "aa249fc356075930cf5494bc5b6355dd0e5c2b96be61b63126ba426965b590f8",
+  "benchmarks/firmware-c3/development-evidence.json": "1e3c1341f88604f6d2c4e729b18c553d50bc1bbf2342a6f5196c8c51833cc182",
+  "benchmarks/results.json": "50147a7a862723f219a524137bc8954445c83bb9b9f8b00fc11750c2779361c2",
+  "evaluation/nfm2027/firmware-evidence.json": "7513a3bfd1db6f8b85ef7c1aa524690589c0277976be73092f34ec3f599a7f69",
+  "evaluation/nfm2027/proof-audit.json": "55628ecbace5be8fd4fa6e79e83d12221239807060210840d6ff96d0bb6a620e",
+  "evaluation/nfm2027/statements.json": "b00b4d468d1d5577737c1d9247df84ab98c92c402fe3648c236ed8f6ab2a488b"
+ }
+}

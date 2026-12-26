@@ -39,6 +39,16 @@ shipped binary nor evidence of a provisioned template.
   path selects. The restored policy value is not a claim about equivalent
   software-reset and power-on-reset GPIO writes.
 
+  **Note, 2026-12-25.** This plan predates the maintainer's decision of
+  2026-12-23, recorded under [Verdict](Tasmota.md#verdict), that a save which
+  reaches only NVS is a successful durable write under the frozen claim. The
+  two statements answer different questions. The plan says what a proof of the
+  claim must show, namely that boot selects the record that was saved. An
+  NVS-only write does not show that. The decision says which saves the claim
+  is about. An NVS-only save is one of them. The storage model contains such a
+  save followed by a boot that selects the older file, so the proof this plan
+  asks for cannot be completed there and the claim is refuted in that model.
+
 ## ESPHome 2026.12.0 (emon energy adapter)
 
 The pinned [code generator](https://github.com/esphome/esphome/blob/96ac1ea5ace2297abaa705608b70e30861b324ae/esphome/components/emontx/__init__.py#L117)
@@ -67,4 +77,6 @@ the ELF includes the matching path, not just that the YAML can generate it.
 
 All of the above still require the aligned ELF/BIN, address- or symbol-based
 observations recovered from that build, and a defensible I/O contract. No
-held-out binary has been consulted or substituted.
+held-out binary was consulted or substituted in writing this plan. Since then
+TS-H has had one [first-touch comparison](Tasmota.md#held-out-first-touch), on
+2026-12-25, which was rejected. Nothing here was changed in response to it.

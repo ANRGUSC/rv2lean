@@ -4,8 +4,9 @@ from analysis import LOADS
 from probe import search, SIZE, MASK
 
 
-def infer(samples,edges=None,*,prefer=()):
-    """Search monotone registers, unsigned gaps and finite phase orders."""
+def infer(samples,edges=None,*,prefer=(),skip=()):
+    """Search monotone registers, unsigned gaps and finite phase orders.
+    Registers in `skip` hold a value the checker does not know at the header."""
     if len(samples)<2 or edges==[]:
         # A zero rank allows a first exit but forbids even one back edge.
         return "v.get 0"
@@ -13,7 +14,7 @@ def infer(samples,edges=None,*,prefer=()):
         if edges is not None:
             return all(xs[i-1]>xs[i] for i in edges)
         return all(a>b for a,b in zip(xs,xs[1:]))
-    columns = {i:[s[i] for s in samples] for i in range(1,32)}
+    columns = {i:[s[i] for s in samples] for i in range(1,32) if i not in skip}
     # At a nested latch, a temporary that only increases on this trace
     # can be unknown at entry. Prefer a decreasing branch operand and then
     # a decreasing ABI register. Lean still checks every actual back edge.

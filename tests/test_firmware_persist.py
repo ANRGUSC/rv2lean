@@ -8,7 +8,35 @@ import unittest
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from firmware_persist import DATA, TABLE, WINDOWS, check, literals, locations, packets, render
+from firmware_persist import (DATA, HEAP_BOUNDARIES, HEAP_EXPECTED, HEAP_RAM, HEAP_ROM, HEAP_TABLE, HEAP_WINDOWS,
+                              TABLE, WINDOWS, check, constants, heap_render, literals, locations, packets, render)
+
+
+def table_code(path):
+    rows = re.findall(r"^\s+\.(?:half|full) (.+), -- (0x[0-9a-f]+)$", path.read_text(), re.M)
+    code = {int(pc, 16): bytes(int(b, 16) for b in re.findall(r"0x[0-9a-f]{2}", row)) for row, pc in rows}
+    if len(code) != len(rows):
+        raise AssertionError("repeated instruction address")
+    return code
+
+
+def table_chunks(windows, code):
+    chunks = []
+    for name, ranges in windows.items():
+        for lo, hi in ranges:
+            raw = b"".join(code[pc] for pc in sorted(code) if lo <= pc < hi)
+            chunks.append((lo, hi, name, packets(lo, raw, lo, hi)))
+    return chunks
+
+
+def table_constants(path):
+    body = path.read_text().split("def flash ", 1)[1]
+    return {int(addr, 16): bytes(int(b, 16) for b in re.findall(r"0x([0-9a-f]{2})\b", data))
+            for addr, data in re.findall(r"\((0x[0-9a-f]{8}), \[([^\]]*)\]\)", body)}
+
+
+def constant_regions(data):
+    return [(addr, len(buf), addr in HEAP_RAM, buf) for addr, buf in data.items()]
 
 
 class PersistTest(unittest.TestCase):
@@ -42,6 +70,55 @@ class PersistTest(unittest.TestCase):
             with self.subTest(pc=hex(lo)):
                 self.assertNotEqual(render(chunks), source)
             seq[0] = pc, original
+
+    def test_open_path_packets_and_mutations(self):
+        code = table_code(HEAP_TABLE)
+        chunks = table_chunks(HEAP_WINDOWS, code)
+        self.assertEqual(sum(len(c[3]) for c in chunks), len(code))
+        data = table_constants(HEAP_TABLE)
+        source = HEAP_TABLE.read_text()
+        self.assertEqual(heap_render(chunks, data), source)
+        for lo, _, name, seq in chunks:
+            for index in (0, len(seq) // 2, len(seq) - 1):
+                pc, original = seq[index]
+                seq[index] = pc, original[:-1] + bytes([original[-1] ^ 1])
+                with self.subTest(function=name, pc=hex(pc)):
+                    self.assertNotEqual(heap_render(chunks, data), source)
+                seq[index] = pc, original
+
+    def test_open_path_constants_and_mutations(self):
+        data = table_constants(HEAP_TABLE)
+        self.assertEqual({a: len(b) for a, b in data.items()},
+                         {a: n for a, (n, _) in {**HEAP_ROM, **HEAP_RAM}.items()})
+        self.assertEqual(constants(constant_regions(data)), data)
+        chunks = table_chunks(HEAP_WINDOWS, table_code(HEAP_TABLE))
+        for addr, buf in data.items():
+            for i in range(len(buf)):
+                changed = {**data, addr: buf[:i] + bytes([buf[i] ^ 1]) + buf[i+1:]}
+                with self.subTest(addr=hex(addr + i)):
+                    self.assertNotEqual(heap_render(chunks, changed), HEAP_TABLE.read_text())
+            # A constant that is absent, or in memory of the other kind, is no constant.
+            for regions in (constant_regions({a: b for a, b in data.items() if a != addr}),
+                            [(a, n, w != (a == addr), b) for a, n, w, b in constant_regions(data)]):
+                with self.assertRaisesRegex(ValueError, hex(addr)):
+                    constants(regions)
+        for addr, value in HEAP_EXPECTED.items():
+            base = max(a for a in data if a <= addr)
+            i = addr - base
+            changed = {**data, base: data[base][:i] + bytes([value[0] ^ 1]) + data[base][i+1:]}
+            with self.assertRaisesRegex(ValueError, hex(addr)):
+                constants(constant_regions(changed))
+
+    def test_every_contract_is_a_bound_call_outside_the_table(self):
+        source = HEAP_TABLE.with_name("TasmotaHeapFailure.lean").read_text()
+        model = source.split("def reply ", 1)[1].split("def run ", 1)[0]
+        used = {int(pc, 16) for pc in re.findall(r"cpu\.pc = (0x[0-9a-f]+)", model)}
+        # lfs_file_opencfg is bound because the control theorem stops there.
+        self.assertEqual(used, set(HEAP_BOUNDARIES.values()) - {HEAP_BOUNDARIES["lfs_file_opencfg"]})
+        for name, addr in HEAP_BOUNDARIES.items():
+            for ranges in HEAP_WINDOWS.values():
+                for lo, hi in ranges:
+                    self.assertFalse(lo <= addr < hi, name)
 
     def test_location_and_dirty_check(self):
         loc = bytes.fromhex("00800c00" * 2)
@@ -98,6 +175,12 @@ class PersistTest(unittest.TestCase):
         self.assertEqual(report["application_guarantees_closed"], 0)
         with self.assertRaisesRegex(ValueError, "instruction mismatch"):
             check(elf, app, table.replace(b".half", b".full", 1))
+        heap = HEAP_TABLE.read_bytes()
+        self.assertEqual(report["open_path"]["windows"], sum(map(len, HEAP_WINDOWS.values())))
+        for old, new in ((b".half", b".full"), (b"0x3c1e4170, [0x20", b"0x3c1e4170, [0x21")):
+            self.assertIn(old, heap)
+            with self.assertRaisesRegex(ValueError, "open-path"):
+                check(elf, app, table, heap.replace(old, new, 1))
 
 
 if __name__ == "__main__":

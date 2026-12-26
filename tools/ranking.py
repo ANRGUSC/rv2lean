@@ -8,13 +8,15 @@ from importlib.util import find_spec
 MASK = 2**32-1
 
 
-def weighted(samples,edges):
+def weighted(samples,edges,skip=()):
     if not edges or find_spec("z3") is None:
         return None
     # Project away invariant registers and duplicate differences before
     # importing the solver. Each row represents a real back edge.
     deltas = {}
     for reg in range(1,32):
+        if reg in skip:
+            continue
         column = tuple(samples[i-1][reg]-samples[i][reg] for i in edges)
         if any(column):
             deltas.setdefault(column,reg)

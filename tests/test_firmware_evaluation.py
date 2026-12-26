@@ -62,7 +62,14 @@ class DevelopmentEvaluation(unittest.TestCase):
         self.assertEqual(set(records), {key for group in CASES.values() for key in group})
         self.assertIn("TasmotaPersist.latestRefuted", records["TS-PERSIST"]["theorems"])
         self.assertIn("EmonTimer.compiledRefresh", records["EM-RESTART"]["theorems"])
-        self.assertEqual("disproved-in-model", records["TS-PERSIST"]["status"])
+        for claim, theorem in (("TS-OFF", "TasmotaOff.Complete.executeCommand_off_complete"),
+                               ("TS-PERSIST", "TasmotaPersist.Heap.fragmentedRefuted"),
+                               ("EM-RESTART", "EmonLoopReentry.acrossCalls")):
+            self.assertIn(theorem, records[claim]["theorems"])
+        self.assertEqual({"GW-ORDER": "conditional", "GW-ACCOUNT": "conditional",
+                          "TS-OFF": "path-restricted", "TS-PERSIST": "disproved-in-model",
+                          "EM-CHANNEL": "path-restricted", "EM-RESTART": "conditional"},
+                         {claim: row["status"] for claim, row in records.items()})
         for claim, row in records.items():
             if claim != "TS-PERSIST":
                 self.assertIn(row["status"], ("conditional", "path-restricted"))
