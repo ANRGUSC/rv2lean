@@ -79,6 +79,46 @@ It does not prove ELF parsing or board initialization. The pass targets
 aligned RV32IM, excluding compressed instructions, IDF app images and open
 callback contracts. The normal dense CLI remains unchanged by default.
 
+## Importing reached RV32IMC code
+
+`--reached` gives the state theorem for an RV32IMC function together with the
+code it can reach. It needs no `--include`, and other bytes of the segment may
+be data, traps or unsupported instructions.
+
+```sh
+tests/reached.sh
+bin/rv2lean build/reached.elf build/Choice.lean --symbol choose \
+  --reached --state-only --report build/choice.json
+```
+
+1. The [search](../tools/reached.py) follows branches, JAL and AUIPC/JALR pairs
+   through any register. For a switch it reads the bounded jump table. For any
+   other register-indirect transfer it follows every code address that an
+   aligned data word holds or the reached code builds. All of this is a hint.
+2. [Reached.lean](../RV2Lean/Reached.lean) decodes each listed word and proves
+   that the module runs like the reference machine from every state.
+   `closed` checks that every direct successor is listed and that no
+   JALR is left out: `transfers` names each direct pair and each indirect site.
+   `C.Reached.pair` proves that a pair goes to its destination from every state.
+3. An indirect JALR goes wherever its register points. The listed candidates
+   are **not** a theorem about the values that occur. If the target is not in
+   the listed code the run stops there with `Outcome.outside`, so a wrong or
+   missing candidate can't give a false result.
+4. `transfers.stops` lists reached words that trap (all-zero words, ECALL and
+   EBREAK). The model stops there with `outside` as well and doesn't model the trap.
+5. `full_correspondence` transfers a successful return to any full image that
+   holds the listed words. `C.Reached.Loaded` states that premise. The SHA-256
+   of the file and of the segment are comments and not part of a theorem.
+
+The import is refused if reached code holds an unsupported instruction, if a
+direct transfer leaves the executable segment (such as a call to an undefined
+symbol), or if an indirect transfer has no candidate. A code address that is
+computed in another way, such as a table of offsets, is not found. A run that
+needs it stops.
+
+[ReachedRun.lean](../RV2Lean/ReachedRun.lean) runs an import on concrete inputs
+with array memory. `run_correct` proves the same outcome as `lifted`.
+
 ## Results and next experiments
 
 We ran the CLI on **all 217 previous misses**. The

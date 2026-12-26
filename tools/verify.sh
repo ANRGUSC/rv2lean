@@ -40,6 +40,7 @@ tests/contracts.sh
 tests/explore.sh
 tests/dispatch.sh
 tests/sparse.sh
+tests/reached.sh
 tests/adaptive.sh
 tests/every.sh
 tests/frontier.sh
