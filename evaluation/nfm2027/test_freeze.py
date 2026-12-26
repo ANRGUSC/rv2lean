@@ -236,7 +236,7 @@ class Agreement(unittest.TestCase):
     def test_development_history(self):
         text = self.output(CORPUS / "history.py")
         for label, run in (("Adaptive replay", "adaptive budgets, one campaign"),
-                           ("Original \\+ new", "best proof per function over all campaigns")):
+                           ("Original \\+ new", "best proof per function through the composition study")):
             found = re.search(rf"^{label} +(\d+) +(\d+) +(\d+)/800", text, re.M)
             counts = self.runs["development-800", run]["counts"]
             self.assertEqual(list(map(int, found.groups())),

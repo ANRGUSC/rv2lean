@@ -8,6 +8,11 @@ on:
         type: choice
         options: [replay, record]
         default: replay
+      against:
+        description: "The recorded evidence that a replay must match."
+        type: choice
+        options: [benchmarks/firmware-c3/development-evidence.json, evaluation/nfm2027/firmware-evidence.json]
+        default: benchmarks/firmware-c3/development-evidence.json
       ref:
         description: "Commit, tag or branch whose sources to check, such as v0.3.0. Empty means the ref this workflow was started on."
         type: string
@@ -93,12 +98,13 @@ jobs:
         id: evidence
         env:
           MODE: ${{ inputs.mode }}
+          AGAINST: ${{ inputs.against }}
         run: |
           case "$MODE" in
             replay)
               name=development-evidence
-              args=(--replay benchmarks/firmware-c3/development-evidence.json)
-              result="Matches the recorded evidence exactly." ;;
+              args=(--replay "$AGAINST")
+              result="Matches $AGAINST exactly." ;;
             record)
               name=development-evidence-new-record
               args=()
@@ -114,7 +120,7 @@ jobs:
             echo
             echo "- Sources: $(git rev-parse HEAD)"
             echo "- Report SHA-256: $(sha256sum < build/development-evidence.json | cut -d ' ' -f 1)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.evidence.outputs.name }}
