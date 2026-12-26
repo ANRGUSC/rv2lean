@@ -127,6 +127,8 @@ macro_rules
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq] at *
       all_goals contract_mod
       all_goals (repeat' split)
+      all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
+      all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat]))
       all_goals contract_arith))
 end RV2Lean.Contract.Auto

@@ -934,7 +934,7 @@ def callOmega (lctx : LocalContext) (hyps : Array Expr) (g : Expr) : MetaM (Opti
       mv.withContext do
         let new := (← getLCtx).foldl (init := hyps) fun acc d =>
           if lctx.contains d.fvarId || d.isImplementationDetail then acc else acc.push d.toExpr
-        withReducibleAndInstances do Omega.omega new.toList mv {}
+        Omega.omega new.toList mv {}
       return (some (← instantiateMVars m), "")
     tryCatchRuntimeEx main fun e => return (none, ← e.toMessageData.toString)
 
@@ -975,7 +975,12 @@ where
       for x in a do
         for y in ← rootsOf x do unless out.contains y do out := out.push y
       return out
-    | none => return if e.isFVar then #[e] else #[]
+    | none =>
+      if let .forallE _ x y _ := e then
+        let mut out ← rootsOf x
+        for r in ← rootsOf y do unless out.contains r do out := out.push r
+        return out
+      return if e.isFVar then #[e] else #[]
 
 /-- The facts that share inputs with the goal, directly or through other facts. -/
 def relevant (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr)) := do
