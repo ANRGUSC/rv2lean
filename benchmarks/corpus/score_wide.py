@@ -150,7 +150,7 @@ class Run:
                 sys.exit("score_wide: this folder was started with other settings: "+
                          ", ".join(k for k in now if before.get(k) != now[k]))
         saved.write_text(json.dumps(now,indent=1)+"\n")
-        wrong = [r["symbol"] for r in self.rows if not self.elf(r).exists() or digest(self.elf(r)) != r["sha256"]]
+        wrong = self.wrong_images(self.a.shard)
         if wrong and not self.a.rebuilt:
             sys.exit(f"score_wide: {len(wrong)} images are missing or differ from the manifest: "+", ".join(wrong[:8]))
         if not (self.tree/"ready").exists():
@@ -163,6 +163,11 @@ class Run:
             subprocess.run(["lake","build"],cwd=self.tree,check=True,stdout=subprocess.DEVNULL)
             (self.tree/"ready").touch()
         subprocess.run(["lake","build","RV2Lean","RV2Lean.Joined","RV2Lean.Counted","RV2Lean.Repeat"],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
+
+    def wrong_images(self, shard):
+        """Images of this shard that are missing or differ. A shard builds no others."""
+        i, n = shard
+        return [r["symbol"] for r in self.rows[i-1::n] if not self.elf(r).exists() or digest(self.elf(r)) != r["sha256"]]
 
     def elf(self, row):
         return HERE/"build"/row["project"]/"images"/(row["symbol"]+".elf")

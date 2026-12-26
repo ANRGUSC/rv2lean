@@ -65,7 +65,7 @@ project vendors them: http-parser, micro-ecc, KISS FFT and FLAC.
 
 - **Baseline:** the adaptive certificate from commit `054741e`.
 - **Candidate:** the joined certificate from the frozen commit. That is the commit
-  that the branch `run/r2-heldout` is created at.
+  that the branch `run/r2-heldout-2` is created at.
 - **Inputs:** 200 clean sampled inputs per function, from at most 4,000 draws of at
   most 2,048 steps. Training seed 301. Scoring seeds 10, which is primary, and 11.
 - **Limits:** those in [score_wide.py](score_wide.py). 90 s for the adaptive proof,
@@ -107,7 +107,8 @@ intervals from 10,000 resamplings are given by function and by project.
 If more than 20% of the 300 functions are unmeasured, P1 and P4 are reported as
 incomplete and do not count as met. Seed 11 decides nothing.
 The limit is 20% because the disclosed sets had 5.5%, 12.5% and 24.5% unmeasured,
-mostly functions that return on no sampled input.
+mostly functions that return on no sampled input. An earlier draft of this protocol
+said 10%. It was changed before any run.
 
 ## Rules
 
@@ -121,8 +122,22 @@ mostly functions that return on no sampled input.
   of unmeasured functions.
 - Where an agent reviews this protocol or the result, the label is "AI-reviewed".
 
+## A void first start
+
+The [first start](https://github.com/ANRGUSC/rv2lean/actions/runs/51904961279), at
+`8be54a9`, scored nothing. The runner looked for all 300 images in a shard that builds
+12, so three shards stopped before their first proof attempt and the others were
+cancelled. No result was seen. Only that check, the name of the run branch and
+this text changed afterwards. Projects, sample, hashes, seeds, limits, measures and
+marks did not.
+
 ## Known limits
 
+- The baseline is scored on its published domain, with fixed word lists. The candidate
+  is scored on its exported domain, which allows any finite list. The totals print both
+  forms. On the disclosed sets this moves P1 by about one point.
+- A function whose scoring fails, or reaches the limit with no input decided, counts as
+  unmeasured. It is named, and the 20% limit bounds how many there can be.
 - An agent of the same campaign that developed the method picked the candidates and
   wrote the recipes. The choice was blind to outcomes and not blind to the projects.
 - Exact hashes cannot find rewritten copies. libsodium shares its curve arithmetic's

@@ -1,9 +1,9 @@
 # The held-out test of benchmarks/corpus/R2-PROTOCOL.md. It starts once, when the
-# branch run/r2-heldout is created at the frozen commit. Later pushes do nothing.
+# branch run/r2-heldout-2 is created at the frozen commit. Later pushes do nothing.
 name: R2 held-out test
 on:
   push:
-    branches: [run/r2-heldout]
+    branches: [run/r2-heldout-2]
 permissions:
   contents: read
 concurrency:
