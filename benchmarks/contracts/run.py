@@ -331,7 +331,7 @@ def one(cohort, tools, name, out, cpus):
             keep(out, evidence)
             return {**row, 'label': 'inconclusive', 'cause': 'FAULT IN THE TOOL: proved, and a sample breaks the contract'}
         judged, bad = stage('judge', lambda: judge(d, path, out, LIMIT, MEMORY, cpus))
-        if bad or judged[0] or judged[1]['conditional'] != (r['label'] == 'conditional'):
+        if bad or judged[0] or judged[1]['conditional'] != (r['label'] == 'conditional') or judged[1]['elf_sha256'] != row['elf_sha256']:
             return {**row, 'label': 'inconclusive', 'cause': 'the separate judge refuses the theorem'}
         row['frame'] = judged[1]['frame']
         n, bad = stage('admit', lambda: admitted(name, out, kinds, samples_file))

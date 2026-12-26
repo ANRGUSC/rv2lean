@@ -3,8 +3,9 @@
     judge.py CONTRACT_DIR ELF OUT       OUT holds MeetsID.lean, MeetsID.olean and ContractID.olean
 
 The target is written again from the ELF file and contract.json, and compiled without the contract. Only the frame
-size and two flags for each data segment are read from the module, because the proof search chooses them. They are
-returned, so that the caller can show them. Judge.lean then compares and checks everything as plain constants.
+size and two flags for each data segment (read, written) are read from the module, because the proof search chooses
+them. The caller gets the frame, the hash of the ELF file, and whether start values of writable data are assumed. A
+module that lets the code change read-only data is refused. Judge.lean then compares and checks everything as plain constants.
 """
 import json, os, pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -34,7 +35,10 @@ def expected(contract_dir, elf, module):
     data = [(g, *flags[g[0]]) for g in image.data if g[0] in flags]
     text = prover.module(image, contract, '', 'none', data, frame, True, 0, image.symbols[f"cc2lean_{contract['id']}"])
     start = [g[0] for g, loaded, _ in data if loaded and g[0] in image.writable]
-    return contract['id'], text[text.index(START):text.index(END)], {'frame': frame, 'conditional': bool(start)}
+    chosen = {'frame': frame, 'conditional': bool(start), 'elf_sha256': image.sha}
+    if any(written and g[0] not in image.writable for g, _, written in data):
+        raise ValueError('the module lets the code change read-only data')
+    return contract['id'], text[text.index(START):text.index(END)], chosen
 
 
 def judge(contract_dir, elf, out, limit=300, memory=6, cpus=None):
