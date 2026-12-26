@@ -80,6 +80,38 @@ def rewriteAll (g : MVarId) (hs : Array Expr) : MetaM (Option MVarId) := do
   let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
   return (← simpTarget g ctx).1
 
+partial def minTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``Min.min 4 && !e.hasLooseBVars && e.getArg! 0 == nat then acc.insert e else acc
+    return minTerms a (minTerms f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return minTerms b (minTerms t acc)
+  | .mdata _ e | .proj _ _ e => return minTerms e acc
+  | _ => return acc
+
+/-- Replace a minimum by the side that is known to be the smaller one. -/
+elab "contract_min" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let ts := minTerms (← instantiateMVars (← g.getType)) {}
+    if ts.isEmpty then return #[]
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    for t in ts do
+      let a := t.getArg! 2
+      let b := t.getArg! 3
+      for (p, q, l) in [(a, b, ``Nat.min_eq_left), (b, a, ``Nat.min_eq_right)] do
+        let le := leN p q
+        let (r, _) ← ((do linear (← relevant facts le) le).run cx).run {}
+        if let some h := r then
+          out := out.push (← mkAppM l #[h])
+          break
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+
 /-- Spell out short pieces of a region that stays whole. -/
 elab "contract_slices" : tactic => do
   let g ← getMainGoal
@@ -153,17 +185,18 @@ elab "contract_norm" : tactic => do
   let mut g ← getMainGoal
   let news ← g.withContext do
     let (cx, facts) ← leafCx
-    let mut out : Array (Expr × Expr) := #[]
+    let mut out : Array (Expr × Expr × Expr) := #[]
     for (t, h) in facts do
       let some (_, x, v) := t.app3? ``Eq | continue
       unless x.isFVar && (v.getAppFn.constName?.map (·.getPrefix)) == some `RV2Lean.Contract.V do continue
       let ((v', p), _) ← ((reval { pc := 0, regs := .nil, mem := #[], P := .const ``True [] } v (force := true)).run cx).run {}
-      if let some p := p then out := out.push (eqNat x v', lem "trans3" #[x, v, v', h, p])
+      if let some p := p then out := out.push (eqNat x v', lem "trans3" #[x, v, v', h, p], h)
     return out
-  for (t, h) in news do
+  for (t, h, old) in news do
     g ← g.assert `norm t h
     let (_, g') ← g.intro1P
-    g := g'
+    -- the new equation says all that the old one did
+    g ← if old.isFVar then g'.tryClear old.fvarId! else pure g'
   replaceMainGoal [g]
 
 partial def modTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
@@ -263,6 +296,7 @@ macro_rules
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
       simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq] at *
+      all_goals contract_min
       all_goals contract_slices
       all_goals contract_each
       all_goals contract_norm
