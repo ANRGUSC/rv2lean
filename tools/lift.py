@@ -452,8 +452,8 @@ def main():
             (args.auto and args.require_summary and not (args.open_calls or args.layout or args.export_contract)),
             "--witnessed needs --adaptive or --auto --require-summary")
     require(not args.every_caller or not (args.state_only or args.open_calls or args.export_contract or
-                                          args.layout or args.wide or args.uart_rom),
-            "--every-caller needs a total result and cannot be combined with --wide or conditional modes")
+                                          args.layout or args.uart_rom),
+            "--every-caller needs a total result and cannot be combined with --layout or conditional modes")
     require(args.adaptive_seconds is None or (args.adaptive and args.adaptive_seconds>0),
             "--adaptive-seconds needs --adaptive and a positive number of seconds")
     require(not args.prior_report or args.adaptive, "--prior-report needs --adaptive")

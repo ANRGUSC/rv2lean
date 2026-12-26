@@ -26,6 +26,84 @@ def leaf(code):
     return True
 
 
+def witness(code, checks, ns=""):
+    """The layout of the certificate's own witness, and the lemma that turns it into a state."""
+    regs, accepts = ns+"witnessRegs", ns+"accepts"
+    if "def windows :" in code:
+        return (f"(Flow.Layout.exposed {ns}windows.starts {regs} 1048576 {ns}witnessByte)",
+                f"Return.inhabited_windows {ns}windows {ns}layoutCheck ({checks}) {regs} 1048576 {ns}witnessByte")
+    if "def witnessMemory :" in code:
+        return (f"({ns}witnessMemory.layout {ns}fieldAddresses {regs} 1048576)",
+                f"Return.inhabited_pattern {accepts} ({checks}) {ns}witnessMemory {ns}fieldAddresses {regs} 1048576")
+    if "def fieldAddresses" in code:
+        return (f"(Flow.Layout.zeroFields ({ns}fieldAddresses {regs}) {regs} 1048576)",
+                f"Return.inhabited_zero {accepts} ({checks}) {ns}fieldAddresses {regs} 1048576")
+    return (f"(Flow.Layout.inputs {regs} 1048576)",
+            f"Return.inhabited_inputs {accepts} ({checks}) {regs} 1048576")
+
+
+def attach_joined(code, name):
+    """Add the theorem to a joined module. Any arm may follow the caller's address."""
+    head = code.index(f"\nnamespace {name}\nopen RV2Lean")
+    end = code.index(f"\nend {name}\n",head)
+    joined = code[head:end]
+    order = re.search(r"^def arms : .*? := \[(.*?)\]$",joined,re.M)[1].split(", ")
+    found = re.findall(r"^def (arm\d+) : Flow\.Arm (\S+) :=\n  ⟨(\w+)\.structured, .*?, (Sparse\.machine|machine) \w+\.image, ",joined,re.M)
+    of = {arm:(ns,tick) for arm,_,ns,tick in found}
+    if not of or set(order) - {a+x for a in of for x in ("","Listed")}:
+        raise ValueError("unexpected joined module")
+    entry = found[0][1]
+    theorem = re.search(r"theorem transform_correct \(rom : Image\) (.*?)\n.*?covered_total rom (.*) v h$",joined,re.M|re.S)
+    given, loaded = theorem[1], theorem[2]
+    text = "\n"
+    listing = lambda ns,tick: f"Return.{'listing' if tick=='machine' else 'sparseListing'} {ns}.image"
+    for arm,(ns,tick) in of.items():
+        proof = f"Return.listed {ns}.image (by decide)" if tick=="machine" else f"Return.sparseListed {ns}.image (by decide +kernel)"
+        text += f"""theorem {arm}_reads : Return.Listed ({tick} {ns}.image) Return.im ({listing(ns,tick)}) :=
+  {proof}
+"""
+    parts = ", ".join(f"⟨{a}, _, {a.removesuffix('Listed')}_reads⟩" for a in order)
+    ns, tick = of[order[0]]
+    start = code.index(f"\nnamespace {ns}\n")
+    first = code[start:code.index(f"\nend {ns}\n",start)]
+    checks = f"Return.keeps Return.im ({listing(ns,tick)}) {entry}"
+    shown, lemma = witness(first,checks,ns+".")
+    fields = (f"{ns}.fieldAddresses" if "def fieldAddresses : Flow.Layout.Descriptors" in first else
+              f"(fun r _ => {ns}.fieldAddresses r)" if "def fieldAddresses" in first else "(fun _ _ => [])")
+    text += f"""
+def traced : List (Flow.Arm.Traced {entry}) := [{parts}]
+
+/-- Some arm accepts some finite list of initial words, and on that arm every
+    path ends in a jump to the address that the caller left in ra. -/
+def callerConditions (v : Flow.Values) := Flow.Arm.Kept traced v
+
+theorem caller_entry (v : Flow.Values) (h : callerConditions v) : entryConditions v :=
+  Flow.Arm.Kept.covered h
+
+/-- The function returns to every caller with the joined result. Memory differs
+    between callers only in bytes that held the caller's address. -/
+theorem returns_to_every_caller (rom : Image) {given}
+    (v : Flow.Values) (h : callerConditions v) :
+    ∃ saved : Nat → Bool, Return.ToEveryCaller (machine rom) 4 (v.atPC {entry})
+      ((transform v).get 10) (transform v).ram (transform v).log saved ∧
+      ∃ a ∈ traced, ∃ ps, saved = Return.leftover Return.im a.entries {entry} (Flow.Layout.observe ps v) :=
+  Flow.Arm.kept_every_caller (as := traced) rom {loaded} v h
+
+set_option maxRecDepth 65536 in
+set_option maxHeartbeats 40000000 in
+theorem caller_ok : {checks}
+    {shown} = true := by
+  decide +kernel
+
+theorem every_caller_inhabited : ∃ v, callerConditions v := by
+  obtain ⟨v,h,k⟩ := {lemma} rfl {ns}.witness_ok caller_ok
+  exact ⟨v,Flow.Arm.kept_of_arm (as := traced) (a := ⟨arm0, _, arm0_reads⟩) (by simp [traced]) {fields} h k⟩
+"""
+    mark = re.search(r"^import .+\n",code,re.M)
+    out = code[:end]+text+code[end:]+"".join(f"#print axioms {name}.{t}\n" for t in ("returns_to_every_caller","every_caller_inhabited"))
+    return out[:mark.start()]+"import RV2Lean.JoinedReturn\n"+out[mark.start():]
+
+
 def attach(code, name):
     """Return the module with `returns_to_every_caller` and how it was obtained.
 
@@ -103,18 +181,7 @@ theorem returns_to_every_caller (v : Flow.Values) (h : {pre}) (k : callerConditi
 """
             if inputs:
                 text = text.replace("image.entry _ h.1 k","image.entry [] h.1 k")
-            if "def windows :" in code:
-                shown = "(Flow.Layout.exposed windows.starts witnessRegs 1048576 witnessByte)"
-                lemma = f"Return.inhabited_windows windows layoutCheck ({checks}) witnessRegs 1048576 witnessByte"
-            elif "def witnessMemory :" in code:
-                shown = "(witnessMemory.layout fieldAddresses witnessRegs 1048576)"
-                lemma = f"Return.inhabited_pattern accepts ({checks}) witnessMemory fieldAddresses witnessRegs 1048576"
-            elif inputs:
-                shown = "(Flow.Layout.inputs witnessRegs 1048576)"
-                lemma = f"Return.inhabited_inputs accepts ({checks}) witnessRegs 1048576"
-            else:
-                shown = "(Flow.Layout.zeroFields (fieldAddresses witnessRegs) witnessRegs 1048576)"
-                lemma = f"Return.inhabited_zero accepts ({checks}) fieldAddresses witnessRegs 1048576"
+            shown, lemma = witness(code,checks)
             text += f"""
 set_option maxRecDepth 65536 in
 set_option maxHeartbeats 40000000 in
@@ -147,26 +214,30 @@ theorem every_caller_loaded (rom : Image) (loaded : Sparse.Loaded image rom)
     return code[:first.start()]+IMPORT+code[first.start():].removesuffix(end)+text+"\n"+end, kind
 
 
-def certify(code, name, *, seconds=1800):
+def certify(code, name, *, joined=False, seconds=1800):
     """Attach the theorem and check the whole module. Raise ValueError if Lean refuses."""
     from pathlib import Path
     import subprocess
     import sys
     import tempfile
     from budget import ROOT, bounded
-    module, kind = attach(code,name)
-    subprocess.run(["lake","build","RV2Lean.LeafReturn"],cwd=ROOT,check=True,stdout=sys.stderr)
+    module, kind = (attach_joined(code,name),"checked") if joined else attach(code,name)
+    subprocess.run(["lake","build","RV2Lean.JoinedReturn" if joined else "RV2Lean.LeafReturn"],
+                   cwd=ROOT,check=True,stdout=sys.stderr)
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder)/"Candidate.lean"
         path.write_text(module)
-        command = ["lake","env","lean","-j1","-M6144","-s131072","-DwarningAsError=true",str(path)]
+        command = ["lake","env","lean","-j1","-M7680","-s131072","-DwarningAsError=true",str(path)]
         try:
             trial = bounded(command,seconds)
         except subprocess.TimeoutExpired:
             raise ValueError("the every-caller check ran out of time") from None
+    log = (trial.stdout+trial.stderr).replace(str(path),"Candidate.lean")
     if trial.returncode:
-        log = (trial.stdout+trial.stderr).replace(str(path),"Candidate.lean")
         if "is false" in log:
             raise ValueError("the witness run does not end in a jump to its caller's address")
         raise ValueError("no every-caller theorem: "+log[:600])
+    for used in re.findall(r"depends on axioms: \[(.*?)\]",log,re.S):
+        if not set(re.split(r",\s*",used)) <= {"propext","Classical.choice","Quot.sound"}:
+            raise ValueError("unexpected axioms: "+used)
     return module, kind

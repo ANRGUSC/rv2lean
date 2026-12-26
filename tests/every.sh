@@ -19,10 +19,14 @@ lift twice Twice --every-caller --report build/twice.json
 lift twice Twice --every-caller --check
 lift either Either --every-caller --report build/either.json
 lift around Around --every-caller --report build/around.json
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e around build/every.o -o build/joined.elf
+bin/rv2lean build/joined.elf build/AroundOne.lean --symbol around --adaptive --witnessed --every-caller \
+  --report build/joined.json --wide build/AroundWide.lean
 bin/rv2lean artifacts/imc/c_square_n.elf build/SquareEvery.lean --every-caller --report build/square.json
 python3 - <<'PY'
 import json
 kind = {n:json.load(open(f"build/{n}.json"))["every_caller"] for n in ("twice","either","around","square")}
+assert json.load(open("build/joined.json"))["joined"]["every_caller"] == "checked"
 assert kind == dict(twice="leaf",either="checked",around="checked",square="leaf"), kind
 PY
 
