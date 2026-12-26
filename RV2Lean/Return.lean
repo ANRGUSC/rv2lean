@@ -729,10 +729,15 @@ theorem check_next {back al w : Nat} {k : Kind} {a b : Abs} {s t : State} (h : P
         have ft := And.intro (show _ ≤ t.memory.length by rw [h.mem.length]; exact fs.1) fit.2
         have finish {m : Cells} (sets : Sets a.mem m (unsigned (signed32 u + off)) n (a.reg x)) :
             Step back al w (.store r x off n) s t {a with pc := mask (a.pc+w), mem := m} (mask (a.pc+w)) (mask (a.pc+w)) := by
-          refine ⟨_,_,?_,?_,?_,?_,?_⟩
-          rotate_left 3
-          · simp only [Kind.act,hr.1]; rw [ite_eq_left fs]
-          · simp only [Kind.act,hr.2]; rw [ite_eq_left ft]
+          have es : (Kind.store r x off n).act al w s = some {onward' w s with
+              memory := Stride.put s.memory (unsigned (signed32 u + off)) n (Machine.RiscV.read s x),
+              events := s.events ++ [.store (unsigned (signed32 u + off)) n (Machine.RiscV.read s x)]} := by
+            simp only [Kind.act,hr.1]; rw [ite_eq_left fs]
+          have et : (Kind.store r x off n).act al w t = some {onward' w t with
+              memory := Stride.put t.memory (unsigned (signed32 u + off)) n (Machine.RiscV.read t x),
+              events := t.events ++ [.store (unsigned (signed32 u + off)) n (Machine.RiscV.read t x)]} := by
+            simp only [Kind.act,hr.2]; rw [ite_eq_left ft]
+          refine ⟨_,_,es,et,?_,?_,?_⟩
           · refine ⟨h.sl,h.tl,h.regs,h.mem.store sets fit hx small pos,?_⟩
             simp [h.events,outline]
           · simp only [onward',ps]
@@ -913,29 +918,44 @@ def start (pc : Nat) (l : Flow.Layout) : Abs where
   regs := (arguments l.args 10).set 6 2 (.num l.sp)
   mem := words l.words
 
+private theorem four {a b c d : Nat} (ha : a < 256) (hb : b < 256) (hc : c < 256) (hd : d < 256) :
+    0 + a*1 + b*256 + c*65536 + d*16777216 < 4294967296 ∧
+    (0 + a*1 + b*256 + c*65536 + d*16777216) / 1 % 256 = a ∧
+    (0 + a*1 + b*256 + c*65536 + d*16777216) / 256 % 256 = b ∧
+    (0 + a*1 + b*256 + c*65536 + d*16777216) / 65536 % 256 = c ∧
+    (0 + a*1 + b*256 + c*65536 + d*16777216) / 16777216 % 256 = d :=
+  ⟨by omega, by omega, by omega, by omega, by omega⟩
+
+private theorem fetch_succ (m : List Byte) (p n : Nat) : Stride.fetch m p (n+1) =
+    Stride.fetch m p n + ((m[mask (p+n)]?).getD 0).val * 256^n := by
+  unfold Stride.fetch
+  rw [List.range_succ, List.map_append, List.sum_append]
+  simp
+
+private theorem fetch_four (m : List Byte) (p : Nat) :
+    Stride.fetch m p 4 < 4294967296 ∧
+    Stride.fetch m p 4 / 256^0 % 256 = ((m[mask (p+0)]?).getD 0).val ∧
+    Stride.fetch m p 4 / 256^1 % 256 = ((m[mask (p+1)]?).getD 0).val ∧
+    Stride.fetch m p 4 / 256^2 % 256 = ((m[mask (p+2)]?).getD 0).val ∧
+    Stride.fetch m p 4 / 256^3 % 256 = ((m[mask (p+3)]?).getD 0).val := by
+  rw [fetch_succ, fetch_succ, fetch_succ, fetch_succ, show Stride.fetch m p 0 = 0 from rfl,
+    show 256^0 = 1 from rfl, show 256^1 = 256 from rfl, show 256^2 = 65536 from rfl,
+    show 256^3 = 16777216 from rfl]
+  exact four ((m[mask (p+0)]?).getD 0).isLt ((m[mask (p+1)]?).getD 0).isLt
+    ((m[mask (p+2)]?).getD 0).isLt ((m[mask (p+3)]?).getD 0).isLt
+
 theorem fetch_byte (m : List Byte) (p j : Nat) (small : p+4 ≤ modulus) (hj : j < 4) :
     Stride.fetch m p 4 / 256^j % 256 = ((m[p+j]?).getD 0).val := by
-  unfold Stride.fetch
   have e (i : Nat) (hi : i < 4) : mask (p+i) = p+i := Nat.mod_eq_of_lt (by omega)
-  simp only [show List.range 4 = [0,1,2,3] from rfl, List.map_cons, List.map_nil, List.sum_cons,
-    List.sum_nil, e 0 (by decide), e 1 (by decide), e 2 (by decide), e 3 (by decide)]
-  have a := ((m[p+0]?).getD 0).isLt
-  have b := ((m[p+1]?).getD 0).isLt
-  have c := ((m[p+2]?).getD 0).isLt
-  have d := ((m[p+3]?).getD 0).isLt
+  have f := fetch_four m p
   have js : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by omega
-  rcases js with rfl | rfl | rfl | rfl <;> omega
+  rcases js with rfl | rfl | rfl | rfl
+  · rw [f.2.1, e 0 (by decide)]
+  · rw [f.2.2.1, e 1 (by decide)]
+  · rw [f.2.2.2.1, e 2 (by decide)]
+  · rw [f.2.2.2.2, e 3 (by decide)]
 
-theorem fetch_lt (m : List Byte) (p : Nat) : Stride.fetch m p 4 < modulus := by
-  unfold Stride.fetch
-  simp only [show List.range 4 = [0,1,2,3] from rfl, List.map_cons, List.map_nil, List.sum_cons,
-    List.sum_nil]
-  have a := ((m[mask (p+0)]?).getD 0).isLt
-  have b := ((m[mask (p+1)]?).getD 0).isLt
-  have c := ((m[mask (p+2)]?).getD 0).isLt
-  have d := ((m[mask (p+3)]?).getD 0).isLt
-  unfold modulus
-  omega
+theorem fetch_lt (m : List Byte) (p : Nat) : Stride.fetch m p 4 < modulus := (fetch_four m p).1
 
 theorem words_mem (back : Nat) (m : List Byte) (ps : List Nat) :
     Mem back (words (ps.map fun p => (p, mask (Stride.fetch m p 4)))) m.length m m := by
@@ -1011,8 +1031,8 @@ theorem start_pair {back : Nat} (small : back < modulus) (v : Flow.Values) (pc :
     intro r
     have a := all (mask (v.regs 10)) (mask (v.regs 11)) (mask (v.regs 12)) (mask (v.regs 13))
       (mask (v.regs 14)) (mask (v.regs 15)) (mask (v.regs 16)) (mask (v.regs 17)) (mask (v.regs 2)) r
-    repeat' rcases a with a | a
-    all_goals try (subst a; simp; done)
+    rcases a with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | a
+    all_goals try (simp; done)
     iterate 11 right
     refine ⟨?_,a.2.1⟩
     unfold Abs.reg
@@ -1021,10 +1041,7 @@ theorem start_pair {back : Nat} (small : back < modulus) (v : Flow.Values) (pc :
       exact fun e => a.2.2 (Fin.ext (Nat.eq_of_beq_eq_true e))
     rw [nz, Bool.cond_false]
     change (((arguments _ 10).set 6 2 _).get r.val).getD _ = _
-    rw [show ((arguments [mask (v.regs 10), mask (v.regs 11), mask (v.regs 12), mask (v.regs 13),
-      mask (v.regs 14), mask (v.regs 15), mask (v.regs 16), mask (v.regs 17)] 10).set 6 2
-        (.num (mask (v.regs 2)))).get r.val = none from a.1]
-    rfl
+    exact congrArg (·.getD .same) a.1
   rcases cases r with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | ⟨e,ne⟩
   · exact ⟨rfl,rfl⟩
   · exact ⟨link,rfl⟩
