@@ -1,0 +1,18 @@
+{
+ "schema": 1,
+ "lean": "4.35.0",
+ "firmware": {
+  "evidence_sha256": "7513a3bfd1db6f8b85ef7c1aa524690589c0277976be73092f34ec3f599a7f69",
+  "theorems": 6402,
+  "modules": 113,
+  "tests": 69
+ },
+ "library": {
+  "theorems": 1143,
+  "axioms": [
+   "Classical.choice",
+   "Quot.sound",
+   "propext"
+  ]
+ }
+}

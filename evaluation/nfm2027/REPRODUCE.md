@@ -35,9 +35,11 @@ Install [Elan](https://github.com/leanprover/elan). It fetches the pinned Lean.
 ```sh
 lake build
 lake env lean -DwarningAsError=true Audit.lean
+lake env leanchecker Logic Machine RV2Lean Spec Generated Examples Advanced
 ```
 
-The last line prints the theorem count and the axioms, which `proof-audit.json` records. To rebuild
+The audit prints the theorem count and the axioms, which `proof-audit.json` records. `leanchecker` then
+replays the proofs in the kernel. To rebuild
 the 18 images from C and Rust and compare them with two emulators, use `tools/verify.sh` with the
 compilers in [check.yml](../../.github/workflows/check.yml).
 
