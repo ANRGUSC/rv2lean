@@ -6,7 +6,8 @@ contains the unmodified `tasmota32c3` application at
 The artifact archive SHA-256 is
 `0a07a2e486075bec64658f088656dd07f1243ade86705e4cf5f4696428a735ac`.
 The [generated Lean input](TasmotaImage.lean) pins both extracted file hashes.
-The archive has limited retention. Keep a local copy for exact replay.
+The artifact expires on January 4, 2027. The [firmware README](README.md#rebind-all-proof-inputs-to-the-original-firmware)
+says where the same archive is kept. Keep a local copy for exact replay.
 
 From the repository root, after installing the pinned toolchain and requirements:
 
@@ -93,7 +94,8 @@ operations, return zero without memory effects. Service writes modeled
 outside the CPU event log are confined to DRAM. Actual service behavior,
 including freedom from GPIO side effects, remains an implementation premise.
 
-**Reproduction.** Use the original TS-D pair from run 50679508275.
+**Reproduction.** Use the original TS-D pair from run 50679508275, which is one of the preserved
+[original pairs](README.md#rebind-all-proof-inputs-to-the-original-firmware).
 
 | File | SHA-256 |
 | --- | --- |
@@ -341,7 +343,9 @@ NVS set and commit, which succeed in this model.
 - `everyOpen` and `staleFile` cover all 36 ordered pairs of policies. Boot
   always selects the first one.
 - `fragmentedRefuted` rules out the latest-policy specification for every
-  allocator whose largest free block stays between 136 and 658 bytes. The block
+  allocator whose largest free block stays between 136 and 658 bytes during the
+  second save's file open. The first save is assumed to have written the file, and
+  the allocations of the NVS code are not subject to this limit. The block
   size may change between requests. Fresh blocks and unused stack may hold any
   bytes.
 - `granted` is the control. With 659 bytes the driver goes on to
