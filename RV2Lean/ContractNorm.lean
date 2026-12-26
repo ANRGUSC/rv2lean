@@ -133,6 +133,12 @@ theorem byte_add_shl {h c y k : Nat} (l : 8 * (k + 1) ≤ c % 32) : V.byte (V.ad
     Nat.mod_eq_zero_of_dvd (Nat.dvd_trans d (Nat.dvd_mul_left _ h)), Nat.zero_add, Nat.mod_mod]
 theorem byte_mod {x m k : Nat} (d : m % 256 ^ (k + 1) = 0) : V.byte (x % m) k = V.byte x k :=
   byte_low (Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero d))
+theorem byte_sx16 {x k : Nat} (h : k < 2) : V.byte (V.sx16 x) k = V.byte x k := by
+  have : k = 0 ∨ k = 1 := by omega
+  unfold V.sx16 V.byte
+  rcases this with rfl | rfl <;> split <;> omega
+theorem byte_sx8 (x : Nat) : V.byte (V.sx8 x) 0 = V.byte x 0 := by
+  unfold V.sx8 V.byte; split <;> omega
 theorem shl_twice (x a b : Nat) : V.shl (V.shl x a) b = x * 2 ^ (a % 32 + b % 32) % 4294967296 := by
   unfold V.shl; rw [Nat.mod_mul_mod, Nat.mul_assoc, ← Nat.pow_add]
 theorem shl_shl {x a b c : Nat} (h : a % 32 + b % 32 = c) (hc : c < 32) : V.shl (V.shl x a) b = V.shl x c := by

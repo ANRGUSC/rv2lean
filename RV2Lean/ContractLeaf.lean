@@ -145,7 +145,29 @@ elab "contract_ite" : tactic => do
     match ← g.withContext (rewriteAll g hs) with
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
-    evalTactic (← `(tactic| all_goals (try simp only [↓reduceIte, not_true_eq_false, not_false_eq_true, true_and, and_true])))
+    evalTactic (← `(tactic| all_goals (try simp only [↓reduceIte, not_true_eq_false, not_false_eq_true, true_and, and_true,
+      false_and, and_false, true_or, or_true, false_or, or_false, false_implies, true_implies, implies_true])))
+
+partial def rangeTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``List.range 1 && ((numOf? a).any (· ≤ 64)) then acc.insert e else acc
+    return rangeTerms a (rangeTerms f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return rangeTerms b (rangeTerms t acc)
+  | .mdata _ e | .proj _ _ e => return rangeTerms e acc
+  | _ => return acc
+
+/-- Write out `List.range n` for a numeral `n`. Fails if there is none. -/
+elab "contract_range" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    (rangeTerms (← instantiateMVars (← g.getType)) {}).toArray.mapM fun t => do
+      let l ← mkListLit nat ((List.range ((numOf? t.appArg!).getD 0)).map numeral)
+      mkDecideProof (← mkEq t l)
+  if hs.isEmpty then throwError "contract_range: nothing to write out"
+  match ← g.withContext (rewriteAll g hs) with
+  | some g => replaceMainGoal [g]
+  | none => replaceMainGoal []
 
 /-- Spell out short pieces of a region that stays whole. -/
 elab "contract_slices" : tactic => do
@@ -360,6 +382,8 @@ macro_rules
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
       simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
+      all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
+        CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
       all_goals contract_ite
       all_goals contract_min
       all_goals contract_slices
@@ -372,5 +396,5 @@ macro_rules
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
       all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
-      all_goals contract_arith))
+      all_goals (first | with_reducible assumption | contract_arith)))
 end RV2Lean.Contract.Auto

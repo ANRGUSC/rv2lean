@@ -641,6 +641,11 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           let j := a % 32 / 8
           let r ← norm "byte" z (lit (j + k))
           return chain u (v2 "byte" z (lit (j + k))) (some (lem "byte_shr" #[z, ae, y, lit j, reflNat (lit (a % 32))])) r
+    if let .app (.const n _) z := x then
+      if n == vn "sx16" && k < 2 then
+        return chain u (v2 "byte" z y) (some (lem "byte_sx16" #[z, y, leProof (k + 1) 2])) (← norm "byte" z y)
+      if n == vn "sx8" && k == 0 then
+        return chain u (v2 "byte" z y) (some (lem "byte_sx8" #[z])) (← norm "byte" z y)
     if let some (hi, lo) := isV "add" x then if let some (z, ce) := isV "shl" hi then
       if let some c := litOf? ce then
         if 8 * (k + 1) ≤ c % 32 then
