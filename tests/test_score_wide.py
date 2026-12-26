@@ -60,6 +60,9 @@ class Tables(unittest.TestCase):
         self.assertTrue(ok,text)
         self.assertEqual((len(old),len(new)),(6,6))
         self.assertIn("inputs covered 25.0% -> 100.0%",text)
+        # The committed tables give the same totals.
+        with mock.patch.object(w,"spread",lambda pairs: (0,1)):
+            self.assertIn(w.report(old,new)[0],text)
 
     def test_one_missing_seed_is_a_missing_function(self):
         ok, text, *_ = self.tables({"a":[result(0),result(1)],"b":[result(0)],"c":[result(0),result(1)]})

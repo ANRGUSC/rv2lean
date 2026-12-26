@@ -19,6 +19,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import csv
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -293,6 +294,11 @@ def report(baseline, candidate):
                       f"    uncovered share removed {100*removed:.1f}% (resampled functions: {100*lo:.0f}% to {100*hi:.0f}%)",
                       f"    by path {mean(b,lambda r:r['path_rate']):.1f}% -> {mean(c,lambda r:r['path_rate']):.1f}%",
                       f"    complete {sum(x == 1 for x,_ in pairs)} -> {sum(y == 1 for _,y in pairs)}; below half {sum(x < .5 for x,_ in pairs)} -> {sum(y < .5 for _,y in pairs)}"]
+            if title.startswith("all"):
+                for project in sorted({k[0] for k in keys}):
+                    own = [k for k in keys if k[0] == project]
+                    share = lambda t: 100*sum(part("admitted")(t[k]) for k in own)/len(own)
+                    lines.append(f"      {project}: {len(own)} functions, {share(b):.1f}% -> {share(c):.1f}%")
         for k in c:
             if c[k]["status"] != "measured" or int(c[k]["undecided"]):
                 lines.append(f"  not fully measured: {' '.join(k)}: {c[k]['status']}, {c[k]['evaluated']} of {c[k]['clean']} decided"+(f" ({c[k]['reason']})" if c[k]["reason"] else ""))
@@ -316,16 +322,24 @@ def shard(text):
 def main():
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("set",help="name of a manifest, without .jsonl")
-    p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--output",type=Path,help="folder for certificates, logs and tables")
     p.add_argument("--shard",type=shard,default=(1,1),metavar="I/N")
     p.add_argument("--jobs",type=int,default=2,help="allow about 4 GB for each")
     p.add_argument("--tables",action="store_true",help="only write and check the tables")
+    p.add_argument("--read",type=Path,metavar="PREFIX",help="only recompute the totals from PREFIX-baseline.csv and PREFIX-candidate.csv")
     p.add_argument("--retry",action="store_true",help="score functions that ended in an error once more")
     p.add_argument("--rebuilt",action="store_true",help="allow images that differ from the manifest. For disclosed sets only")
     p.add_argument("--development",action="store_true",help="allow uncommitted code or a changed commit. For disclosed sets only")
     for hidden in ("--step","--symbol","--project"): p.add_argument(hidden,help=argparse.SUPPRESS)
     sys.path.insert(0,str(HERE))
-    sys.exit(0 if Run(p.parse_args()).main() else 1)
+    a = p.parse_args()
+    if a.read:
+        both = [list(csv.DictReader(io.StringIO(Path(f"{a.read}-{arm}.csv").read_text()))) for arm in ("baseline","candidate")]
+        text, problems = report(*both)
+        print(text+"".join("\nproblem: "+x for x in problems))
+        sys.exit(1 if problems else 0)
+    if not a.output: p.error("--output is required")
+    sys.exit(0 if Run(a).main() else 1)
 
 
 if __name__ == "__main__":
