@@ -1,5 +1,7 @@
 # Held-out test of joined certificates on ten new projects
 
+**[Results](R2-RESULTS.md): the test does not pass.** The text below is the protocol as it was frozen.
+
 Written before any RV2Lean tool ran on these projects. Their code has been
 fetched, configured, compiled and linked, and nothing else. No disassembly of the
 images was read.
