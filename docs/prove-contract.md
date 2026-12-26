@@ -52,6 +52,10 @@ builds the state from an input and a placement. The input is one of the shortest
 guess without `--samples`. The command requires both theorems and allows only the axioms propext,
 Classical.choice and Quot.sound.
 
+The command reads this from Lean's output for a module that imports the contract. If a contract file isn't trusted,
+add `python3 benchmarks/contracts/judge.py OUT ID`. It checks the compiled theorem in a separate process that
+doesn't elaborate the contract file. The cohort command always does this.
+
 ## How the proof is found
 
 1. A [symbolic run](../RV2Lean/ContractTactic.lean) follows the bytes from the entry. It asks which branches are

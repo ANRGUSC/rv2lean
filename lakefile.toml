@@ -31,6 +31,12 @@ name = "contract-step"
 srcDir = "benchmarks/contracts"
 root = "Step"
 
+[[lean_exe]]
+name = "contract-judge"
+srcDir = "benchmarks/contracts"
+root = "Judge"
+supportInterpreter = true
+
 [[lean_lib]]
 name = "Generated"
 globs = ["Generated.+"]

@@ -11,6 +11,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import contract as prover
+from judge import judge
 from machine import Call, Elf, Reference, WIDTH
 
 RUST = 'riscv32imc-unknown-none-elf'
@@ -49,7 +50,8 @@ class Cohort:
             d = src / name
             if (d / '.git/fetched').exists() or (d.exists() and not (d / '.git').exists()):
                 continue
-            shutil.rmtree(d, ignore_errors=True)
+            if d.exists():      # never delete a clone that this command didn't make, or didn't finish
+                raise SystemExit(f'{d} is a clone without the mark .git/fetched. Move it away, or create the mark if it is at {p["commit"]}')
             d.mkdir(parents=True)
             for c in (['init', '-q'], ['remote', 'add', 'origin', p['url']], ['fetch', '-q', '--depth', '1', 'origin', p['commit']], ['checkout', '-q', 'FETCH_HEAD']):
                 output('git', '-C', d, *c)
@@ -265,6 +267,8 @@ def plain(cause):
         if part in cause:
             return text
     stage, _, rest = cause.partition(': ')
+    if stage in ('build', 'import', 'load', 'compare', 'admit', 'search', 'judge'):
+        return f"{stage}: {rest if re.match(r'time limit|memory limit', rest) else 'this stage failed'}"
     if stage in ('symbolic run', 'proof', 'the contract does not elaborate') and not re.match(r'time limit|memory limit|axioms beyond', rest):
         steps = re.match(r'more than \d+ symbolic steps', rest)
         return f"{stage}: {steps[0] if steps else 'Lean stops with an error'}"
@@ -294,13 +298,14 @@ def one(cohort, tools, name, out, cpus):
     samples = prover.read_samples(samples_file, kinds)
     built, cause = stage('build', lambda: tools.build(name, out))
     if cause:
-        return {**row, 'cause': cause}
+        return {**row, 'cause': plain(cause)}
     path, absent = built
     elf = Elf(path)
     elf.path = path
     row['elf_sha256'] = sha(elf.raw)
     if absent:
-        row['absent_symbols'] = absent
+        row['absent_symbols'] = len(absent)
+        (out / 'absent.txt').write_text('\n'.join(absent) + '\n')
     _, no_import = stage('import', lambda: bring_in(name, elf, out, cpus))
     row['import'] = not no_import
     r, _ = stage('prove', lambda: prover.prove(d, path, out, LIMIT, MEMORY, samples=samples_file, cpus=cpus))
@@ -311,26 +316,30 @@ def one(cohort, tools, name, out, cpus):
         compared, bad = stage('compare', lambda: runs.compare(samples)) if runs else (None, bad)
         row['agree'], why, evidence = compared or (0, bad, None)
         if why:
-            row['disagree'] = why
+            row['disagree'] = sum(why.values()) if isinstance(why, dict) else plain(why)
+            (out / 'disagree.json').write_text(json.dumps(why, indent=1) + '\n')
     row.update(label=r['label'], cause=plain(r['cause']))
     if r['label'] in ('unconditional', 'conditional'):
         row.update(theorem=f'RV2Lean.Meets{name}.meets', module_sha256=r['module_sha256'])
         if evidence:
             keep(out, evidence)
-            raise SystemExit(f'{name}: proved, and a sample breaks the contract. See {out}/evidence.json')
+            return {**row, 'label': 'inconclusive', 'cause': 'FAULT IN THE TOOL: proved, and a sample breaks the contract'}
+        refused, bad = stage('judge', lambda: judge(out, name, LIMIT, MEMORY, cpus))
+        if refused or bad:
+            return {**row, 'label': 'inconclusive', 'cause': 'the separate judge refuses the theorem'}
         n, bad = stage('admit', lambda: admitted(name, out, kinds, samples_file))
         row['admitted' if r['label'] == 'unconditional' else 'admitted_conditional'] = n or 0
         if bad:
-            row['cause'] = '; '.join(x for x in (row['cause'], bad) if x)
+            row['cause'] = '; '.join(x for x in (row['cause'], plain(bad)) if x)
         return row
     if runs and not evidence:
         found, bad = stage('search', lambda: runs.search(samples, kinds))
-        evidence, row['searched'] = found or (None, bad)
+        evidence, row['searched'] = found or (None, plain(bad))
     if evidence:
         keep(out, evidence)
         row.update(label='contradicted', cause=CONTRADICTED)
     elif no_import:
-        row.update(label='unsupported', cause=f"{no_import}; {plain(r['cause'])}")
+        row.update(label='unsupported', cause=f"{plain(no_import)}; {plain(r['cause'])}")
     return row
 
 
@@ -351,7 +360,7 @@ def main():
         raise SystemExit('commit first: the row names one commit')
     cohort.fetch(src)
     print('building RV2Lean', flush=True)
-    sp.run(['lake', 'build', 'RV2Lean.ContractLeaf', 'RV2Lean.ContractWitness', 'RV2Lean.Reached', 'RV2Lean.Rules', 'CC2Lean', 'contract-replay', 'contract-step'], cwd=ROOT, check=True)
+    sp.run(['lake', 'build', 'RV2Lean.ContractLeaf', 'RV2Lean.ContractWitness', 'RV2Lean.Reached', 'RV2Lean.Rules', 'CC2Lean', 'contract-replay', 'contract-step', 'contract-judge'], cwd=ROOT, check=True)
     tools = Toolchain(cohort, src)
     forms = out / 'forms.json'
     if not a.only:
@@ -366,9 +375,12 @@ def main():
         try:
             r = one(cohort, tools, name, out / name, cpus)
         except Exception as e:
-            r = {'import': False, 'agree': 0, 'admitted': 0, 'label': 'unsupported', 'cause': f'{type(e).__name__}: {e}'}
+            r = {'import': False, 'agree': 0, 'admitted': 0, 'label': 'unsupported', 'cause': 'the runner failed on this function'}
+            (out / f'{name}.crash').write_text(traceback.format_exc())
         finally:
             slots.put(cpus)
+        (out / 'rows').mkdir(exist_ok=True)
+        (out / 'rows' / f'{name}.json').write_text(json.dumps(r, indent=1) + '\n')
         print(name, r['label'], 'import' if r['import'] else 'no import', r['agree'], r['admitted'], r.get('seconds'), r['cause'][:160], flush=True)
         return r
     names = a.only or cohort.names
