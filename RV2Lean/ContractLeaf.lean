@@ -41,11 +41,130 @@ elab "contract_arith" : tactic => do
     let t ← instantiateMVars (← g.getType)
     let (cx, facts) ← leafCx
     let (r, st) ← ((do linear (← relevant facts t) t (noisy := true)).run cx).run {}
-    let (r, st) ← if r.isSome then pure (r, st) else ((do linear (← relevant facts t) t (noisy := true) (split := true)).run cx).run {}
+    let done := r.isSome
+    let (r, st) ← if done then pure (r, st) else ((do linear (← relevant facts t) t (noisy := true) (split := true)).run cx).run {}
+    let done := r.isSome
+    -- the facts may contradict each other without the goal
+    let r ← if done then pure r else do
+      let (r, _) ← ((linear facts (.const ``False [])).run cx).run {}
+      pure (r.map fun h => mkApp2 (.const ``False.elim [0]) t h)
     match r with
     | some h => g.assign h
     | none => throwError "contract_arith: open\n{g}\n{st.note}"
   replaceMainGoal []
+
+/-- The elements `l[i]?.getD d` in a term. -/
+partial def elemTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``Option.getD 3 && !e.hasLooseBVars && (e.getArg! 1).isAppOf ``GetElem?.getElem? then acc.insert e else acc
+    return elemTerms a (elemTerms f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return elemTerms b (elemTerms t acc)
+  | .mdata _ e | .proj _ _ e => return elemTerms e acc
+  | _ => return acc
+
+partial def sliceTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``List.take 3 && !e.hasLooseBVars && (e.getArg! 2).isAppOfArity ``List.drop 3
+        && (numOf? (e.getArg! 1)).isSome then acc.insert e else acc
+    return sliceTerms a (sliceTerms f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return sliceTerms b (sliceTerms t acc)
+  | .mdata _ e | .proj _ _ e => return sliceTerms e acc
+  | _ => return acc
+
+/-- Rewrite the goal with proved equations. -/
+def rewriteAll (g : MVarId) (hs : Array Expr) : MetaM (Option MVarId) := do
+  let mut thms : SimpTheorems := {}
+  for h in hs, i in [0:hs.size] do thms ← thms.add (.other (.mkSimple s!"eq{i}")) #[] h
+  let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+  return (← simpTarget g ctx).1
+
+/-- Spell out short pieces of a region that stays whole. -/
+elab "contract_slices" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let ts := sliceTerms (← instantiateMVars (← g.getType)) {}
+    if ts.isEmpty then return #[]
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    for t in ts do
+      let some n := numOf? (t.getArg! 1) | continue
+      let i := (t.getArg! 2).getArg! 1
+      let l := (t.getArg! 2).getArg! 2
+      unless t.getArg! 0 == mkApp (.const ``BitVec []) (numeral 8) && n ≤ 64 do continue
+      let le := leN (addN i (numeral n)) (mkApp2 (.const ``List.length [0]) (mkApp (.const ``BitVec []) (numeral 8)) l)
+      let (r, _) ← ((do linear (← relevant facts le) le).run cx).run {}
+      if let some h := r then
+        let at' (k : Nat) : MetaM Expr := do
+          let j := if k = 0 then i else match i.getAppFn.constName?, i.getAppArgs with
+            | some ``HAdd.hAdd, #[_, _, _, _, a, b] => match numOf? b with
+              | some c => addN a (numeral (c + k))
+              | none => addN i (numeral k)
+            | _, _ => addN i (numeral k)
+          mkAppM ``Option.getD #[← mkAppM ``GetElem?.getElem? #[l, j], toExpr (0 : BitVec 8)]
+        let es ← liftMetaM ((Array.range n).mapM at')
+        let r ← mkListLit (mkApp (.const ``BitVec []) (numeral 8)) es.toList
+        out := out.push (mkApp2 (.const ``id [0]) (← mkEq t r) (lem "slice_all" #[l, i, numeral n, h]))
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+    evalTactic (← `(tactic| all_goals (try simp only [List.foldr_cons, List.foldr_nil])))
+
+/-- Use a fact about all bytes of a region at each byte that the goal or a hypothesis reads. -/
+elab "contract_each" : tactic => do
+  let g ← getMainGoal
+  let mut g := g
+  let new ← g.withContext do
+    let mut ts := elemTerms (← instantiateMVars (← g.getType)) {}
+    let mut alls : Array Expr := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      let t ← instantiateMVars d.type
+      if ← isProp t then
+        ts := elemTerms t ts
+        for (t, h) in ← parts t d.toExpr do
+          if let .forallE _ x (.forallE _ m _ _) _ := t then
+            if x.isAppOfArity ``BitVec 1 && m.isAppOf ``Membership.mem then alls := alls.push h
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    if alls.isEmpty then return out
+    for t in ts do
+      let q := (t.getArg! 1).getAppArgs
+      let l := q[5]!
+      let i := q[6]!
+      let lt := ltN i (mkApp2 (.const ``List.length [0]) (mkApp (.const ``BitVec []) (numeral 8)) l)
+      let (r, _) ← ((do linear (← relevant facts lt) lt).run cx).run {}
+      if let some hi := r then
+        for h in alls do
+          try out := out.push (← mkAppM ``N.all_at #[h, hi]) catch _ => pure ()
+    return out
+  for h in new do
+    let t ← g.withContext do return (← instantiateMVars (← inferType h)).headBeta
+    g ← g.assert `each t h
+    let (_, g') ← g.intro1P
+    g := g'
+  replaceMainGoal [g]
+
+/-- Put the word operations of named values in normal form again, now that more bounds are known. -/
+elab "contract_norm" : tactic => do
+  let mut g ← getMainGoal
+  let news ← g.withContext do
+    let (cx, facts) ← leafCx
+    let mut out : Array (Expr × Expr) := #[]
+    for (t, h) in facts do
+      let some (_, x, v) := t.app3? ``Eq | continue
+      unless x.isFVar && (v.getAppFn.constName?.map (·.getPrefix)) == some `RV2Lean.Contract.V do continue
+      let ((v', p), _) ← ((reval { pc := 0, regs := .nil, mem := #[], P := .const ``True [] } v (force := true)).run cx).run {}
+      if let some p := p then out := out.push (eqNat x v', lem "trans3" #[x, v, v', h, p])
+    return out
+  for (t, h) in news do
+    g ← g.assert `norm t h
+    let (_, g') ← g.intro1P
+    g := g'
+  replaceMainGoal [g]
 
 partial def modTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
   let mut acc := acc
@@ -108,6 +227,24 @@ elab "contract_pin" : tactic => do
       replaceMainGoal [g]
       again := true
 
+/-- Use the equations between lists that a case split on the shape of the input leaves behind. -/
+elab "contract_shape" : tactic => do
+  let mut again := true
+  while again do
+    again := false
+    let g ← getMainGoal
+    let found ← g.withContext do
+      for d in ← getLCtx do
+        if d.isImplementationDetail then continue
+        if let some (t, _, _) := (← instantiateMVars d.type).eq? then
+          if t.isAppOf ``List then return some d.fvarId
+      return none
+    if let some f := found then
+      match ← g.cases f with
+      | #[s] => replaceMainGoal [s.mvarId]; again := true
+      | #[] => replaceMainGoal []
+      | _ => throwError "contract_shape: more than one case"
+
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
@@ -115,6 +252,7 @@ macro_rules
   | `(tactic| contract_facts [$xs,*] at $h) => `(tactic| (
       simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at $h:ident
       repeat' (first | split at $h:ident | (exfalso; exact Bool.noConfusion $h:ident))
+      all_goals contract_shape
       all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, -List.getD_eq_getElem?_getD] at $h:ident)))
 
 syntax "contract_leaf" "[" ident,* "]" : tactic
@@ -125,6 +263,9 @@ macro_rules
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
       simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq] at *
+      all_goals contract_slices
+      all_goals contract_each
+      all_goals contract_norm
       all_goals contract_mod
       all_goals (repeat' split)
       all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.cons.injEq, true_and, and_true])

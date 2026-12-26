@@ -635,10 +635,10 @@ theorem lt_mul2 {a b m n q : Nat} (h : a < m) (k : b < n) (e : (m - 1) * (n - 1)
 theorem lt_sub (a b : Nat) : V.sub a b < 4294967296 := V.mod_lt _
 theorem lt_mul (a b : Nat) : V.mul a b < 4294967296 := V.mod_lt _
 theorem lt_shl (a b : Nat) : V.shl a b < 4294967296 := V.mod_lt _
-theorem lt_shl' {a b m n : Nat} (h : a < m) (k : m * 2 ^ (b % 32) = n) : V.shl a b < n := by
+theorem lt_shl' {a b m n : Nat} (h : a < m) (k : (m - 1) * 2 ^ (b % 32) + 1 = n) : V.shl a b < n := by
   unfold V.shl
   refine Nat.lt_of_le_of_lt (Nat.mod_le _ _) ?_
-  rw [← k]; exact Nat.mul_lt_mul_of_pos_right h (Nat.two_pow_pos _)
+  rw [← k]; exact Nat.lt_succ_of_le (Nat.mul_le_mul_right _ (Nat.le_sub_one_of_lt h))
 theorem lt_mod {m : Nat} (x : Nat) (h : Nat.blt 0 m = true) : x % m < m := Nat.mod_lt _ (Nat.le_of_ble_eq_true h)
 theorem lt_mod' {x n : Nat} (m : Nat) (h : x < n) : x % m < n := Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 theorem lt_prod {a b m n q : Nat} (h : a < m) (k : b < n) (e : (m - 1) * (n - 1) + 1 = q) : a * b < q := by
@@ -694,6 +694,10 @@ theorem even_lit {u t : Nat} (h : u = t) (e : Nat.beq (t % 2) 0 = true) : u = t 
 
 /-! Decided conditions -/
 theorem eq_f {a b : Nat} (h : Nat.beq a b = false) : ¬ a = b := Nat.ne_of_beq_eq_false h
+theorem add_ne {x a b : Nat} (ha : a < 4294967296) (hb : b < 4294967296) (h : Nat.beq a b = false) :
+    ¬ V.add x a = V.add x b := by
+  have := Nat.ne_of_beq_eq_false h
+  unfold V.add; omega
 theorem nn {a b : Nat} (h : a = b) : ¬ a ≠ b := fun k => k h
 theorem ltu_t {a b : Nat} (h : Nat.blt a b = true) : V.ltu a b := Nat.le_of_ble_eq_true h
 theorem ltu_f {a b : Nat} (h : Nat.blt a b = false) : ¬ V.ltu a b := fun k => by
@@ -709,6 +713,18 @@ theorem nnn {c : Prop} (h : c) : ¬ ¬ c := fun k => k h
 theorem pin {w n : Nat} {v : BitVec w} (h : v.toNat = n) : v = BitVec.ofNat w n := by
   rw [← h, BitVec.ofNat_toNat, BitVec.setWidth_eq]
 theorem cons_congr {α : Type} {a b : α} {l m : List α} (h : a = b) (k : l = m) : a :: l = b :: m := by rw [h, k]
+theorem slice_all {l : List (BitVec 8)} {i n : Nat} (h : i + n ≤ l.length) :
+    (l.drop i).take n = (List.range n).map fun k => l[i + k]?.getD 0#8 := by
+  apply List.ext_getElem
+  · simp; omega
+  · intro k h1 h2
+    simp only [List.length_map, List.length_range] at h2
+    rw [List.getElem_take, List.getElem_drop, List.getElem_map, List.getElem_range,
+      List.getElem?_eq_getElem (by omega)]
+    rfl
+theorem all_at {l : List (BitVec 8)} {q : BitVec 8 → Prop} (h : ∀ x, x ∈ l → q x) {i : Nat} (hi : i < l.length) :
+    q (l[i]?.getD 0#8) := by
+  rw [List.getElem?_eq_getElem hi]; exact h _ (List.getElem_mem hi)
 theorem first_all (r : List (BitVec 8)) (m : Nat) (h : r.length = m) :
     r = (List.range m).map fun j => r.getD j 0 := by
   have := first_cons r m (Nat.le_of_eq h.symm)

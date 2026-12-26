@@ -8,7 +8,6 @@ import argparse, hashlib, io, json, os, pathlib, re, shutil, signal, subprocess 
 from elftools.elf.elffile import ELFFile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-KINDS = ('u8', 'u16', 'u32', 'u64', 'i8', 'i16', 'i32', 'i64', 'region')
 
 
 class Image:
@@ -56,7 +55,56 @@ def definitions(text, name):
     return [f'{name}.{d}' for d in re.findall(r'^\s*(?:@\[[^\]]*\]\s*)?(?:def|abbrev)\s+(\w+)', text, re.M)]
 
 
-def module(image, contract, text, module_name, data, frame, probe, steps, entry):
+def read_samples(path, kinds):
+    """Frozen inputs: every scalar as 8 little-endian bytes, then every region as a 4-byte length and its bytes."""
+    raw, at, out = pathlib.Path(path).read_bytes(), 0, []
+    while at < len(raw):
+        scalars, regions = [], []
+        for k in kinds:
+            if k != 'region':
+                scalars.append(int.from_bytes(raw[at:at + 8], 'little'))
+                at += 8
+        for k in kinds:
+            if k == 'region':
+                n = int.from_bytes(raw[at:at + 4], 'little')
+                regions.append(raw[at + 4:at + 4 + n])
+                at += 4 + n
+        out.append((scalars, regions))
+    return out
+
+
+def candidates(samples, kinds):
+    """Inputs to try as a witness: the shortest samples, or a few plain guesses if there are none."""
+    if samples:
+        size = lambda s: (sum(map(len, s[1])), sum(s[0]))
+        return sorted(samples, key=size)[:3]
+    regions = kinds.count('region')
+    return [([k] * (len(kinds) - regions), [bytes(k)] * regions) for k in (0, 1, 2, 4, 8, 16)]
+
+
+def witness(image, name, inputs, frame):
+    """A theorem that the premises of `meets` can hold: an input with `pre` and a state with `Entry`."""
+    top = max(g[0] + g[1] for g in [image.code, *image.data])
+    tries = []
+    for scalars, regions in inputs:
+        at, ps = (top + 4095) // 4096 * 4096, []
+        for r in regions:
+            ps.append(at)
+            at += (len(r) + 31) // 16 * 16
+        sp = at + frame
+        ra = next(a for a in (0x1000, image.code[0] + image.code[1] + 4096 & ~1) if not image.code[0] <= a < image.code[0] + image.code[1])
+        i = '⟨[' + ', '.join(f'{v:#x}#64' for v in scalars) + '], [' + ', '.join(
+            '[' + ', '.join(f'{b}#8' for b in r) + ']' for r in regions) + ']⟩'
+        # 96 bytes hold the stack arguments of any interface with at most 16 words
+        tries.append(f'exact ⟨{i}, {ps}, _, by decide +kernel, (show Room target {i} {ps} {sp} {ra} {sp + 96} by decide +kernel).entry⟩')
+    return f'''
+/-- The premises of `meets` can hold. -/
+theorem inhabited : ∃ i ps s, {name}.contract.pre i = true ∧ Entry target i ps s := by
+  first
+''' + '\n'.join('  | ' + t for t in tries) + '\n'
+
+
+def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=()):
     name = contract['id']
     kinds = [p['kind'] for p in contract['params']]
     ret = contract['returns']
@@ -75,6 +123,7 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry)
             cases += f'  obtain ⟨{x}, {l}{k + 1}, rfl, {h}{k + 1}⟩ := cons_of_length {h}{k or ""}\n'
         cases += f'  obtain rfl := nil_of_length {h}{len(xs) or ""}\n'
     out = f'''import RV2Lean.ContractLeaf
+import RV2Lean.ContractWitness
 import {module_name}
 
 /-! ELF SHA-256 {image.sha}
@@ -100,7 +149,7 @@ theorem run{args} (s : Machine.RiscV.State)
     Goal (env target {name}.contract {i} {L(ps)} s) True (start target {i} {L(ps)} s) := by
   have f := hpre
   contract_facts [{unfold}] at f
-  {body}
+  all_goals {body}
 
 /-- The bytes meet the frozen contract. -/
 theorem meets : Meets target {name}.contract := by
@@ -113,7 +162,7 @@ theorem meets : Meets target {name}.contract := by
 {cases}  exact run {' '.join(vs + rs + ps)} s hpre e
 '''
     if not probe:
-        out += '\n#print axioms meets\n'
+        out += witness(image, name, inputs, frame) + '\n#print axioms meets\n#print axioms inhabited\n'
     return out + f'\nend RV2Lean.Meets{name}\n'
 
 
@@ -151,7 +200,7 @@ def first_error(log):
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
-def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, keep=True):
+def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, samples=None):
     t0 = time.time()
     left = lambda: max(1, limit - (time.time() - t0))
     d, out = pathlib.Path(contract_dir), pathlib.Path(out).resolve()
@@ -160,6 +209,8 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, keep=True):
     name = contract['id']
     text = (d / 'Contract.lean').read_text()
     image = Image(elf)
+    kinds = [p['kind'] for p in contract['params']]
+    inputs = read_samples(samples, kinds) if samples else []
     entry = image.symbols.get(f'cc2lean_{name}', image.entry)
     row = {'id': name, 'elf_sha256': image.sha, 'label': 'inconclusive', 'cause': ''}
 
@@ -183,13 +234,15 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=40000, keep=True):
     data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
     frame = (s['frame'] + 15) // 16 * 16
     m = out / f'Meets{name}.lean'
-    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry))
+    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds)))
     r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory)
     row['run'] = stats(log)
     if r != 0:
         return done('inconclusive', f'proof: {r if isinstance(r, str) else first_error(log)}')
-    ax = re.search(r"'\S*meets' (?:depends on axioms: \[(.*?)\]|does not depend)", log, re.S)
-    used = {a.strip() for a in (ax[1] or '').split(',')} - {''} if ax else {'unknown'}
+    used = set()
+    for theorem in ('meets', 'inhabited'):
+        ax = re.search(rf"'\S*{theorem}' (?:depends on axioms: \[(.*?)\]|does not depend)", log, re.S)
+        used |= {a.strip() for a in (ax[1] or '').split(',')} - {''} if ax else {'unknown'}
     row['axioms'] = sorted(used)
     if not used <= AXIOMS:
         return done('inconclusive', f'axioms beyond the standard three: {sorted(used - AXIOMS)}')
@@ -201,12 +254,13 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog='rv2lean prove-contract', description=__doc__.split('\n')[0])
     p.add_argument('contract', help='directory with contract.json and Contract.lean')
     p.add_argument('--elf', required=True, help='linked RV32IMC executable of the compiled shim')
+    p.add_argument('--samples', help='frozen inputs; the shortest one that works shows that the premises can hold')
     p.add_argument('--out', default='build/contract', help='directory for the Lean module and the logs')
     p.add_argument('--limit', type=float, default=300, help='seconds for everything')
     p.add_argument('--memory', type=float, default=6, help='GB for one Lean process')
     p.add_argument('--steps', type=int, default=40000, help='symbolic instructions over all paths')
     a = p.parse_args(argv)
-    row = prove(a.contract, a.elf, a.out, a.limit, a.memory, a.steps)
+    row = prove(a.contract, a.elf, a.out, a.limit, a.memory, a.steps, a.samples)
     print(json.dumps(row, indent=1))
     return 0 if row['label'] in ('unconditional', 'restricted') else 1
 

@@ -210,7 +210,7 @@ where
     | some ``V.shl =>
       let d := w "lt_shl" a
       match litOf? a[1]! with
-      | some c => return capped (← ub a[0]!) (fun m h => let n := m * 2 ^ (c % 32)
+      | some c => return capped (← ub a[0]!) (fun m h => let n := (m - 1) * 2 ^ (c % 32) + 1
           (n, lem "lt_shl'" #[a[0]!, a[1]!, lit m, lit n, h, reflNat (lit n)])) d
       | none => return d
     | some ``V.shr =>
@@ -1017,8 +1017,8 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
 /-! ## Known values -/
 
 /-- Rebuild a value with the values known on this path. Proofs use bound variable 0. -/
-partial def reval (st : St) (e : Expr) : M Res := do
-  if st.known.isEmpty then return (e, none)
+partial def reval (st : St) (e : Expr) (force := false) : M Res := do
+  if st.known.isEmpty && !force then return (e, none)
   if (litOf? e).isSome then return (e, none)
   for (x, n, d, f) in st.known do
     if x == e then return (lit n, some (st.lift d f))
@@ -1027,25 +1027,26 @@ partial def reval (st : St) (e : Expr) : M Res := do
   match f.constName? with
   | some n =>
     if n == ``V.cat then
-      let r ← a.mapM (reval st)
-      if r.all (·.2.isNone) then return (e, none)
+      let r ← a.mapM (reval st · force)
+      if !force && r.all (·.2.isNone) then return (e, none)
       let g (i : Nat) := r[i]!.2.getD (reflNat a[i]!)
       let h := lem "four" #[a[0]!, a[1]!, a[2]!, a[3]!, r[0]!.1, r[1]!.1, r[2]!.1, r[3]!.1, g 0, g 1, g 2, g 3]
-      return chain e (cat4 r[0]!.1 r[1]!.1 r[2]!.1 r[3]!.1) (some h) (← normCat r[0]!.1 r[1]!.1 r[2]!.1 r[3]!.1)
+      let h := if r.all (·.2.isNone) then none else some h
+      return chain e (cat4 r[0]!.1 r[1]!.1 r[2]!.1 r[3]!.1) h (← normCat r[0]!.1 r[1]!.1 r[2]!.1 r[3]!.1)
     if n == ``V.sx8 || n == ``V.sx16 then
-      let r ← reval st a[0]!
+      let r ← reval st a[0]! force
       match r.2 with
-      | none => return (e, none)
+      | none => if force then return ← normExt (n.getString!) r.1 else return (e, none)
       | some h => return chain e (.app f r.1) (some (lem "one" #[f, a[0]!, r.1, h])) (← normExt (n.getString!) r.1)
     if n.getPrefix == `RV2Lean.Contract.V && a.size == 2 && n != ``V.slti then
-      let x ← reval st a[0]!
-      let y ← reval st a[1]!
+      let x ← reval st a[0]! force
+      let y ← reval st a[1]! force
       match congr2 f a[0]! a[1]! x y with
-      | none => return (e, none)
+      | none => if force then return ← norm n.getString! x.1 y.1 else return (e, none)
       | h => return chain e (mkApp2 f x.1 y.1) h (← norm n.getString! x.1 y.1)
     if n == ``HMod.hMod || n == ``HDiv.hDiv then
-      let x ← reval st a[4]!
-      if x.2.isNone then return (e, none)
+      let x ← reval st a[4]! force
+      if x.2.isNone && !force then return (e, none)
       let g := mkAppN f (a.extract 0 4)
       let h := congr2 g a[4]! a[5]! x (a[5]!, none)
       let e' := mkApp2 g x.1 a[5]!
@@ -1198,10 +1199,22 @@ def regionFits (st : St) (k m : Nat) : M (Expr × St) := do
   for (k', m', d, f) in st.fits do
     if k' == k && m ≤ m' then
       return (mkAppN (.const ``Nat.le_trans []) #[lit m, lit m', b.len, leProof m m', st.lift d f], st)
-  for more in [2 * m, m + 8, m] do
-    if let some h ← prove? st (leN (lit more) b.len) then
-      let st := {st with fits := st.fits.push (k, more, st.facts.size, under st h)}
-      return (mkAppN (.const ``Nat.le_trans []) #[lit m, lit more, b.len, leProof m more, h], st)
+  if let some h ← prove? st (leN (lit m) b.len) then
+    -- find the most that can be shown now, so that a run over a region asks once
+    let mut lo := m
+    let mut hl := h
+    let mut hi := m + 1
+    while hi ≤ 4096 do
+      match ← prove? st (leN (lit hi) b.len) with
+      | some h => lo := hi; hl := h; hi := hi * 2
+      | none => break
+    while lo + 1 < hi && hi ≤ 4096 do
+      let q := (lo + hi) / 2
+      match ← prove? st (leN (lit q) b.len) with
+      | some h => lo := q; hl := h
+      | none => hi := q
+    let st := {st with fits := st.fits.push (k, lo, st.facts.size, under st hl)}
+    return (mkAppN (.const ``Nat.le_trans []) #[lit m, lit lo, b.len, leProof m lo, hl], st)
   let some h ← prove? st (leN (lit m) b.len) | throwError "region {k} may be shorter than {m} bytes at pc {st.pc}"
   -- a little more than asked, so that a run over a region needs few proofs
   return (h, {st with fits := st.fits.push (k, m, st.facts.size, under st h)})
@@ -1251,6 +1264,25 @@ def locate (st : St) (a : Expr) (n : Nat) : M (Place × St) := do
       if b < bb then best := e; bb := b
     return (.split best, st)
   | [] => throwError "address {a} not understood at pc {st.pc}"
+
+/-- A read at an unknown place of a region that was not written: the address is `p + j` for a
+plain number `j`, and the byte is `r.getD j 0`. -/
+def readAnywhere (st : St) (a : Expr) : M (Option (Nat × Expr × Expr × Expr)) := do
+  let cx ← read
+  let (body, c) := match isV "add" a with
+    | some (b, ce) => match litOf? ce with
+      | some c => (b, c)
+      | none => (a, 0)
+    | none => (a, 0)
+  let some (p, x) := isV "add" body | return none
+  let some k := cx.ptrs.findIdx? (· == p) | return none
+  unless cx.blocks[k + 1]!.byte 0 |>.appArg!.isAppOf ``List.getD do return none
+  if let .node .. := st.mem[k + 1]! then return none
+  let b := cx.blocks[k + 1]!
+  let j := if c = 0 then x else if c < 2147483648 then addN x (lit c) else subN x (lit (two32 - c))
+  let some fits ← prove? st (leN (addN j (lit 1)) b.len) | return none
+  let some at' ← prove? {st with facts := st.facts} (eqNat a (addN p j)) | return none
+  return some (k + 1, j, at', fits)
 
 /-- Least `k ≤ cap` with a proof of `e < k`. -/
 def leastBound (st : St) (e : Expr) (cap : Nat) : M (Option (Nat × Expr)) := do
@@ -1317,7 +1349,14 @@ def condOf (st : St) (i : Machine.RiscV.Instr) : Option CondInfo :=
     let ne := mkApp3 (.const ``Ne [1]) nat a b
     let dec : Option (Bool × Expr) := match litOf? a, litOf? b with
       | some x, some y => if x = y then some (true, reflNat a) else some (false, lem "eq_f" #[a, b, reflFalse])
-      | _, _ => if a == b then some (true, reflNat a) else none
+      | _, _ => if a == b then some (true, reflNat a) else
+        -- two places in one block
+        match isV "add" a, isV "add" b with
+        | some (x, p), some (y, q) => match litOf? p, litOf? q with
+          | some m, some n => if x == y && m ≠ n && m < two32 && n < two32 then
+              some (false, lem "add_ne" #[x, p, q, lem "lt_lit" #[p, lit two32, reflTrue], lem "lt_lit" #[q, lit two32, reflTrue], reflFalse]) else none
+          | _, _ => none
+        | _, _ => none
     if neg then
       { cond := ne, off := o d, yes := ne, no := e, noPf := fun h => lem "not_ne" #[a, b, h]
         decided := dec.map (!·.1)
@@ -1373,6 +1412,34 @@ def addrOf (st : St) (a : Machine.RiscV.Reg) (d : Int) : M (Expr × Res) := do
   let y := lit (Machine.RiscV.unsigned d)
   return (v2 "add" x y, ← norm "add" x y)
 
+/-- The single value that comparisons with constants on this path leave for `x`, as a guess. -/
+def onlyValue (st : St) (x : Expr) : M (Option Nat) := do
+  let mut lo := 0
+  let mut hi := 1024
+  if let some (n, _) := (← read).bounds[x]? then hi := min hi n
+  let mut gone : Std.HashSet Nat := {}
+  for f in st.facts do
+    let (neg, c) := match f.not? with
+      | some c => (true, c)
+      | none => (false, f)
+    match c.getAppFn.constName?, c.getAppArgs with
+    | some ``V.ltu, #[a, b] =>
+      if a == x then if let some n := litOf? b then if neg then lo := max lo n else hi := min hi n
+      if b == x then if let some n := litOf? a then if neg then hi := min hi (n + 1) else lo := max lo (n + 1)
+    | some ``Eq, #[_, a, b] =>
+      if neg then
+        if a == x then if let some n := litOf? b then gone := gone.insert n
+        if b == x then if let some n := litOf? a then gone := gone.insert n
+    | some ``Ne, #[_, a, b] =>
+      if !neg then
+        if a == x then if let some n := litOf? b then gone := gone.insert n
+        if b == x then if let some n := litOf? a then gone := gone.insert n
+    | _, _ => pure ()
+  let left := (List.range' lo (hi - lo)).filter fun n => !gone.contains n
+  match left with
+  | [n] => return some n
+  | _ => return none
+
 /-- The path arrived at the caller: state the leaf and hand it to the leaf tactic. -/
 def finishPath (st : St) : M Expr := do
   let cx ← read
@@ -1387,6 +1454,13 @@ def finishPath (st : St) : M Expr := do
   let b := st.reg 11
   let bv8 := mkApp (.const ``BitVec []) (numeral 8)
   let listT := mkApp (.const ``List [0]) bv8
+  -- inputs that the path leaves only one value
+  let mut pins : Array (Expr × Expr) := #[]
+  for v in cx.scalars do
+    let x := mkApp2 (.const ``BitVec.toNat []) (numeral 64) v
+    if st.known.any fun (y, _) => y == x then continue
+    if let some n ← onlyValue st x then
+      if let some h ← prove? st (eqNat x (lit n)) then pins := pins.push (eqNat x (lit n), h)
   -- how much of each region to spell out
   let mut terms := #[a, b] ++ st.facts
   for t in st.mem do for k in t.keys 0 1 do terms := terms.push (t.get k).get!
@@ -1395,6 +1469,7 @@ def finishPath (st : St) : M Expr := do
     let r := cx.regions[k]
     let blk := cx.blocks[k + 1]!
     let mut m := st.mem[k + 1]!.top
+    let mut loose := false
     for t in terms do
       let mut todo := [t]
       let mut seen : Std.HashSet Expr := {}
@@ -1404,8 +1479,13 @@ def finishPath (st : St) : M Expr := do
         if seen.contains e then continue
         seen := seen.insert e
         if e.isAppOfArity ``List.getD 4 && e.getArg! 1 == r then
-          if let some j := litOf? (e.getArg! 2) then m := max m (j + 1)
+          match litOf? (e.getArg! 2) with
+          | some j => m := max m (j + 1)
+          | none => loose := true
         else if let .app f x := e then todo := f :: x :: todo
+    if loose && st.mem[k + 1]!.top == 0 then
+      views := views.push (0, false, leProof 0 0)
+      continue
     let whole (n : Nat) : M (Option Expr) := prove? st (eqNat blk.len (lit n))
     match ← whole (max m (blk.size.getD m)) with
     | some h => views := views.push (max m (blk.size.getD m), true, h)
@@ -1492,7 +1572,7 @@ def finishPath (st : St) : M Expr := do
     if all then some (eqNat len (lit m), h) else if m = 0 then none else
       some (eqNat (mkApp2 (.const ``List.length [0]) bv8 (mkApp3 (.const ``List.drop [0]) bv8 (lit m) cx.regions[k]!)) (subN len (lit m)),
         mkApp3 (.const ``List.length_drop [0]) bv8 (lit m) cx.regions[k]!)
-  let facts := facts ++ lens
+  let facts := facts ++ lens ++ pins
   let abs := getds ++ drops
   -- Values get names, so that no step of the leaf evaluates them inside the contract.
   let mut vals : Array Expr := #[]
@@ -1634,10 +1714,13 @@ partial def explore (st : St) : M Expr := do
             ty ← whnfCore ty
             let .forallE _ d b _ := ty | break
             ty := b.instantiate1 a
-            h.putStrLn s!"  arg {n}: {(← ppExpr d).pretty.take 9000}"
+            h.putStrLn s!"  arg {n}: {(← ppExpr d).pretty.take 60}"
             h.flush
             n := n + 1
-            if ← isProp d then discard <| mkAuxTheorem d a (cache := false)
+            let t0 ← IO.monoNanosNow
+            if ← isProp d then
+              for _ in [0:20] do discard <| mkAuxTheorem d a (cache := false)
+            h.putStrLn s!"     {((← IO.monoNanosNow) - t0) / 20000} us"
         try discard <| mkAuxTheorem g x (cache := false) catch e => h.putStr s!"FAILED {← e.toMessageData.toString} "
         h.putStrLn s!"{(← IO.monoMsNow) - t0}"
       ws := ws.push (g, w)
@@ -1767,7 +1850,30 @@ partial def step (st : St) : M Next := do
   let (raw, (x, hx)) ← addrOf st a d
   let (pl, st) ← locate st x n
   match pl with
-  | .split e => pick st e
+  | .split e =>
+    if isLoad && n == 1 then
+      if let some (o, j, at', fits) ← readAnywhere st x then
+        let b := cx.blocks[o]!
+        let goalAddr := match hx with
+          | none => at'
+          | some h => mkApp6 (.const ``Eq.trans [1]) nat raw x (addN (mkApp (.const ``Obj.base []) b.expr) j) h at'
+        let g := (b.byte 0).appArg!
+        let c := .app (b.byte 0).appFn! (mkAppN g.getAppFn (g.getAppArgs.set! 2 j))
+        let u := cat4 c (lit 0) (lit 0) (lit 0)
+        let (v0, h0) ← normCat c (lit 0) (lit 0) (lit 0)
+        let (extE, u', r) ← if ext == "" then pure (.lam `x nat (.bvar 0) .default, u, (v0, h0)) else do
+          let f := Expr.const (vn ext) []
+          let r ← normExt ext v0
+          pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
+        let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+        let fT := Expr.forallE `a nat nat .default
+        let hl := reflSome loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
+          (pairE nat (pairT nat fT) raw (pairE nat fT (lit n) extE)))
+        let args := base ++ #[lit rd.val, raw, lit n, u, v, extE, lit o, b.expr, j, hf, hl, b.here,
+          under st goalAddr, under st fits, reflNat u, under st (h.getD (reflNat v))]
+        return .go {st with pc := next, regs := if rd.val == 0 then st.regs else st.regs.put rd.val v} fun k =>
+          mkAppN (.const ``Goal.load []) (args.push k)
+    pick st e
   | .known o j pf fits =>
     let b := cx.blocks[o]!
     let goalAddr := match hx with
@@ -1913,7 +2019,8 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let top := hinted (leN (addN sp (lit ab)) memLen) (fld ``Entry.top)
   let size := hinted (leN memLen (lit two32)) (fld ``Entry.size)
   let even := hinted (eqNat (modN back (lit 2)) (lit 0)) (fld ``Entry.even)
-  let mut facts := raw ++ #[(leN (lit N) sp, room), (leN (addN sp (lit ab)) memLen, top), (leN memLen (lit two32), size)]
+  let align := hinted (eqNat (modN sp (lit 16)) (lit 0)) (fld ``Entry.align)
+  let mut facts := raw ++ #[(eqNat (modN sp (lit 16)) (lit 0), align), (leN (lit N) sp, room), (leN (addN sp (lit ab)) memLen, top), (leN memLen (lit two32), size)]
   let mut fit := fld ``Entry.fit
   let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
   let add (b : Std.HashMap Expr (Nat × Expr)) (x : Expr) (n : Nat) (h : Expr) :=
@@ -1981,8 +2088,9 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
       let sz := facts.findSome? fun (t, _) => match t.app3? ``Eq with
         | some (_, a, b) => if a == len then litOf? b else if b == len then litOf? a else none
         | none => none
+      let parts ← if r.isFVar then pure #[] else listOf r
       let byte (j : Nat) : Expr :=
-        mkApp2 (.const ``BitVec.toNat []) (numeral 8) (mkApp4 (.const ``List.getD [0]) bv8 r (lit j) zero)
+        mkApp2 (.const ``BitVec.toNat []) (numeral 8) (parts.getD j (mkApp4 (.const ``List.getD [0]) bv8 r (lit j) zero))
       blocks := blocks.push { kind := .region (k-1), expr := b, here, size := sz, len, byte }
     else
       let d := target.data[k - 1 - regions.size]!
