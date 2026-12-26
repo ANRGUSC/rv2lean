@@ -5,32 +5,79 @@ tactics unfold the contract and close it. Nothing here names a function. -/
 open Lean Meta Elab Tactic
 namespace RV2Lean.Contract.Auto
 
+/-- The facts of a goal, and a context that knows the bounds among them. -/
+def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
+  let mut facts : Array (Expr × Expr) := #[]
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    if ← isProp ty then facts := facts ++ (← parts ty d.toExpr)
+  let fetches ← IO.mkRef {}
+  let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
+  for (t, h) in facts do
+    if let some (x, n, h) := boundOf t h then
+      match bounds[x]? with
+      | some (m, _) => if n < m then bounds := bounds.insert x (n, h)
+      | none => bounds := bounds.insert x (n, h)
+  let e := lit 0
+  let cx : Cx := {
+    T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
+    back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
+    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, leaf := .missing }
+  return (cx, facts)
+
 /-- `omega` after the word operations are written out, on the hypotheses of the goal. -/
 elab "contract_arith" : tactic => do
   let g ← getMainGoal
   g.withContext do
     let t ← instantiateMVars (← g.getType)
-    let mut facts : Array (Expr × Expr) := #[]
-    for d in ← getLCtx do
-      if d.isImplementationDetail then continue
-      let ty ← instantiateMVars d.type
-      if ← isProp ty then facts := facts ++ (← parts ty d.toExpr)
-    let fetches ← IO.mkRef {}
-    let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
-    for (t, h) in facts do
-      if let some (x, n, h) := boundOf t h then
-        match bounds[x]? with
-        | some (m, _) => if n < m then bounds := bounds.insert x (n, h)
-        | none => bounds := bounds.insert x (n, h)
-    let e := lit 0
-    let cx : Cx := { T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
-                     back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
-                     regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, leaf := .missing }
-    let (r, _) ← ((linear facts t).run cx).run {}
+    let (cx, facts) ← leafCx
+    let (r, st) ← ((linear facts t (noisy := true)).run cx).run {}
+    let r ← if r.isSome then pure r else do
+      let (r, _) ← ((linear facts t (split := true)).run cx).run {}
+      pure r
     match r with
     | some h => g.assign h
-    | none => throwError "contract_arith: open\n{g}"
+    | none => throwError "contract_arith: open\n{g}\n{st.note}"
   replaceMainGoal []
+
+partial def modTerms (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  let mut acc := acc
+  match e with
+  | .app f a =>
+    if e.isAppOfArity ``HMod.hMod 6 && !e.hasLooseBVars && e.getArg! 0 == nat && (numOf? (e.getArg! 5)).isSome then acc := acc.insert e
+    return modTerms a (modTerms f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return modTerms b (modTerms t acc)
+  | .mdata _ e | .proj _ _ e => return modTerms e acc
+  | _ => return acc
+
+/-- Drop `% m` from numbers that are known to be below `m`. -/
+elab "contract_mod" : tactic => do
+  for _ in [0:4] do
+    let g ← getMainGoal
+    let again ← g.withContext do
+      let mut ts := modTerms (← instantiateMVars (← g.getType)) {}
+      for d in ← getLCtx do
+        if d.isImplementationDetail then continue
+        if ← isProp d.type then ts := modTerms (← instantiateMVars d.type) ts
+      let (cx, _) ← leafCx
+      let mut hs : Array Expr := #[]
+      for t in ts do
+        let some m := numOf? (t.getArg! 5) | continue
+        let (r, _) ← ((below (t.getArg! 4) m).run cx).run {}
+        if let some h := r then
+          hs := hs.push (mkApp2 (.const ``id [0]) (eqNat t (t.getArg! 4)) (lem "mod_id" #[t.getArg! 4, lit m, h]))
+      if hs.isEmpty then return false
+      let mut thms : SimpTheorems := {}
+      for h in hs, i in [0:hs.size] do
+        thms ← thms.add (.other (.mkSimple s!"mod{i}")) #[] h
+      let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+      let fvs ← g.getNondepPropHyps
+      let (r, _) ← simpGoal g ctx (fvarIdsToSimp := fvs)
+      match r with
+      | some (_, g') => replaceMainGoal [g']; return true
+      | none => replaceMainGoal []; return false
+    unless again do break
 
 /-- Replace each input whose value is known by that value. -/
 elab "contract_pin" : tactic => do
@@ -60,7 +107,7 @@ on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
 macro_rules
   | `(tactic| contract_facts [$xs,*] at $h) => `(tactic| (
-      simp only [$[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at $h:ident
+      simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at $h:ident
       repeat' (first | split at $h:ident | (exfalso; exact Bool.noConfusion $h:ident))
       all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, -List.getD_eq_getElem?_getD] at $h:ident)))
 
@@ -69,8 +116,10 @@ macro_rules
   | `(tactic| contract_leaf [$xs,*]) => `(tactic| (
       intros
       contract_pin
-      try simp only [$[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
-      simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le] at *
+      try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+      simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
+        Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq] at *
+      all_goals contract_mod
       all_goals (repeat' split)
       all_goals (repeat' apply And.intro)
       all_goals contract_arith))

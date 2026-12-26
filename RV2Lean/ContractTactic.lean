@@ -143,6 +143,7 @@ structure Stats where
   ubs : Std.HashMap Expr (Nat × Expr) := {}
   roots : Std.HashMap Expr (Array Expr) := {}
   omegaMs : Nat := 0
+  note : String := ""
   leafMs : Nat := 0
 
 abbrev M := ReaderT Cx (StateRefT Stats MetaM)
@@ -198,9 +199,14 @@ where
       let d := w "lt_add" a
       match litOf? a[1]! with
       | some c => return capped (← ub a[0]!) (fun m h => (m + c, lem "lt_add'" #[a[0]!, a[1]!, lit m, lit (m+c), h, reflNat (lit (m+c))])) d
-      | none => return d
+      | none =>
+        let (n, k) ← ub a[1]!
+        return capped (← ub a[0]!) (fun m h => (m + n - 1, lem "lt_add2" #[a[0]!, a[1]!, lit m, lit n, lit (m + n - 1), h, k, reflNat (lit (m + n - 1))])) d
     | some ``V.sub => return w "lt_sub" a
-    | some ``V.mul => return w "lt_mul" a
+    | some ``V.mul =>
+      let (n, k) ← ub a[1]!
+      return capped (← ub a[0]!) (fun m h => let q := (m - 1) * (n - 1) + 1
+        (q, lem "lt_mul2" #[a[0]!, a[1]!, lit m, lit n, lit q, h, k, reflNat (lit q)])) (w "lt_mul" a)
     | some ``V.shl =>
       let d := w "lt_shl" a
       match litOf? a[1]! with
@@ -264,6 +270,11 @@ where
       let (n, k) ← ub a[5]!
       let q := (m - 1) * (n - 1) + 1
       return (q, lem "lt_prod" #[a[4]!, a[5]!, lit m, lit n, lit q, h, k, reflNat (lit q)])
+    | some ``HAdd.hAdd =>
+      unless a[0]! == nat do throwError "no bound for {x}"
+      let (m, h) ← ub a[4]!
+      let (n, k) ← ub a[5]!
+      return (m + n - 1, lem "lt_sum" #[a[4]!, a[5]!, lit m, lit n, lit (m + n - 1), h, k, reflNat (lit (m + n - 1))])
     | some ``HDiv.hDiv =>
       let some m := litOf? a[5]! | throwError "no bound for {x}"
       let (n, h) ← ub a[4]!
@@ -327,6 +338,28 @@ def asCat (x : Expr) : M (Option ((Expr × Expr × Expr × Expr) × Option Expr)
   if let some h ← below x 256 then return some ((x, lit 0, lit 0, lit 0), some (lem "to_cat" #[x, h]))
   return none
 
+/-- Read a sum as `k * (x / c)`: the divisor, the factor and the proof. -/
+partial def quotient (x hx e : Expr) : Option (Nat × Nat × Expr) :=
+  if e.isAppOfArity ``HDiv.hDiv 6 then do
+    guard (e.getArg! 4 == x)
+    let c ← litOf? (e.getArg! 5)
+    return (c, 1, lem "quot_one" #[x, lit c])
+  else if let some (a, b) := isV "add" e then do
+    let (c, m, h) ← quotient x hx a
+    let (c', n, g) ← quotient x hx b
+    guard (c == c' && m + n ≤ c)
+    return (c, m + n, lem "quot_add" #[x, a, b, lit c, lit m, lit n, lit (m + n), h, g, reflNat (lit (m + n)), hx, leProof (m + n) c])
+  else do
+    let (l, a, be, f) ← match isV "shl" e, isV "mul" e with
+      | some (a, be), _ => some ("quot_shl", a, be, fun n => 2 ^ (n % 32))
+      | _, some (a, be) => some ("quot_mul", a, be, fun n => n)
+      | _, _ => none
+    let n ← litOf? be
+    let (c, m, h) ← quotient x hx a
+    let k := m * f n
+    guard (k ≤ c)
+    return (c, k, lem l #[x, a, lit c, lit m, be, lit k, h, reflNat (lit k), hx, leProof k c])
+
 mutual
 partial def norm (op : String) (x y : Expr) : M Res := do
   let u := v2 op x y
@@ -378,6 +411,12 @@ partial def norm (op : String) (x y : Expr) : M Res := do
       let r ← norm "add" x (lit c)
       return chain u (v2 "add" x (lit c)) (some (lem "sub_lit" #[y, lit c, x, reflNat (lit c),
         mkApp3 (.const ``Nat.le_of_ble_eq_true []) y (lit two32) reflTrue])) r
+    if let some hx ← below x two32 then
+      if let some (c, k, h) := quotient x hx y then
+        if k = c then
+          let h := lem "sub_quot" #[x, y, lit c, hx, h]
+          let r ← normMod x c
+          return chain u (modN x (lit c)) (some h) r
     if let some (q, d) := isV "mul" y then
       for (q, d, sw) in [(q, d, false), (d, q, true)] do
         for (op, l) in [("div", "sub_div"), ("divu", "sub_divu")] do
@@ -428,6 +467,14 @@ partial def norm (op : String) (x y : Expr) : M Res := do
             let r ← normCat a b (lit 0) (lit 0)
             return chain u (cat4 a b (lit 0) (lit 0)) (some (lem "mask16" #[a, b, c, d])) r
         return (modN x (lit (2 ^ k)), some (lem "and_mask" #[y, lit k, x, reflNat y]))
+      let k := ceilPow (two32 - m)
+      if k < 32 && 2 ^ k = two32 - m then
+        let hx ← small x
+        let r0 ← norm "shr" x (lit k)
+        let a := v2 "shr" x (lit k)
+        let r ← norm "shl" r0.1 (lit k)
+        return chain u (v2 "shl" a (lit k)) (some (lem "and_high" #[x, lit k, y, hx, leProof (k + 1) 32, reflNat y]))
+          (chain (v2 "shl" a (lit k)) (v2 "shl" r0.1 (lit k)) (congr2 (.const ``V.shl []) a (lit k) r0 (lit k, none)) r)
     return stay
   | "or" =>
     if x == y then return (x, some (lem "or_self" #[x]))
@@ -469,6 +516,13 @@ partial def norm (op : String) (x y : Expr) : M Res := do
             lem "or_shl" #[z, lit k, x, leProof (k + 1) 32, h]])) r
     return stay
   | "xor" =>
+    if lx.isSome then return ← swap "xor_swap"
+    if let some m := ly then
+      let k := ceilPow (m + 1)
+      if m > 1 && 2 ^ k = m + 1 then
+        if let some h ← below x (2 ^ k) then
+          let r ← norm "sub" y x
+          return chain u (v2 "sub" y x) (some (lem "xor_mask" #[x, lit k, y, reflNat y, h, lem "lt_lit" #[y, lit two32, reflTrue]])) r
     if x == y then return (lit 0, some (lem "xor_self" #[x]))
     if ly == some 0 then return (x, some (lem "xor_zero" #[x]))
     if lx == some 0 then return (y, some (lem "zero_xor" #[y]))
@@ -498,6 +552,14 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           let t := if k == 8 then (b, c, d, z) else if k == 16 then (c, d, z, z) else (d, z, z, z)
           let r ← normCat t.1 t.2.1 t.2.2.1 t.2.2.2
           return chain u (cat4 t.1 t.2.1 t.2.2.1 t.2.2.2) (some (lem s!"shr{k}" #[a, b, c, d])) r
+      if let some (z, me) := isV "mulhu" x then
+        if let some mm := litOf? me then
+          if k < 32 then
+            let two := 2 ^ (32 + k)
+            let d := (two + mm - 1) / mm
+            if two ≤ d * mm && d * mm ≤ two + 2 ^ k then
+              return (divN z (lit d), some (lem "magic" #[z, me, y, lit d, ← small z, leProof (k + 1) 32,
+                leProof two (d * mm), leProof (d * mm) (two + 2 ^ k), leProof 1 d]))
       if let some (z, ae) := isV "shr" x then
         if let some a := litOf? ae then
           if a % 32 + k % 32 < 32 then
@@ -538,7 +600,14 @@ partial def norm (op : String) (x y : Expr) : M Res := do
     if ly == some 1 then return (x, some (lem "mul_one" #[x, ← small x]))
     if ly == some 0 then return (lit 0, some (lem "mul_zero" #[x]))
     return stay
-  | "mulhu" => if lx.isSome then swap "mulhu_swap" else return stay
+  | "mulhu" =>
+    if lx.isSome then return ← swap "mulhu_swap"
+    if let some mm := ly then
+      if mm > 1 then
+        let d := (two32 + mm - 1) / mm
+        if d * mm ≤ two32 + 1 then
+          return (divN x (lit d), some (lem "magic0" #[x, y, lit d, ← small x, leProof two32 (d * mm), leProof (d * mm) (two32 + 1), leProof 1 d]))
+    return stay
   | "divu" =>
     match ly with
     | some 0 | none => return stay
@@ -612,14 +681,72 @@ structure Om where
   fvars : Array Expr := #[]
   args : Array Expr := #[]
   hyps : Array Expr := #[]
-  queue : Array (Expr × Expr) := #[]
+  noisy : Bool := false
+  /-- Split sums and reductions into cases instead of using `%`. -/
+  split : Bool := false
 
 abbrev OM := StateRefT Om M
 
 def orE (a b : Expr) : Expr := mkApp2 (.const ``Or []) a b
 def andE (a b : Expr) : Expr := mkApp2 (.const ``And []) a b
 
+/-- The inverse of an odd number modulo `2 ^ 32`. -/
+def inverse (m : Nat) : Nat := (List.range 6).foldl (fun x _ => x * ((2 * two32 * two32 + 2 - m * x) % two32) % two32) m
+
+/-- A rotated product with a constant: the test for divisibility that compilers emit. -/
+def rotated (e : Expr) : Option Expr := do
+  let (hi, lo) ← isV "add" e
+  let (y, a) ← isV "shl" hi
+  let (y', b) ← isV "shr" lo
+  let k ← litOf? b
+  let a ← litOf? a
+  guard (y == y' && 0 < k && k < 32 && a == 32 - k)
+  let (p, c) := match isV "add" y with
+    | some (p, ce) => (p, litOf? ce)
+    | none => (y, some 0)
+  let c ← c
+  let (x, me) ← isV "mul" p
+  let m ← litOf? me
+  guard (m % 2 == 1)
+  let d0 := inverse m
+  let d := 2 ^ k * d0
+  let l := (two32 - 1) / d
+  guard (m * d0 % two32 == 1 && c % 2 ^ k == 0 && d < two32)
+  let t := c / 2 ^ k
+  let one := reflNat (lit 1)
+  let le (a b : Nat) := mkApp3 (.const ``Nat.le_of_ble_eq_true []) (lit a) (lit b) reflTrue
+  if c == 0 && p == y then
+    return lem "rot0" #[x, me, b, lit d0, lit d, lit l, one, le 1 k, le (k + 1) 32, reflNat (lit d), reflNat (lit l), le 1 d0]
+  return lem "rot" #[x, me, lit c, b, lit d0, lit t, lit d, lit l, one, reflNat (lit c), le 1 k, le (k + 1) 32, reflNat (lit d),
+    reflNat (lit l), le 1 d0]
+
 def intT : Expr := .const ``Int []
+
+/-- `e = ` the same operation without the reduction modulo `2 ^ 32`, if the bounds allow it. -/
+def exact? (e : Expr) : M (Option Expr) := do
+  let a := e.getAppArgs
+  let get (x : Expr) : M (Option (Nat × Expr)) := do try return some (← ub x) catch _ => return none
+  match e.getAppFn.constName? with
+  | some ``V.add =>
+    let (some (m, h), some (n, k)) := (← get a[0]!, ← get a[1]!) | return none
+    if m + n ≤ two32 + 1 then return some (lem "add_exact" #[a[0]!, a[1]!, lit m, lit n, h, k, leProof (m + n) (two32 + 1)]) else return none
+  | some ``V.mul =>
+    let (some (m, h), some (n, k)) := (← get a[0]!, ← get a[1]!) | return none
+    if (m - 1) * (n - 1) < two32 then return some (lem "mul_exact" #[a[0]!, a[1]!, lit m, lit n, h, k, leProof ((m - 1) * (n - 1)) (two32 - 1)]) else return none
+  | some ``V.shl =>
+    let some c := litOf? a[1]! | return none
+    let some (m, h) ← get a[0]! | return none
+    let q := (m - 1) * 2 ^ (c % 32)
+    if q < two32 then
+      -- stated with the power written out
+      let p := lem "shl_exact" #[a[0]!, a[1]!, lit m, h, leProof q (two32 - 1)]
+      return some (mkApp2 (.const ``id [0]) (eqNat e (mulN a[0]! (lit (2 ^ (c % 32))))) p)
+    else return none
+  | some ``V.sub =>
+    if (litOf? a[0]!).isSome && (litOf? a[1]!).isSome then return none
+    let (some h, some k) := (← below a[0]! two32, ← below a[1]! two32) | return none
+    return some (lem "sub_or" #[a[0]!, a[1]!, h, k])
+  | _ => return none
 
 mutual
 /-- A term that stays opaque, as a fresh variable, with the lemmas known about it. -/
@@ -640,6 +767,10 @@ partial def atom (e : Expr) (type : Expr := nat) : OM Expr := do
   let a := e.getAppArgs
   let f := e.getAppFn
   match f.constName? with
+  | some ``V.add | some ``V.sub | some ``V.mul | some ``V.shl =>
+    if let some h := rotated e then lemma h else if let some h ← exact? e then lemma h
+    else if f.isConstOf ``V.add then
+      if let (some h, some k) := (← (below a[0]! two32 : M _), ← (below a[1]! two32 : M _)) then lemma (lem "add_or" (a ++ #[h, k]))
   | some ``V.sltu => lemma (lem "sltu_or" a)
   | some ``V.slt => lemma (lem "slt_or" a)
   | some ``V.slti => lemma (lem "slti_or" a)
@@ -649,13 +780,23 @@ partial def atom (e : Expr) (type : Expr := nat) : OM Expr := do
   | some ``V.int => lemma (lem "int_or" a)
   | some ``V.nat => lemma (lem "nat_or" a)
   | some ``V.div => lemma (lem "div_or" a)
+  | some ``V.and | some ``V.or | some ``V.xor =>
+    if let (some h, some k) := (← (below a[0]! two32 : M _), ← (below a[1]! two32 : M _)) then
+      let l := if f.isConstOf ``V.and then "and_or" else if f.isConstOf ``V.or then "or_or" else "xor_or"
+      lemma (lem l (a ++ #[h, k]))
   | some ``V.rem => lemma (lem "rem_or" a)
   | some ``V.mulh => lemma (lem "mulh_or" a)
   | some ``V.mulhsu => lemma (lem "mulhsu_or" a)
   | some ``Min.min => if a[0]! == nat then lemma (lem "min_or" #[a[2]!, a[3]!])
   | some ``Max.max => if a[0]! == nat then lemma (lem "max_or" #[a[2]!, a[3]!])
   | some ``Int.tdiv | some ``Int.tmod => lemma (lem "tdiv_or" a)
-  | some ``HDiv.hDiv | some ``HMod.hMod => if a[0]! == intT then lemma (lem "ediv_facts" #[a[4]!, a[5]!])
+  | some ``HDiv.hDiv | some ``HMod.hMod =>
+    if a[0]! == intT then lemma (lem "ediv_facts" #[a[4]!, a[5]!])
+    else if f.isConstOf ``HMod.hMod then
+      if let some m := numOf? a[5]! then
+        if let some h ← (below a[4]! (m + m) : M _) then
+          lemma (mkApp2 (.const ``id [0]) (orE (andE (ltN a[4]! (lit m)) (eqNat e a[4]!)) (andE (leN (lit m) a[4]!) (eqNat (addN e (lit m)) a[4]!)))
+            (lem "mod_or" #[a[4]!, lit m, h]))
   | some ``HMul.hMul =>
     if (← get).atoms.contains (mkAppN f (a.extract 0 4 ++ #[a[5]!, a[4]!])) then
       lemma (mkApp2 (.const (if a[0]! == nat then ``Nat.mul_comm else ``Int.mul_comm) []) a[4]! a[5]!)
@@ -683,8 +824,14 @@ partial def val (e : Expr) : OM Expr := do
   let a := e.getAppArgs
   let w := numeral two32
   let lit1 (k : Nat) := (numOf? a[k]!).isSome
+  if let some h ← exact? e then
+    let _ := h
+    return ← atom e
   match e.getAppFn.constName? with
-  | some ``V.add => return modN (addN (← val a[0]!) (← val a[1]!)) w
+  | some ``V.add =>
+    if (rotated e).isSome then return ← atom e
+    if (← get).split && (litOf? a[1]!).isNone || (← get).split && (← (below a[0]! two32 : M _)).isSome then return ← atom e
+    return modN (addN (← val a[0]!) (← val a[1]!)) w
   | some ``V.sub => return modN (subN (addN w (← val a[0]!)) (← val a[1]!)) w
   | some ``V.mul => return modN (← val (mulN a[0]! a[1]!)) w
   | some ``V.mulhu => return divN (← val (mulN a[0]! a[1]!)) w
@@ -706,7 +853,11 @@ partial def val (e : Expr) : OM Expr := do
   | some ``HSub.hSub => if a[0]! == nat then return subN (← val a[4]!) (← val a[5]!) else atom e
   | some ``HMul.hMul => if a[0]! == nat && (lit1 4 || lit1 5) then return mulN (← val a[4]!) (← val a[5]!) else atom e
   | some ``HDiv.hDiv => if a[0]! == nat && lit1 5 then return divN (← val a[4]!) (← val a[5]!) else atom e
-  | some ``HMod.hMod => if a[0]! == nat && lit1 5 then return modN (← val a[4]!) (← val a[5]!) else atom e
+  | some ``HMod.hMod =>
+    if a[0]! == nat && (← get).split then
+      if let some m := numOf? a[5]! then
+        if (← (below a[4]! (m + m) : M _)).isSome then return ← atom e
+    if a[0]! == nat && lit1 5 then return modN (← val a[4]!) (← val a[5]!) else atom e
   | some ``HPow.hPow => match litOf? a[4]!, litOf? a[5]! with
     | some x, some y => return numeral (x ^ y)
     | _, _ => atom e
@@ -762,21 +913,22 @@ partial def prop (e : Expr) : OM (Option Expr) := do
   | some ``Iff => both ``Iff
   | some ``True => return some e
   | some ``False => return some e
-  | _ => return none
+  | _ => match e with
+    | .forallE n x y bi =>
+      if y.hasLooseBVars then return none
+      match ← prop x, ← prop y with
+      | some x, some y => return some (.forallE n x y bi)
+      | _, _ => return none
+    | _ => return none
 end
 
-def isArrow : Expr → Bool
-  | .forallE .. => true
-  | _ => false
-
 /-- Prove `goal` from facts by `omega`, over fresh variables. -/
-def linear (facts : Array (Expr × Expr)) (goal : Expr) : M (Option Expr) := do
+def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split := false) : M (Option Expr) := do
   let t0 ← IO.monoMsNow
   let r ← (do
     let go : OM (Option Expr) := do
       let some g ← prop goal | return none
       for (t, h) in facts do
-        if isArrow t then continue
         if let some t' ← prop t then addFact t' h
       let o ← get
       let pf? ← withLCtx o.lctx {} do
@@ -789,12 +941,16 @@ def linear (facts : Array (Expr × Expr)) (goal : Expr) : M (Option Expr) := do
               if o.lctx.contains d.fvarId || d.isImplementationDetail then acc else acc.push d.toExpr
             Omega.omega new.toList mv {}
           return some (← instantiateMVars m)
-        catch _ => return none
+        catch e =>
+          if (← get).noisy then
+            let t ← e.toMessageData.toString
+            modifyThe Stats fun s => {s with note := t}
+          return none
       let some pf := pf? | return none
       if pf.hasMVar then return none
       let f := o.lctx.mkLambda o.fvars pf
       return some (mkAppN f o.args)
-    go.run' {})
+    go.run' {noisy, split})
   let t1 ← IO.monoMsNow
   modify fun s => {s with calls := s.calls + 1, omegaMs := s.omegaMs + (t1 - t0)}
   return r
@@ -1643,7 +1799,12 @@ partial def parts (t h : Expr) : MetaM (Array (Expr × Expr)) := do
   let t ← instantiateMVars t
   match t.app2? ``And with
   | some (a, b) => return (← parts a (.proj ``And 0 h)) ++ (← parts b (.proj ``And 1 h))
-  | none => return #[(t, h)]
+  | none =>
+    if let some (_, a, b) := t.app3? ``Eq then
+      if b.isConstOf ``Bool.true then
+        if let some (p, i) := a.app2? ``Decidable.decide then
+          return ← parts p (mkApp3 (.const ``of_decide_eq_true []) p i h)
+    return #[(t, h)]
 
 def hinted (type pf : Expr) : Expr := mkApp2 (.const ``id [0]) type pf
 
@@ -1741,6 +1902,9 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     roomR := roomR.push rm
     lens := lens.push len
     rg := .proj ``And 1 (.proj ``And 1 (.proj ``And 1 rg))
+  -- one spelling for the bytes of a region
+  facts := facts.map fun (t, h) => (t.replace fun e =>
+    if e.isAppOfArity ``List.getD 4 then (litOf? (e.getArg! 2)).map fun j => mkAppN e.getAppFn (e.getAppArgs.set! 2 (lit j)) else none, h)
   for (t, h) in facts do
     if let some (x, n, h) := boundOf t h then bounds := add bounds x n h
   -- memory blocks, in the order of `blocks`

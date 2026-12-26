@@ -60,6 +60,32 @@ theorem sub_div {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) :
     generalize Int.tdiv (V.int x) (V.int y) * V.int y = r at k m
     unfold V.sub
     omega
+/-- The same with a constant divisor, whatever way the product is written. -/
+theorem sub_quot {x y c : Nat} (hx : x < 4294967296) (h : y = c * (x / c)) : V.sub x y = x % c := by
+  have := Nat.div_add_mod x c
+  rw [← h] at this
+  unfold V.sub; omega
+theorem quot_add {x y z c m n k : Nat} (h : y = m * (x / c)) (g : z = n * (x / c)) (e : m + n = k)
+    (hx : x < 4294967296) (l : k ≤ c) : V.add y z = k * (x / c) := by
+  have a := Nat.mul_div_le x c
+  have b := Nat.mul_le_mul_right (x / c) l
+  subst e h g
+  rw [Nat.add_mul] at *
+  unfold V.add; exact Nat.mod_eq_of_lt (by omega)
+theorem quot_mul {x y c m n k : Nat} (h : y = m * (x / c)) (e : m * n = k)
+    (hx : x < 4294967296) (l : k ≤ c) : V.mul y n = k * (x / c) := by
+  have a := Nat.mul_div_le x c
+  have b := Nat.mul_le_mul_right (x / c) l
+  subst e h
+  unfold V.mul
+  rw [show m * (x / c) * n = m * n * (x / c) by ac_rfl]
+  exact Nat.mod_eq_of_lt (by omega)
+theorem quot_shl {x y c m n k : Nat} (h : y = m * (x / c)) (e : m * 2 ^ (n % 32) = k)
+    (hx : x < 4294967296) (l : k ≤ c) : V.shl y n = k * (x / c) := by
+  have := quot_mul h e hx l
+  unfold V.mul at this
+  exact this
+theorem quot_one (x c : Nat) : x / c = 1 * (x / c) := (Nat.one_mul _).symm
 theorem sub_divu {x y : Nat} (hx : x < 4294967296) :
     V.sub x (V.mul (V.divu x y) y) = V.remu x y := by
   unfold V.remu V.divu V.mul V.sub
@@ -97,6 +123,7 @@ theorem mul_swap (x y : Nat) : V.mul x y = V.mul y x := by unfold V.mul; rw [Nat
 theorem mulhu_swap (x y : Nat) : V.mulhu x y = V.mulhu y x := by unfold V.mulhu; rw [Nat.mul_comm]
 
 theorem and_swap (x y : Nat) : V.and x y = V.and y x := Nat.and_comm x y
+theorem xor_swap (x y : Nat) : V.xor x y = V.xor y x := Nat.xor_comm x y
 theorem or_swap (x y : Nat) : V.or x y = V.or y x := Nat.or_comm x y
 theorem and_byte (x : Nat) : V.and x 255 = V.byte x 0 := by
   rw [and_mask (k := 8) _ rfl]; unfold V.byte; rw [Nat.pow_zero, Nat.div_one]
@@ -135,6 +162,38 @@ theorem slti_lit {a c : Nat} {x : Int} (ha : a < 4294967296) (hc : c < 429496729
 theorem sra_or (x n : Nat) : (x < 2147483648 ∧ V.sra x n = x / 2 ^ (n % 32)) ∨
     (¬ x < 2147483648 ∧ V.sra x n = 4294967295 - (4294967295 - x) / 2 ^ (n % 32)) := by
   unfold V.sra; split <;> simp_all
+theorem add_exact {a b m n : Nat} (h : a < m) (k : b < n) (l : m + n ≤ 4294967297) : V.add a b = a + b := by
+  unfold V.add; exact Nat.mod_eq_of_lt (by omega)
+theorem shl_exact {a b m : Nat} (h : a < m) (l : (m - 1) * 2 ^ (b % 32) ≤ 4294967295) : V.shl a b = a * 2 ^ (b % 32) := by
+  unfold V.shl
+  have := Nat.mul_le_mul_right (2 ^ (b % 32)) (Nat.le_sub_one_of_lt h)
+  exact Nat.mod_eq_of_lt (by omega)
+theorem mul_exact {a b m n : Nat} (h : a < m) (k : b < n) (l : (m - 1) * (n - 1) ≤ 4294967295) : V.mul a b = a * b := by
+  unfold V.mul
+  have := Nat.mul_le_mul (Nat.le_sub_one_of_lt h) (Nat.le_sub_one_of_lt k)
+  exact Nat.mod_eq_of_lt (by omega)
+theorem sub_or {a b : Nat} (h : a < 4294967296) (k : b < 4294967296) :
+    (b ≤ a ∧ V.sub a b + b = a) ∨ (a < b ∧ V.sub a b + b = a + 4294967296) := by unfold V.sub; omega
+theorem xor_mask {x k m : Nat} (h : 2 ^ k - 1 = m) (hx : x < 2 ^ k) (hm : m < 4294967296) :
+    V.xor x m = V.sub m x := by
+  subst h
+  have := Nat.testBit_two_pow_sub_succ (n := k) (x := x) hx
+  unfold V.sub V.xor
+  rw [show (4294967296 + (2 ^ k - 1) - x) % 4294967296 = 2 ^ k - (x + 1) by omega]
+  apply Nat.eq_of_testBit_eq; intro i
+  rw [this i, Nat.testBit_xor, Nat.testBit_two_pow_sub_one]
+  by_cases l : i < k
+  · simp [l]
+  · have : x.testBit i = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (Nat.pow_le_pow_right (by decide) (by omega)))
+    simp [this, l]
+/-- A reduction of a number below twice the modulus, without `%`. -/
+theorem mod_or {x m : Nat} (h : x < m + m) : (x < m ∧ x % m = x) ∨ (m ≤ x ∧ x % m + m = x) := by
+  by_cases c : x < m
+  · exact .inl ⟨c, Nat.mod_eq_of_lt c⟩
+  · refine .inr ⟨by omega, ?_⟩
+    rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
+theorem add_or {a b : Nat} (h : a < 4294967296) (k : b < 4294967296) :
+    (a + b < 4294967296 ∧ V.add a b = a + b) ∨ (4294967296 ≤ a + b ∧ V.add a b + 4294967296 = a + b) := by unfold V.add; omega
 theorem min_or (a b : Nat) : (a ≤ b ∧ min a b = a) ∨ (¬ a ≤ b ∧ min a b = b) := by
   by_cases h : a ≤ b
   · exact .inl ⟨h, Nat.min_eq_left h⟩
@@ -305,6 +364,214 @@ theorem or_shl {z k y : Nat} (hk : k < 32) (h : y < 2 ^ k) :
     omega
   unfold V.or V.add
   rw [Nat.mod_eq_of_lt l, e, Nat.two_pow_add_eq_or_of_lt h]
+theorem and_high {x k m : Nat} (hx : x < 4294967296) (hk : k < 32) (h : 4294967296 - 2 ^ k = m) :
+    V.and x m = V.shl (V.shr x k) k := by
+  have e : V.shl (V.shr x k) k = 2 ^ k * (x / 2 ^ k) := by
+    have := Nat.div_mul_le_self x (2 ^ k)
+    unfold V.shl V.shr
+    rw [Nat.mod_eq_of_lt hk, Nat.mod_eq_of_lt (by omega), Nat.mul_comm]
+  rw [e, ← h]
+  have p : 4294967296 - 2 ^ k = 2 ^ k * (2 ^ (32 - k) - 1) := by
+    rw [Nat.mul_sub, ← Nat.pow_add, Nat.add_sub_cancel' (Nat.le_of_lt hk), Nat.mul_one]
+  rw [p]
+  unfold V.and
+  apply Nat.eq_of_testBit_eq
+  intro i
+  rw [Nat.testBit_and, Nat.testBit_two_pow_mul, Nat.testBit_two_pow_mul, Nat.testBit_two_pow_sub_one, Nat.testBit_div_two_pow]
+  by_cases c : k ≤ i
+  · rw [show i - k + k = i by omega]
+    by_cases l : i < 32
+    · simp [c, show i - k < 32 - k by omega]
+    · have : x.testBit i = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (by
+        rw [show 4294967296 = 2 ^ 32 by decide]; exact Nat.pow_le_pow_right (by decide) (by omega)))
+      simp [this]
+  · simp [c]
+/-- Division by a constant as compilers do it: multiply, keep the high word, shift. -/
+theorem magic {x M k d : Nat} (hx : x < 4294967296) (hk : k < 32) (l : 2 ^ (32 + k) ≤ d * M)
+    (u : d * M ≤ 2 ^ (32 + k) + 2 ^ k) (hd : 0 < d) : V.shr (V.mulhu x M) k = x / d := by
+  unfold V.shr V.mulhu
+  rw [Nat.mod_eq_of_lt hk, Nat.div_div_eq_div_mul, show 4294967296 * 2 ^ k = 2 ^ (32 + k) by rw [Nat.pow_add]]
+  have p : 0 < 2 ^ (32 + k) := Nat.two_pow_pos _
+  have dm := Nat.div_add_mod x d
+  have ml := Nat.mod_lt x hd
+  generalize x / d = q at dm ⊢
+  generalize x % d = r at dm ml
+  apply Nat.div_eq_of_lt_le
+  · -- q * 2^(32+k) ≤ x * M
+    calc q * 2 ^ (32 + k) ≤ q * (d * M) := Nat.mul_le_mul_left _ l
+      _ = (d * q) * M := by rw [← Nat.mul_assoc, Nat.mul_comm q d]
+      _ ≤ x * M := Nat.mul_le_mul_right _ (by omega)
+  · -- x * M < (q + 1) * 2^(32+k), after multiplying by d
+    apply Nat.lt_of_mul_lt_mul_left (a := d)
+    have e1 : d * (x * M) = x * (d * M) := Nat.mul_left_comm _ _ _
+    have e2 : x * (d * M) ≤ x * (2 ^ (32 + k) + 2 ^ k) := Nat.mul_le_mul_left _ u
+    have e3 : x * 2 ^ k < 2 ^ (32 + k) := by
+      rw [Nat.pow_add]; exact Nat.mul_lt_mul_of_pos_right hx (Nat.two_pow_pos k)
+    have e4 : (x + 1) * 2 ^ (32 + k) ≤ (d * q + d) * 2 ^ (32 + k) := Nat.mul_le_mul_right _ (by omega)
+    have e5 : d * ((q + 1) * 2 ^ (32 + k)) = (d * q + d) * 2 ^ (32 + k) := by
+      rw [← Nat.mul_assoc, Nat.mul_add, Nat.mul_one]
+    rw [e1, e5]
+    rw [Nat.mul_add] at e2
+    rw [Nat.add_mul, Nat.one_mul] at e4
+    omega
+theorem magic0 {x M d : Nat} (hx : x < 4294967296) (l : 4294967296 ≤ d * M)
+    (u : d * M ≤ 4294967297) (hd : 0 < d) : V.mulhu x M = x / d := by
+  have := magic (k := 0) hx (by decide) (by simpa using l) (by simpa using u) hd
+  rwa [shr_zero] at this
+theorem mm {a b : Nat} (N c : Nat) (h : a % N = b % N) : a * c % N = b * c % N := by
+  rw [Nat.mul_mod, h, ← Nat.mul_mod]
+theorem am {a b : Nat} (N c : Nat) (h : a % N = b % N) : (a + c) % N = (b + c) % N := by
+  rw [Nat.add_mod, h, ← Nat.add_mod]
+/-- Divisibility by a constant as compilers do it: multiply by an inverse, rotate, compare. -/
+theorem rot {x M C k d0 t d l : Nat} (hM : M * d0 % 4294967296 = 1)
+    (hC : (t * 2 ^ k) % 4294967296 = C) (hk : 0 < k) (hk' : k < 32) (hd : 2 ^ k * d0 = d)
+    (hl : 4294967295 / d = l) (hd0 : 0 < d0) :
+    ((x + t * d) % 4294967296 % d = 0 ∧ V.add (V.shl (V.add (V.mul x M) C) (32 - k)) (V.shr (V.add (V.mul x M) C) k) = (x + t * d) % 4294967296 / d) ∨
+    (¬ (x + t * d) % 4294967296 % d = 0 ∧ l < V.add (V.shl (V.add (V.mul x M) C) (32 - k)) (V.shr (V.add (V.mul x M) C) k)) := by
+  have hA : 0 < 2 ^ k := Nat.two_pow_pos k
+  have hB : 0 < 2 ^ (32 - k) := Nat.two_pow_pos _
+  have hAB : 2 ^ k * 2 ^ (32 - k) = 4294967296 := by
+    rw [← Nat.pow_add, Nat.add_sub_cancel' (Nat.le_of_lt hk')]
+  have hy : V.add (V.mul x M) C = (x * M + t * 2 ^ k) % 4294967296 := by
+    unfold V.add V.mul; rw [← hC, ← Nat.add_mod]
+  have yl : V.add (V.mul x M) C < 4294967296 := by rw [hy]; exact Nat.mod_lt _ (by decide)
+  generalize V.add (V.mul x M) C = y at hy yl ⊢
+  unfold V.add V.shl V.shr
+  rw [Nat.mod_eq_of_lt (show 32 - k < 32 by omega), Nat.mod_eq_of_lt hk']
+  -- the product with the odd part of the divisor gives the number back
+  have back : y * d0 % 4294967296 = (x + t * d) % 4294967296 := by
+    rw [hy, Nat.mod_mul_mod, Nat.add_mul]
+    have e1 : x * M * d0 % 4294967296 = x % 4294967296 := by
+      rw [Nat.mul_assoc, Nat.mul_mod, hM, Nat.mul_one, Nat.mod_mod]
+    have e2 : t * 2 ^ k * d0 = t * d := by rw [← hd, Nat.mul_assoc]
+    rw [e2]; exact am _ _ e1
+  have forth : y = ((x + t * d) % 4294967296 * M) % 4294967296 := by
+    rw [← back, Nat.mod_mul_mod, Nat.mul_assoc, Nat.mul_comm d0 M, Nat.mul_mod, hM, Nat.mul_one, Nat.mod_mod,
+      Nat.mod_eq_of_lt yl]
+  rw [← Nat.mod_mod (x + t * d)] at back
+  generalize hX : (x + t * d) % 4294967296 = X at back forth ⊢
+  have Xl : X < 4294967296 := by rw [← hX]; exact Nat.mod_lt _ (by decide)
+  have dA : 2 ^ k ≤ d := by rw [← hd]; exact Nat.le_mul_of_pos_right _ hd0
+  have dpos : 0 < d := Nat.lt_of_lt_of_le hA dA
+  have ld : l * d ≤ 4294967295 := by rw [← hl]; exact Nat.div_mul_le_self _ _
+  -- the rotation in parts
+  have high : y * 2 ^ (32 - k) % 4294967296 = y % 2 ^ k * 2 ^ (32 - k) := by
+    rw [← hAB, Nat.mul_mod_mul_right]
+  have low : y / 2 ^ k < 2 ^ (32 - k) := Nat.div_lt_of_lt_mul (by rw [hAB]; exact yl)
+  have dm := Nat.div_add_mod y (2 ^ k)
+  have small : y % 2 ^ k * 2 ^ (32 - k) + y / 2 ^ k < 4294967296 := by
+    have := Nat.mul_le_mul_right (2 ^ (32 - k)) (show y % 2 ^ k + 1 ≤ 2 ^ k from Nat.mod_lt _ hA)
+    rw [hAB, Nat.add_mul, Nat.one_mul] at this; omega
+  rw [high, Nat.mod_eq_of_lt small]
+  by_cases c : X % d = 0
+  · left
+    refine ⟨c, ?_⟩
+    have Xd : X = d * (X / d) := (Nat.mul_div_cancel' (Nat.dvd_of_mod_eq_zero c)).symm
+    generalize X / d = q at Xd ⊢
+    have ye : y = 2 ^ k * q := by
+      have : 2 ^ k * q ≤ d * q := Nat.mul_le_mul_right _ dA
+      rw [forth, Xd, ← hd, show 2 ^ k * d0 * q * M = 2 ^ k * q * (M * d0) by ac_rfl, Nat.mul_mod, hM, Nat.mul_one, Nat.mod_mod]
+      exact Nat.mod_eq_of_lt (by omega)
+    rw [ye, Nat.mul_mod_right, Nat.zero_mul, Nat.zero_add, Nat.mul_div_cancel_left _ hA]
+  · right
+    refine ⟨c, ?_⟩
+    apply Nat.lt_of_not_le
+    intro le
+    apply c
+    have lB : l < 2 ^ (32 - k) := by
+      apply Nat.lt_of_mul_lt_mul_left (a := 2 ^ k)
+      rw [hAB]
+      have : 2 ^ k * l ≤ d * l := Nat.mul_le_mul_right _ dA
+      rw [Nat.mul_comm d l] at this; omega
+    have r0 : y % 2 ^ k = 0 := by
+      apply Nat.eq_zero_of_not_pos
+      intro pos
+      have a := Nat.le_mul_of_pos_left (2 ^ (32 - k)) pos
+      have b := Nat.le_trans (Nat.le_add_right _ (y / 2 ^ k)) le
+      exact Nat.lt_irrefl _ (Nat.lt_of_le_of_lt (Nat.le_trans a b) lB)
+    rw [r0, Nat.zero_mul, Nat.zero_add] at le
+    rw [r0, Nat.add_zero] at dm
+    generalize y / 2 ^ k = q at dm le
+    have : X = q * d := by
+      have := Nat.mul_le_mul_right d le
+      rw [Nat.mod_eq_of_lt Xl, ← dm, show 2 ^ k * q * d0 = q * (2 ^ k * d0) by ac_rfl, hd,
+        Nat.mod_eq_of_lt (by omega)] at back
+      exact back.symm
+    rw [this, Nat.mul_mod_left]
+theorem rot0 {x M k d0 d l : Nat} (hM : M * d0 % 4294967296 = 1)
+    (hk : 0 < k) (hk' : k < 32) (hd : 2 ^ k * d0 = d)
+    (hl : 4294967295 / d = l) (hd0 : 0 < d0) :
+    (x % 4294967296 % d = 0 ∧ V.add (V.shl (V.mul x M) (32 - k)) (V.shr (V.mul x M) k) = x % 4294967296 / d) ∨
+    (¬ x % 4294967296 % d = 0 ∧ l < V.add (V.shl (V.mul x M) (32 - k)) (V.shr (V.mul x M) k)) := by
+  have := rot (x := x) (C := 0) (t := 0) hM (by simp) hk hk' hd hl hd0
+  rw [show V.add (V.mul x M) 0 = V.mul x M from add_zero (V.mod_lt _), Nat.zero_mul, Nat.add_zero] at this
+  exact this
+theorem all_and {x : Nat} (hx : x < 4294967296) : x &&& 4294967295 = x := by
+  have := Nat.and_two_pow_sub_one_eq_mod x 32
+  rw [show 4294967295 = 2 ^ 32 - 1 by decide, this]; exact Nat.mod_eq_of_lt hx
+theorem all_or {x : Nat} (hx : x < 4294967296) : x ||| 4294967295 = 4294967295 := by
+  apply Nat.eq_of_testBit_eq; intro i
+  rw [Nat.testBit_or, show 4294967295 = 2 ^ 32 - 1 by decide, Nat.testBit_two_pow_sub_one]
+  by_cases l : i < 32
+  · simp [l]
+  · have : x.testBit i = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (by
+      rw [show 4294967296 = 2 ^ 32 by decide]; exact Nat.pow_le_pow_right (by decide) (by omega)))
+    simp [this, l]
+theorem all_xor {x : Nat} (hx : x < 4294967296) : x ^^^ 4294967295 = 4294967295 - x := by
+  have := Nat.testBit_two_pow_sub_succ (n := 32) (x := x) hx
+  apply Nat.eq_of_testBit_eq; intro i
+  rw [show 4294967295 - x = 2 ^ 32 - (x + 1) by omega, this i, Nat.testBit_xor,
+    show 4294967295 = 2 ^ 32 - 1 by decide, Nat.testBit_two_pow_sub_one]
+  by_cases l : i < 32
+  · simp [l]
+  · have : x.testBit i = false := Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le hx (by
+      rw [show 4294967296 = 2 ^ 32 by decide]; exact Nat.pow_le_pow_right (by decide) (by omega)))
+    simp [this, l]
+theorem or_le_add (x : Nat) : ∀ y, x ||| y ≤ x + y := by
+  induction x using Nat.strongRecOn with
+  | ind x ih =>
+    intro y
+    by_cases h : x = 0
+    · subst h; simp
+    have a := ih (x / 2) (by omega) (y / 2)
+    have d : (x ||| y) / 2 = x / 2 ||| y / 2 := Nat.or_div_two
+    have m : (x ||| y) % 2 = x % 2 ||| y % 2 := Nat.or_mod_two_pow (n := 1)
+    rcases Nat.mod_two_eq_zero_or_one x with p | p <;> rcases Nat.mod_two_eq_zero_or_one y with q | q <;>
+      rw [p, q] at m <;> simp at m <;> omega
+/-- What a mask of all zeros or all ones does. -/
+theorem and_or {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) :
+    V.and x y ≤ x ∧ V.and x y ≤ y ∧ (y = 4294967295 ∧ V.and x y = x ∨ x = 4294967295 ∧ V.and x y = y ∨ ¬ y = 4294967295 ∧ ¬ x = 4294967295) := by
+  refine ⟨Nat.and_le_left, Nat.and_le_right, ?_⟩
+  by_cases a : y = 4294967295
+  · subst a; exact .inl ⟨rfl, all_and hx⟩
+  by_cases b : x = 4294967295
+  · subst b; exact .inr (.inl ⟨rfl, by unfold V.and; rw [Nat.and_comm]; exact all_and hy⟩)
+  exact .inr (.inr ⟨a, b⟩)
+theorem or_or {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) :
+    x ≤ V.or x y ∧ y ≤ V.or x y ∧ V.or x y ≤ x + y ∧
+    (y = 4294967295 ∧ V.or x y = 4294967295 ∨ x = 4294967295 ∧ V.or x y = 4294967295 ∨ ¬ y = 4294967295 ∧ ¬ x = 4294967295) := by
+  refine ⟨Nat.left_le_or, Nat.right_le_or, ?_, ?_⟩
+  · exact or_le_add x y
+  by_cases a : y = 4294967295
+  · subst a; exact .inl ⟨rfl, all_or hx⟩
+  by_cases b : x = 4294967295
+  · subst b; exact .inr (.inl ⟨rfl, by unfold V.or; rw [Nat.or_comm]; exact all_or hy⟩)
+  exact .inr (.inr ⟨a, b⟩)
+theorem xor_or {x y : Nat} (hx : x < 4294967296) (hy : y < 4294967296) :
+    y = 4294967295 ∧ V.xor x y = 4294967295 - x ∨ x = 4294967295 ∧ V.xor x y = 4294967295 - y ∨
+    y = 0 ∧ V.xor x y = x ∨ x = 0 ∧ V.xor x y = y ∨ x = 1 ∧ y = 1 ∧ V.xor x y = 0 ∨
+    ¬ y = 4294967295 ∧ ¬ x = 4294967295 ∧ ¬ y = 0 ∧ ¬ x = 0 ∧ ¬ (x = 1 ∧ y = 1) := by
+  by_cases a : y = 4294967295
+  · subst a; exact .inl ⟨rfl, all_xor hx⟩
+  by_cases b : x = 4294967295
+  · subst b; exact .inr (.inl ⟨rfl, by unfold V.xor; rw [Nat.xor_comm]; exact all_xor hy⟩)
+  by_cases c : y = 0
+  · subst c; exact .inr (.inr (.inl ⟨rfl, Nat.xor_zero x⟩))
+  by_cases d : x = 0
+  · subst d; exact .inr (.inr (.inr (.inl ⟨rfl, Nat.zero_xor y⟩)))
+  by_cases e : x = 1 ∧ y = 1
+  · obtain ⟨rfl, rfl⟩ := e; exact .inr (.inr (.inr (.inr (.inl ⟨rfl, rfl, rfl⟩))))
+  exact .inr (.inr (.inr (.inr (.inr ⟨a, b, c, d, e⟩))))
 theorem byte_cat0 {a : Nat} (b c d : Nat) (h : a < 256) : V.byte (V.cat a b c d) 0 = a := by
   unfold V.byte V.cat; rw [Nat.pow_zero, Nat.div_one]; omega
 theorem byte_cat1 {b : Nat} (a c d : Nat) (h : b < 256) : V.byte (V.cat a b c d) 1 = b := by
@@ -358,6 +625,12 @@ theorem lt_slti (a : Nat) (b : Int) : V.slti a b < 2 := by unfold V.slti; split 
 theorem lt_add (a b : Nat) : V.add a b < 4294967296 := V.mod_lt _
 theorem lt_add' {a c m n : Nat} (h : a < m) (k : m + c = n) : V.add a c < n := by
   unfold V.add; have := Nat.mod_le (a + c) 4294967296; omega
+theorem lt_add2 {a b m n q : Nat} (h : a < m) (k : b < n) (e : m + n - 1 = q) : V.add a b < q := by
+  unfold V.add; have := Nat.mod_le (a + b) 4294967296; omega
+theorem lt_mul2 {a b m n q : Nat} (h : a < m) (k : b < n) (e : (m - 1) * (n - 1) + 1 = q) : V.mul a b < q := by
+  unfold V.mul
+  have := Nat.mod_le (a * b) 4294967296
+  have := Nat.mul_le_mul (Nat.le_sub_one_of_lt h) (Nat.le_sub_one_of_lt k); omega
 theorem lt_sub (a b : Nat) : V.sub a b < 4294967296 := V.mod_lt _
 theorem lt_mul (a b : Nat) : V.mul a b < 4294967296 := V.mod_lt _
 theorem lt_shl (a b : Nat) : V.shl a b < 4294967296 := V.mod_lt _
@@ -369,6 +642,7 @@ theorem lt_mod {m : Nat} (x : Nat) (h : Nat.blt 0 m = true) : x % m < m := Nat.m
 theorem lt_mod' {x n : Nat} (m : Nat) (h : x < n) : x % m < n := Nat.lt_of_le_of_lt (Nat.mod_le _ _) h
 theorem lt_prod {a b m n q : Nat} (h : a < m) (k : b < n) (e : (m - 1) * (n - 1) + 1 = q) : a * b < q := by
   have := Nat.mul_le_mul (Nat.le_sub_one_of_lt h) (Nat.le_sub_one_of_lt k); omega
+theorem lt_sum {a b m n q : Nat} (h : a < m) (k : b < n) (e : m + n - 1 = q) : a + b < q := by omega
 theorem lt_div {x n m k : Nat} (h : x < n) (e : (n - 1) / m + 1 = k) : x / m < k := by
   have := Nat.div_le_div_right (c := m) (Nat.le_sub_one_of_lt h); omega
 theorem lt_and {b m : Nat} (a : Nat) (h : b < m) : V.and a b < m := Nat.lt_of_le_of_lt Nat.and_le_right h
