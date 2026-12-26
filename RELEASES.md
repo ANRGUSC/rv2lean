@@ -1,6 +1,6 @@
 # Unreleased
 
-Changes since v0.3.0 on the `multi-agent` branch, up to `e447549`. The v0.3.0 text below is unchanged. Still no full application guarantee is closed.
+Changes since v0.3.0 on the `multi-agent` branch, up to the evaluation freeze in `evaluation/nfm2027`. The v0.3.0 text below is unchanged. Still no full application guarantee is closed.
 
 ## Firmware
 
@@ -8,12 +8,20 @@ Changes since v0.3.0 on the `multi-agent` branch, up to `e447549`. The v0.3.0 te
 - **First held-out comparison** ([run 51691752540](https://github.com/ANRGUSC/rv2lean/actions/runs/51691752540)). The checker, frozen at `62ef89b`, rejected the held-out Tasmota image TS-H at read-only data. No certificate transferred. The other held-out images are untouched.
 - **Tasmota power-on policy in an emulator** ([PR 17](https://github.com/ANRGUSC/rv2lean/pull/17)). The original image restored the older policy in 3 of 3 runs after one injected file-open failure, and the new policy in 3 of 3 controls. No natural trigger was found, and this is not a device result.
 
-The firmware gate now audits 6,402 theorem declarations across 113 modules and has 69 tests, 10 of which skip in CI without the original images ([log](https://github.com/ANRGUSC/rv2lean/actions/runs/51751480215)). The recorded [development report](benchmarks/firmware-c3/development-evidence.json) is still the one for v0.3.0. Its sources have since changed, so an exact replay needs the v0.3.0 tag.
+- **Tasmota storage model** ([PR 35](https://github.com/ANRGUSC/rv2lean/pull/35)). The stale policy now follows from one refused 659-byte allocation during the second save. The refusal is assumed. No device or emulator run has produced it, so TS-PERSIST is still disproved in the model only.
+- **emonTx counter** ([PR 35](https://github.com/ANRGUSC/rv2lean/pull/35)). The counter is now carried from one call of `loop()` to the next. The premise that nothing else changes the state between calls stays open.
+- **Replay of the original images** ([PR 31](https://github.com/ANRGUSC/rv2lean/pull/31)). The replay reads the images from a kept archive instead of artifacts that expire on January 4, 2027.
 
 ## Certificates
 
-- **Return address** ([PR 26](https://github.com/ANRGUSC/rv2lean/pull/26)). `Correct` and `Total` fix the return address at 0, so a jump through a null pointer also counts as a return. The documentation says so. The new `EveryCaller` requires a return to every aligned address outside the program. The generator does not produce it yet, and no published claim changes.
+- **Return address** ([PR 26](https://github.com/ANRGUSC/rv2lean/pull/26)). `Correct` and `Total` fix the return address at 0, so a jump through a null pointer also counts as a return. The documentation says so. The new `EveryCaller` requires a return to every aligned address outside the program. With `--every-caller` the generator proves it ([PR 38](https://github.com/ANRGUSC/rv2lean/pull/38)), for all 18 bundled functions and [most development certificates](benchmarks/corpus/CALLERS.md). No published count changes.
 - **Input coverage** ([PR 25](https://github.com/ANRGUSC/rv2lean/pull/25)). [The audit](benchmarks/corpus/ADMISSION.md) measures how many sampled inputs a certificate admits, and `tools/workload.py` builds additional certificates from sampled runs. The higher figures count inputs admitted by either certificate. On six disclosed projects mean coverage goes from 90.8% to 97.6%. On five unseen projects it goes from 84.6% to 92.1%, which removes 48.8% of the uncovered share and [misses the pass mark of 50%](benchmarks/corpus/UNSEEN-RESULTS.md). Closed counts do not change.
+- **Joined certificates** ([PR 36](https://github.com/ANRGUSC/rv2lean/pull/36)). `--wide` joins the proofs of several paths into one certificate. On three sets seen before, [mean coverage goes above 99%](benchmarks/corpus/WIDER.md). [A frozen test on ten new projects](benchmarks/corpus/R2-RESULTS.md) closed 262 of 300 functions, against 246 before, and **missed two of its five marks**. Two more marks stay undecided, because 63 functions could not be measured.
+
+## Contracts
+
+- **Prove a written contract** ([PR 40](https://github.com/ANRGUSC/rv2lean/pull/40), [PR 42](https://github.com/ANRGUSC/rv2lean/pull/42)). [`prove-contract`](docs/prove-contract.md) takes a precondition and a postcondition in Lean and looks for a proof about the linked RV32IMC bytes. It proves 27 of 50 shared development contracts in full. The rules were tuned on those functions, so this does not predict new ones.
+- **Indirect calls** ([PR 39](https://github.com/ANRGUSC/rv2lean/pull/39)). `--reached` imports the code that an entry can reach, calls through registers included. All 50 development functions import and agree with Unicorn on 200 samples each. Before, 29 did.
 
 ## Checking
 

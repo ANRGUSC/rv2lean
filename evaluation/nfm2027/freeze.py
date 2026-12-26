@@ -334,6 +334,58 @@ def coverage(s: Source, cohort, label: str) -> tuple[dict, dict]:
     return result, classes
 
 
+MARKS = {"P1": ("uncovered share removed", .80), "P2": ("closed", .93), "P3": ("closed without refusals", .70),
+         "P4": ("inputs covered, a missing certificate as zero", .90)}
+
+
+def wide(s: Source, cohort, arm: str) -> dict:
+    """One arm of the ten-project test. Both scoring seeds score the same certificates."""
+    rows, seeds, classes = s.table(f"wide-r2-{arm}.csv"), {}, {}
+    for seed in ("10", "11"):
+        part = {key(r): r for r in rows if r["seed"] == seed}
+        require(set(part) == set(cohort), f"wrong cohort in the {arm} table, seed {seed}")
+        for k, r in part.items():
+            require(r["scope"] in ("none", "restricted", "unrestricted"), f"unknown scope for {k}")
+            require(r["scope"] == "none" or re.fullmatch("[0-9a-f]{64}", r["certificate_sha256"]),
+                    f"closed result without a proof hash for {k}")
+            require(not int(r["controls_admitted"] or 0) and not int(r.get("lost") or 0),
+                    f"a certificate admitted a faulting state or lost an input for {k}")
+        found = {k: 1 if r["scope"] == "restricted" else 2 for k, r in part.items() if r["scope"] != "none"}
+        require(not classes or classes == found, "the two seeds used different certificates")
+        classes, seeds[seed] = found, part
+    require(len(rows) == 2 * len(cohort), f"extra rows in the {arm} table")
+    return {"classes": classes, "seeds": seeds}
+
+
+def ten_projects(s: Source, cohort) -> tuple[dict, dict, list]:
+    """The marks as the frozen protocol defines them."""
+    arms, marks = {a: wide(s, cohort, a) for a in ("baseline", "candidate")}, []
+    old, new = arms["baseline"], arms["candidate"]
+    require(all(new["classes"].get(k, 0) >= v for k, v in old["classes"].items()), "the candidate lost a function")
+    seen, n = {}, len(cohort)
+    for seed in ("10", "11"):
+        a, b = old["seeds"][seed], new["seeds"][seed]
+        rate = lambda r: int(r["admitted"]) / int(r["evaluated"]) if int(r["evaluated"]) else 0.0
+        both = [k for k in cohort if a[k]["status"] == b[k]["status"] == "measured"]
+        measurable = [k for k in cohort if int(b[k]["clean"]) and b[k]["status"] not in ("evaluation limit", "error")]
+        before, after = (fsum(rate(t[k]) for k in both) / len(both) for t in (a, b))
+        values = {"P1": (after - before) / (1 - before), "P2": len(new["classes"]) / n,
+                  "P3": sum(v == 2 for v in new["classes"].values()) / n,
+                  "P4": fsum(rate(b[k]) for k in measurable) / len(measurable)}
+        incomplete = n - len(measurable) > .20 * n
+        seen[seed] = {"functions_measured_with_a_certificate_in_both_arms": len(both), "mean_inputs_covered": [share(before), share(after)],
+                      "measured_functions": len(measurable), "unmeasured_functions": n - len(measurable),
+                      "states_not_decided": sum(int(r["controls_undecided"] or 0) for r in b.values())}
+        for p, (what, mark) in MARKS.items():
+            open_ = incomplete and p in ("P1", "P4")
+            marks.append({"what": f"ten-project-300, {p} {what}, seed {seed}{', primary measure' if seed == '10' else ''}",
+                          "measured": share(values[p]), "pass_mark": mark,
+                          "source": quote(s, CORPUS + "R2-PROTOCOL.md", f"| **{p}** |"),
+                          "met": None if open_ else values[p] >= mark,
+                          **({"why_undecided": "more than 20% of the functions could not be measured"} if open_ else {})})
+    return arms, seen, marks
+
+
 # Evaluations
 
 def evaluation(name, role, record, outcome, *, coverage=None, **extra) -> dict:
@@ -341,9 +393,9 @@ def evaluation(name, role, record, outcome, *, coverage=None, **extra) -> dict:
     return {"name": name, "role": role, "record": record, "counts": outcome, "input_coverage": coverage, **extra}
 
 
-def function_cohorts(s: Source) -> tuple[list, dict]:
+def function_cohorts(s: Source) -> tuple[list, dict, list]:
     names = {"development-800": "dev", "held-out-200": "test", "fresh-200": "fresh",
-             "six-project-200": "blind", "unseen-200": "unseen"}
+             "six-project-200": "blind", "unseen-200": "unseen", "ten-project-300": "r2"}
     keys, cohorts = {}, []
     lists = {}
     for name, file in names.items():
@@ -409,14 +461,31 @@ def function_cohorts(s: Source) -> tuple[list, dict]:
                    counts(c, certificates, conditional=False), coverage=seen)])
 
     c = keys["unseen-200"]
-    for path in sorted(p for p in s.tree() if p.startswith(CORPUS) and "unseen" in p.lower()):
+    # The wide-unseen tables are a later development run, published after the test.
+    for path in sorted(p for p in s.tree() if p.startswith(CORPUS) and "unseen" in p.lower() and "/wide-" not in p):
         require(s.at(path) == s.at(path, UNSEEN_COMMIT), f"{path} differs from the published test")
     seen, certificates = coverage(s, c, "unseen")
     add("unseen-200", unit, [
         evaluation("locked coverage test", "unseen", CORPUS + "UNSEEN-RESULTS.md",
                    counts(c, certificates, conditional=False), coverage=seen, records_first_published_at=UNSEEN_COMMIT,
                    note="Input coverage is the pre-set measure. The proof counts were not a pre-set measure.")])
-    return cohorts, apart
+
+    c = keys["ten-project-300"]
+    arms, seen, marks = ten_projects(s, c)
+    run = s.json(CORPUS + "wide-r2-run.json")
+    require(run["manifest_sha256"] == lists["ten-project-300"]["sha256"] and not run["changed"],
+            "the ten-project test used another input list or uncommitted code")
+    for p in ("wide-r2-baseline.csv", "wide-r2-candidate.csv", "R2-PROTOCOL.md"):
+        s.record(CORPUS + p)
+    add("ten-project-300", unit, [
+        evaluation("frozen test, earlier method as baseline", "unseen", CORPUS + "R2-RESULTS.md",
+                   counts(c, arms["baseline"]["classes"], conditional=False), implementation=run["baseline"]),
+        evaluation("frozen test, joined certificates", "unseen", CORPUS + "R2-RESULTS.md",
+                   counts(c, arms["candidate"]["classes"], conditional=False), implementation=run["candidate"],
+                   coverage={"metric": "share of sampled clean inputs that the entry conditions admit, averaged over functions",
+                             "seeds": seen},
+                   note="The only run that scored a function. An earlier start stopped before scoring.")])
+    return cohorts, apart, marks
 
 
 def status_cohorts(s: Source) -> list:
@@ -531,7 +600,7 @@ def firmware(s: Source, audit: dict) -> dict:
                                                               if old["development"][k] != claims[k]["verdict"])}}
 
 
-def misses(cohorts: list, fw: dict, s: Source) -> list:
+def misses(cohorts: list, fw: dict, marks: list, s: Source) -> list:
     by = {(c["name"], e["name"]): e for c in cohorts for e in c["evaluations"]}
     test = by["unseen-200", "locked coverage test"]["input_coverage"]["seeds"]
     mark = {"pass_mark": 0.5, "source": quote(s, CORPUS + "UNSEEN-PROTOCOL.md",
@@ -539,6 +608,7 @@ def misses(cohorts: list, fw: dict, s: Source) -> list:
     result = [{"what": f"unseen-200 coverage test, seed {k}{', primary measure' if k == '0' else ''}",
                "measured": v["all"]["uncovered_share_removed"], **mark,
                "met": v["all"]["uncovered_share_removed"] >= mark["pass_mark"]} for k, v in test.items()]
+    result += marks
     frozen = by["six-project-200", "frozen prospective run"]
     probes = by["compiler-probes-51", "current"]["counts"]
     fresh = by["fresh-200", "frozen two-stage run"]["counts"]
@@ -564,7 +634,7 @@ def misses(cohorts: list, fw: dict, s: Source) -> list:
 def build(root: Path, commit: str, repo: Path | None = None) -> dict:
     s = Source(root, commit, repo)
     said, audit = s.json(STATEMENTS), s.json(AUDIT)
-    cohorts, apart = function_cohorts(s)
+    cohorts, apart, marks = function_cohorts(s)
     cohorts += status_cohorts(s)
     fw = firmware(s, audit)
     tools = [{"name": t["name"], "role": t["role"], "version": constant(s, t["file"], t["pattern"]), "file": t["file"]}
@@ -581,7 +651,7 @@ def build(root: Path, commit: str, repo: Path | None = None) -> dict:
         "cohorts": cohorts, "cohort_separation": apart, "bundled_proofs": bundled(s, audit), "firmware": fw,
         "assumptions": [{"id": a["id"], "applies_to": a["applies_to"], "statement": a["statement"],
                          **quote(s, a["file"], a["quote"])} for a in said["assumptions"]],
-        "known_misses": misses(cohorts, fw, s),
+        "known_misses": misses(cohorts, fw, marks, s),
         "quoted_figures": {"note": "Published figures that the committed records cannot recompute.",
                            "items": [{"about": q["about"], **quote(s, q["file"], q["quote"])}
                                      for q in said["quoted_figures"]]}}
