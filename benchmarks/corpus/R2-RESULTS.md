@@ -55,4 +55,5 @@ The set is spent. Later changes give development results on it.
 
 [wide-r2-baseline.csv](wide-r2-baseline.csv) and [wide-r2-candidate.csv](wide-r2-candidate.csv) have a row for each function and seed,
 [wide-r2-report.txt](wide-r2-report.txt) the output of `r2_report.py` with all unmeasured functions, and
-[wide-r2-run.json](wide-r2-run.json) the commits and limits. They come from the log of the job `tables`.
+[wide-r2-run.json](wide-r2-run.json) the commits and limits. They come from the log of the job `tables`. To reproduce the scoring, use
+`32d29d9`, because `tools/admission.py` has changed since.

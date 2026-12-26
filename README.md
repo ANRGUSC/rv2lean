@@ -94,7 +94,7 @@ Even the stricter column is conditional. A restricted summary additionally rules
 
 On the unseen projects the guided certificates removed 48.8% of the uncovered share (95% interval 34% to 65%). **That missed the pass mark of 50% set in advance.** The rates depend on the sampler and do not estimate use in a real application.
 
-**Ten new projects.** In a [second test with marks set in advance](benchmarks/corpus/R2-RESULTS.md), joined certificates closed 262 of 300 functions (87.3%), against 246 for the adaptive ones. 197 (65.7%) have no path refusals. **That missed the marks of 93% and 70%.** 37 of the 38 open functions return on no sampled input. No unsafe state was admitted.
+**Ten new projects: marks missed.** In a [second test with marks set in advance](benchmarks/corpus/R2-RESULTS.md), joined certificates closed 262 of 300 functions (87.3%, mark 93%), against 246 for the adaptive ones. 197 (65.7%, mark 70%) have no path refusals. 37 of the 38 open functions return on no sampled input. None of the 6,723 unsafe states that were decided was admitted, and 73 were not decided.
 
 **Indirect calls and switches.** RV2Lean can check several possible targets at one site and link a separately proved helper to a caller. In a [targeted follow-up](benchmarks/corpus/DISPATCH.md), 21 of 41 functions with inferred tables received summaries without explicit path refusals. Lean also checked conditional callback contracts for 29 of 31 functions with unresolved transfers in the entry body. These contracts require a proved implementation. They are counted separately from automatic totals.
 
