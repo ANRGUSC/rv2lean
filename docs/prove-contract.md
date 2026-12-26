@@ -105,7 +105,7 @@ result, a region that may be too short and a precondition without inputs aren't 
 
 ## Result on the shared development cohort
 
-[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `4873a14` over the 50 development functions. All 50 were
+[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `d421855` over the 50 development functions. All 50 were
 imported and agree with Unicorn on their 200 samples. 27 theorems were proved, each for all inputs in `pre`. For three functions
 the search found an input that breaks the contract. The other 20 are inconclusive, with the first obstacle in `cause`.
 Two of those 20 are contradicted as well, by the earlier separate check. The general search

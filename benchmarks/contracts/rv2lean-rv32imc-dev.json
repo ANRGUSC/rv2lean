@@ -3,9 +3,9 @@
  "tool": "RV2Lean",
  "profile": "RV32IMC",
  "side": "development",
- "commit": "4873a1412404832b015c86d8c90998af4fbff1a3",
+ "commit": "d4218554fa150cd6d740fee6b43aa74bf2c6045b",
  "command": "python3 benchmarks/contracts/run.py COHORT --out DIR --row ROW.json",
- "evidence": "https://github.com/ANRGUSC/rv2lean/tree/4873a1412404832b015c86d8c90998af4fbff1a3",
+ "evidence": "https://github.com/ANRGUSC/rv2lean/tree/d4218554fa150cd6d740fee6b43aa74bf2c6045b",
  "toolchain": [
   "Ubuntu clang version 18.1.3 (1ubuntu1)",
   "Ubuntu LLD 18.1.3 (compatible with GNU linkers)",
@@ -26,15 +26,17 @@
    "cause": "",
    "seconds": {
     "build": 0.2,
-    "import": 2.0,
-    "prove": 98.1,
-    "load": 1.6,
-    "compare": 1.5,
-    "admit": 0.4
+    "import": 4.3,
+    "prove": 89.7,
+    "load": 1.3,
+    "compare": 1.1,
+    "judge": 30.0,
+    "admit": 0.3
    },
    "elf_sha256": "bf06e25585d6a0beb0a639fc6c1e9e1fab885cec7c87cf2c57f82694e432b968",
    "theorem": "RV2Lean.MeetsD01.meets",
-   "module_sha256": "11133019cfbbf9fa0e5e3c866682951b8411ebb14c696e6172c07ddadfb31255"
+   "module_sha256": "11133019cfbbf9fa0e5e3c866682951b8411ebb14c696e6172c07ddadfb31255",
+   "frame": 32
   },
   "D02": {
    "import": true,
@@ -44,15 +46,17 @@
    "cause": "",
    "seconds": {
     "build": 0.5,
-    "import": 2.4,
-    "prove": 97.7,
-    "load": 1.6,
+    "import": 4.3,
+    "prove": 91.7,
+    "load": 1.4,
     "compare": 1.3,
+    "judge": 21.1,
     "admit": 0.3
    },
    "elf_sha256": "a455a169bbe23eda4735b810328c84045393d2b9954d8ad419ed537f3d2c6eb4",
    "theorem": "RV2Lean.MeetsD02.meets",
-   "module_sha256": "13e284ce3525da4028fdbc569db0e4798a29623d668ea4b5b1a7eb70cb681b0f"
+   "module_sha256": "13e284ce3525da4028fdbc569db0e4798a29623d668ea4b5b1a7eb70cb681b0f",
+   "frame": 32
   },
   "D03": {
    "import": true,
@@ -62,15 +66,17 @@
    "cause": "",
    "seconds": {
     "build": 0.1,
-    "import": 1.4,
-    "prove": 2.4,
-    "load": 0.6,
-    "compare": 0.7,
+    "import": 1.2,
+    "prove": 2.2,
+    "load": 0.4,
+    "compare": 0.5,
+    "judge": 3.2,
     "admit": 0.3
    },
    "elf_sha256": "af0e8ea99262fef51554ccd5e62cdfa9bb03182c6d15aafefd0ab08fe77b4cf3",
    "theorem": "RV2Lean.MeetsD03.meets",
-   "module_sha256": "a662400501c438630269e914631640f6408a500e2ce736298cf7c0b00614e764"
+   "module_sha256": "a662400501c438630269e914631640f6408a500e2ce736298cf7c0b00614e764",
+   "frame": 0
   },
   "D04": {
    "import": true,
@@ -80,14 +86,14 @@
    "cause": "symbolic run: more than 400000 symbolic steps",
    "seconds": {
     "build": 0.2,
-    "import": 1.8,
-    "prove": 92.4,
-    "load": 1.2,
-    "compare": 3.3,
-    "search": 88.4
+    "import": 1.6,
+    "prove": 80.1,
+    "load": 1.0,
+    "compare": 3.1,
+    "search": 86.7
    },
    "elf_sha256": "72e2128a066e692df7b874611f58d4603f2d74b24612586a20ecc0dafe634dec",
-   "searched": 5221
+   "searched": 5548
   },
   "D05": {
    "import": true,
@@ -97,15 +103,17 @@
    "cause": "",
    "seconds": {
     "build": 0.6,
-    "import": 1.6,
-    "prove": 3.8,
-    "load": 0.8,
+    "import": 1.4,
+    "prove": 3.3,
+    "load": 0.6,
     "compare": 0.7,
-    "admit": 0.4
+    "judge": 3.9,
+    "admit": 0.3
    },
    "elf_sha256": "da328042bdb8c1ab1ffc6ccfa78753eff55f99fe2fe935842992cfb70a57cb70",
    "theorem": "RV2Lean.MeetsD05.meets",
-   "module_sha256": "7155d73559080e11aeef724cc3eae9f17235e0c585b44c609efe37e54e473df6"
+   "module_sha256": "7155d73559080e11aeef724cc3eae9f17235e0c585b44c609efe37e54e473df6",
+   "frame": 0
   },
   "D06": {
    "import": true,
@@ -115,15 +123,17 @@
    "cause": "",
    "seconds": {
     "build": 0.1,
-    "import": 1.4,
-    "prove": 7.7,
+    "import": 1.2,
+    "prove": 7.6,
     "load": 0.6,
-    "compare": 0.5,
+    "compare": 0.7,
+    "judge": 5.3,
     "admit": 0.3
    },
    "elf_sha256": "7e52afada2e6978a2b4b9b8345a6f85691c96440d80cdcf38d1209b78fa26dc7",
    "theorem": "RV2Lean.MeetsD06.meets",
-   "module_sha256": "4572e6537af529b475b39bc83f2238c0ce053fb0f15765d4f34c2b2ab595c505"
+   "module_sha256": "4572e6537af529b475b39bc83f2238c0ce053fb0f15765d4f34c2b2ab595c505",
+   "frame": 0
   },
   "D07": {
    "import": true,
@@ -133,14 +143,14 @@
    "cause": "symbolic run: an address is not in a region, the frame or the data of the file",
    "seconds": {
     "build": 0.4,
-    "import": 11.8,
-    "prove": 90.7,
-    "load": 10.4,
-    "compare": 2.6,
-    "search": 86.3
+    "import": 11.0,
+    "prove": 82.9,
+    "load": 10.7,
+    "compare": 2.4,
+    "search": 87.4
    },
    "elf_sha256": "bca8e1db5b28b8102efaa58e6746299550e2f5a8a8e05879606d9df0982a4584",
-   "searched": 7405
+   "searched": 7142
   },
   "D08": {
    "import": true,
@@ -149,16 +159,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.7,
-    "import": 7.7,
-    "prove": 46.3,
-    "load": 8.3,
-    "compare": 7.0,
-    "admit": 0.4
+    "build": 0.6,
+    "import": 10.6,
+    "prove": 44.8,
+    "load": 7.1,
+    "compare": 6.2,
+    "judge": 17.1,
+    "admit": 0.3
    },
    "elf_sha256": "d74389dbfa04c2519a252a073037341b148f3bce0dd65f3aa42aa7d1d0b51adc",
    "theorem": "RV2Lean.MeetsD08.meets",
-   "module_sha256": "b6c1616e8419944b49edfdcafe0700bc6bbb761f17b886a294c7692c778551a1"
+   "module_sha256": "b6c1616e8419944b49edfdcafe0700bc6bbb761f17b886a294c7692c778551a1",
+   "frame": 80
   },
   "D09": {
    "import": true,
@@ -167,16 +179,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.3,
-    "import": 2.0,
-    "prove": 3.9,
+    "build": 0.5,
+    "import": 2.2,
+    "prove": 3.7,
     "load": 1.4,
     "compare": 1.3,
-    "admit": 0.4
+    "judge": 7.7,
+    "admit": 0.3
    },
    "elf_sha256": "a084c021925faab218d8bfc9dec8c06fa83b381693d7a5d590d3f9a718e9aa3d",
    "theorem": "RV2Lean.MeetsD09.meets",
-   "module_sha256": "8c93c9d74f260b30d48420ee774b3cbb1002b6438e50813b5ee98e168387b361"
+   "module_sha256": "8c93c9d74f260b30d48420ee774b3cbb1002b6438e50813b5ee98e168387b361",
+   "frame": 64
   },
   "D10": {
    "import": true,
@@ -185,16 +199,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.2,
+    "build": 0.4,
     "import": 1.6,
-    "prove": 23.6,
+    "prove": 22.5,
     "load": 1.0,
-    "compare": 4.6,
+    "compare": 4.5,
+    "judge": 18.6,
     "admit": 0.3
    },
    "elf_sha256": "39438e437f1d97e865cce0de9eb5ba65ba6c5f8d18cfe76a85627fab87573880",
    "theorem": "RV2Lean.MeetsD10.meets",
-   "module_sha256": "43a7b95e16084b297dad2b044636347e01db2a631733dbd8bad4d8d81a8fc4f9"
+   "module_sha256": "43a7b95e16084b297dad2b044636347e01db2a631733dbd8bad4d8d81a8fc4f9",
+   "frame": 32
   },
   "D11": {
    "import": true,
@@ -205,14 +221,16 @@
    "seconds": {
     "build": 0.2,
     "import": 1.4,
-    "prove": 3.3,
-    "load": 1.0,
+    "prove": 3.1,
+    "load": 0.8,
     "compare": 1.9,
+    "judge": 3.9,
     "admit": 0.3
    },
    "elf_sha256": "a679e740a849b269b07b2c2140227525e169d6303b817214f35dbc1ab0e935ee",
    "theorem": "RV2Lean.MeetsD11.meets",
-   "module_sha256": "3ae4531b44b8e90a96760a3115e2378f73ef8b2742654fff915cad3d9085a7f5"
+   "module_sha256": "3ae4531b44b8e90a96760a3115e2378f73ef8b2742654fff915cad3d9085a7f5",
+   "frame": 96
   },
   "D12": {
    "import": true,
@@ -222,11 +240,11 @@
    "cause": "the original code breaks its documentation on an intended input",
    "seconds": {
     "build": 0.6,
-    "import": 17.7,
-    "prove": 300.2,
-    "load": 15.9,
-    "compare": 33.5,
-    "search": 89.6
+    "import": 14.2,
+    "prove": 300.1,
+    "load": 13.2,
+    "compare": 28.4,
+    "search": 75.3
    },
    "elf_sha256": "b3c32769f2488058fb86184edf1361b5d730daf824f8254fc108d5bdb04c6a0d",
    "searched": 686
@@ -238,15 +256,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: a path is not followed to its end",
    "seconds": {
-    "build": 0.6,
-    "import": 13.2,
-    "prove": 6.7,
-    "load": 13.6,
-    "compare": 14.0,
-    "search": 90.2
+    "build": 0.5,
+    "import": 11.1,
+    "prove": 2.5,
+    "load": 11.2,
+    "compare": 11.7,
+    "search": 89.1
    },
    "elf_sha256": "871acf6c4ff141f89ee830e7455a8bc0359ed5af5c88f49f2641aebdeaa89a61",
-   "searched": 1244
+   "searched": 1281
   },
   "D14": {
    "import": true,
@@ -255,15 +273,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: time limit",
    "seconds": {
-    "build": 0.8,
-    "import": 16.3,
-    "prove": 300.3,
-    "load": 14.0,
-    "compare": 29.9,
-    "search": 90.2
+    "build": 0.6,
+    "import": 13.8,
+    "prove": 300.1,
+    "load": 13.2,
+    "compare": 29.4,
+    "search": 90.1
    },
    "elf_sha256": "7f243b622316910fa984ca5a6c4a756e51647fe4a374fed14b7650d35184112f",
-   "searched": 665
+   "searched": 705
   },
   "D15": {
    "import": true,
@@ -272,12 +290,12 @@
    "label": "contradicted",
    "cause": "the original code breaks its documentation on an intended input",
    "seconds": {
-    "build": 0.4,
-    "import": 8.5,
-    "prove": 300.2,
-    "load": 7.3,
-    "compare": 7.9,
-    "search": 46.9
+    "build": 0.7,
+    "import": 9.0,
+    "prove": 300.1,
+    "load": 8.4,
+    "compare": 8.5,
+    "search": 36.7
    },
    "elf_sha256": "352fb706fba9b74a3f7df561e3356a053c2441a0cae1bf64ab4e03d7e3b947fa",
    "searched": 31
@@ -289,15 +307,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: an address is not in a region, the frame or the data of the file",
    "seconds": {
-    "build": 0.5,
-    "import": 4.5,
+    "build": 0.3,
+    "import": 4.7,
     "prove": 5.5,
-    "load": 3.7,
-    "compare": 4.6,
-    "search": 89.5
+    "load": 3.9,
+    "compare": 4.5,
+    "search": 85.6
    },
    "elf_sha256": "e8e4869682862048cfe24d90aa4082de484fe576829d7eed2197c6641431a78f",
-   "searched": 3775
+   "searched": 3529
   },
   "D17": {
    "import": true,
@@ -308,14 +326,16 @@
    "seconds": {
     "build": 0.7,
     "import": 1.6,
-    "prove": 33.5,
-    "load": 0.9,
-    "compare": 0.9,
-    "admit": 0.3
+    "prove": 37.2,
+    "load": 1.1,
+    "compare": 1.2,
+    "judge": 16.8,
+    "admit": 0.4
    },
    "elf_sha256": "9d246990cd60e42cb4d69ca2a704d67de990911dc370bd87c50bea775f7687c1",
    "theorem": "RV2Lean.MeetsD17.meets",
-   "module_sha256": "5f492635117871a89584049f7816bca9d36da3bd0ad5753f6dd865c247bc61e7"
+   "module_sha256": "5f492635117871a89584049f7816bca9d36da3bd0ad5753f6dd865c247bc61e7",
+   "frame": 16
   },
   "D18": {
    "import": true,
@@ -324,15 +344,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: no small range for a value that is used as an address or a bound",
    "seconds": {
-    "build": 0.4,
-    "import": 10.9,
-    "prove": 1.9,
-    "load": 10.8,
-    "compare": 6.6,
-    "search": 87.8
+    "build": 0.7,
+    "import": 14.2,
+    "prove": 2.7,
+    "load": 13.2,
+    "compare": 6.8,
+    "search": 85.2
    },
    "elf_sha256": "f3e5d0e566eb81d1da86ed3f347feafbeaffcfa7de868a83c16ca28fb03681f3",
-   "searched": 2413
+   "searched": 2501
   },
   "D19": {
    "import": true,
@@ -341,15 +361,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: more than 400000 symbolic steps",
    "seconds": {
-    "build": 0.4,
+    "build": 0.2,
     "import": 2.8,
-    "prove": 203.0,
+    "prove": 210.4,
     "load": 2.1,
-    "compare": 1.6,
-    "search": 86.7
+    "compare": 1.3,
+    "search": 87.9
    },
    "elf_sha256": "74e62ad81398d2bca75bc88662b245295377b00ecb6619e3238fb04d7078cb0a",
-   "searched": 15817
+   "searched": 16794
   },
   "D20": {
    "import": true,
@@ -358,16 +378,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.2,
-    "import": 1.7,
-    "prove": 4.4,
-    "load": 0.8,
+    "build": 0.3,
+    "import": 1.6,
+    "prove": 4.1,
+    "load": 1.0,
     "compare": 0.9,
-    "admit": 0.3
+    "judge": 6.1,
+    "admit": 0.4
    },
    "elf_sha256": "f0cd93e0308a46ec6769025f515d4b18e96bcf88a81608dcb887eaaf650e483e",
    "theorem": "RV2Lean.MeetsD20.meets",
-   "module_sha256": "2bc3c4e36e2590de14829c4934a0ccce7966843db2aad89cb7a7d07ae83d8dcc"
+   "module_sha256": "2bc3c4e36e2590de14829c4934a0ccce7966843db2aad89cb7a7d07ae83d8dcc",
+   "frame": 80
   },
   "D21": {
    "import": true,
@@ -377,14 +399,14 @@
    "cause": "symbolic run: an address is not in a region, the frame or the data of the file",
    "seconds": {
     "build": 0.4,
-    "import": 11.4,
-    "prove": 1.9,
-    "load": 10.0,
-    "compare": 3.4,
-    "search": 87.4
+    "import": 12.1,
+    "prove": 2.2,
+    "load": 13.3,
+    "compare": 4.5,
+    "search": 85.2
    },
    "elf_sha256": "2f32ef1a49a565e23bcd38e4cb13fd73e029437c434d79375be7cd4eaa259c43",
-   "searched": 4747
+   "searched": 4596
   },
   "D22": {
    "import": true,
@@ -393,15 +415,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: the length of a region is not derived",
    "seconds": {
-    "build": 0.4,
-    "import": 2.0,
-    "prove": 1.6,
-    "load": 1.2,
-    "compare": 6.6,
-    "search": 90.1
+    "build": 0.3,
+    "import": 2.1,
+    "prove": 5.3,
+    "load": 1.3,
+    "compare": 6.5,
+    "search": 90.2
    },
    "elf_sha256": "eec85680387770e1db17daf7fff04e38fca780a236de686a542c82826de692a6",
-   "searched": 2337
+   "searched": 2565
   },
   "D23": {
    "import": true,
@@ -410,16 +432,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 1.1,
-    "import": 1.7,
-    "prove": 28.3,
+    "build": 1.0,
+    "import": 1.4,
+    "prove": 22.4,
     "load": 0.7,
-    "compare": 6.2,
-    "admit": 0.4
+    "compare": 6.4,
+    "judge": 11.8,
+    "admit": 0.3
    },
    "elf_sha256": "baf45202569c4242603299a4aad928f33a96ad4a7f56b27a76949fae1ecf9baa",
    "theorem": "RV2Lean.MeetsD23.meets",
-   "module_sha256": "5db1b1b11fc964e570db26dab5be9a28075704342131d9fad3ff6e130a66e15d"
+   "module_sha256": "5db1b1b11fc964e570db26dab5be9a28075704342131d9fad3ff6e130a66e15d",
+   "frame": 0
   },
   "D24": {
    "import": true,
@@ -428,12 +452,12 @@
    "label": "inconclusive",
    "cause": "symbolic run: more than 400000 symbolic steps",
    "seconds": {
-    "build": 0.9,
-    "import": 27.5,
-    "prove": 185.0,
-    "load": 24.5,
-    "compare": 67.4,
-    "search": 90.1
+    "build": 0.8,
+    "import": 24.0,
+    "prove": 174.9,
+    "load": 28.7,
+    "compare": 81.6,
+    "search": 90.2
    },
    "elf_sha256": "3f777476c2f3ce684e809eacafcdaed5e0f6f19d8145f79f5bfb2be875c3c253",
    "searched": 270
@@ -445,15 +469,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: no small range for a value that is used as an address or a bound",
    "seconds": {
-    "build": 0.9,
-    "import": 1.8,
-    "prove": 7.7,
-    "load": 0.9,
-    "compare": 1.1,
-    "search": 87.0
+    "build": 0.7,
+    "import": 1.4,
+    "prove": 5.5,
+    "load": 0.7,
+    "compare": 1.2,
+    "search": 88.3
    },
    "elf_sha256": "9179175de134f70756cc080c8df67804bbfcac7500dc7966f81dc5fc951dfc75",
-   "searched": 38000
+   "searched": 42000
   },
   "D26": {
    "import": true,
@@ -462,16 +486,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.4,
+    "build": 0.7,
     "import": 3.0,
-    "prove": 73.4,
-    "load": 2.2,
-    "compare": 8.2,
-    "admit": 0.4
+    "prove": 71.6,
+    "load": 2.7,
+    "compare": 8.7,
+    "judge": 15.3,
+    "admit": 0.3
    },
    "elf_sha256": "0068bfdfb0e0bb3e8350e1b21d2b6e5dab72a9ab089fa8178401dd5ce55177fe",
    "theorem": "RV2Lean.MeetsD26.meets",
-   "module_sha256": "ef68320e08a1bb17cd4bd385501638a7ba9453c0aa72465475d471e477c09093"
+   "module_sha256": "ef68320e08a1bb17cd4bd385501638a7ba9453c0aa72465475d471e477c09093",
+   "frame": 96
   },
   "D27": {
    "import": true,
@@ -480,16 +506,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.1,
+    "build": 0.4,
     "import": 1.6,
     "prove": 4.1,
-    "load": 0.8,
+    "load": 1.0,
     "compare": 0.7,
+    "judge": 5.1,
     "admit": 0.3
    },
    "elf_sha256": "61e91f2d8b3ef3be242d079ac2b6bfa9ec51835554d2ac531428aeccab3924e1",
    "theorem": "RV2Lean.MeetsD27.meets",
-   "module_sha256": "557a4efdd1e1093c95376543d652c64450d49650fbfd5f1fd921232fb28e2235"
+   "module_sha256": "557a4efdd1e1093c95376543d652c64450d49650fbfd5f1fd921232fb28e2235",
+   "frame": 16
   },
   "D28": {
    "import": true,
@@ -499,11 +527,11 @@
    "cause": "symbolic run: the length of a region is not derived",
    "seconds": {
     "build": 0.5,
-    "import": 11.2,
-    "prove": 6.5,
-    "load": 10.6,
-    "compare": 19.7,
-    "search": 86.3
+    "import": 11.4,
+    "prove": 6.3,
+    "load": 11.8,
+    "compare": 21.1,
+    "search": 88.6
    },
    "elf_sha256": "0fb4fc4db69552e628113b3431544b428cc6d4f183a2302f20decc32ce6adf95",
    "searched": 939
@@ -515,16 +543,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.3,
-    "import": 2.0,
-    "prove": 7.7,
-    "load": 1.2,
-    "compare": 1.7,
+    "build": 0.2,
+    "import": 2.2,
+    "prove": 4.3,
+    "load": 1.5,
+    "compare": 1.9,
+    "judge": 4.9,
     "admit": 0.3
    },
    "elf_sha256": "c8e79cd095a09c284d271d379443c08171c01b1363dd3b1b2ac3f916357d0eaf",
    "theorem": "RV2Lean.MeetsD29.meets",
-   "module_sha256": "6be28c401d778033815e361144a2a46070461eb8abf6c2d1a2008a7a72a1ceaf"
+   "module_sha256": "6be28c401d778033815e361144a2a46070461eb8abf6c2d1a2008a7a72a1ceaf",
+   "frame": 144
   },
   "D30": {
    "import": true,
@@ -533,15 +563,15 @@
    "label": "inconclusive",
    "cause": "proof: an arithmetic goal at the end of a path stays open",
    "seconds": {
-    "build": 0.5,
-    "import": 1.2,
-    "prove": 40.1,
+    "build": 0.4,
+    "import": 1.4,
+    "prove": 41.5,
     "load": 0.6,
-    "compare": 0.9,
-    "search": 85.3
+    "compare": 0.5,
+    "search": 85.0
    },
    "elf_sha256": "b363ce247f991d5d2dbf5320080304ff1745b5ab484488bf3e5d5d402a5fad5e",
-   "searched": 188000
+   "searched": 192000
   },
   "D31": {
    "import": true,
@@ -550,15 +580,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: no small range for a value that is used as an address or a bound",
    "seconds": {
-    "build": 1.0,
-    "import": 1.7,
-    "prove": 13.2,
+    "build": 0.8,
+    "import": 1.6,
+    "prove": 9.4,
     "load": 0.7,
-    "compare": 3.1,
-    "search": 90.2
+    "compare": 4.0,
+    "search": 87.0
    },
    "elf_sha256": "f564b812992b4582d48ac412ca2d01fe415942dfef01651bf785a1d8403192a0",
-   "searched": 7697
+   "searched": 7937
   },
   "D32": {
    "import": true,
@@ -567,30 +597,19 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.2,
-    "import": 1.6,
-    "prove": 4.0,
+    "build": 0.4,
+    "import": 1.7,
+    "prove": 7.6,
     "load": 1.1,
-    "compare": 0.9,
+    "compare": 0.8,
+    "judge": 5.3,
     "admit": 0.3
    },
    "elf_sha256": "4ff1c78940b909b1ecfcbb55639e9c52ecc86009e07423fbb4953fd2e70480b4",
-   "absent_symbols": [
-    "cfsetispeed",
-    "cfsetospeed",
-    "close",
-    "open",
-    "printf",
-    "read",
-    "select",
-    "strerror",
-    "tcflush",
-    "tcgetattr",
-    "tcsetattr",
-    "write"
-   ],
+   "absent_symbols": 12,
    "theorem": "RV2Lean.MeetsD32.meets",
-   "module_sha256": "2277bf8d4b3615fb62c056061941c9dda1412094e65fa7bd51d5c0c3c7821bb5"
+   "module_sha256": "2277bf8d4b3615fb62c056061941c9dda1412094e65fa7bd51d5c0c3c7821bb5",
+   "frame": 80
   },
   "D33": {
    "import": true,
@@ -599,12 +618,12 @@
    "label": "inconclusive",
    "cause": "symbolic run: the length of a region is not derived",
    "seconds": {
-    "build": 0.4,
-    "import": 1.6,
-    "prove": 21.6,
+    "build": 0.5,
+    "import": 1.9,
+    "prove": 25.3,
     "load": 1.0,
-    "compare": 0.9,
-    "search": 86.6
+    "compare": 1.2,
+    "search": 85.3
    },
    "elf_sha256": "3efcf3f0ed42bbe3aeca131fdd6036bde6e5b05c57fd36e71a10b89986b3e640",
    "searched": 20594
@@ -617,17 +636,15 @@
    "cause": "proof: time limit",
    "seconds": {
     "build": 0.3,
-    "import": 2.6,
-    "prove": 300.1,
-    "load": 2.0,
+    "import": 2.8,
+    "prove": 300.2,
+    "load": 2.3,
     "compare": 1.6,
-    "search": 86.1
+    "search": 86.0
    },
    "elf_sha256": "7b727bfdd66f34222622973f98b417f30f66397bb7adb909ab2be2bfd87c5ff4",
-   "absent_symbols": [
-    "vsnprintf"
-   ],
-   "searched": 14936
+   "absent_symbols": 1,
+   "searched": 15517
   },
   "D35": {
    "import": true,
@@ -636,22 +653,15 @@
    "label": "contradicted",
    "cause": "the original code breaks its documentation on an intended input",
    "seconds": {
-    "build": 0.6,
-    "import": 1.9,
-    "prove": 3.9,
-    "load": 1.0,
+    "build": 0.3,
+    "import": 1.6,
+    "prove": 3.1,
+    "load": 0.8,
     "compare": 0.9,
-    "search": 3.3
+    "search": 3.2
    },
    "elf_sha256": "2cae41355cee1a9c2f08d8cbd3eb58d27cf5383238831c6e0075d22e4806003c",
-   "absent_symbols": [
-    "fprintf",
-    "nanosleep",
-    "printf",
-    "stderr",
-    "strerror",
-    "vfprintf"
-   ],
+   "absent_symbols": 6,
    "searched": 10
   },
   "D36": {
@@ -662,15 +672,17 @@
    "cause": "",
    "seconds": {
     "build": 0.4,
-    "import": 1.4,
-    "prove": 142.1,
-    "load": 0.8,
+    "import": 1.9,
+    "prove": 133.1,
+    "load": 1.0,
     "compare": 0.7,
+    "judge": 8.4,
     "admit": 0.3
    },
    "elf_sha256": "e9f818bb96cd3330a69fe166b7ffe963973f84e798abedbead12e8990c26c247",
    "theorem": "RV2Lean.MeetsD36.meets",
-   "module_sha256": "56cc76ceac9db6ed251871b3d87ac690765ef2903c98c7788c58c8815c547879"
+   "module_sha256": "56cc76ceac9db6ed251871b3d87ac690765ef2903c98c7788c58c8815c547879",
+   "frame": 0
   },
   "D37": {
    "import": true,
@@ -679,16 +691,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.1,
-    "import": 1.2,
-    "prove": 2.4,
+    "build": 0.4,
+    "import": 1.4,
+    "prove": 2.6,
     "load": 0.4,
-    "compare": 0.7,
-    "admit": 0.4
+    "compare": 0.5,
+    "judge": 3.9,
+    "admit": 0.3
    },
    "elf_sha256": "aa7563f930b80f124a12f5a0a5c2136b7348a999901162d59ba685a58b4fc3f5",
    "theorem": "RV2Lean.MeetsD37.meets",
-   "module_sha256": "e4a71541f3956080eb9819a53fd461479e015d5624793ca17b27056c73abb0c4"
+   "module_sha256": "e4a71541f3956080eb9819a53fd461479e015d5624793ca17b27056c73abb0c4",
+   "frame": 0
   },
   "D38": {
    "import": true,
@@ -698,15 +712,17 @@
    "cause": "",
    "seconds": {
     "build": 0.1,
-    "import": 1.6,
-    "prove": 12.0,
+    "import": 1.4,
+    "prove": 11.0,
     "load": 0.6,
     "compare": 0.5,
+    "judge": 4.5,
     "admit": 0.3
    },
    "elf_sha256": "ca0317ebcc22f61d024832d4c18debe7b263197a57d2c7b8f6b6c888661f2507",
    "theorem": "RV2Lean.MeetsD38.meets",
-   "module_sha256": "cc0ee95911da8a4c00ae650862ec0650de8aa7fb9d606eb3a01e35b4639fa72b"
+   "module_sha256": "cc0ee95911da8a4c00ae650862ec0650de8aa7fb9d606eb3a01e35b4639fa72b",
+   "frame": 0
   },
   "D39": {
    "import": true,
@@ -716,15 +732,17 @@
    "cause": "",
    "seconds": {
     "build": 0.1,
-    "import": 4.1,
-    "prove": 3.5,
-    "load": 3.7,
+    "import": 3.7,
+    "prove": 2.7,
+    "load": 3.5,
     "compare": 0.7,
+    "judge": 3.6,
     "admit": 0.3
    },
    "elf_sha256": "c6bdc46bd58e4a02f37b1eb7b7d721fab4be8a02438ee0b1c300301ace1d7ac3",
    "theorem": "RV2Lean.MeetsD39.meets",
-   "module_sha256": "a2644c500de0c1a3e98c9dfbc4d923dc6dfb9ea5902369b751f872b6d7ace990"
+   "module_sha256": "a2644c500de0c1a3e98c9dfbc4d923dc6dfb9ea5902369b751f872b6d7ace990",
+   "frame": 0
   },
   "D40": {
    "import": true,
@@ -734,14 +752,14 @@
    "cause": "proof: memory limit of 6 GB",
    "seconds": {
     "build": 0.1,
-    "import": 4.3,
-    "prove": 272.9,
-    "load": 4.4,
-    "compare": 0.9,
-    "search": 85.1
+    "import": 4.0,
+    "prove": 251.4,
+    "load": 3.3,
+    "compare": 0.7,
+    "search": 85.8
    },
    "elf_sha256": "9d1aabf860f98062d4f9b7e7f9690478cb621cd1decd44a202c764431de5d72b",
-   "searched": 35460
+   "searched": 39806
   },
   "D41": {
    "import": true,
@@ -750,16 +768,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.1,
-    "import": 4.7,
-    "prove": 25.9,
-    "load": 3.8,
+    "build": 0.4,
+    "import": 4.1,
+    "prove": 21.7,
+    "load": 3.5,
     "compare": 1.1,
+    "judge": 16.5,
     "admit": 0.4
    },
    "elf_sha256": "52a686ca9f7ab809607e0bf66fc97284bf46b6eb70d7b6691115b508ce229ebe",
    "theorem": "RV2Lean.MeetsD41.meets",
-   "module_sha256": "a2b751fdf72934f48c7302247c9ec301e86f3fb81cb7745041240d46f01bf96a"
+   "module_sha256": "a2b751fdf72934f48c7302247c9ec301e86f3fb81cb7745041240d46f01bf96a",
+   "frame": 80
   },
   "D42": {
    "import": true,
@@ -768,16 +788,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.1,
-    "import": 4.3,
-    "prove": 62.0,
-    "load": 4.1,
-    "compare": 1.4,
+    "build": 0.5,
+    "import": 4.5,
+    "prove": 56.0,
+    "load": 3.2,
+    "compare": 1.3,
+    "judge": 21.1,
     "admit": 0.3
    },
    "elf_sha256": "ed0450412e066784f0a4b18f25938540e89b8c88f8f4136fc36421cae8150d77",
    "theorem": "RV2Lean.MeetsD42.meets",
-   "module_sha256": "00f45e4b187cb2a0531aa3c4ad2a5bdc594d86ce113f97c6dac93a2efefcb3ef"
+   "module_sha256": "00f45e4b187cb2a0531aa3c4ad2a5bdc594d86ce113f97c6dac93a2efefcb3ef",
+   "frame": 96
   },
   "D43": {
    "import": true,
@@ -786,16 +808,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.1,
+    "build": 0.5,
     "import": 4.1,
-    "prove": 3.3,
-    "load": 3.5,
+    "prove": 3.5,
+    "load": 3.9,
     "compare": 0.5,
-    "admit": 0.4
+    "judge": 3.8,
+    "admit": 0.3
    },
    "elf_sha256": "ce766adcb8cfde1a739a1b7c08a1d47be729fea2fe5f135840aed8f4984b1a26",
    "theorem": "RV2Lean.MeetsD43.meets",
-   "module_sha256": "b400357d3b0924cb493ce12c0e1dcfe31b7c92403e66bf04f83185c7f6f99a72"
+   "module_sha256": "b400357d3b0924cb493ce12c0e1dcfe31b7c92403e66bf04f83185c7f6f99a72",
+   "frame": 0
   },
   "D44": {
    "import": true,
@@ -806,14 +830,16 @@
    "seconds": {
     "build": 0.1,
     "import": 1.4,
-    "prove": 3.1,
+    "prove": 2.6,
     "load": 0.6,
     "compare": 0.5,
+    "judge": 4.3,
     "admit": 0.3
    },
    "elf_sha256": "63e950912795d2769ec4f9ac3f8200f55f4c244fb93b086fe18feca75ad72322",
    "theorem": "RV2Lean.MeetsD44.meets",
-   "module_sha256": "c56b69a250de963c8b311f1d3df8dbf1b8d6ea9b9aa571a716f86e9b97327e4c"
+   "module_sha256": "c56b69a250de963c8b311f1d3df8dbf1b8d6ea9b9aa571a716f86e9b97327e4c",
+   "frame": 0
   },
   "D45": {
    "import": true,
@@ -825,12 +851,12 @@
     "build": 0.1,
     "import": 2.0,
     "prove": 300.2,
-    "load": 1.4,
+    "load": 1.2,
     "compare": 0.9,
-    "search": 85.4
+    "search": 86.8
    },
    "elf_sha256": "8632f9874477fd603104e9f056990d2e978801d8b516af20a8585c56c98e04bb",
-   "searched": 35294
+   "searched": 37776
   },
   "D46": {
    "import": true,
@@ -839,16 +865,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.5,
-    "import": 4.5,
-    "prove": 4.6,
-    "load": 3.6,
-    "compare": 0.7,
+    "build": 0.4,
+    "import": 3.9,
+    "prove": 5.1,
+    "load": 3.4,
+    "compare": 0.5,
+    "judge": 5.7,
     "admit": 0.3
    },
    "elf_sha256": "b758afb053247ecb2b461e8b33582b71dcab97cde0fe315b674017d19f66c8bc",
    "theorem": "RV2Lean.MeetsD46.meets",
-   "module_sha256": "8e8c0ef7fdff7707cbb59a03e5e4f406f575d89040c277d66bc79a63d0f13935"
+   "module_sha256": "8e8c0ef7fdff7707cbb59a03e5e4f406f575d89040c277d66bc79a63d0f13935",
+   "frame": 0
   },
   "D47": {
    "import": true,
@@ -858,14 +886,14 @@
    "cause": "proof: time limit",
    "seconds": {
     "build": 0.1,
-    "import": 2.0,
+    "import": 1.6,
     "prove": 300.2,
     "load": 1.0,
     "compare": 0.7,
-    "search": 85.5
+    "search": 85.8
    },
    "elf_sha256": "013f27289f8896aa9d1863f23570fbfefa13d1e24ae3db52b03bc8d6a928576b",
-   "searched": 39063
+   "searched": 40793
   },
   "D48": {
    "import": true,
@@ -874,15 +902,15 @@
    "label": "inconclusive",
    "cause": "symbolic run: time limit",
    "seconds": {
-    "build": 0.1,
+    "build": 0.4,
     "import": 2.2,
     "prove": 300.1,
-    "load": 1.6,
+    "load": 1.4,
     "compare": 0.7,
     "search": 85.8
    },
    "elf_sha256": "0c549f37681820471fb3abb5f1d0c37988d52858331ff428d3d1fe0d40c38b76",
-   "searched": 56655
+   "searched": 59727
   },
   "D49": {
    "import": true,
@@ -892,15 +920,17 @@
    "cause": "",
    "seconds": {
     "build": 0.1,
-    "import": 1.8,
-    "prove": 5.3,
-    "load": 1.2,
+    "import": 1.6,
+    "prove": 4.9,
+    "load": 1.0,
     "compare": 0.5,
+    "judge": 5.6,
     "admit": 0.3
    },
    "elf_sha256": "14dbe6d7ba241fe0b2e4b27c72aa14e44bdaa2d3cac39c374378a3e795e20edf",
    "theorem": "RV2Lean.MeetsD49.meets",
-   "module_sha256": "2c4b8be72b37a250fc1fb63e51154801c7896d7a16f2ca8e2a70b7f1139e0641"
+   "module_sha256": "2c4b8be72b37a250fc1fb63e51154801c7896d7a16f2ca8e2a70b7f1139e0641",
+   "frame": 16
   },
   "D50": {
    "import": true,
@@ -909,16 +939,18 @@
    "label": "unconditional",
    "cause": "",
    "seconds": {
-    "build": 0.1,
-    "import": 1.4,
-    "prove": 28.4,
-    "load": 0.8,
+    "build": 0.3,
+    "import": 1.2,
+    "prove": 26.7,
+    "load": 0.6,
     "compare": 0.5,
-    "admit": 0.4
+    "judge": 4.9,
+    "admit": 0.3
    },
    "elf_sha256": "47a6eebacf114763c7d2f871f42ecbc40abd4f73f4cb04628300f908ebdc47d6",
    "theorem": "RV2Lean.MeetsD50.meets",
-   "module_sha256": "280fc0f4c2465c37dc372cd8ba4bce24937c0d4e259e496b54d3975bc0f19f9d"
+   "module_sha256": "280fc0f4c2465c37dc372cd8ba4bce24937c0d4e259e496b54d3975bc0f19f9d",
+   "frame": 0
   }
  },
  "notes": [
