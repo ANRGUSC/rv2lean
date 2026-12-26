@@ -112,6 +112,22 @@ The extractor checks the initialized pointer chain
 cannot substitute for the original pair. The frozen evidence verdict remains
 path-restricted. Held-out TS-H has no certificate from this work.
 
+### Held-out first touch
+
+TS-H was compared once, on 2026-12-25, in [run 51691752540](https://github.com/ANRGUSC/rv2lean/actions/runs/51691752540).
+The run built the pinned v15.5.0 source `4561b51` and applied `firmware_off.py`,
+frozen beforehand at `62ef89b`, in its `--compare-build` mode. The checker
+rejected the image because read-only data at `0x3c1e77ac` differs from TS-D.
+[PR 27](https://github.com/ANRGUSC/rv2lean/pull/27) records the image hashes and
+reports that the IRAM and flash code sections differ as well. The author and the
+reviewer of that pull request reproduced the rejection.
+
+No certificate transferred to TS-H, and no proof was changed in response. Only
+the TS-OFF checker was run. TS-OFF and TS-PERSIST are both unresolved on TS-H.
+The image is no longer untouched, so a later attempt on it is not a first touch.
+The [v0.3.0 evidence](development-evidence.json) predates this run and lists
+every held-out case as unattempted.
+
 ### Earlier checkpoint proof
 
 [The command theorem](TasmotaOffWitness.lean) starts with the actual eleven
@@ -314,13 +330,43 @@ pinned package. Its occurrence on the Athom device is not measured here.
 failure. Not shown on a device.** On 2026-12-23 the
 maintainer decided that a save which reaches only NVS is a successful durable
 write under the [frozen claim](FIRST_TOUCH.md). The claim asks for the latest
-durably committed policy and excludes only volatile acknowledgement. An NVS
-commit survives reset. The claim text is unchanged.
+durably committed policy. It makes two exclusions. Volatile acknowledgement
+alone is not a commit, and a failed or torn write path is outside the claim and
+must be reported separately. An NVS commit survives reset. The claim text is
+unchanged.
 
-The other reading treats the skipped file save as a failed write and places
-the example outside the claim. It was not adopted. The firmware ignores that
-result and completes the NVS commit, and the protocol forbids narrowing an
-admitted domain silently.
+**Why the examples are read as inside the claim.** The save that counts is the
+NVS one. Its set and commit both succeed, and flash returns every committed
+record intact at the next boot. No write is torn, because no byte of the
+older file is written. In the unmounted example the file is never opened. The
+firmware ignores the file helper's result and carries on to the NVS commit, and
+the protocol forbids narrowing an admitted domain silently.
+
+**Where this is contested.** The file save is one of the two backends that the
+save path tries. In the mounted example its open fails. A reader can call that a
+failed write path, which would place the example outside the claim, to be reported
+separately. The unmounted example is less exposed to this objection, since no
+write was attempted on the file, but it needs a change of mount state. The
+maintainer did not adopt that reading. If both examples were placed outside the claim, it
+would be unresolved, not proved, and the stale policy would still have to be
+reported.
+
+### The verdict in the words of the protocol
+
+The evidence uses the label `disproved-in-model`, which is not one of the
+verdicts in [FIRST_TOUCH.md](FIRST_TOUCH.md). That list has closed, conditional
+on a not-yet-discharged implementation premise, path-restricted, disproved
+functional specification, and unresolved.
+
+The label means that Lean proves the refutation from the modeled storage
+replies, boot transition and omitted code. In the frozen vocabulary that is
+**a conditional result**. Its premises are listed after the table below. We reserve *disproved functional specification* for an admitted
+execution of the real firmware that violates the claim. The emulator replay is
+not one, because it injects the failed open. This mapping is our reading of the
+protocol, which does not define the terms further. It changes neither the
+recorded label nor the maintainer's decision.
+
+### What the model shows
 
 | Saves that succeed | Result in the storage model |
 |---|---|
