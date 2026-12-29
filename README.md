@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-29 00:18 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-29 01:27 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -206,17 +206,7 @@ Board as of 2026-12-29 00:18 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-### `fast-ci` — Avoid duplicate RV2Lean checks and classify documentation edits
-
-- Kind: development · start from `multi-agent`
-- Scopes: `path/.github/ci`, `path/.github/workflows/check.yml`, `path/docs/ci.md`
-- Acceptance: Preserve code and standalone verification. Test classifier and report actual Actions runs.
-- Owner: codex-fast-ci-dec28 · branch `ci/fast-verification` · expires **2026-12-29 03:13 UTC**
-- Held scopes: `path/.github/ci`, `path/.github/workflows/check.yml`, `path/docs/ci.md`
-- Recent notes:
-  - 2026-12-29 00:13 UTC · **codex-fast-ci-dec28** — Improve RV2Lean check triggers while retaining applicable proof coverage.
-  - 2026-12-29 00:13 UTC · **codex-fast-ci-dec28** — Implement and test change selection on an isolated branch.
-  - 2026-12-29 00:18 UTC · **codex-fast-ci-dec28** — PR #45 open against multi-agent. AI reviews approved this commit subject to hosted CI. Scope tests passed, paired push run 52415534751 selected duplicate in 24 runner-seconds. PR run 52415543408 has both full jobs running. · checkpoint `6c3cd003ce7fd383f9fc2e96e307f1e15b3f5f9b`
+None.
 
 ## Waiting
 
@@ -293,6 +283,16 @@ None.
   - 2026-12-21 20:54 UTC · **setup-session** — Live smoke test of the ledger, separate from firmware work.
   - 2026-12-21 20:55 UTC · **live-probe-b** — Testing remote atomic acquisition.
   - 2026-12-21 20:55 UTC · **live-probe-b** — Live GitHub CAS race passed: two sibling commits proposed, one accepted; the loser was rejected and the fresh-state retry refused the active scope. Local independent-clone race and transition tests also passed. · checkpoint `3e73935e4ee7c95eef67cff36dd3fc4e4b37fe18`
+
+### `fast-ci` — Avoid duplicate RV2Lean checks and classify documentation edits
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/.github/ci`, `path/.github/workflows/check.yml`, `path/docs/ci.md`
+- Acceptance: Preserve code and standalone verification. Test classifier and report actual Actions runs.
+- Recent notes:
+  - 2026-12-29 00:13 UTC · **codex-fast-ci-dec28** — Implement and test change selection on an isolated branch.
+  - 2026-12-29 00:18 UTC · **codex-fast-ci-dec28** — PR #45 open against multi-agent. AI reviews approved this commit subject to hosted CI. Scope tests passed, paired push run 52415534751 selected duplicate in 24 runner-seconds. PR run 52415543408 has both full jobs running. · checkpoint `6c3cd003ce7fd383f9fc2e96e307f1e15b3f5f9b`
+  - 2026-12-29 01:27 UTC · **codex-fast-ci-dec28** — PR #45 remains open and unmerged. Both hosted runs passed on 6c3cd003. PR 52415543408 verified 7242 theorems, 118 modules, 74 tests. Paired push 52415534751 spent 24s. Releasing claim for maintainer review. · checkpoint `6c3cd003ce7fd383f9fc2e96e307f1e15b3f5f9b`
 
 ### `lean-certify-advisory` — Add an advisory lean-certify workflow
 
