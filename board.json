@@ -501,6 +501,43 @@
       "status": "open",
       "title": "Remove the Resumes premise from EM-RESTART"
     },
+    "fast-ci": {
+      "acceptance": "Preserve code and standalone verification. Test classifier and report actual Actions runs.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": {
+        "branch": "ci/fast-verification",
+        "expires": 1798513984,
+        "owner": "codex-fast-ci-dec28",
+        "scopes": [
+          "path/.github/ci",
+          "path/.github/workflows/check.yml",
+          "path/docs/ci.md"
+        ],
+        "token": "fdc87b9e8f48408da06d3817202620df"
+      },
+      "notes": [
+        {
+          "at": 1798503184,
+          "author": "codex-fast-ci-dec28",
+          "text": "Improve RV2Lean check triggers while retaining applicable proof coverage."
+        },
+        {
+          "at": 1798503184,
+          "author": "codex-fast-ci-dec28",
+          "text": "Implement and test change selection on an isolated branch."
+        }
+      ],
+      "scopes": [
+        "path/.github/ci",
+        "path/.github/workflows/check.yml",
+        "path/docs/ci.md"
+      ],
+      "status": "open",
+      "title": "Avoid duplicate RV2Lean checks and classify documentation edits"
+    },
     "firmware-integration": {
       "acceptance": "Register approved proof modules, run the complete paired evaluation and update evidence only after exact-source replay. Independent review for any changed verdict.",
       "base": "multi-agent",
@@ -1595,5 +1632,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798256194
+  "updated": 1798503184
 }

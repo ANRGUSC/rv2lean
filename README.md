@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-26 03:36 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-29 00:13 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -206,7 +206,16 @@ Board as of 2026-12-26 03:36 UTC. Claims expire automatically; allow 60 seconds 
 
 ## Reserved
 
-None.
+### `fast-ci` — Avoid duplicate RV2Lean checks and classify documentation edits
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/.github/ci`, `path/.github/workflows/check.yml`, `path/docs/ci.md`
+- Acceptance: Preserve code and standalone verification. Test classifier and report actual Actions runs.
+- Owner: codex-fast-ci-dec28 · branch `ci/fast-verification` · expires **2026-12-29 03:13 UTC**
+- Held scopes: `path/.github/ci`, `path/.github/workflows/check.yml`, `path/docs/ci.md`
+- Recent notes:
+  - 2026-12-29 00:13 UTC · **codex-fast-ci-dec28** — Improve RV2Lean check triggers while retaining applicable proof coverage.
+  - 2026-12-29 00:13 UTC · **codex-fast-ci-dec28** — Implement and test change selection on an isolated branch.
 
 ## Waiting
 
