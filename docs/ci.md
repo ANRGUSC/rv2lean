@@ -17,3 +17,9 @@ Other workflows retain their own triggers.
 
 Run `python3 .github/ci/tests_scope.py` to test selection. Dispatch RV2Lean
 manually for a full verification run on any branch.
+
+Feature pushes use distinct job names so that a skipped push job cannot
+stand in for a required PR check. Superseded feature pushes and PR runs
+are cancelled within the same event and ref. Integration, tag and manual
+runs stay independent. On selector failure both jobs are attempted and
+the failing selector keeps the workflow red.
