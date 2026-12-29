@@ -11,6 +11,22 @@ class ScopeTest(unittest.TestCase):
                       [b"tests/injected\n.md"], [b"vendor/a.md"], [b"docs/abc\xff"]):
             self.assertEqual(classify(paths), "full")
 
+    def test_pr_33(self):
+        # Historical Markdown-only change that includes wheel metadata.
+        paths = [
+            b"README.md",
+            b"RELEASES.md",
+            b"benchmarks/corpus/ADMISSION.md",
+            b"benchmarks/firmware-c3/EmonEvidence.md",
+            b"benchmarks/firmware-c3/OTHER_APP_REFINEMENT.md",
+            b"benchmarks/firmware-c3/README.md",
+            b"benchmarks/firmware-c3/Tasmota.md",
+            b"docs/validation.md",
+        ]
+        self.assertEqual(classify(paths), "package")
+        self.assertEqual(classify(paths[1:]), "docs")
+        self.assertEqual(classify(paths + [b"Audit.lean"]), "full")
+
     def test_same_pr_run_only(self):
         run = dict(event="pull_request", head_sha="sha", head_branch="topic",
                    head_repository={"full_name": "org/repo"}, status="in_progress")

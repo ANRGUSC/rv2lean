@@ -8,7 +8,7 @@ A first push before a PR exists can still run both jobs. A missing API
 response never suppresses verification.
 
 For pull requests the classifier compares the merge tree with its base.
-For other feature pushes it uses the previous tip if present locally.
+Feature pushes without a matching PR run always verify the full tree.
 Unknown ranges, empty diffs, workflow changes, scripts, fixtures and
 mixed code changes run the full checks. Changes confined to Markdown in
 docs or benchmarks, RELEASES.md and README.md run a whitespace check.
@@ -23,3 +23,8 @@ stand in for a required PR check. Superseded feature pushes and PR runs
 are cancelled within the same event and ref. Integration, tag and manual
 runs stay independent. On selector failure both jobs are attempted and
 the failing selector keeps the workflow red.
+
+For future branch protection, require a stable PR-specific aggregate
+that validates the selected mode and applicable job results. GitHub
+can show unevaluated names for skipped jobs. The selector alone does
+not prove the verification jobs passed.

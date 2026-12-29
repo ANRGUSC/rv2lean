@@ -24,7 +24,7 @@ jobs:
         id: select
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           mode=full
           if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
@@ -40,8 +40,6 @@ jobs:
                  -f event=pull_request -f head_sha="$GITHUB_SHA" -f branch="$GITHUB_REF_NAME" \
                  | python3 .github/ci/rv_scope.py --covered; then
               mode=duplicate
-            elif git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-              mode=$(python3 .github/ci/rv_scope.py "$BASE")
             fi
           fi
           echo "Selected RV2Lean checks: $mode"
