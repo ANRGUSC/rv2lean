@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-29 00:13 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-29 00:18 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -216,6 +216,7 @@ Board as of 2026-12-29 00:13 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-29 00:13 UTC · **codex-fast-ci-dec28** — Improve RV2Lean check triggers while retaining applicable proof coverage.
   - 2026-12-29 00:13 UTC · **codex-fast-ci-dec28** — Implement and test change selection on an isolated branch.
+  - 2026-12-29 00:18 UTC · **codex-fast-ci-dec28** — PR #45 open against multi-agent. AI reviews approved this commit subject to hosted CI. Scope tests passed, paired push run 52415534751 selected duplicate in 24 runner-seconds. PR run 52415543408 has both full jobs running. · checkpoint `6c3cd003ce7fd383f9fc2e96e307f1e15b3f5f9b`
 
 ## Waiting
 
