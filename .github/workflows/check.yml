@@ -2,8 +2,54 @@ name: RV2Lean
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
+concurrency:
+  group: rv-verify-${{ github.event_name }}-${{ github.ref }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != 'main' && github.ref_name != 'multi-agent')) && 'latest' || github.run_id }}
+  cancel-in-progress: true
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test verification selection
+        run: python3 .github/ci/tests_scope.py
+      - name: Select applicable checks
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mode=full
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            # Diff the tested merge tree against its exact first parent.
+            if [[ $(git rev-parse HEAD^1) == "$BASE" ]]; then
+              mode=$(python3 .github/ci/rv_scope.py "$BASE")
+            fi
+          elif [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF == refs/heads/* &&
+                  $GITHUB_REF != refs/heads/main && $GITHUB_REF != refs/heads/multi-agent ]]; then
+            # Only defer to the PR workflow for this exact branch and SHA.
+            sleep 20  # Allow the paired pull_request event to register.
+            if gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs" \
+                 -f event=pull_request -f head_sha="$GITHUB_SHA" -f branch="$GITHUB_REF_NAME" \
+                 | python3 .github/ci/rv_scope.py --covered; then
+              mode=duplicate
+            fi
+          fi
+          echo "Selected RV2Lean checks: $mode"
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
   proofs:
+    name: ${{ github.event_name == 'push' && github.ref_name != 'main' && github.ref_name != 'multi-agent' && 'push / proofs' || 'proofs' }}
+    needs: scope
+    if: >-
+      !cancelled() && (needs.scope.result != 'success' ||
+      !contains(fromJSON('["docs","package","duplicate"]'), needs.scope.outputs.mode))
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -31,6 +77,11 @@ jobs:
           python3 -m pip install -r requirements.txt
           python3 -m unittest discover -s tests -p 'test_firmware_*.py'
   reproduce:
+    name: ${{ github.event_name == 'push' && github.ref_name != 'main' && github.ref_name != 'multi-agent' && 'push / reproduce' || 'reproduce' }}
+    needs: scope
+    if: >-
+      !cancelled() && (needs.scope.result != 'success' ||
+      !contains(fromJSON('["docs","duplicate"]'), needs.scope.outputs.mode))
     runs-on: ubuntu-24.04
     container: debian:13
     timeout-minutes: 60
@@ -97,3 +148,4 @@ jobs:
           python3 benchmarks/esp32/compare.py >> "$GITHUB_STEP_SUMMARY"
       - name: Install a wheel and use RV2Lean in an external Lake project
         run: tests/install.sh
+
