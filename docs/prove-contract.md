@@ -52,6 +52,12 @@ builds the state from an input and a placement. The input is one of the shortest
 guess without `--samples`. The command requires both theorems and allows only the axioms propext,
 Classical.choice and Quot.sound.
 
+The command reads this from Lean's output for a module that imports the contract, and a Lean file can change what
+later text means. `python3 benchmarks/contracts/judge.py CONTRACT_DIR ELF OUT` checks the compiled theorem in a separate
+process that doesn't elaborate the contract file. It writes the target again from the ELF file and prints the frame
+size that the theorem assumes. It refuses a module that lets the code change read-only data. The cohort command always does this. This is no sandbox: Lean runs code from a contract file
+while it compiles it. Read a contract from a source you don't trust before you run it.
+
 ## How the proof is found
 
 1. A [symbolic run](../RV2Lean/ContractTactic.lean) follows the bytes from the entry. It asks which branches are
@@ -99,7 +105,7 @@ result, a region that may be too short and a precondition without inputs aren't 
 
 ## Result on the shared development cohort
 
-[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `c77ba4a` over the 50 development functions. All 50 were
+[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `d421855` over the 50 development functions. All 50 were
 imported and agree with Unicorn on their 200 samples. 27 theorems were proved, each for all inputs in `pre`. For three functions
 the search found an input that breaks the contract. The other 20 are inconclusive, with the first obstacle in `cause`.
 Two of those 20 are contradicted as well, by the earlier separate check. The general search

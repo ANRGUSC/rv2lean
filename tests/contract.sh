@@ -3,7 +3,7 @@
 # that needs the start value of a global is conditional, and a missing symbol is refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness CC2Lean
+lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness CC2Lean contract-judge
 o=build/prove-contract
 rm -rf "$o"
 mkdir -p "$o"
@@ -99,3 +99,34 @@ import json, sys
 r = json.load(open(f'{sys.argv[1]}/good.json'))
 assert r['label'] == 'unconditional' and set(r['axioms']) <= {'propext', 'Classical.choice', 'Quot.sound'}
 PY
+# A separate process judges the compiled theorem. It refuses other bytes, another claim and an extra axiom.
+judge() { python3 benchmarks/contracts/judge.py "$o/good" "$o/split.elf" "$o/$1/out"; }
+judge good
+python3 - "$o" <<'PY'
+import pathlib, shutil, sys
+o = pathlib.Path(sys.argv[1])
+good = (o / 'good/out/Meetssplit.lean').read_text()
+a, b = good.index('set_option maxHeartbeats 0 in'), good.index('end RV2Lean.Meetssplit')
+fake = 'axiom cheat : False\ntheorem meets : Meets target split.contract := cheat.elim\ntheorem inhabited : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := cheat.elim\n'
+claim = good.replace('theorem inhabited : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := by', 'theorem inhabited : True := trivial\ntheorem other : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := by')
+for case, text in (('axiom', good[:a] + 'set_option maxHeartbeats 0 in\n' + fake + good[b:]), ('claim', claim.replace('#print axioms inhabited', ''))):
+    d = o / case / 'out'
+    d.mkdir(parents=True)
+    shutil.copy(o / 'good/out/Contractsplit.olean', d)
+    (d / 'Meetssplit.lean').write_text(text)
+d = o / 'bytes/out'
+shutil.copytree(o / 'good/out', d)
+# The module on disk is right, and the compiled one is about another entry.
+(d / 'Meetssplit.lean').write_text(good.replace('entry := 0x', 'entry := 0x1', 1).split('set_option maxHeartbeats 0 in')[0] + 'set_option maxHeartbeats 0 in\n' + fake + good[b:])
+(o / 'bytes.lean').write_text(good)
+PY
+for case in axiom claim bytes; do
+  (cd "$o/$case/out" && LEAN_PATH="$OLDPWD/.lake/build/lib/lean:." lean -o Meetssplit.olean Meetssplit.lean > /dev/null)
+done
+cp "$o/bytes.lean" "$o/bytes/out/Meetssplit.lean"
+for case in axiom claim bytes; do
+  if judge "$case" > "$o/$case.judge"; then echo "the judge accepted $case" >&2; exit 1; fi
+done
+grep -q 'uses the axiom' "$o/axiom.judge"
+grep -q 'claims something else' "$o/claim.judge"
+grep -q 'differs from the ELF file' "$o/bytes.judge"
