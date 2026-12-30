@@ -1,9 +1,10 @@
 #!/bin/bash
 # prove-contract closes two true contracts over linked bytes and none of three broken ones. A theorem
-# that needs the start value of a global is conditional, and a missing symbol is refused.
+# that needs the start value of a global is conditional, and a missing symbol is refused. A false contract
+# is refuted in Lean from one input, and the judge refuses a refutation of the true one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness CC2Lean
+lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness RV2Lean.ContractRefute CC2Lean contract-judge
 o=build/prove-contract
 rm -rf "$o"
 mkdir -p "$o"
@@ -99,3 +100,91 @@ import json, sys
 r = json.load(open(f'{sys.argv[1]}/good.json'))
 assert r['label'] == 'unconditional' and set(r['axioms']) <= {'propext', 'Classical.choice', 'Quot.sound'}
 PY
+# A separate process judges the compiled theorem. It refuses other bytes, another claim and an extra axiom.
+judge() { python3 benchmarks/contracts/judge.py "$o/good" "$o/split.elf" "$o/$1/out"; }
+judge good
+python3 - "$o" <<'PY'
+import pathlib, shutil, sys
+o = pathlib.Path(sys.argv[1])
+good = (o / 'good/out/Meetssplit.lean').read_text()
+a, b = good.index('set_option maxHeartbeats 0 in'), good.index('end RV2Lean.Meetssplit')
+fake = 'axiom cheat : False\ntheorem meets : Meets target split.contract := cheat.elim\ntheorem inhabited : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := cheat.elim\n'
+claim = good.replace('theorem inhabited : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := by', 'theorem inhabited : True := trivial\ntheorem other : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := by')
+for case, text in (('axiom', good[:a] + 'set_option maxHeartbeats 0 in\n' + fake + good[b:]), ('claim', claim.replace('#print axioms inhabited', ''))):
+    d = o / case / 'out'
+    d.mkdir(parents=True)
+    shutil.copy(o / 'good/out/Contractsplit.olean', d)
+    (d / 'Meetssplit.lean').write_text(text)
+d = o / 'bytes/out'
+shutil.copytree(o / 'good/out', d)
+# The module on disk is right, and the compiled one is about another entry.
+(d / 'Meetssplit.lean').write_text(good.replace('entry := 0x', 'entry := 0x1', 1).split('set_option maxHeartbeats 0 in')[0] + 'set_option maxHeartbeats 0 in\n' + fake + good[b:])
+(o / 'bytes.lean').write_text(good)
+PY
+for case in axiom claim bytes; do
+  (cd "$o/$case/out" && LEAN_PATH="$OLDPWD/.lake/build/lib/lean:." lean -o Meetssplit.olean Meetssplit.lean > /dev/null)
+done
+cp "$o/bytes.lean" "$o/bytes/out/Meetssplit.lean"
+for case in axiom claim bytes; do
+  if judge "$case" > "$o/$case.judge"; then echo "the judge accepted $case" >&2; exit 1; fi
+done
+grep -q 'uses the axiom' "$o/axiom.judge"
+grep -q 'claims something else' "$o/claim.judge"
+grep -q 'differs from the ELF file' "$o/bytes.judge"
+# A contract that the bytes do not meet is refuted in Lean from one input: `wrong` asks for another value.
+echo '{"split": {"scalars": [4660], "regions": [[7, 8, 9]]}}' > "$o/input.json"
+refute() { bin/rv2lean prove-contract "$o/$1" --elf "$o/split.elf" --out "$o/$1/refute" --counterexample "$o/input.json" --limit 200 > "$o/$1.refute.json" || true; }
+refuted() { python3 benchmarks/contracts/judge.py "$o/$1" "$o/split.elf" "$o/$2/refute" refuted; }
+refute wrong
+grep -q '"refuted": true' "$o/wrong.refute.json"
+refuted wrong wrong
+cat > "$o/Negation.lean" <<'LEAN'
+import Refutessplit
+open RV2Lean.Contract RV2Lean.Refutessplit
+example : ¬ ∀ i ps s, split.contract.pre i = true → Entry target i ps s →
+    ∃ t, Run (tick target.code) (look s 1) s t ∧ Exit target split.contract i ps s t := refuted
+LEAN
+LEAN_PATH="$PWD/.lake/build/lib/lean:$o/wrong/refute" lean -DwarningAsError=true "$o/Negation.lean"
+# The same input does not refute the true contract. The command then goes on to the proof.
+refute good
+grep -q '"refuted": false' "$o/good.refute.json"
+grep -q '"label": "unconditional"' "$o/good.refute.json"
+# Nor does it in a folder where the false contract was refuted just before: the contract is compiled again each time,
+# and no theorem of the earlier run is left for the judge.
+cp -r "$o/wrong/refute" "$o/reuse"
+bin/rv2lean prove-contract "$o/good" --elf "$o/split.elf" --out "$o/reuse" --counterexample "$o/input.json" --limit 200 > "$o/reuse.json" || true
+grep -q '"refuted": false' "$o/reuse.json"
+if python3 benchmarks/contracts/judge.py "$o/good" "$o/split.elf" "$o/reuse" refuted > "$o/reuse.judge"; then
+  echo "a refutation of the true contract was accepted in a reused folder" >&2; exit 1
+fi
+# The judge takes the contract from the folder it is given, not from what lies compiled next to the theorem. So it refuses
+# the accepted module, with the false contract still compiled beside it, as a refutation of the true contract, and the
+# proof of the true contract as a proof of the false one. It also refuses a negation that rests on another axiom, and
+# one about a target with a smaller frame.
+python3 - "$o" <<'PY'
+import pathlib, shutil, sys
+o = pathlib.Path(sys.argv[1])
+real = (o / 'wrong/refute/Refutessplit.lean').read_text()
+head = real[:real.index('set_option maxHeartbeats 0 in')]
+fake = 'axiom cheat : False\ntheorem refuted : ¬ Meets target split.contract := cheat.elim\nend RV2Lean.Refutessplit\n'
+for case, text in (('forged', head + fake), ('small', head.replace('frame := 4096', 'frame := 0') + fake)):
+    d = o / case / 'refute'
+    d.mkdir(parents=True)
+    shutil.copy(o / 'good/out/Contractsplit.olean', d)
+    (d / 'Refutessplit.lean').write_text(text)
+shutil.copytree(o / 'wrong/refute', o / 'swap/refute')
+shutil.copytree(o / 'good/out', o / 'claimed/out')
+PY
+if python3 benchmarks/contracts/judge.py "$o/wrong" "$o/split.elf" "$o/claimed/out" > "$o/claimed.judge"; then
+  echo "the judge accepted the proof of one contract for another" >&2; exit 1
+fi
+grep -q 'refused' "$o/claimed.judge"
+for case in forged small; do
+  (cd "$o/$case/refute" && LEAN_PATH="$OLDPWD/.lake/build/lib/lean:." lean -o Refutessplit.olean Refutessplit.lean > /dev/null)
+done
+for case in swap forged small; do
+  if refuted good "$case" > "$o/$case.judge"; then echo "the judge accepted the refutation $case" >&2; exit 1; fi
+done
+grep -q 'refused' "$o/swap.judge"
+grep -q 'uses the axiom' "$o/forged.judge"
+grep -q 'must use the frame' "$o/small.judge"

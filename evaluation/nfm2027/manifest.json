@@ -2,7 +2,7 @@
  "schema": 1,
  "venue": "NASA Formal Methods 2027",
  "source": {
-  "commit": "3a1cbb43e82039905cca380f3a1f111e183d1a00",
+  "commit": "60aa37970cfce43435417a627a6ad204f15063aa",
   "lean_toolchain": "leanprover/lean4:v4.35.0"
  },
  "tools": [
@@ -1729,6 +1729,88 @@
    ]
   },
   {
+   "name": "ten-project-300",
+   "unit": "RV32IM C function in its own linked ELF",
+   "input_list": {
+    "file": "benchmarks/corpus/r2.jsonl",
+    "sha256": "0077bf0501b1ce7be82516a17092c69dd5b465c6ea724e59c6f65c74fefea71a",
+    "denominator": 300,
+    "projects": {
+     "coremqtt": 30,
+     "jansson": 30,
+     "libjpegturbo": 30,
+     "libsodium": 30,
+     "liquid": 30,
+     "nghttp2": 30,
+     "openjpeg": 30,
+     "pcre2": 30,
+     "wren": 30,
+     "xz": 30
+    }
+   },
+   "evaluations": [
+    {
+     "name": "frozen test, earlier method as baseline",
+     "role": "unseen",
+     "record": "benchmarks/corpus/R2-RESULTS.md",
+     "counts": {
+      "closed": 246,
+      "closed_without_refusals": 180,
+      "restricted": 66,
+      "conditional": null,
+      "unresolved": 54,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": null,
+     "implementation": "054741ea247190d062474a3366f79efbca3b443f"
+    },
+    {
+     "name": "frozen test, joined certificates",
+     "role": "unseen",
+     "record": "benchmarks/corpus/R2-RESULTS.md",
+     "counts": {
+      "closed": 262,
+      "closed_without_refusals": 197,
+      "restricted": 65,
+      "conditional": null,
+      "unresolved": 38,
+      "not_measured": {
+       "conditional": "no callback pass in this run, so any such function is unresolved"
+      }
+     },
+     "input_coverage": {
+      "metric": "share of sampled clean inputs that the entry conditions admit, averaged over functions",
+      "seeds": {
+       "10": {
+        "functions_measured_with_a_certificate_in_both_arms": 223,
+        "mean_inputs_covered": [
+         0.90982,
+         0.999753
+        ],
+        "measured_functions": 237,
+        "unmeasured_functions": 63,
+        "states_not_decided": 73
+       },
+       "11": {
+        "functions_measured_with_a_certificate_in_both_arms": 225,
+        "mean_inputs_covered": [
+         0.907063,
+         0.995047
+        ],
+        "measured_functions": 239,
+        "unmeasured_functions": 61,
+        "states_not_decided": 100
+       }
+      }
+     },
+     "implementation": "32d29d9670f68991df88f30a8ac353667a43e5c9",
+     "note": "The only run that scored a function. An earlier start stopped before scoring."
+    }
+   ]
+  },
+  {
    "name": "compiler-probes-51",
    "unit": "one function per compiler (Clang, GCC, rustc)",
    "input_list": {
@@ -1817,7 +1899,7 @@
   }
  ],
  "cohort_separation": {
-  "pairs_checked": 10,
+  "pairs_checked": 15,
   "shared_projects_symbols_or_code": 0
  },
  "bundled_proofs": {
@@ -1828,7 +1910,7 @@
    "call_correct": 2,
    "scalar_correct": 14
   },
-  "library_theorems_audited": 1143,
+  "library_theorems_audited": 2736,
   "library_audit_roots": "Audit.lean",
   "axioms": [
    "Classical.choice",
@@ -1951,11 +2033,11 @@
   "protocol": "benchmarks/firmware-c3/FIRST_TOUCH.md",
   "record": {
    "file": "evaluation/nfm2027/firmware-evidence.json",
-   "sha256": "7513a3bfd1db6f8b85ef7c1aa524690589c0277976be73092f34ec3f599a7f69",
-   "sources": 236,
-   "modules": 113,
-   "theorems_audited": 6402,
-   "tests_run": 69
+   "sha256": "e90b881018d347e5b75678befe5be45be7068f405caaf93fdea00d951bf5ffb8",
+   "sources": 260,
+   "modules": 118,
+   "theorems_audited": 7242,
+   "tests_run": 74
   },
   "images": {
    "emonwifi": {
@@ -1998,7 +2080,7 @@
     },
     "EM-RESTART": {
      "verdict": "conditional",
-     "scope": "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. Requires active input, initialized memory, logger ABI and scheduler capture contracts. Version parsing, loop resumption and linked runtime correspondence remain open.",
+     "scope": "Two supported records with a positive nonincreasing count, either MSG prefix, and serviced UART emission. Requires active input, initialized memory, logger ABI and scheduler capture contracts. Interference between calls of loop() and linked runtime correspondence remain open.",
      "theorems": [
       "EmonStartup.configured",
       "EmonTimer.compiledRefresh",
@@ -2011,7 +2093,9 @@
       "FirmwareObservation.servicedPair",
       "EmonContinuity.consecutive",
       "EmonResume.handoff",
-      "EmonResume.throughVersionCall"
+      "EmonResume.throughVersionCall",
+      "EmonLoopReentry.acrossCalls",
+      "EmonLoopReentry.Checked.serviced"
      ]
     },
     "GW-ACCOUNT": {
@@ -2046,22 +2130,31 @@
     },
     "TS-OFF": {
      "verdict": "path-restricted",
-     "scope": "Power1 OFF from both relay states and eight case variants at token recognition. Fixed provisioning, callback models, an unaligned load and additional command spellings require review.",
+     "scope": "Ten command and source pairs from the command buffer through the compiled driver and sensor callbacks to exactly one GPIO register store, for both relay states and polarities, five policies and two energy drivers. Eight case variants at token recognition. Modeled service calls, reachability of the entry state from boot, an unaligned load, other spellings and sources, scheduling and interrupts remain open.",
      "theorems": [
       "TasmotaOff.command",
       "TasmotaOff.anyAdditionalRegions",
       "TasmotaOff.callbackEffects",
-      "TasmotaOff.stateTokenCases"
+      "TasmotaOff.stateTokenCases",
+      "TasmotaOff.Drivers.xdrvXsnsCall27_compiled",
+      "TasmotaOff.Drivers.xdrvCall207_compiled",
+      "TasmotaOff.Gpio.digitalWrite_to_mmio",
+      "TasmotaOff.Complete.executeCommand_off_complete",
+      "TasmotaOff.Complete.executeCommand_aligned_zero_unaligned",
+      "TasmotaOff.Entry.entry_exists",
+      "TasmotaOff.Entry.executeCommand_witness"
      ]
     },
     "TS-PERSIST": {
      "verdict": "disproved-in-model",
-     "scope": "The storage model refutes the claim. After a skipped file save and a successful NVS commit, boot can select the older file, with or without a change of mount state. Occurrence on a device is not shown. If both saves succeed, the checked cases select the new policy. Omitted setup code and the storage contracts remain unvalidated.",
+     "scope": "The storage model refutes the claim. After a skipped file save and a successful NVS commit, boot can select the older file, with or without a change of mount state. In the linked open path one refused 659-byte allocation skips the file save. Occurrence on a device is not shown. If both saves succeed, the checked cases select the new policy. Omitted setup code and the storage contracts remain unvalidated.",
      "theorems": [
       "TasmotaPersist.latestRefuted",
       "TasmotaPersist.OpenFailure.mountedRefuted",
       "TasmotaPersist.OpenFailure.staleFile",
       "TasmotaPersist.OpenFailure.bothWritten",
+      "TasmotaPersist.Heap.fragmentedRefuted",
+      "TasmotaPersist.Heap.staleFile",
       "TasmotaPersist.sameCommittedBytes",
       "TasmotaPersist.failedCommit",
       "TasmotaPersist.completeRecord",
@@ -2089,12 +2182,12 @@
     "outcome": "rejected, no certificate transferred",
     "source": {
      "file": "benchmarks/firmware-c3/Tasmota.md",
-     "line": 119,
+     "line": 120,
      "quote": "TS-H was compared once, on 2026-12-25, in [run 51691752540]"
     },
     "unresolved": {
      "file": "benchmarks/firmware-c3/Tasmota.md",
-     "line": 128,
+     "line": 129,
      "quote": "TS-OFF and TS-PERSIST are both unresolved on TS-H."
     }
    }
@@ -2116,7 +2209,7 @@
    "applies_to": "all proofs",
    "statement": "The machine is the local Lean RV32IM(C) model: immutable code and separate, bounded, zero-based little-endian data RAM.",
    "file": "README.md",
-   "line": 278,
+   "line": 281,
    "quote": "immutable code and separate, bounded, zero-based little-endian data RAM"
   },
   {
@@ -2124,7 +2217,7 @@
    "applies_to": "function proofs",
    "statement": "The base machine permits misaligned data access.",
    "file": "README.md",
-   "line": 278,
+   "line": 281,
    "quote": "Misaligned data access is permitted."
   },
   {
@@ -2132,7 +2225,7 @@
    "applies_to": "all proofs",
    "statement": "A loader puts the proved bytes at the proved addresses. The loader itself is not verified.",
    "file": "README.md",
-   "line": 278,
+   "line": 281,
    "quote": "A loader must supply the displayed bytes at the stated addresses and a compatible data environment."
   },
   {
@@ -2140,7 +2233,7 @@
    "applies_to": "all proofs",
    "statement": "Compiler correctness, source semantics and the ELF-to-memory mapping are outside the theorems.",
    "file": "README.md",
-   "line": 278,
+   "line": 281,
    "quote": "Compiler correctness, source-language semantics and the ELF-to-memory mapping remain outside the theorem."
   },
   {
@@ -2148,7 +2241,7 @@
    "applies_to": "all proofs",
    "statement": "Correspondence of the model with the full ISA is not proved.",
    "file": "README.md",
-   "line": 149,
+   "line": 151,
    "quote": "Full ISA correspondence and the external ELF loader remain outside the guarantee."
   },
   {
@@ -2156,7 +2249,7 @@
    "applies_to": "function proofs",
    "statement": "Whole-function summaries start with ra = 0 and stop at PC 0, so a jump through a null pointer also counts as a return.",
    "file": "README.md",
-   "line": 251,
+   "line": 253,
    "quote": "**The return address is fixed at zero.**"
   },
   {
@@ -2204,7 +2297,7 @@
    "applies_to": "input coverage",
    "statement": "Coverage rates depend on the sampler's input distribution. API preconditions are not modeled.",
    "file": "benchmarks/corpus/ADMISSION.md",
-   "line": 160,
+   "line": 169,
    "quote": "The rates depend on this input distribution."
   },
   {
@@ -2212,7 +2305,7 @@
    "applies_to": "input coverage",
    "statement": "The sampler supplies no callable function pointers, so callback paths are mostly unmeasured.",
    "file": "benchmarks/corpus/ADMISSION.md",
-   "line": 163,
+   "line": 172,
    "quote": "The sampler supplies no callable function pointers"
   },
   {
@@ -2228,7 +2321,7 @@
    "applies_to": "input coverage",
    "statement": "The controls with no admitted state cannot see a program that returns through a zeroed ra.",
    "file": "benchmarks/corpus/ADMISSION.md",
-   "line": 133,
+   "line": 139,
    "quote": "So it cannot see `mv ra, a1; ret`"
   },
   {
@@ -2276,7 +2369,7 @@
    "applies_to": "TS-OFF",
    "statement": "Entry assumes a direct single relay, GPIO5 bus token 6 and the listed settings, callback state and permissions.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 76,
+   "line": 77,
    "quote": "Entry assumes a direct single relay, GPIO5 bus token 6, a zero word at"
   },
   {
@@ -2284,7 +2377,7 @@
    "applies_to": "TS-OFF",
    "statement": "Boot reachability, scheduling, interrupts and concurrent commands are outside the result.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 80,
+   "line": 81,
    "quote": "at runtime although the image initializes them to one. Boot reachability,"
   },
   {
@@ -2292,7 +2385,7 @@
    "applies_to": "TS-OFF",
    "statement": "Freedom of the modeled services from GPIO side effects is a premise.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 94,
+   "line": 95,
    "quote": "including freedom from GPIO side effects, remains an implementation premise."
   },
   {
@@ -2300,7 +2393,7 @@
    "applies_to": "TS-OFF",
    "statement": "The replay assumes that one unaligned load succeeds.",
    "file": "benchmarks/firmware-c3/Tasmota.md",
-   "line": 195,
+   "line": 196,
    "quote": "read. The replay assumes that the load succeeds and assembles four"
   },
   {
@@ -2316,23 +2409,71 @@
    "applies_to": "EM-CHANNEL, EM-RESTART",
    "statement": "The line logger and JSON handler are assumed to return under the calling convention and to leave the listed state unchanged.",
    "file": "benchmarks/firmware-c3/EmonEvidence.md",
-   "line": 167,
+   "line": 186,
    "quote": "also assumes that the line logger and"
   },
   {
-   "id": "em-resumes",
+   "id": "em-between",
    "applies_to": "EM-RESTART",
-   "statement": "Loop resumption between two lines is an open premise.",
+   "statement": "Between two calls of loop() nothing else changes the component from offset 8 through the received bytes, the line cursor, the UART vtable pointer, the listed constants or the memory map.",
    "file": "benchmarks/firmware-c3/EmonEvidence.md",
-   "line": 148,
-   "quote": "**`Resumes` is an open premise.**"
+   "line": 170,
+   "quote": "**One premise remains between calls.** `Between` requires that nothing else changes"
+  },
+  {
+   "id": "em-called",
+   "applies_to": "EM-RESTART",
+   "statement": "The next call is a call of loop() on the same object, with room for its frame above the UART object. This is not proved of the scheduler or of other tasks.",
+   "file": "benchmarks/firmware-c3/EmonEvidence.md",
+   "line": 174,
+   "quote": "object, with room for its frame above the UART object (`Called`)."
+  },
+  {
+   "id": "em-start",
+   "applies_to": "EM-RESTART",
+   "statement": "The run starts at a call with an empty line, active version handling, no pause, no registered line callback, no outstanding retry and a stored count below the first reading. Each line ends its availability report.",
+   "file": "benchmarks/firmware-c3/EmonEvidence.md",
+   "line": 177,
+   "quote": "The theorem starts at a call with an empty line, active version handling, no pause,"
+  },
+  {
+   "id": "em-nested",
+   "applies_to": "EM-RESTART",
+   "statement": "The logger and the JSON handler also preserve s2, s4, s5, s11 and the words that loop() saved for its caller.",
+   "file": "benchmarks/firmware-c3/EmonEvidence.md",
+   "line": 181,
+   "quote": "this theorem they must also preserve s2, s4, s5, s11 and the words that `loop()`"
+  },
+  {
+   "id": "ts-persist-allocation",
+   "applies_to": "TS-PERSIST",
+   "statement": "The failed file open follows from an allocator that refuses 659 bytes and grants every request up to 136 bytes during the second save's file open. That state is assumed. No device or emulator run has produced it.",
+   "file": "benchmarks/firmware-c3/Tasmota.md",
+   "line": 347,
+   "quote": "second save's file open. The first save is assumed to have written the file, and"
+  },
+  {
+   "id": "ts-persist-saves",
+   "applies_to": "TS-PERSIST",
+   "statement": "The first save is assumed to have written the file. The allocations of the NVS commit are not limited by that allocator.",
+   "file": "benchmarks/firmware-c3/Tasmota.md",
+   "line": 347,
+   "quote": "second save's file open. The first save is assumed to have written the file, and"
+  },
+  {
+   "id": "ts-persist-driver",
+   "applies_to": "TS-PERSIST",
+   "statement": "The mounted driver objects are a fixture, set by inspection.",
+   "file": "benchmarks/firmware-c3/Tasmota.md",
+   "line": 364,
+   "quote": "`reply` and `step`. The mounted driver objects are a fixture, set by inspection of"
   },
   {
    "id": "em-uart",
    "applies_to": "EM-RESTART",
    "statement": "The UART boundary is the call to write_array. No physical transmission is claimed.",
    "file": "benchmarks/firmware-c3/EmonEvidence.md",
-   "line": 197,
+   "line": 218,
    "quote": "There is no claim of physical transmission."
   }
  ],
@@ -2358,6 +2499,120 @@
     "quote": "guided certificates remove at least half of the uncovered share."
    },
    "met": false
+  },
+  {
+   "what": "ten-project-300, P1 uncovered share removed, seed 10, primary measure",
+   "measured": 0.997265,
+   "pass_mark": 0.8,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 100,
+    "quote": "| **P1** |"
+   },
+   "met": null,
+   "why_undecided": "more than 20% of the functions could not be measured"
+  },
+  {
+   "what": "ten-project-300, P2 closed, seed 10, primary measure",
+   "measured": 0.873333,
+   "pass_mark": 0.93,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 101,
+    "quote": "| **P2** |"
+   },
+   "met": false
+  },
+  {
+   "what": "ten-project-300, P3 closed without refusals, seed 10, primary measure",
+   "measured": 0.656667,
+   "pass_mark": 0.7,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 102,
+    "quote": "| **P3** |"
+   },
+   "met": false
+  },
+  {
+   "what": "ten-project-300, P4 inputs covered, a missing certificate as zero, seed 10, primary measure",
+   "measured": 0.999768,
+   "pass_mark": 0.9,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 103,
+    "quote": "| **P4** |"
+   },
+   "met": null,
+   "why_undecided": "more than 20% of the functions could not be measured"
+  },
+  {
+   "what": "ten-project-300, P5 unsafe states admitted or inputs lost, seed 10",
+   "measured": 0,
+   "pass_mark": 0,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 104,
+    "quote": "| **P5** |"
+   },
+   "met": true
+  },
+  {
+   "what": "ten-project-300, P1 uncovered share removed, seed 11",
+   "measured": 0.946701,
+   "pass_mark": 0.8,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 100,
+    "quote": "| **P1** |"
+   },
+   "met": null,
+   "why_undecided": "more than 20% of the functions could not be measured"
+  },
+  {
+   "what": "ten-project-300, P2 closed, seed 11",
+   "measured": 0.873333,
+   "pass_mark": 0.93,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 101,
+    "quote": "| **P2** |"
+   },
+   "met": false
+  },
+  {
+   "what": "ten-project-300, P3 closed without refusals, seed 11",
+   "measured": 0.656667,
+   "pass_mark": 0.7,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 102,
+    "quote": "| **P3** |"
+   },
+   "met": false
+  },
+  {
+   "what": "ten-project-300, P4 inputs covered, a missing certificate as zero, seed 11",
+   "measured": 0.995337,
+   "pass_mark": 0.9,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 103,
+    "quote": "| **P4** |"
+   },
+   "met": null,
+   "why_undecided": "more than 20% of the functions could not be measured"
+  },
+  {
+   "what": "ten-project-300, P5 unsafe states admitted or inputs lost, seed 11",
+   "measured": 0,
+   "pass_mark": 0,
+   "source": {
+    "file": "benchmarks/corpus/R2-PROTOCOL.md",
+    "line": 104,
+    "quote": "| **P5** |"
+   },
+   "met": true
   },
   {
    "what": "unseen-200 functions with no sampled input covered, seed 0, by project",
@@ -2412,7 +2667,7 @@
    "measured": "rejected, no certificate transferred",
    "source": {
     "file": "benchmarks/firmware-c3/Tasmota.md",
-    "line": 119,
+    "line": 120,
     "quote": "TS-H was compared once, on 2026-12-25, in [run 51691752540]"
    }
   }
@@ -2441,25 +2696,25 @@
    {
     "about": "Six-project QEMU replay.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 127,
+    "line": 133,
     "quote": "of 1,892 runs on all 200 images"
    },
    {
     "about": "Entry bytes of the rebuilt six-project images that match the input list.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 170,
+    "line": 179,
     "quote": "the manifest for 193 of 200 functions. Full ELF hashes differ."
    },
    {
     "about": "Entry bytes of the rebuilt development images that match the input list.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 87,
+    "line": 93,
     "quote": "entry bytes match the manifest for 786 of the 800 functions."
    },
    {
     "about": "Development QEMU replay.",
     "file": "benchmarks/corpus/ADMISSION.md",
-    "line": 85,
+    "line": 91,
     "quote": "3,310 runs on 799 development images matched QEMU."
    },
    {
@@ -2472,6 +2727,7 @@
  },
  "records": {
   "benchmarks/baseline.json": "5b62a93c751455188a4eb66f8f510fa4ef98bc074eac30194640aa75f461ef56",
+  "benchmarks/corpus/R2-PROTOCOL.md": "bfd85fcf7cfe95d8308cd4d6c4a80581015cf8cc6951e92b36a442f925606d90",
   "benchmarks/corpus/adaptive.csv": "219162c6785eddc9d42cd55d05350d7378e3cfd72b821b3a9889fe69b2d3e8d0",
   "benchmarks/corpus/admission-blind-seed1.csv": "6b87a6f39697eaca06d14f8e1ce1140dfe25453ec4c12df30bb525ef65f99174",
   "benchmarks/corpus/admission-blind.csv": "aed4935b4d3f563fbfd6f92b4583dc33526d84f45ba09143efd11170fbe26d4e",
@@ -2506,6 +2762,7 @@
   "benchmarks/corpus/memory.csv": "680ac2c6e1d460bf2612df2974e6cccb2518a51cfc233e26cbe5993205f7abe8",
   "benchmarks/corpus/post-blind.csv": "70bdfe6e6f8a48d6fdaeabc36a5ecf1fddde9871fcc961ad7ecf939583ef2311",
   "benchmarks/corpus/post-providers.csv": "163dabb98412a5f1817f7ca37fd98ccec566884787aab6b572520705e1b30f5f",
+  "benchmarks/corpus/r2.jsonl": "0077bf0501b1ce7be82516a17092c69dd5b465c6ea724e59c6f65c74fefea71a",
   "benchmarks/corpus/replay-providers.csv": "81b2f42199208d03b6a8473abdad8c20f6d797d10f01f6ecd5d3daca118979cc",
   "benchmarks/corpus/speed-after.csv": "ae4f21c52ed699b54e1bc3448e835ecde15953f99889b6573b8e28b5c6c63b03",
   "benchmarks/corpus/speed-final.csv": "296848f88739e949d91c8e27b287ebd6726388e4b5500ced6a23caf8c9b7979f",
@@ -2516,6 +2773,9 @@
   "benchmarks/corpus/test-results.csv": "1e590013b495d1fb313ee2ab9a283f970449e2869ea64fbd0e8f5f51f7ffb567",
   "benchmarks/corpus/test.jsonl": "4a9a39477ff963d1d8002f636887483dcc2557e17483d27e139d499c77ba01f1",
   "benchmarks/corpus/unseen.jsonl": "d982d774716260abc67e1403903b134072ad3598a119332a6905c540c6e67840",
+  "benchmarks/corpus/wide-r2-baseline.csv": "86fc7ccb40546cff8fbbfb6f99cd089690320bc7e5a5671e27fc727a4dba4db1",
+  "benchmarks/corpus/wide-r2-candidate.csv": "d3ffd6c1707973be3b85b91934ed48a1aa821fd3346c6032173d610a84dacac4",
+  "benchmarks/corpus/wide-r2-run.json": "7f4665277476b735c44784a8e2f00cfa8ed7d6375a606d1108ebb5c8c7786552",
   "benchmarks/corpus/workload-blind.csv": "4efce9b0a62f90f787ae1a5ea4430e0de3b98cd7ac582aa32f359f9dfaf5aab8",
   "benchmarks/corpus/workload-dev.csv": "fb31bfd8f33e0a56bcdc2fe55a7108948ac227d3c17caff72997c933fd62e29c",
   "benchmarks/corpus/workload-unseen.csv": "7b7df82090a7be7a17886aefd3edd1a215d7d260f9becf09cc6863d9f4dff752",
@@ -2523,8 +2783,8 @@
   "benchmarks/esp32/results.json": "aa249fc356075930cf5494bc5b6355dd0e5c2b96be61b63126ba426965b590f8",
   "benchmarks/firmware-c3/development-evidence.json": "1e3c1341f88604f6d2c4e729b18c553d50bc1bbf2342a6f5196c8c51833cc182",
   "benchmarks/results.json": "50147a7a862723f219a524137bc8954445c83bb9b9f8b00fc11750c2779361c2",
-  "evaluation/nfm2027/firmware-evidence.json": "7513a3bfd1db6f8b85ef7c1aa524690589c0277976be73092f34ec3f599a7f69",
-  "evaluation/nfm2027/proof-audit.json": "55628ecbace5be8fd4fa6e79e83d12221239807060210840d6ff96d0bb6a620e",
-  "evaluation/nfm2027/statements.json": "b00b4d468d1d5577737c1d9247df84ab98c92c402fe3648c236ed8f6ab2a488b"
+  "evaluation/nfm2027/firmware-evidence.json": "e90b881018d347e5b75678befe5be45be7068f405caaf93fdea00d951bf5ffb8",
+  "evaluation/nfm2027/proof-audit.json": "cbaf3f742529ad7fa697bcf0ff30964bf79e093f375116fcf9cbc327e4c72fca",
+  "evaluation/nfm2027/statements.json": "d2136707df4a7c75d03926b0011e9bff12f22065cf16eacc00cede378240ba78"
  }
 }

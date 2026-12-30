@@ -121,6 +121,10 @@ jobs:
             echo "- Sources: $(git rev-parse HEAD)"
             echo "- Report SHA-256: $(sha256sum < build/development-evidence.json | cut -d ' ' -f 1)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$MODE" == record ]]; then
+            echo "The new record, gzip and base64, for people who read the log but cannot open the artifact:"
+            gzip -9nc build/development-evidence.json | base64 -w 200
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.evidence.outputs.name }}

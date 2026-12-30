@@ -8,7 +8,8 @@ bin/rv2lean prove-contract CONTRACT_DIR --elf image.elf --samples inputs.bin --o
 `CONTRACT_DIR` holds a [CC2Lean](../vendor/CC2Lean.lean) contract: `contract.json` with the parameter
 kinds, and `Contract.lean` with `pre` and `post`. `image.elf` is the linked RV32IMC executable of the
 compiled shim. The command looks for a proof that the bytes in the file meet the contract. It prints one
-JSON record and exits 0 only if Lean accepted the proof. Nobody has to write an invariant or a hint.
+JSON record and exits 0 only if Lean accepted the proof. Nobody has to write an invariant or a hint. The contract is copied and
+compiled again on every run, so a folder that an earlier run used can be used again.
 
 The contract text is copied, not changed. Contracts written for another Lean version are elaborated under
 Lean 4.35, against the same `CC2Lean` interface. The record says so if one doesn't elaborate.
@@ -52,6 +53,53 @@ builds the state from an input and a placement. The input is one of the shortest
 guess without `--samples`. The command requires both theorems and allows only the axioms propext,
 Classical.choice and Quot.sound.
 
+The command reads this from Lean's output for a module that imports the contract, and a Lean file can change what
+later text means. `python3 benchmarks/contracts/judge.py CONTRACT_DIR ELF OUT` checks the compiled theorem in a separate
+process that doesn't elaborate the contract file. It compiles the contract of `CONTRACT_DIR` again into `OUT` first, alone, so
+the theorem is judged against the contract file that the caller names and not against one that lies compiled in `OUT`.
+It writes the target again from the ELF file and prints the frame
+size that the theorem assumes. It refuses a module that lets the code change read-only data. The cohort command always does this. This is no sandbox: Lean runs code from a contract file
+while it compiles it. Read a contract from a source you don't trust before you run it.
+
+## A contract that the bytes do not meet
+
+```sh
+bin/rv2lean prove-contract CONTRACT_DIR --elf image.elf --counterexample inputs.json --out build/contract
+python3 benchmarks/contracts/judge.py CONTRACT_DIR image.elf build/contract refuted
+```
+
+`inputs.json` holds `{"ID": {"scalars": [..], "regions": [[..], ..]}}`, one input per contract. The variable
+`CC2LEAN_COUNTEREXAMPLES` names such a file too. With an input for this contract, the command first looks for this theorem in
+`RefutesID.lean`. It reports `"refuted": true` and the label `contradicted`, and exits with code 3, only if Lean accepted it with
+the three standard axioms. If Lean didn't, the record says `"refuted": false` with the cause, and the command goes on to look
+for a proof of `meets` in the time that is left, as it does without an input.
+
+```lean
+theorem refuted : ¬ Meets target contract
+```
+
+It is the exact negation of `meets`. The proof gives one input with `pre`, one entry state with all of `Entry`
+([`Room.entry`](../RV2Lean/ContractWitness.lean) builds it), and the run from that state. The run is the symbolic run of a
+proof, with the values of the input as its conditions, so every instruction is again one checked step lemma and the kernel
+evaluates `post` on the result. A run ends at its first arrival at the return address, so it has one end
+([`Run.unique`](../RV2Lean/ContractRefute.lean)), and `Meets` would need `post` to hold there.
+
+Which failure the theorem needs: `Meets` asks for a run that returns and for all of `Exit`. So a run that returns with `post`
+false refutes it, and so would a run that traps or never returns, or one that returns with a saved register or a foreign
+byte changed. This command proves the first kind only. An input whose run traps gives no theorem.
+
+The target of a refutation leaves the search no choice that could make the claim easy. Every data segment of the file
+is in it as loaded, and as written exactly where the file makes it writable, and the frame is 4096 bytes. A proof may ask for
+less data or a smaller frame, and then claims more. So this negation refutes every `meets` with a frame of at most 4096 bytes,
+whatever data it lists, the conditional ones too. It says nothing about a claim with a larger frame. This order between
+targets is an argument on paper, not a Lean theorem. The judge writes this target again from the ELF file and refuses any other
+frame: with too small a frame, `Meets` is false of correct code that uses its stack, and the negation would say nothing. It
+checks the statement and the axioms as it does for `meets`.
+
+The input is not searched for here. The cohort command passes the input that its own search found, or one from
+`CC2LEAN_COUNTEREXAMPLES` after the model and Unicorn agree that it breaks the contract. The row then says
+`"lean_refuted": true` next to the label `contradicted`. A row that is `contradicted` with `"lean_refuted": false` has no Lean proof.
+
 ## How the proof is found
 
 1. A [symbolic run](../RV2Lean/ContractTactic.lean) follows the bytes from the entry. It asks which branches are
@@ -79,6 +127,8 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
 * Equations that need reasoning about products of unknown words, or about XOR beyond bytes and masks, often stay open.
+* A refutation needs an input from outside, a run that returns, and a frame of at most 4096 bytes. Each byte of the input is one
+  condition of the run, so inputs of a few hundred bytes are the practical size.
 * `inconclusive` means that no proof was found. It says nothing about the function. `cause` gives the first obstacle.
 * Instructions come from the literal bytes of the code segment, not from data memory. The premises don't mention
   a copy of the code in memory, so the theorem doesn't speak about code that is overwritten while it runs.
@@ -95,11 +145,14 @@ This builds, imports, compares and proves every contract of a frozen cohort and 
 [Its README](../benchmarks/contracts/README.md) says what each number means and how a contradiction is found.
 
 [The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong
-result, a region that may be too short and a precondition without inputs aren't proved.
+result, a region that may be too short and a precondition without inputs aren't proved. The contract with the wrong result is
+refuted in Lean from one input, and the judge accepts that. The same input doesn't refute the true contract, also not in the
+folder where the false one was refuted before. The judge refuses that module as a refutation of the true contract, the proof
+of the true contract as a proof of the false one, a negation that uses another axiom, and one with a smaller frame.
 
 ## Result on the shared development cohort
 
-[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `c77ba4a` over the 50 development functions. All 50 were
+[The row](../benchmarks/contracts/rv2lean-rv32imc-dev.json) records one run at `d421855` over the 50 development functions. All 50 were
 imported and agree with Unicorn on their 200 samples. 27 theorems were proved, each for all inputs in `pre`. For three functions
 the search found an input that breaks the contract. The other 20 are inconclusive, with the first obstacle in `cause`.
 Two of those 20 are contradicted as well, by the earlier separate check. The general search

@@ -2274,10 +2274,18 @@ def boundOf (t h : Expr) : Option (Expr × Nat × Expr) :=
     | _, _ => none
   | _, _ => none
 
+/-- The facts of a condition `True`, `True ∧ a`, `(True ∧ a) ∧ b` and so on, in order. -/
+partial def given (p : Expr) (acc : List Expr) : Option (List Expr) :=
+  if p.isConstOf ``True then some acc else match p.app2? ``And with
+    | some (q, a) => given q (a :: acc)
+    | none => none
+
 def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit := goal.withContext do
   let type := (← instantiateMVars (← goal.getType)).consumeMData
-  let some (E, _, _) := type.app3? ``Goal | throwError "not a run: {type}"
+  let some (E, P0, _) := type.app3? ``Goal | throwError "not a run: {type}"
   let #[T, c, i, ps, s] := E.getAppArgs | throwError "not a run: {type}"
+  -- The statement may put conditions on the inputs, such as their values: `True`, or `(True ∧ a) ∧ b` and so on.
+  let some conds := given P0 [] | throwError "the condition of the run is not a list of facts: {P0}"
   let target ← evalTarget T
   let mut entry? : Option Expr := none
   let mut pre? : Option Expr := none
@@ -2397,6 +2405,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     let v := if 10 ≤ r ∧ r < 18 then ((ws.toArray[r - 10]?).join).getD (look r) else look r
     regs := regs.put r v
   let st : St := { pc := target.entry, regs, mem := bl.map fun _ => .nil, P := .const ``True [] }
+  let st := conds.foldl (fun st a => learn (fact st a)) st
   let cx : Cx := {
     T := T, target := target, contract := c, input := i, ptrsE := ps, s := s, entry := e, E := E, ok := ok
     back := back, backEven := even, sp := sp, room := room, top := top, size := size, above := ab
@@ -2417,8 +2426,10 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
         let args := #[E, st.P, lit st.pc, st.regs.expr, memE st, lit r, v', leProof (r + 1) 32, under st h]
         st := {st with regs := st.regs.put r v'}
         ws := ws.push fun k => mkAppN (.const ``Goal.name []) (args.push k)
-    let pf ← explore st
-    return ws.foldr (fun w k => w k) pf
+    -- values that the statement gives
+    let (st', w) ← if conds.isEmpty then pure (st, id) else refresh E st
+    let pf ← explore st'
+    return ws.foldr (fun w k => w k) (w pf)
   let t0 ← IO.monoMsNow
   let (pf, stats) ← (go.run cx).run {}
   let t1 ← IO.monoMsNow

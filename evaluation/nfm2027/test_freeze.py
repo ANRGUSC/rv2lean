@@ -96,6 +96,20 @@ class Mutations(unittest.TestCase):
         with self.without_git_comparison():
             self.rejected("uncovered_share_removed")
 
+    def test_changed_ten_project_result(self):
+        self.edit_cell("wide-r2-candidate.csv", lambda r: r["seed"] == "10" and r["scope"] == "unrestricted", "scope", "restricted")
+        with self.without_git_comparison():
+            self.rejected("different certificates")
+
+    def test_ten_project_marks_equal_the_published_report(self):
+        report = (CORPUS / "wide-r2-report.txt").read_text()
+        for part in re.split(r"(?m)^(?=Seed )", report)[1:]:
+            seed = re.match(r"Seed (\d+)", part)[1]
+            for p, value, mark, verdict in re.findall(r"  (P[1-4]) [^:]*: ([\d.]+)% \(mark (\d+)%\): (\w+)", part):
+                mine = next(m for m in self.manifest["known_misses"] if f", {p} " in m["what"] and f"seed {seed}" in m["what"])
+                self.assertEqual((f"{100 * mine['measured']:.1f}", 100 * mine["pass_mark"], mine["met"]),
+                                 (value, float(mark), {"missed": False, "met": True, "incomplete": None}[verdict]))
+
     def test_removed_row(self):
         path = self.root / freeze.CORPUS / "test-results.csv"
         path.write_text("".join(path.read_text().splitlines(True)[:-1]))
