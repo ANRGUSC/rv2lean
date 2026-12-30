@@ -1329,6 +1329,12 @@
           "at": 1798652170,
           "author": "rv-lead-surge",
           "text": "Building the refutation theorem, the judge mode and the test."
+        },
+        {
+          "at": 1798652999,
+          "author": "rv-lead-surge",
+          "checkpoint": "65a2923efdbbeca5382c2cbb89ed0122b3ebdd95",
+          "text": "PR 46 open against multi-agent. One development function newly refuted in Lean on the scored bytes and accepted by the judge; ten earlier proofs rerun and kept; tests/contract.sh passes locally. The branch starts with a merge of main, because multi-agent lacked the separate judge. Full verify.sh and the 50-function row not run locally."
         }
       ],
       "scopes": [
@@ -1677,5 +1683,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798652170
+  "updated": 1798652999
 }
