@@ -26,7 +26,7 @@ For each function:
 
 `forms` runs 200 vectors for each instruction form of the [frozen list](rv32imc.json) on the model and in Unicorn.
 
-**Contradicted** needs a concrete input. `lean_refuted` says whether Lean also proved the negation of the contract from it. An input for a
+**Contradicted** needs a concrete input. `input` says where it came from (`sample`, `given` or `searched`), and `lean_refuted` whether Lean also proved the negation of the contract from it. An input for a
 function in the file that `CC2LEAN_COUNTEREXAMPLES` names is tried before the search, and must pass the same test. The search takes the samples and random changes of them (edge values, cut, grown or
 overwritten regions) for at most 90 seconds. Lean evaluates `pre` and drops the inputs outside it. The rest run on the model. If `post` is false afterwards
 and Unicorn ends in the same state, the label is `contradicted`. A run that traps isn't counted. The input goes to `evidence.json` in the work folder and never into the row, because it may show a
