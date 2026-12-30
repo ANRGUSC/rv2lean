@@ -22,10 +22,12 @@ For each function:
 | compare | The imported model and Unicorn run the 200 samples. Exit, PC, all registers and all of RAM must agree | `agree`, `disagree` |
 | admit | Lean counts the samples that satisfy `pre` of a proved contract | `admitted`, or `admitted_conditional` |
 | search | Only without a proof: look for an input that breaks the contract | `searched` |
+| refute | Only with such an input: Lean checks [`¬ Meets target contract`](../../docs/prove-contract.md#a-contract-that-the-bytes-do-not-meet) from it, and the judge checks that statement and its axioms | `lean_refuted`, and `theorem`, `frame` or `refute_cause` |
 
 `forms` runs 200 vectors for each instruction form of the [frozen list](rv32imc.json) on the model and in Unicorn.
 
-**Contradicted** needs a concrete input. The search takes the samples and random changes of them (edge values, cut, grown or
+**Contradicted** needs a concrete input. `lean_refuted` says whether Lean also proved the negation of the contract from it. An input for a
+function in the file that `CC2LEAN_COUNTEREXAMPLES` names is tried before the search, and must pass the same test. The search takes the samples and random changes of them (edge values, cut, grown or
 overwritten regions) for at most 90 seconds. Lean evaluates `pre` and drops the inputs outside it. The rest run on the model. If `post` is false afterwards
 and Unicorn ends in the same state, the label is `contradicted`. A run that traps isn't counted. The input goes to `evidence.json` in the work folder and never into the row, because it may show a
 fault of another project that is not public yet. The search looks at neither the function nor its contract text. It can miss a

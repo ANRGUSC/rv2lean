@@ -3,6 +3,7 @@ import Lean.Replay
 Judges one compiled theorem of `prove-contract`, in a process of its own.
 
 `contract-judge ID`, with `LEAN_PATH` naming this project's library and the work folder, reads `MeetsID`, `ContractID` and `ExpectedID`.
+`contract-judge ID refuted` reads `RefutesID` in place of `MeetsID` and judges the one theorem `refuted`, the negation of `meets`.
 
 A contract is a Lean file, and a Lean file can change what later text means. So modules are read as plain
 constants here. No initialiser runs, and no notation, macro or option takes part. Then
@@ -10,7 +11,7 @@ constants here. No initialiser runs, and no notation, macro or option takes part
 1. only Lean's modules, this project's and the three named ones may be loaded,
 2. Lean's kernel checks every constant of the three modules again, on top of the library alone,
 3. `target` must be the one of `ExpectedID`, which was written from the ELF file and never saw the contract,
-4. `meets` and `inhabited` must state exactly the general claim about that target and the contract,
+4. `meets` and `inhabited` must state exactly the general claim about that target and the contract, or `refuted` its exact negation,
 5. their axioms are collected here, and only the three standard ones pass.
 
 Exit code 0, or 1 and a reason. The idea is the one of CortexM2Lean's CheckMain.
@@ -35,10 +36,11 @@ partial def axiomsOf (env : Kernel.Environment) (c : Name) : IO (List Name) := d
 
 def fail {α} (why : String) : IO α := throw <| .userError why
 
-def judge (id : String) : IO Unit := do
-  let meets := .mkSimple s!"Meets{id}"; let contract := .mkSimple s!"Contract{id}"; let expected := .mkSimple s!"Expected{id}"
+def judge (id : String) (refuted : Bool) : IO Unit := do
+  let meets := .mkSimple s!"{if refuted then "Refutes" else "Meets"}{id}"; let contract := .mkSimple s!"Contract{id}"; let expected := .mkSimple s!"Expected{id}"
   initSearchPath (← findSysroot)
-  let library := #[{ module := `RV2Lean.ContractLeaf }, { module := `RV2Lean.ContractWitness }, { module := `CC2Lean }]
+  let library : Array Import := #[{ module := `RV2Lean.ContractLeaf }, { module := `RV2Lean.ContractWitness }, { module := `CC2Lean }] ++
+    (if refuted then #[{ module := `RV2Lean.ContractRefute }] else #[])
   let base ← importModules library {}
   let all ← importModules (library ++ #[{ module := contract }, { module := expected }, { module := meets }]) {}
   let known : NameHashSet := base.header.moduleNames.foldl (·.insert ·) {}
@@ -63,7 +65,7 @@ def judge (id : String) : IO Unit := do
   for c in [`code, `target] do
     unless (← value meets (mine ++ c)) == own (← value expected (theirs ++ c)) do fail s!"{c} differs from the ELF file"
   discard <| value contract con
-  for t in [`meets, `inhabited] do
+  for t in (if refuted then [`refuted] else [`meets, `inhabited]) do
     let name := mine ++ t
     unless home.find? name == some meets do fail s!"{name} isn't from {meets}"
     let some (.thmInfo i) := env.find? name | fail s!"{name} is no theorem"
@@ -74,6 +76,9 @@ def judge (id : String) : IO Unit := do
 
 def main : List String → IO UInt32
   | [id] => do
-    try judge id; IO.println "accepted"; return 0
+    try judge id false; IO.println "accepted"; return 0
     catch e => IO.println s!"refused: {e}"; return 1
-  | _ => do IO.println "usage: contract-judge ID"; return 2
+  | [id, "refuted"] => do
+    try judge id true; IO.println "accepted"; return 0
+    catch e => IO.println s!"refused: {e}"; return 1
+  | _ => do IO.println "usage: contract-judge ID [refuted]"; return 2

@@ -84,19 +84,25 @@ def candidates(samples, kinds):
     return [([k] * (len(kinds) - regions), [bytes(k)] * regions) for k in (0, 1, 2, 4, 8, 16)]
 
 
+def placed(image, scalars, regions, frame):
+    """One input as a Lean term, with addresses for its regions above the file, a stack pointer and a return address."""
+    top = max(g[0] + g[1] for g in [image.code, *image.data])
+    at, ps = (top + 4095) // 4096 * 4096, []
+    for r in regions:
+        ps.append(at)
+        at += (len(r) + 31) // 16 * 16
+    sp = at + frame
+    ra = next(a for a in (0x1000, image.code[0] + image.code[1] + 4096 & ~1) if not image.code[0] <= a < image.code[0] + image.code[1])
+    i = '⟨[' + ', '.join(f'{v:#x}#64' for v in scalars) + '], [' + ', '.join(
+        '[' + ', '.join(f'{b}#8' for b in r) + ']' for r in regions) + ']⟩'
+    return i, ps, sp, ra
+
+
 def witness(image, name, inputs, frame):
     """A theorem that the premises of `meets` can hold: an input with `pre` and a state with `Entry`."""
-    top = max(g[0] + g[1] for g in [image.code, *image.data])
     tries = []
     for scalars, regions in inputs:
-        at, ps = (top + 4095) // 4096 * 4096, []
-        for r in regions:
-            ps.append(at)
-            at += (len(r) + 31) // 16 * 16
-        sp = at + frame
-        ra = next(a for a in (0x1000, image.code[0] + image.code[1] + 4096 & ~1) if not image.code[0] <= a < image.code[0] + image.code[1])
-        i = '⟨[' + ', '.join(f'{v:#x}#64' for v in scalars) + '], [' + ', '.join(
-            '[' + ', '.join(f'{b}#8' for b in r) + ']' for r in regions) + ']⟩'
+        i, ps, sp, ra = placed(image, scalars, regions, frame)
         # 96 bytes hold the stack arguments of any interface with at most 16 words
         tries.append(f'exact ⟨{i}, {ps}, _, by decide +kernel, (show Room target {i} {ps} {sp} {ra} {sp + 96} by decide +kernel).entry⟩')
     return f'''
@@ -104,6 +110,34 @@ def witness(image, name, inputs, frame):
 theorem inhabited : ∃ i ps s, {name}.contract.pre i = true ∧ Entry target i ps s := by
   first
 ''' + '\n'.join('  | ' + t for t in tries) + '\n'
+
+
+def head(image, contract, text, module_name, data, frame, entry, space='Meets', more=''):
+    """Imports, the bytes and the target. The judge writes the same text again from the ELF file."""
+    name, kinds, ret = contract['id'], [p['kind'] for p in contract['params']], contract['returns']
+    B = lambda b: 'true' if b else 'false'
+    return f'''import RV2Lean.ContractLeaf
+import RV2Lean.ContractWitness
+{more}import {module_name}
+
+/-! ELF SHA-256 {image.sha}
+Contract SHA-256 {hashlib.sha256(text.encode()).hexdigest()} -/
+open RV2Lean.Contract
+set_option maxRecDepth 100000
+set_option linter.all false
+namespace RV2Lean.{space}{name}
+
+/-- The bytes of the executable segment. -/
+def code : Seg := {seg(image.code)}
+
+def target : Target where
+  code := code
+  entry := {entry:#x}
+  data := [{', '.join(f'⟨{seg(g)}, {B(l)}, {B(w)}⟩' for g, l, w in data)}]
+  face := ⟨[{', '.join('.' + k for k in kinds)}], {'none' if ret == 'void' else 'some .' + ret}⟩
+  frame := {frame}
+
+'''
 
 
 def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=()):
@@ -124,28 +158,7 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
         for k, x in enumerate(xs):
             cases += f'  obtain ⟨{x}, {l}{k + 1}, rfl, {h}{k + 1}⟩ := cons_of_length {h}{k or ""}\n'
         cases += f'  obtain rfl := nil_of_length {h}{len(xs) or ""}\n'
-    out = f'''import RV2Lean.ContractLeaf
-import RV2Lean.ContractWitness
-import {module_name}
-
-/-! ELF SHA-256 {image.sha}
-Contract SHA-256 {hashlib.sha256(text.encode()).hexdigest()} -/
-open RV2Lean.Contract
-set_option maxRecDepth 100000
-set_option linter.all false
-namespace RV2Lean.Meets{name}
-
-/-- The bytes of the executable segment. -/
-def code : Seg := {seg(image.code)}
-
-def target : Target where
-  code := code
-  entry := {entry:#x}
-  data := [{', '.join(f'⟨{seg(g)}, {B(l)}, {B(w)}⟩' for g, l, w in data)}]
-  face := ⟨[{', '.join('.' + k for k in kinds)}], {'none' if ret == 'void' else 'some .' + ret}⟩
-  frame := {frame}
-
-set_option maxHeartbeats 0 in
+    out = head(image, contract, text, module_name, data, frame, entry) + f'''set_option maxHeartbeats 0 in
 theorem run{args} (s : Machine.RiscV.State)
     (hpre : {name}.contract.pre {i} = true) (e : Entry target {i} {L(ps)} s) :
     Goal (env target {name}.contract {i} {L(ps)} s) True (start target {i} {L(ps)} s) := by
@@ -272,6 +285,97 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     return done('unconditional')
 
 
+REFUTE_FRAME = 4096     # stack bytes in the target of a refutation
+
+
+def whole_data(image):
+    """Every data segment with its start values, writable where the file says so: the weakest claim a proof could make."""
+    return [(g, True, g[0] in image.writable) for g in image.data]
+
+
+def refutation(image, contract, text, module_name, steps, entry, scalars, regions):
+    """A module that ends in `refuted : ¬ Meets target contract`, from the run of one input."""
+    name, L = contract['id'], lambda xs: '[' + ', '.join(xs) + ']'
+    vs = [f'v{k}' for k in range(len(scalars))]
+    bs = [[f'b{k}_{j}' for j in range(len(r))] for k, r in enumerate(regions)]
+    ps = [f'p{k}' for k in range(len(regions))]
+    i = f'⟨{L(vs)}, {L(L(b) for b in bs)}⟩'
+    cond = 'True'
+    for x, v in [*zip(vs, scalars), *((b, v) for names, r in zip(bs, regions) for b, v in zip(names, r))]:
+        cond = f'({cond} ∧ {x}.toNat = {v})'
+    args = ''.join(f' ({x} : BitVec 64)' for x in vs) + (f" ({' '.join(b for r in bs for b in r)} : BitVec 8)" if any(bs) else '') + \
+        (f" ({' '.join(ps)} : Nat)" if ps else '')
+    lit, at, sp, ra = placed(image, scalars, regions, REFUTE_FRAME)
+    values = ' '.join([f'{v:#x}#64' for v in scalars] + [f'{b}#8' for r in regions for b in r] + [str(a) for a in at])
+    return head(image, contract, text, module_name, whole_data(image), REFUTE_FRAME, entry, 'Refutes', 'import RV2Lean.ContractRefute\n') + f'''set_option maxHeartbeats 0 in
+/-- The run of one input. `opposite` asks for the opposite of `post` at the return. -/
+theorem run{args} (s : Machine.RiscV.State)
+    (hpre : (opposite {name}.contract).pre {i} = true) (e : Entry target {i} {L(ps)} s) :
+    Goal (env target (opposite {name}.contract) {i} {L(ps)} s) {cond} (start target {i} {L(ps)} s) := by
+  contract_run {steps} => contract_refute_leaf [{', '.join(definitions(text, name))}]
+
+/-- The bytes do not meet the frozen contract. -/
+theorem refuted : ¬ Meets target {name}.contract := by
+  have room : Room target {lit} {at} {sp} {ra} {sp + 96} := by decide +kernel
+  have hpre : {name}.contract.pre {lit} = true := by decide +kernel
+  exact Meets.not_of_run hpre room.entry (by decide +kernel) (run {values} _ hpre room.entry)
+
+#print axioms refuted
+
+end RV2Lean.Refutes{name}
+'''
+
+
+def refute(contract_dir, elf, out, given, limit=300, memory=6, steps=400000, cpus=None):
+    """Look for a Lean proof that the bytes do not meet the contract, from one input `(scalars, regions)`."""
+    t0 = time.time()
+    left = lambda: max(1, limit - (time.time() - t0))
+    d, out = pathlib.Path(contract_dir), pathlib.Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    contract = json.loads((d / 'contract.json').read_text())
+    name, text, image = contract['id'], (d / 'Contract.lean').read_text(), Image(elf)
+    kinds = [p['kind'] for p in contract['params']]
+    scalars, regions = [int(v) for v in given[0]], [bytes(r) for r in given[1]]
+    entry = image.symbols.get(f'cc2lean_{name}')
+    row = {'id': name, 'elf_sha256': image.sha, 'refuted': False, 'cause': ''}
+
+    def done(cause=''):
+        row.update(refuted=not cause, cause=cause, seconds=round(time.time() - t0, 1))
+        (out / f'{name}.refute.json').write_text(json.dumps(row, indent=1) + '\n')
+        return row
+
+    if entry is None:
+        return done(f'the ELF has no function symbol cc2lean_{name}')
+    if len(scalars) != len(kinds) - kinds.count('region') or len(regions) != kinds.count('region') or any(not 0 <= v < 2 ** 64 for v in scalars):
+        return done('the input does not have the parameters of the contract')
+    env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
+    if not (out / f'Contract{name}.olean').exists():
+        shutil.copyfile(d / 'Contract.lean', out / f'Contract{name}.lean')
+        r, log = lean(['-o', out / f'Contract{name}.olean', out / f'Contract{name}.lean'], out, env, out / f'{name}.contract.log', left(), memory, cpus)
+        if r != 0:
+            return done(f'the contract does not elaborate: {r if isinstance(r, str) else first_error(log)}')
+    m = out / f'Refutes{name}.lean'
+    m.write_text(refutation(image, contract, text, f'Contract{name}', steps, entry, scalars, regions))
+    m.with_suffix('.olean').unlink(missing_ok=True)
+    r, log = lean(['-o', m.with_suffix('.olean'), m], out, env, out / f'{name}.refute.log', left(), memory, cpus)
+    row['run'] = stats(log)
+    if r != 0:
+        return done(f'refutation: {r if isinstance(r, str) else first_error(log)}')
+    ax = re.search(r"'\S*refuted' (?:depends on axioms: \[(.*?)\]|does not depend)", log, re.S)
+    used = {a.strip() for a in (ax[1] or '').split(',')} - {''} if ax else {'unknown'}
+    row['axioms'] = sorted(used)
+    if not used <= AXIOMS:
+        return done(f'axioms beyond the standard three: {sorted(used - AXIOMS)}')
+    row.update(theorem=f'RV2Lean.Refutes{name}.refuted', module_sha256=hashlib.sha256(m.read_bytes()).hexdigest(), frame=REFUTE_FRAME)
+    return done()
+
+
+def given_input(path, name):
+    """One input from a file `{id: {"scalars": [..], "regions": [[..] or hex text, ..]}}`, or None."""
+    x = json.loads(pathlib.Path(path).read_text()).get(name) if path else None
+    return x and ([int(v) for v in x['scalars']], [bytes.fromhex(r) if isinstance(r, str) else bytes(r) for r in x['regions']])
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog='rv2lean prove-contract', description=__doc__.split('\n')[0])
     p.add_argument('contract', help='directory with contract.json and Contract.lean')
@@ -281,7 +385,15 @@ def main(argv=None):
     p.add_argument('--limit', type=float, default=300, help='seconds for everything')
     p.add_argument('--memory', type=float, default=6, help='GB for one Lean process')
     p.add_argument('--steps', type=int, default=400000, help='symbolic instructions over all paths')
+    p.add_argument('--counterexample', default=os.environ.get('CC2LEAN_COUNTEREXAMPLES'), help='JSON file {id: {scalars, regions}} with one input '
+                   'that is said to break the contract. Lean then checks a proof that the bytes do not meet it. Default: $CC2LEAN_COUNTEREXAMPLES')
     a = p.parse_args(argv)
+    given = given_input(a.counterexample, json.loads((pathlib.Path(a.contract) / 'contract.json').read_text())['id'])
+    if given:
+        r = refute(a.contract, a.elf, a.out, given, a.limit, a.memory, a.steps)
+        row = {**r, 'label': 'contradicted' if r['refuted'] else 'inconclusive'}
+        print(json.dumps(row, indent=1))
+        return 1
     row = prove(a.contract, a.elf, a.out, a.limit, a.memory, a.steps, a.samples)
     print(json.dumps(row, indent=1))
     return 0 if row['label'] in ('unconditional', 'restricted') else 1

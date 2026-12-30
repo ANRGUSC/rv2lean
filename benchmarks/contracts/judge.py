@@ -1,11 +1,16 @@
 """Judge a theorem of prove-contract in processes that never elaborate the contract file.
 
-    judge.py CONTRACT_DIR ELF OUT       OUT holds MeetsID.lean, MeetsID.olean and ContractID.olean
+    judge.py CONTRACT_DIR ELF OUT             OUT holds MeetsID.lean, MeetsID.olean and ContractID.olean
+    judge.py CONTRACT_DIR ELF OUT refuted     OUT holds RefutesID.lean, RefutesID.olean and ContractID.olean
 
 The target is written again from the ELF file and contract.json, and compiled without the contract. Only the frame
 size and two flags for each data segment (read, written) are read from the module, because the proof search chooses
 them. The caller gets the frame, the hash of the ELF file, and whether start values of writable data are assumed. A
 module that lets the code change read-only data is refused. Judge.lean then compares and checks everything as plain constants.
+
+A refutation claims `¬ Meets target contract`. Its target leaves the search no choice but the frame: the judge writes every
+data segment of the file as loaded, and as written exactly where the file makes it writable. That is the weakest claim a proof
+could make, so its negation refutes the others too. A refutation with a smaller frame says less, so the frame is returned.
 """
 import json, os, pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -21,32 +26,33 @@ namespace RV2Lean.Expected{id}
 
 {target}def meets (c : CC2Lean.Contract) : Prop := Meets target c
 def inhabited (c : CC2Lean.Contract) : Prop := ∃ i ps s, c.pre i = true ∧ Entry target i ps s
+def refuted (c : CC2Lean.Contract) : Prop := ¬ Meets target c
 
 end RV2Lean.Expected{id}
 '''
 
 
-def expected(contract_dir, elf, module):
+def expected(contract_dir, elf, module, refuted=False):
     """The target's definitions from the ELF file, and what the search chose."""
     contract, image = json.loads((pathlib.Path(contract_dir) / 'contract.json').read_text()), prover.Image(elf)
     flags = {int(b, 16): (l == 'true', w == 'true') for b, l, w in
              re.findall(r'⟨⟨(0x[0-9a-f]+), \d+, [^⟨⟩]*⟩, (true|false), (true|false)⟩', module)}
     frame = int(re.search(r'^  frame := (\d+)$', module, re.M)[1])
-    data = [(g, *flags[g[0]]) for g in image.data if g[0] in flags]
+    data = prover.whole_data(image) if refuted else [(g, *flags[g[0]]) for g in image.data if g[0] in flags]
     text = prover.module(image, contract, '', 'none', data, frame, True, 0, image.symbols[f"cc2lean_{contract['id']}"])
     start = [g[0] for g, loaded, _ in data if loaded and g[0] in image.writable]
-    chosen = {'frame': frame, 'conditional': bool(start), 'elf_sha256': image.sha}
+    chosen = {'frame': frame, 'conditional': bool(start) and not refuted, 'elf_sha256': image.sha, **({'refuted': True} if refuted else {})}
     if any(written and g[0] not in image.writable for g, _, written in data):
         raise ValueError('the module lets the code change read-only data')
     return contract['id'], text[text.index(START):text.index(END)], chosen
 
 
-def judge(contract_dir, elf, out, limit=300, memory=6, cpus=None):
-    """Why the theorem is refused, or an empty string, and the choices of the search."""
-    out = pathlib.Path(out).resolve()
-    module, = out.glob('Meets*.lean')
-    name, target, chosen = expected(contract_dir, elf, module.read_text())
-    if module.name != f'Meets{name}.lean':
+def judge(contract_dir, elf, out, limit=300, memory=6, cpus=None, refuted=False):
+    """Why the theorem is refused, or an empty string, and the choices of the search. With `refuted`, the theorem is the negation."""
+    out, kind = pathlib.Path(out).resolve(), 'Refutes' if refuted else 'Meets'
+    module, = out.glob(f'{kind}*.lean')
+    name, target, chosen = expected(contract_dir, elf, module.read_text(), refuted)
+    if module.name != f'{kind}{name}.lean':
         return f'no module for {name}', chosen
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
     f = out / f'Expected{name}.lean'
@@ -55,11 +61,13 @@ def judge(contract_dir, elf, out, limit=300, memory=6, cpus=None):
     r, log = prover.lean(['-o', f.with_suffix('.olean'), f], out, env, out / 'expected.log', limit, memory, cpus)
     if r != 0:
         return f'the target does not compile alone: {r}', chosen
-    r, log = prover.limited([ROOT / '.lake/build/bin/contract-judge', name], out, env, out / 'judge.log', limit, memory, cpus)
+    r, log = prover.limited([ROOT / '.lake/build/bin/contract-judge', name, *(['refuted'] if refuted else [])], out, env, out / 'judge.log', limit, memory, cpus)
     return '' if r == 0 and log.strip() == 'accepted' else r if isinstance(r, str) else log.strip()[:400] or f'exit code {r}', chosen
 
 
 if __name__ == '__main__':
-    why, chosen = judge(*sys.argv[1:4])
+    if sys.argv[4:] not in ([], ['refuted']):
+        sys.exit(__doc__)
+    why, chosen = judge(*sys.argv[1:4], refuted=bool(sys.argv[4:]))
     print(why or f'accepted {json.dumps(chosen)}')
     sys.exit(bool(why))

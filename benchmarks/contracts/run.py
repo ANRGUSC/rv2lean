@@ -146,6 +146,13 @@ class Runs:
             why[f'no result from the model: {r}'] += len(calls) - len(lines)
         return why.pop('', 0), dict(why), broken
 
+    def given(self, sample):
+        """An input given by hand, held to the same test as one that the search finds."""
+        c = Call(self.name, 200, self.params, sample)
+        r, lines = self.model([c], 'given', LIMIT)
+        b = breaks(c, lines[0]) if lines and lines[0] != 'outside pre' else None
+        return b if b and not self.reference.differs(c, lines[0]) else None
+
     def search(self, samples, kinds, limit=SEARCH):
         """An input in `pre` whose run ends outside `post`. The inputs are changed samples, chosen without looking at the function."""
         rng, end, tried = random.Random(f'cc2lean-search:{self.name}'), time.time() + limit, 0
@@ -254,6 +261,17 @@ def keep(out, evidence):
     (out / 'evidence.json').write_text(json.dumps(evidence, indent=1) + '\n')
 
 
+def refutation(d, path, out, evidence, sha256, cpus):
+    """A Lean proof of `¬ Meets target contract` from the breaking input, accepted by the separate judge."""
+    r = prover.refute(d, path, out, (evidence['scalars'], [bytes.fromhex(x) for x in evidence['regions']]), LIMIT, MEMORY, cpus=cpus)
+    if not r['refuted']:
+        raise RuntimeError(r['cause'].removeprefix('refutation: '))
+    why, chosen = judge(d, path, out, LIMIT, MEMORY, cpus, refuted=True)
+    if why or chosen['elf_sha256'] != sha256:
+        raise RuntimeError('the separate judge refuses the refutation')
+    return {'theorem': r['theorem'], 'module_sha256': r['module_sha256'], 'frame': chosen['frame']}
+
+
 PLAIN = {'contract_arith': 'proof: an arithmetic goal at the end of a path stays open',
          'no small range': 'symbolic run: no small range for a value that is used as an address or a bound',
          'may be shorter than': 'symbolic run: the length of a region is not derived',
@@ -267,7 +285,7 @@ def plain(cause):
         if part in cause:
             return text
     stage, _, rest = cause.partition(': ')
-    if stage in ('build', 'import', 'load', 'compare', 'admit', 'search', 'judge'):
+    if stage in ('build', 'import', 'load', 'compare', 'admit', 'search', 'judge', 'given', 'refute'):
         return f"{stage}: {rest if re.match(r'time limit$|memory limit of \d+ GB$', rest) else 'this stage failed'}"
     if stage in ('symbolic run', 'proof', 'the contract does not elaborate') and not re.match(r'time limit$|memory limit of \d+ GB$', rest):
         steps = re.match(r'more than \d+ symbolic steps', rest)
@@ -339,12 +357,17 @@ def one(cohort, tools, name, out, cpus):
         if bad:
             row['cause'] = '; '.join(x for x in (row['cause'], plain(bad)) if x)
         return row
+    given = prover.given_input(os.environ.get('CC2LEAN_COUNTEREXAMPLES'), name)
+    if runs and not evidence and given:
+        evidence, _ = stage('given', lambda: runs.given(given))
     if runs and not evidence:
         found, bad = stage('search', lambda: runs.search(samples, kinds))
         evidence, row['searched'] = found or (None, plain(bad))
     if evidence:
         keep(out, evidence)
         row.update(label='contradicted', cause=CONTRADICTED)
+        proof, bad = stage('refute', lambda: refutation(d, path, out, evidence, row['elf_sha256'], cpus))
+        row.update(lean_refuted=bool(proof), **(proof or {'refute_cause': plain(bad)}))
     elif no_import:
         row.update(label='unsupported', cause=f"{plain(no_import)}; {plain(r['cause'])}")
     return row
@@ -367,7 +390,7 @@ def main():
         raise SystemExit('commit first: the row names one commit')
     cohort.fetch(src)
     print('building RV2Lean', flush=True)
-    sp.run(['lake', 'build', 'RV2Lean.ContractLeaf', 'RV2Lean.ContractWitness', 'RV2Lean.Reached', 'RV2Lean.Rules', 'CC2Lean', 'contract-replay', 'contract-step', 'contract-judge'], cwd=ROOT, check=True)
+    sp.run(['lake', 'build', 'RV2Lean.ContractLeaf', 'RV2Lean.ContractWitness', 'RV2Lean.ContractRefute', 'RV2Lean.Reached', 'RV2Lean.Rules', 'CC2Lean', 'contract-replay', 'contract-step', 'contract-judge'], cwd=ROOT, check=True)
     tools = Toolchain(cohort, src)
     forms = out / 'forms.json'
     if not a.only:
@@ -401,7 +424,8 @@ def main():
            **({'forms': {k: json.loads(forms.read_text())[k] for k in ('total', 'modelled', 'validated')}} if not a.only else {}),
            'functions': functions,
            'notes': ['contradicted: an input that satisfies pre was run on the imported model and in Unicorn, both agree, and Lean evaluates post to false. '
-                     f'The inputs are the frozen samples and random changes of them, for at most {SEARCH} seconds. The search looks at neither the function nor the contract text, so it can miss a contradiction. There is no Lean proof of the failure, and the input is not published']}
+                     f'The inputs are the frozen samples and random changes of them, for at most {SEARCH} seconds. The search looks at neither the function nor the contract text, so it can miss a contradiction. An input from the file named by CC2LEAN_COUNTEREXAMPLES passes the same test first. '
+                     'lean_refuted: Lean checked a proof of ¬ Meets target contract from that input, and the separate judge accepted the statement and its axioms. Where it is false, there is no Lean proof of the failure. The input is not published']}
     a.row.parent.mkdir(parents=True, exist_ok=True)
     a.row.write_text(json.dumps(row, indent=1) + '\n')
     print(dict(collections.Counter(x['label'] for x in functions.values())), 'import', sum(x['import'] for x in functions.values()),
