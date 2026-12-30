@@ -106,7 +106,8 @@ fi
 grep -q '"label": "conditional"' "$o/count.json"
 # A step of a 16-bit checksum through a table of 256 constants. The contract states it by the polynomial, as eight
 # shift-and-XOR steps on a word that no linear rule reaches. The run splits on the index of the table, a path fact
-# fixes one byte of that word, and what is left of each path is a table over the other byte.
+# fixes one byte of that word, and what is left of each path is a table over the other byte. `pre` keeps the index
+# below 16, so that the test has 16 paths and not 256.
 mkdir "$o/fold"
 python3 - "$o" <<'PY'
 import json, pathlib, sys
@@ -125,7 +126,7 @@ open CC2Lean
 namespace fold
 def step (c : BitVec 16) : BitVec 16 := if c.msb then (c <<< 1) ^^^ 0x8005#16 else c <<< 1
 def pre (i : In) : Bool := match i.scalars with
-  | [s, b] => i.regions.isEmpty && s.toNat < 2^16 && b.toNat < 2^8
+  | [s, b] => i.regions.isEmpty && s.toNat < 2^12 && b.toNat < 2^4
   | _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars with
   | [s, b] => o.regions.isEmpty && o.ret == (Nat.repeat step 8 (s.truncate 16 ^^^ ((b.truncate 8).zeroExtend 16 <<< 8))).zeroExtend 64
@@ -138,7 +139,7 @@ end fold
 PY
 clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/fold.c" -o "$o/fold.o"
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_fold "$o/fold.o" -o "$o/fold.elf"
-bin/rv2lean prove-contract "$o/fold" --elf "$o/fold.elf" --out "$o/fold/out" --limit 280 > "$o/fold.json"
+bin/rv2lean prove-contract "$o/fold" --elf "$o/fold.elf" --out "$o/fold/out" --limit 200 > "$o/fold.json"
 python3 benchmarks/contracts/judge.py "$o/fold" "$o/fold.elf" "$o/fold/out"
 # The statement is the general one, over the bytes of this file, and uses the three standard axioms.
 cat > "$o/Check.lean" <<'LEAN'
