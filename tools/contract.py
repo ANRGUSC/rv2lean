@@ -306,6 +306,9 @@ def refutation(image, contract, text, module_name, steps, entry, scalars, region
     args = ''.join(f' ({x} : BitVec 64)' for x in vs) + (f" ({' '.join(b for r in bs for b in r)} : BitVec 8)" if any(bs) else '') + \
         (f" ({' '.join(ps)} : Nat)" if ps else '')
     lit, at, sp, ra = placed(image, scalars, regions, REFUTE_FRAME)
+    held = 'True'       # the condition of the run at the values of the input, one conjunct for each value so that no instance is deep
+    for v in [f'{v:#x}#64' for v in scalars] + [f'{b}#8' for r in regions for b in r]:
+        held = f'({held} ∧ ({v}).toNat = {int(v.split("#")[0], 0)})'
     values = ' '.join([f'{v:#x}#64' for v in scalars] + [f'{b}#8' for r in regions for b in r] + [str(a) for a in at])
     return head(image, contract, text, module_name, whole_data(image), REFUTE_FRAME, entry, 'Refutes', 'import RV2Lean.ContractRefute\n') + f'''set_option maxHeartbeats 0 in
 /-- The run of one input. `opposite` asks for the opposite of `post` at the return. -/
@@ -318,7 +321,10 @@ theorem run{args} (s : Machine.RiscV.State)
 theorem refuted : ¬ Meets target {name}.contract := by
   have room : Room target {lit} {at} {sp} {ra} {sp + 96} := by decide +kernel
   have hpre : {name}.contract.pre {lit} = true := by decide +kernel
-  exact Meets.not_of_run hpre room.entry (by decide +kernel) (run {values} _ hpre room.entry)
+  have values : {held} := by
+    repeat' apply And.intro
+    all_goals first | exact True.intro | decide +kernel
+  exact Meets.not_of_run hpre room.entry values (run {values} _ hpre room.entry)
 
 #print axioms refuted
 
