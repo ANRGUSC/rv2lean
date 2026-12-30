@@ -10,7 +10,8 @@ module that lets the code change read-only data is refused. Judge.lean then comp
 
 A refutation claims `¬ Meets target contract`. Its target leaves the search no choice but the frame: the judge writes every
 data segment of the file as loaded, and as written exactly where the file makes it writable. That is the weakest claim a proof
-could make, so its negation refutes the others too. A refutation with a smaller frame says less, so the frame is returned.
+could make, so its negation refutes the others too. The frame must be the fixed one of prove-contract, because a claim with too
+small a frame is false of correct code that uses its stack, and its negation would say nothing.
 """
 import json, os, pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent
@@ -54,6 +55,8 @@ def judge(contract_dir, elf, out, limit=300, memory=6, cpus=None, refuted=False)
     name, target, chosen = expected(contract_dir, elf, module.read_text(), refuted)
     if module.name != f'{kind}{name}.lean':
         return f'no module for {name}', chosen
+    if refuted and chosen['frame'] != prover.REFUTE_FRAME:     # with a small frame the negation is true of correct code that uses its stack
+        return f'a refutation must use the frame of {prover.REFUTE_FRAME} bytes', chosen
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
     f = out / f'Expected{name}.lean'
     f.write_text(EXPECTED.format(id=name, target=target))

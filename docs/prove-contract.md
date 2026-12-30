@@ -86,8 +86,10 @@ byte changed. This command proves the first kind only. An input whose run traps 
 The target of a refutation leaves the search no choice that could make the claim easy. Every data segment of the file
 is in it as loaded, and as written exactly where the file makes it writable, and the frame is 4096 bytes. A proof may ask for
 less data or a smaller frame, and then claims more. So this negation refutes every `meets` with a frame of at most 4096 bytes,
-whatever data it lists, the conditional ones too. The judge writes this target again from the ELF file, takes only the frame
-from the module and returns it, and checks the statement and the axioms as it does for `meets`.
+whatever data it lists, the conditional ones too. It says nothing about a claim with a larger frame. This order between
+targets is an argument on paper, not a Lean theorem. The judge writes this target again from the ELF file and refuses any other
+frame: with too small a frame, `Meets` is false of correct code that uses its stack, and the negation would say nothing. It
+checks the statement and the axioms as it does for `meets`.
 
 The input is not searched for here. The cohort command passes the input that its own search found, or one from
 `CC2LEAN_COUNTEREXAMPLES` after the model and Unicorn agree that it breaks the contract. The row then says
