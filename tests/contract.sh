@@ -104,6 +104,42 @@ if bin/rv2lean prove-contract "$o/count" --elf "$o/count.elf" --out "$o/count/ou
   echo "a theorem about the first call only counts as complete" >&2; exit 1
 fi
 grep -q '"label": "conditional"' "$o/count.json"
+# A step of a 16-bit checksum through a table of 256 constants. The contract states it by the polynomial, as eight
+# shift-and-XOR steps on a word that no linear rule reaches. The run splits on the index of the table, a path fact
+# fixes one byte of that word, and what is left of each path is a table over the other byte.
+mkdir "$o/fold"
+python3 - "$o" <<'PY'
+import json, pathlib, sys
+o = pathlib.Path(sys.argv[1])
+def step(c): return ((c << 1) ^ 0x8005 if c & 0x8000 else c << 1) & 0xffff
+def eight(c):
+    for _ in range(8): c = step(c)
+    return c
+table = ', '.join(f'{eight(i << 8):#06x}' for i in range(256))
+(o / 'fold.c').write_text(f'''#include <stdint.h>
+static const uint16_t table[256] = {{{table}}};
+uint16_t cc2lean_fold(uint16_t s, uint8_t b) {{ return (uint16_t)(s << 8) ^ table[(s >> 8) ^ b]; }}
+''')
+(o / 'fold/Contract.lean').write_text('''import CC2Lean
+open CC2Lean
+namespace fold
+def step (c : BitVec 16) : BitVec 16 := if c.msb then (c <<< 1) ^^^ 0x8005#16 else c <<< 1
+def pre (i : In) : Bool := match i.scalars with
+  | [s, b] => i.regions.isEmpty && s.toNat < 2^16 && b.toNat < 2^8
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [s, b] => o.regions.isEmpty && o.ret == (Nat.repeat step 8 (s.truncate 16 ^^^ ((b.truncate 8).zeroExtend 16 <<< 8))).zeroExtend 64
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end fold
+''')
+(o / 'fold/contract.json').write_text(json.dumps({'id': 'fold', 'params': [
+    {'name': 's', 'kind': 'u16'}, {'name': 'b', 'kind': 'u8'}], 'returns': 'u16'}))
+PY
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/fold.c" -o "$o/fold.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_fold "$o/fold.o" -o "$o/fold.elf"
+bin/rv2lean prove-contract "$o/fold" --elf "$o/fold.elf" --out "$o/fold/out" --limit 280 > "$o/fold.json"
+python3 benchmarks/contracts/judge.py "$o/fold" "$o/fold.elf" "$o/fold/out"
 # The statement is the general one, over the bytes of this file, and uses the three standard axioms.
 cat > "$o/Check.lean" <<'LEAN'
 import Meetssplit
