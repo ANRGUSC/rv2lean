@@ -204,17 +204,18 @@ Board as of 2026-12-30 17:36 UTC. Claims expire automatically; allow 60 seconds 
   - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Precedes a new held-out test.
   - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Started.
 
+## Reserved
+
 ### `surge-rv-refute` — Lean-checked refutation of a contract (not Meets) and its judge
 
 - Kind: development · start from `multi-agent`
 - Scopes: `path/RV2Lean/ContractRefute.lean`, `path/RV2Lean/ContractTactic.lean`, `path/benchmarks/contracts`, `path/docs/prove-contract.md`, `path/tests/contract.sh`, `path/tools/contract.py`
 - Acceptance: A theorem refuted : not Meets target contract is proved from one input by the symbolic run, the separate judge checks its exact statement and axioms, a regression test refutes a false contract and shows the judge refusing a refutation of a true one, and no previously proved development function is lost.
+- Owner: rv-lead-surge · branch `agent/surge/rv-lead` · expires **2026-12-30 19:36 UTC**
+- Held scopes: `path/RV2Lean/ContractRefute.lean`, `path/RV2Lean/ContractTactic.lean`, `path/benchmarks/contracts`, `path/docs/prove-contract.md`, `path/tests/contract.sh`, `path/tools/contract.py`
 - Recent notes:
   - 2026-12-30 17:36 UTC · **rv-lead-surge** — Branch agent/surge/rv-lead.
-
-## Reserved
-
-None.
+  - 2026-12-30 17:36 UTC · **rv-lead-surge** — Building the refutation theorem, the judge mode and the test.
 
 ## Waiting
 

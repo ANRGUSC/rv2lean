@@ -1305,12 +1305,30 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/surge/rv-lead",
+        "expires": 1798659370,
+        "owner": "rv-lead-surge",
+        "scopes": [
+          "path/RV2Lean/ContractRefute.lean",
+          "path/RV2Lean/ContractTactic.lean",
+          "path/benchmarks/contracts",
+          "path/docs/prove-contract.md",
+          "path/tests/contract.sh",
+          "path/tools/contract.py"
+        ],
+        "token": "aa12360d7a124977931ebbeddebef159"
+      },
       "notes": [
         {
           "at": 1798652167,
           "author": "rv-lead-surge",
           "text": "Branch agent/surge/rv-lead."
+        },
+        {
+          "at": 1798652170,
+          "author": "rv-lead-surge",
+          "text": "Building the refutation theorem, the judge mode and the test."
         }
       ],
       "scopes": [
@@ -1659,5 +1677,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798652167
+  "updated": 1798652170
 }
