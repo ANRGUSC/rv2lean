@@ -101,6 +101,7 @@ The input is not searched for here. The cohort command passes the input that its
    possible under the facts so far, and splits where both are. A pointer or table entry must have finitely many
    possible values, so calls through tables need no separate import. A first dry run finds the frame size and the data segments in use.
 2. A second run builds the proof. Each instruction is one use of a [step lemma](../RV2Lean/ContractRun.lean) that Lean checks against the machine model.
+   The run follows every RV32IMC instruction that computes, branches, jumps, loads or stores. A system instruction ends the path.
    The kernel checks parts of up to 48 steps in the background.
 3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
    and linear arithmetic close `post`. A goal that depends on a few small numbers only, such as a byte or a six-bit

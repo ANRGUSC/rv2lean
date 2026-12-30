@@ -777,6 +777,14 @@ theorem slt_or (a b : Nat) : ((a + 2147483648) % 4294967296 < (b + 2147483648) %
 theorem slti_or (a : Nat) (x : Int) : ((a < 2147483648 ∧ ((a : Int) < x)) ∨ (¬ a < 2147483648 ∧ ((a : Int) - 4294967296 < x))) ∧ V.slti a x = 1 ∨
     ((a < 2147483648 ∧ ¬ ((a : Int) < x)) ∨ (¬ a < 2147483648 ∧ ¬ ((a : Int) - 4294967296 < x))) ∧ V.slti a x = 0 := by
   unfold V.slti V.int; by_cases h : a < 2147483648 <;> simp only [h, ite_true, ite_false] <;> split <;> simp_all
+/-- `slti` compares with a sign-extended immediate. That is the signed comparison with the word of the immediate. -/
+theorem slti_slt (a : Nat) (x : Int) (u : Nat) (ha : a < 4294967296)
+    (h : (decide (-2147483648 ≤ x) && decide (x < 2147483648) && decide ((x % 4294967296).toNat = u)) = true) :
+    V.slti a x = V.slt a u := by
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨lo, hi⟩, rfl⟩ := h
+  unfold V.slti V.slt V.lts V.int
+  by_cases q : a < 2147483648 <;> simp only [q, ite_true, ite_false] <;> split <;> split <;> omega
 theorem sx8_or (x : Nat) : (x < 128 ∧ V.sx8 x = x) ∨ (¬ x < 128 ∧ V.sx8 x = x + 4294967040) := by
   unfold V.sx8; split <;> simp_all
 theorem sx16_or (x : Nat) : (x < 32768 ∧ V.sx16 x = x) ∨ (¬ x < 32768 ∧ V.sx16 x = x + 4294901760) := by

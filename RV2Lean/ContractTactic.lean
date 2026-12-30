@@ -1433,6 +1433,7 @@ def aluOf (st : St) (pc : Nat) (i : Machine.RiscV.Instr) : Option (Nat × (Sum N
   | .lui rd n => some (rd.val, .inl (n * 4096 % two32))
   | .auipc rd n => some (rd.val, .inl ((pc + n * 4096) % two32))
   | .addi rd a x => ri "add" rd a x
+  | .slti rd a x => ri "slti" rd a x
   | .sltiu rd a x => ri "sltu" rd a x
   | .xori rd a x => ri "xor" rd a x
   | .ori rd a x => ri "or" rd a x
@@ -2063,14 +2064,25 @@ partial def step (st : St) : M Next := do
     if let .inr (op, _, y) := r then
       if (op == "shl" || op == "shr" || op == "sra") && (litOf? y).isNone then
         if let some e ← few y then return ← pick st e
+    -- A signed comparison with an immediate is the comparison with the same word: the model states it over an integer.
+    let term (op : String) (x y : Expr) : Expr := match i with
+      | .slti _ _ imm => mkApp2 (.const ``V.slti []) x (toExpr imm)
+      | _ => v2 op x y
     let (u, v, h) ← match r with
       | .inl n => pure (lit n, lit n, none)
-      | .inr (op, x, y) => if rd == 0 then pure (v2 op x y, v2 op x y, none) else do
+      | .inr (op, x, y) =>
+        let u := term op x y
+        if rd == 0 then pure (u, u, none) else
+        if op == "slti" then
+          let hx ← small x
+          let (v, h) := chain u (v2 "slt" x y) (some (lem "slti_slt" #[x, u.appArg!, y, hx, reflTrue])) (← norm "slt" x y)
+          pure (u, v, h)
+        else
           let (v, h) ← norm op x y
-          pure (v2 op x y, v, h)
+          pure (u, v, h)
     let ty := pairT nat nat
     let shape := match aluOf {st with regs := anyRegs} st.pc i with
-      | some (_, .inr (op, x, y)) => v2 op x y
+      | some (_, .inr (op, x, y)) => term op x y
       | _ => u
     let ha ← reading st (fun g => mkApp3 (.const ``alu []) g (lit st.pc) iE) ty (pairE nat nat (lit rd) shape)
     let args := base ++ #[lit rd, u, v, hf, ha, under st (h.getD (reflNat u))]

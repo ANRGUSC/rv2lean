@@ -16,3 +16,5 @@ uint32_t cc2lean_letter(uint32_t d, uint32_t n) {
   for (volatile uint32_t v = 0; k < n; k++) v = k;
   return c + k;
 }
+/* A signed comparison with a constant, without a branch. */
+uint32_t cc2lean_below(int32_t x, uint32_t y) { return (uint32_t)(x < -3) + y; }
