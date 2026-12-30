@@ -163,24 +163,40 @@ example : ¬ ∀ i ps s, split.contract.pre i = true → Entry target i ps s →
     ∃ t, Run (tick target.code) (look s 1) s t ∧ Exit target split.contract i ps s t := refuted
 LEAN
 LEAN_PATH="$PWD/.lake/build/lib/lean:$o/wrong/refute" lean -DwarningAsError=true "$o/Negation.lean"
-# The same input does not refute the true contract.
+# The same input does not refute the true contract. The command then goes on to the proof.
 refute good
 grep -q '"refuted": false' "$o/good.refute.json"
-# The judge refuses the accepted module as a refutation of the true contract, a negation that rests on
-# another axiom, and one about a target with a smaller frame.
+grep -q '"label": "unconditional"' "$o/good.refute.json"
+# Nor does it in a folder where the false contract was refuted just before: the contract is compiled again each time,
+# and no theorem of the earlier run is left for the judge.
+cp -r "$o/wrong/refute" "$o/reuse"
+bin/rv2lean prove-contract "$o/good" --elf "$o/split.elf" --out "$o/reuse" --counterexample "$o/input.json" --limit 200 > "$o/reuse.json" || true
+grep -q '"refuted": false' "$o/reuse.json"
+if python3 benchmarks/contracts/judge.py "$o/good" "$o/split.elf" "$o/reuse" refuted > "$o/reuse.judge"; then
+  echo "a refutation of the true contract was accepted in a reused folder" >&2; exit 1
+fi
+# The judge takes the contract from the folder it is given, not from what lies compiled next to the theorem. So it refuses
+# the accepted module, with the false contract still compiled beside it, as a refutation of the true contract, and the
+# proof of the true contract as a proof of the false one. It also refuses a negation that rests on another axiom, and
+# one about a target with a smaller frame.
 python3 - "$o" <<'PY'
 import pathlib, shutil, sys
 o = pathlib.Path(sys.argv[1])
 real = (o / 'wrong/refute/Refutessplit.lean').read_text()
 head = real[:real.index('set_option maxHeartbeats 0 in')]
 fake = 'axiom cheat : False\ntheorem refuted : ¬ Meets target split.contract := cheat.elim\nend RV2Lean.Refutessplit\n'
-for case, text in (('swap', real), ('forged', head + fake), ('small', head.replace('frame := 4096', 'frame := 0') + fake)):
+for case, text in (('forged', head + fake), ('small', head.replace('frame := 4096', 'frame := 0') + fake)):
     d = o / case / 'refute'
     d.mkdir(parents=True)
     shutil.copy(o / 'good/out/Contractsplit.olean', d)
     (d / 'Refutessplit.lean').write_text(text)
-shutil.copy(o / 'wrong/refute/Refutessplit.olean', o / 'swap/refute')
+shutil.copytree(o / 'wrong/refute', o / 'swap/refute')
+shutil.copytree(o / 'good/out', o / 'claimed/out')
 PY
+if python3 benchmarks/contracts/judge.py "$o/wrong" "$o/split.elf" "$o/claimed/out" > "$o/claimed.judge"; then
+  echo "the judge accepted the proof of one contract for another" >&2; exit 1
+fi
+grep -q 'refused' "$o/claimed.judge"
 for case in forged small; do
   (cd "$o/$case/refute" && LEAN_PATH="$OLDPWD/.lake/build/lib/lean:." lean -o Refutessplit.olean Refutessplit.lean > /dev/null)
 done

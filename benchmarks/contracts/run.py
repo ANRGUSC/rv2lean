@@ -351,25 +351,32 @@ def one(cohort, tools, name, out, cpus):
         finally:
             spent += row['seconds'][what]
             row['seconds']['together'] = round(spent, 1)
-    evidence = runs = None
+    evidence = runs = source = None
+
+    def compiled():
+        bad = prover.compile_contract(d, out, LIMIT, MEMORY, cpus)
+        if bad:
+            raise RuntimeError(bad)
     if row['import']:
-        _, bad = stage('contract', lambda: prover.contract_olean(d, out, LIMIT, MEMORY, cpus))
+        _, bad = stage('contract', compiled)
         runs, bad = (None, bad) if bad else stage('load', lambda: Runs(name, contract, elf, out, cpus))
         compared, bad = stage('compare', lambda: runs.compare(samples)) if runs else (None, bad)
         row['agree'], why, evidence = compared or (0, bad, None)
         if why:
             row['disagree'] = sum(why.values()) if isinstance(why, dict) else plain(why)
             (out / 'disagree.json').write_text(json.dumps(why, indent=1) + '\n')
+        source = 'sample' if evidence else None
     given = prover.given_input(os.environ.get('CC2LEAN_COUNTEREXAMPLES'), name)
     if runs and not evidence and given:
         evidence, _ = shared('given', lambda: runs.given(given))
+        source = 'given' if evidence else None
 
     def refute():
         """With a breaking input, the label is `contradicted`. `lean_refuted` says whether Lean proved the negation in the time left."""
         keep(out, evidence)
         proof, bad = shared('refute', lambda: refutation(d, path, out, evidence, left(), cpus)) if left() >= 1 else (None, 'refute: time limit')
         frame, refused = stage('judge', lambda: refutation_judged(d, path, out, row['elf_sha256'], cpus)) if proof else (None, bad)
-        row.update(label='contradicted', cause=CONTRADICTED, lean_refuted=bool(frame), **({**proof, 'frame': frame} if frame else {'refute_cause': plain(refused)}))
+        row.update(label='contradicted', cause=CONTRADICTED, input=source, lean_refuted=bool(frame), **({**proof, 'frame': frame} if frame else {'refute_cause': plain(refused)}))
         return bool(frame)
     # A sample or a given input already breaks the contract: no proof exists, so the time goes to the refutation first.
     if evidence and refute():
@@ -378,7 +385,7 @@ def one(cohort, tools, name, out, cpus):
     r = r or {'label': 'inconclusive', 'cause': (out / 'prove.error').read_text()[-300:]}
     if r['label'] in ('unconditional', 'conditional'):
         row.update(label=r['label'], cause=plain(r['cause']), theorem=f'RV2Lean.Meets{name}.meets', module_sha256=r['module_sha256'])
-        for k in ('lean_refuted', 'refute_cause'):
+        for k in ('lean_refuted', 'refute_cause', 'input'):
             row.pop(k, None)
         if evidence:
             return {**row, 'label': 'inconclusive', 'cause': 'FAULT IN THE TOOL: proved, and a sample breaks the contract'}
@@ -398,6 +405,7 @@ def one(cohort, tools, name, out, cpus):
         if left() > 10:
             found, bad = shared('search', lambda: runs.search(samples, kinds, min(SEARCH, left())))
             evidence, row['searched'] = found or (None, plain(bad))
+            source = 'searched' if evidence else None
         else:
             row['searched'] = 'search: time limit'
     if evidence:
@@ -459,7 +467,7 @@ def main():
            'functions': functions,
            'notes': ['contradicted: an input that satisfies pre was run on the imported model and in Unicorn, both agree, and Lean evaluates post to false. '
                      f'The inputs are the frozen samples and random changes of them, for at most {SEARCH} seconds and only in the time that the proof attempt left of its {LIMIT} seconds. The search looks at neither the function nor the contract text, so it can miss a contradiction. An input from the file named by CC2LEAN_COUNTEREXAMPLES passes the same test first. '
-                     'lean_refuted: Lean checked a proof of ¬ Meets target contract from that input, and the separate judge accepted the statement and its axioms. Where it is false, there is no Lean proof of the failure. The input is not published']}
+                     'input says where the input came from: a frozen sample, the given file, or the search. lean_refuted: Lean checked a proof of ¬ Meets target contract from that input, and the separate judge accepted the statement and its axioms. Where it is false, there is no Lean proof of the failure. The input is not published']}
     a.row.parent.mkdir(parents=True, exist_ok=True)
     a.row.write_text(json.dumps(row, indent=1) + '\n')
     print(dict(collections.Counter(x['label'] for x in functions.values())), 'import', sum(x['import'] for x in functions.values()),
