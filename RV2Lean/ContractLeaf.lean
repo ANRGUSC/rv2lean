@@ -1,4 +1,4 @@
-import RV2Lean.ContractTactic
+import RV2Lean.ContractFloor
 
 /-! What remains at the end of a path is a statement about numbers and byte lists. These
 tactics unfold the contract and close it. Nothing here names a function. -/
@@ -777,6 +777,46 @@ elab "contract_words" : tactic => do
     return g'
   replaceMainGoal [g']
 
+/-- Close equations about words that are computed from the high word of a product, in the normal form of
+[`ContractFloor`](ContractFloor.lean). Goals with the same names share their normal forms. The rest of the goals stay. -/
+elab "contract_floor" : tactic => do
+  let mut st : Floor.FSt := {}
+  let mut seen : Option (Array FVarId) := none
+  let mut facts : Array (Expr × Expr) := #[]
+  let mut left : List MVarId := []
+  for g in ← getGoals do
+    let (r, st', facts') ← g.withContext do
+      let vars := (← getLCtx).getFVarIds
+      let mut st := st
+      let mut facts := facts
+      if seen != some vars then
+        let (cx, all) ← leafCx
+        let mut names : Std.HashMap Expr (Expr × Expr) := {}
+        for (t, h) in all do
+          if let some (_, x, v) := t.app3? ``Eq then
+            if x.isFVar && !v.containsFVar x.fvarId! && !names.contains x then names := names.insert x (v, h)
+        facts := all.filter fun (t, _) => !((t.app3? ``Eq).any fun (_, x, _) => names.contains x) && Floor.wide {} t
+        st := { names, upper := fun e => do
+          let (r, _) ← ((do try pure (some (← ub e)) catch _ => pure none : M _).run cx).run {}
+          let some (m, h) := r | return none
+          if m = 0 then return none
+          return some (m - 1, mkAppN (.const ``Floor.lt_hi []) #[e, lit m, lit (m - 1), h, reflTrue]) }
+      let goal ← instantiateMVars (← g.getType)
+      unless goal.isAppOfArity ``Eq 3 && goal.getArg! 0 == nat && Floor.wide st.names goal do return (false, st, facts)
+      try
+        let (r, st') ← (Floor.close goal facts).run st
+        let some h := r | return (false, st', facts)
+        g.assign (← addTheorem goal h)
+        return (true, st', facts)
+      catch ex =>
+        trace[Meta.debug] "contract_floor: {ex.toMessageData}"
+        return (false, st, facts)
+    seen := some (← g.withContext do return (← getLCtx).getFVarIds)
+    st := st'
+    facts := facts'
+    unless r do left := g :: left
+  setGoals left.reverse
+
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
@@ -814,5 +854,6 @@ macro_rules
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
       all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
+      try contract_floor
       all_goals (first | with_reducible assumption | contract_near | contract_table | (contract_words; contract_table) | contract_arith)))
 end RV2Lean.Contract.Auto

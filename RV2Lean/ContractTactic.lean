@@ -280,6 +280,15 @@ where
     | some ``V.sx8 => let (m, h) ← ub a[0]!; return w "lt_sx8" #[a[0]!, raise a[0]! h m 256]
     | some ``V.sx16 => let (m, h) ← ub a[0]!; return w "lt_sx16" #[a[0]!, raise a[0]! h m 65536]
     | some ``byteAt => return (256, lem "lt_byteAt" a)
+    | some ``V.len =>
+      let (m, h) ← ub a[0]!
+      let k := ceilPow m
+      return (k + 1, lem "len_le" #[a[0]!, lit k, lit (2 ^ k), raise a[0]! h m (2 ^ k), reflNat (lit (2 ^ k))])
+    | some ``V.ones =>
+      let (m, h) ← ub a[0]!
+      unless 0 < m && m ≤ 65 do throwError "no bound for {x}"
+      let q := lit (2 ^ (m - 1))
+      return (2 ^ (m - 1), lem "lt_ones" #[a[0]!, lit (m - 1), q, h, reflNat q])
     | some ``look => return w "lt_look" a
     | some ``BitVec.toNat =>
       match litOf? a[0]! with
@@ -388,6 +397,20 @@ partial def quotient (x hx e : Expr) : Option (Nat × Nat × Expr) :=
     let k := m * f n
     guard (k ≤ c)
     return (c, k, lem l #[x, a, lit c, lit m, be, lit k, h, reflNat (lit k), hx, leProof k c])
+
+/-- Read `y` as `x` with every bit copied to the `k - 1` places below it: `x`, `k` and the proof. -/
+partial def smeared (e : Expr) : Expr × Nat × Expr :=
+  let step (y s : Expr) (l : String) : Option (Expr × Nat × Expr) := do
+    let (y', ke) ← isV "shr" s
+    let k ← litOf? ke
+    guard (y' == y && k < 32)
+    let (x, k', h) := smeared y
+    guard (k == k')
+    return (x, k + k, lem l #[ke, x, y, lit (k + k), h, reflTrue, reflNat (lit (k + k))])
+  let whole : Option (Expr × Nat × Expr) := do
+    let (a, b) ← isV "or" e
+    step a b "smear_or" <|> step b a "smear_or'"
+  whole.getD (e, 1, lem "smear_one" #[e])
 
 mutual
 partial def norm (op : String) (x y : Expr) : M Res := do
@@ -551,6 +574,12 @@ partial def norm (op : String) (x y : Expr) : M Res := do
           let r ← norm "add" y x
           return chain u (v2 "add" y x) (some (lem "trans3" #[u, v2 "or" y x, v2 "add" y x, lem "or_swap" #[x, y],
             lem "or_shl" #[z, lit k, x, leProof (k + 1) 32, h]])) r
+    -- all bits below the highest set bit
+    let (z, k, h) := smeared u
+    if k > 1 then
+      if let some hz ← below z (2 ^ k) then
+        let q := lit (2 ^ k)
+        return (mkApp (.const ``V.ones []) (mkApp (.const ``V.len []) z), some (lem "smear_ones" #[lit k, z, u, q, h, hz, reflNat q]))
     return stay
   | "xor" =>
     if lx.isSome then return ← swap "xor_swap"
@@ -1134,6 +1163,12 @@ partial def reval (st : St) (e : Expr) (force := false) : M Res := do
       match r.2 with
       | none => if force then return ← normExt (n.getString!) r.1 else return (e, none)
       | some h => return chain e (.app f r.1) (some (lem "one" #[f, a[0]!, r.1, h])) (← normExt (n.getString!) r.1)
+    if n == ``V.len || n == ``V.ones then
+      let r ← reval st a[0]! force
+      let v : Res := match litOf? r.1 with
+        | some x => let v := lit (if n == ``V.len then V.len x else V.ones x); (v, some (reflNat v))
+        | none => (.app f r.1, none)
+      return chain e (.app f r.1) (r.2.map fun h => lem "one" #[f, a[0]!, r.1, h]) v
     if n.getPrefix == `RV2Lean.Contract.V && a.size == 2 && n != ``V.slti then
       let x ← reval st a[0]! force
       let y ← reval st a[1]! force
@@ -2002,6 +2037,45 @@ def ruledOut (st : St) (c : Expr) : M Quick := do
   if st.facts.any fun f => (f.find? (· == x)).isSome && f.not?.isNone then return .ask
   return .open
 
+/-- Decide a condition that depends on one bit length only. It has one truth value for all lengths up to some `h`, or from
+some `h` on, and the facts put the number on that side. The kernel checks the lengths one by one. -/
+def byLength (st : St) (c : Expr) : M (Option (Bool × Expr)) := do
+  let some L := c.find? fun e => e.isAppOfArity ``V.len 1 | return none
+  let x := L.appArg!
+  let at' (i : Expr) : Expr := c.replace fun e => if e == L then some i else none
+  if (at' (lit 0)).hasFVar then return none
+  let (n, hn) ← ub L
+  if n > 65 then return none
+  let mut vals : Array Bool := #[]
+  for i in [0:n] do
+    let p := at' (lit i)
+    let d := mkApp2 (.const ``Decidable.decide []) p (← synthInstance (.app (.const ``Decidable []) p))
+    let .ok v := Kernel.whnf (← getEnv) {} d | return none
+    vals := vals.push (v.isConstOf ``Bool.true)
+  let all (from? : Option Nat) (n : Nat) (yes : Bool) : M Expr := do
+    let stmt ← withLocalDeclD `i nat fun i => do
+      let p := at' i
+      let p := if yes then p else notE p
+      let p := match from? with
+        | some h => .forallE `g (ltN (numeral h) i) p .default
+        | none => p
+      mkForallFVars #[i] (.forallE `h (ltN i (numeral n)) p .default)
+    let inst ← synthInstance (.app (.const ``Decidable []) stmt)
+    addTheorem stmt (mkApp3 (.const ``of_decide_eq_true []) stmt inst reflTrue) (now := true)
+  for yes in [true, false] do
+    let bad := (Array.range n).filter fun i => vals[i]! != yes
+    let some b := bad[0]? | return some (yes, mkApp2 (← all none n yes) L hn)
+    if 0 < b then
+      let q := lit (2 ^ (b - 1))
+      if let some h ← prove? st (ltN x q) then
+        return some (yes, mkApp2 (← all none b yes) L (lem "len_le" #[x, lit (b - 1), q, h, reflNat q]))
+    let t := bad.back!
+    if t + 1 < n then
+      let q := lit (2 ^ t)
+      if let some h ← prove? st (leN q x) then
+        return some (yes, mkApp3 (← all (some t) n yes) L hn (lem "len_gt" #[x, lit t, q, h, reflNat q]))
+  return none
+
 mutual
 /-- Follow all paths from `st`. The result proves `Goal E P σ`. -/
 partial def explore (st : St) : M Expr := do
@@ -2103,6 +2177,9 @@ partial def step (st : St) : M Next := do
       | .no k => return one false (st.factProof k (.bvar 0))
       | .open => pure ()
       | .ask =>
+        if (c.cond.find? (·.isAppOf ``V.len)).isSome then
+          if let some (b, h) ← byLength st c.cond then return one b h
+          if let some e ← few c.cond then return ← pick st e
         if let some h ← prove? st c.cond then return one true h
         if let some h ← prove? st (notE c.cond) then return one false h
         if let some e ← few c.cond then return ← pick st e

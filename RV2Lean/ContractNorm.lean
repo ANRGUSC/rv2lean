@@ -2,6 +2,12 @@ import RV2Lean.ContractMeets
 
 /-! Rewrites for the symbolic run. Each keeps a value short: constants outermost, words
 that are made of bytes in the form `V.cat`. -/
+namespace RV2Lean.Contract
+/-- The bit length of a number: the position of its highest set bit, counted from 1, and 0 for 0. -/
+def V.len (x : Nat) : Nat := if x = 0 then 0 else Nat.log2 x + 1
+/-- The low `k` bits set. -/
+def V.ones (k : Nat) : Nat := 2 ^ k - 1
+end RV2Lean.Contract
 namespace RV2Lean.Contract.N
 
 theorem trans3 {a b c : Nat} (h : a = b) (k : b = c) : a = c := h.trans k
@@ -932,6 +938,78 @@ theorem bv_lit (w n m : Nat) (h : n % 2 ^ w = m) : (BitVec.ofNat w n).toNat = m 
   subst h; exact BitVec.toNat_ofNat ..
 theorem bv_named {w : Nat} (a : BitVec w) (y : Nat) (h : a.toNat = y) : a = BitVec.ofNat w y := by
   subst h; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-! ### The highest set bit
+
+Without an instruction for it, compilers count leading zeros from `x | x >> 1`, `y | y >> 2`, `z | z >> 4` and so on: the word
+with all bits set below the highest set bit of `x`. That word has as few values as `x` has bit lengths. -/
+theorem lt_len_self (x : Nat) : x < 2 ^ V.len x := by
+  unfold V.len; split
+  · omega
+  · exact Nat.lt_log2_self
+theorem len_top {x : Nat} (h : x ≠ 0) : 2 ^ (V.len x - 1) ≤ x := by
+  unfold V.len; rw [ite_eq_right h]; exact Nat.log2_self_le h
+theorem len_le {x h m : Nat} (hx : x < m) (e : 2 ^ h = m) : V.len x < h + 1 := by
+  by_cases z : x = 0
+  · subst z; unfold V.len; simp
+  · have a := len_top z
+    have b : 2 ^ (V.len x - 1) < 2 ^ h := by omega
+    have := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).1 b
+    omega
+theorem len_gt {x h m : Nat} (hx : m ≤ x) (e : 2 ^ h = m) : h < V.len x := by
+  have a := lt_len_self x
+  exact (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).1 (by omega)
+theorem lt_ones {k h m : Nat} (hk : k < h + 1) (e : 2 ^ h = m) : V.ones k < m := by
+  unfold V.ones
+  have a := Nat.pow_le_pow_right (by decide : 0 < 2) (Nat.le_of_lt_succ hk)
+  have b := Nat.two_pow_pos k
+  omega
+/-- `y` has the bits of `x` and of `x` shifted by up to `k - 1`. -/
+def Smear (k x y : Nat) : Prop := ∀ i, y.testBit i = true ↔ ∃ j, j < k ∧ x.testBit (i + j) = true
+theorem smear_one (x : Nat) : Smear 1 x x := by
+  intro i
+  constructor
+  · intro h; exact ⟨0, by decide, h⟩
+  · rintro ⟨j, hj, h⟩
+    obtain rfl : j = 0 := by omega
+    exact h
+theorem smear_or {k x y n : Nat} (h : Smear k x y) (hk : Nat.blt k 32 = true) (e : k + k = n) : Smear n x (V.or y (V.shr y k)) := by
+  have hk := Nat.le_of_ble_eq_true hk
+  intro i
+  unfold V.or V.shr
+  rw [Nat.mod_eq_of_lt hk, ← Nat.shiftRight_eq_div_pow, Nat.testBit_or, Nat.testBit_shiftRight, Bool.or_eq_true, h i, h (k + i)]
+  constructor
+  · rintro (⟨j, hj, t⟩ | ⟨j, hj, t⟩)
+    · exact ⟨j, by omega, t⟩
+    · exact ⟨k + j, by omega, by rw [show i + (k + j) = k + i + j by omega]; exact t⟩
+  · rintro ⟨j, hj, t⟩
+    by_cases c : j < k
+    · exact .inl ⟨j, c, t⟩
+    · exact .inr ⟨j - k, by omega, by rw [show k + i + (j - k) = i + j by omega]; exact t⟩
+theorem smear_or' {k x y n : Nat} (h : Smear k x y) (hk : Nat.blt k 32 = true) (e : k + k = n) : Smear n x (V.or (V.shr y k) y) := by
+  rw [show V.or (V.shr y k) y = V.or y (V.shr y k) from Nat.or_comm _ _]; exact smear_or h hk e
+theorem smear_ones {k x y m : Nat} (h : Smear k x y) (hx : x < m) (e : 2 ^ k = m) : y = V.ones (V.len x) := by
+  apply Nat.eq_of_testBit_eq; intro i
+  have l := len_le hx e
+  apply Bool.eq_iff_iff.2
+  unfold V.ones
+  rw [h i, Nat.testBit_two_pow_sub_one, decide_eq_true_eq]
+  constructor
+  · rintro ⟨j, _, t⟩
+    refine Nat.lt_of_not_le fun c => ?_
+    have : x < 2 ^ (i + j) := Nat.lt_of_lt_of_le (lt_len_self x) (Nat.pow_le_pow_right (by decide) (by omega))
+    rw [Nat.testBit_lt_two_pow this] at t
+    exact absurd t (by decide)
+  · intro c
+    refine ⟨V.len x - 1 - i, by omega, ?_⟩
+    have z : x ≠ 0 := fun z => by subst z; simp [V.len] at c
+    rw [show i + (V.len x - 1 - i) = V.len x - 1 by omega, Nat.testBit_eq_decide_div_mod_eq]
+    have a := len_top z
+    have b := lt_len_self x
+    rw [show V.len x = V.len x - 1 + 1 by omega, Nat.pow_succ] at b
+    have q : x / 2 ^ (V.len x - 1) = 1 := by
+      apply Nat.div_eq_of_lt_le <;> omega
+    rw [q]; decide
 
 end RV2Lean.Contract.N
 
