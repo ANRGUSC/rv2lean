@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-30 17:49 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-30 17:53 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -214,9 +214,9 @@ Board as of 2026-12-30 17:49 UTC. Claims expire automatically; allow 60 seconds 
 - Owner: rv-lead-surge · branch `agent/surge/rv-lead` · expires **2026-12-30 19:36 UTC**
 - Held scopes: `path/RV2Lean/ContractRefute.lean`, `path/RV2Lean/ContractTactic.lean`, `path/benchmarks/contracts`, `path/docs/prove-contract.md`, `path/tests/contract.sh`, `path/tools/contract.py`
 - Recent notes:
-  - 2026-12-30 17:36 UTC · **rv-lead-surge** — Branch agent/surge/rv-lead.
   - 2026-12-30 17:36 UTC · **rv-lead-surge** — Building the refutation theorem, the judge mode and the test.
   - 2026-12-30 17:49 UTC · **rv-lead-surge** — PR 46 open against multi-agent. One development function newly refuted in Lean on the scored bytes and accepted by the judge; ten earlier proofs rerun and kept; tests/contract.sh passes locally. The branch starts with a merge of main, because multi-agent lacked the separate judge. Full verify.sh and the 50-function row not run locally. · checkpoint `65a2923efdbbeca5382c2cbb89ed0122b3ebdd95`
+  - 2026-12-30 17:53 UTC · **rv-lead-surge** — PR 46 head updated: a long input (about 280 bytes) now refutes too; a second development function refuted in Lean and accepted by the judge. Review task to be added by the coordinator or a reviewer at this head. · checkpoint `cd58662d09fdf4a02e143ce457a7aa41cd62ef49`
 
 ## Waiting
 

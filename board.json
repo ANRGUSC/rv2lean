@@ -1335,6 +1335,12 @@
           "author": "rv-lead-surge",
           "checkpoint": "65a2923efdbbeca5382c2cbb89ed0122b3ebdd95",
           "text": "PR 46 open against multi-agent. One development function newly refuted in Lean on the scored bytes and accepted by the judge; ten earlier proofs rerun and kept; tests/contract.sh passes locally. The branch starts with a merge of main, because multi-agent lacked the separate judge. Full verify.sh and the 50-function row not run locally."
+        },
+        {
+          "at": 1798653200,
+          "author": "rv-lead-surge",
+          "checkpoint": "cd58662d09fdf4a02e143ce457a7aa41cd62ef49",
+          "text": "PR 46 head updated: a long input (about 280 bytes) now refutes too; a second development function refuted in Lean and accepted by the judge. Review task to be added by the coordinator or a reviewer at this head."
         }
       ],
       "scopes": [
@@ -1683,5 +1689,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798652999
+  "updated": 1798653200
 }
