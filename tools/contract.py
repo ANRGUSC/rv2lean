@@ -181,6 +181,23 @@ theorem meets : Meets target {name}.contract := by
     return out + f'\nend RV2Lean.Meets{name}\n'
 
 
+def compile_contract(contract_dir, out, limit=300, memory=6, cpus=None):
+    """Copy the frozen contract text into the work folder and compile it there. Always: a compiled contract that an earlier
+    run left in the folder may be another contract. Returns why it failed, or an empty string."""
+    d, out = pathlib.Path(contract_dir), pathlib.Path(out).resolve()
+    name = json.loads((d / 'contract.json').read_text())['id']
+    src, olean = out / f'Contract{name}.lean', out / f'Contract{name}.olean'
+    out.mkdir(parents=True, exist_ok=True)
+    olean.unlink(missing_ok=True)
+    shutil.copyfile(d / 'Contract.lean', src)       # the frozen text, unchanged
+    env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
+    r, log = lean(['-o', olean, src], out, env, out / f'{name}.contract.log', limit, memory, cpus)
+    if r != 0:
+        olean.unlink(missing_ok=True)
+        return f'the contract does not elaborate: {r if isinstance(r, str) else first_error(log)}'
+    return ''
+
+
 def resident(group):
     """Resident KB of a process group, from /proc. `ps` is missing in small containers."""
     page, total = os.sysconf('SC_PAGE_SIZE') // 1024, 0
@@ -252,10 +269,10 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     if entry is None:
         return done('unsupported', f'the ELF has no function symbol cc2lean_{name}')
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
-    shutil.copyfile(d / 'Contract.lean', out / f'Contract{name}.lean')     # the frozen text, unchanged
-    r, log = lean(['-o', out / f'Contract{name}.olean', out / f'Contract{name}.lean'], out, env, out / f'{name}.contract.log', left(), memory, cpus)
-    if r != 0:
-        return done('unsupported', f'the contract does not elaborate: {r if isinstance(r, str) else first_error(log)}')
+    (out / f'Meets{name}.olean').unlink(missing_ok=True)      # nothing compiled by an earlier run stays
+    bad = compile_contract(d, out, left(), memory, cpus)
+    if bad:
+        return done('unsupported', bad)
     probe = out / f'Probe{name}.lean'
     probe.write_text(module(image, contract, text, f'Contract{name}', [(g, True, True) for g in image.data], 4096, True, steps, entry))
     r, log = lean([probe], out, env, out / f'{name}.probe.log', left(), memory, cpus)
@@ -355,14 +372,12 @@ def refute(contract_dir, elf, out, given, limit=300, memory=6, steps=400000, cpu
     if len(scalars) != len(kinds) - kinds.count('region') or len(regions) != kinds.count('region') or any(not 0 <= v < 2 ** 64 for v in scalars):
         return done('the input does not have the parameters of the contract')
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
-    if not (out / f'Contract{name}.olean').exists():
-        shutil.copyfile(d / 'Contract.lean', out / f'Contract{name}.lean')
-        r, log = lean(['-o', out / f'Contract{name}.olean', out / f'Contract{name}.lean'], out, env, out / f'{name}.contract.log', left(), memory, cpus)
-        if r != 0:
-            return done(f'the contract does not elaborate: {r if isinstance(r, str) else first_error(log)}')
     m = out / f'Refutes{name}.lean'
+    m.with_suffix('.olean').unlink(missing_ok=True)           # nothing compiled by an earlier run stays
+    bad = compile_contract(d, out, left(), memory, cpus)
+    if bad:
+        return done(bad)
     m.write_text(refutation(image, contract, text, f'Contract{name}', steps, entry, scalars, regions))
-    m.with_suffix('.olean').unlink(missing_ok=True)
     r, log = lean(['-o', m.with_suffix('.olean'), m], out, env, out / f'{name}.refute.log', left(), memory, cpus)
     row['run'] = stats(log)
     if r != 0:
@@ -395,12 +410,15 @@ def main(argv=None):
                    'that is said to break the contract. Lean then checks a proof that the bytes do not meet it. Default: $CC2LEAN_COUNTEREXAMPLES')
     a = p.parse_args(argv)
     given = given_input(a.counterexample, json.loads((pathlib.Path(a.contract) / 'contract.json').read_text())['id'])
+    spent, tried = 0, {}
     if given:
         r = refute(a.contract, a.elf, a.out, given, a.limit, a.memory, a.steps)
-        row = {**r, 'label': 'contradicted' if r['refuted'] else 'inconclusive'}
-        print(json.dumps(row, indent=1))
-        return 1
-    row = prove(a.contract, a.elf, a.out, a.limit, a.memory, a.steps, a.samples)
+        if r['refuted']:
+            print(json.dumps({**r, 'label': 'contradicted'}, indent=1))
+            return 3
+        # The input didn't refute the contract, so the proof is tried in the time that is left.
+        spent, tried = r['seconds'], {'refuted': False, 'refute_cause': r['cause']}
+    row = {**prove(a.contract, a.elf, a.out, max(1, a.limit - spent), a.memory, a.steps, a.samples), **tried}
     print(json.dumps(row, indent=1))
     return 0 if row['label'] in ('unconditional', 'restricted') else 1
 

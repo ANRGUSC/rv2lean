@@ -357,15 +357,18 @@ def one(cohort, tools, name, out, cpus):
         if bad:
             row['cause'] = '; '.join(x for x in (row['cause'], plain(bad)) if x)
         return row
+    source = 'sample' if evidence else None
     given = prover.given_input(os.environ.get('CC2LEAN_COUNTEREXAMPLES'), name)
     if runs and not evidence and given:
         evidence, _ = stage('given', lambda: runs.given(given))
+        source = 'given' if evidence else None
     if runs and not evidence:
         found, bad = stage('search', lambda: runs.search(samples, kinds))
         evidence, row['searched'] = found or (None, plain(bad))
+        source = 'searched' if evidence else None
     if evidence:
         keep(out, evidence)
-        row.update(label='contradicted', cause=CONTRADICTED)
+        row.update(label='contradicted', cause=CONTRADICTED, input=source)
         proof, bad = stage('refute', lambda: refutation(d, path, out, evidence, row['elf_sha256'], cpus))
         row.update(lean_refuted=bool(proof), **(proof or {'refute_cause': plain(bad)}))
     elif no_import:
@@ -425,7 +428,7 @@ def main():
            'functions': functions,
            'notes': ['contradicted: an input that satisfies pre was run on the imported model and in Unicorn, both agree, and Lean evaluates post to false. '
                      f'The inputs are the frozen samples and random changes of them, for at most {SEARCH} seconds. The search looks at neither the function nor the contract text, so it can miss a contradiction. An input from the file named by CC2LEAN_COUNTEREXAMPLES passes the same test first. '
-                     'lean_refuted: Lean checked a proof of ¬ Meets target contract from that input, and the separate judge accepted the statement and its axioms. Where it is false, there is no Lean proof of the failure. The input is not published']}
+                     'input says where the input came from: a frozen sample, the given file, or the search. lean_refuted: Lean checked a proof of ¬ Meets target contract from that input, and the separate judge accepted the statement and its axioms. Where it is false, there is no Lean proof of the failure. The input is not published']}
     a.row.parent.mkdir(parents=True, exist_ok=True)
     a.row.write_text(json.dumps(row, indent=1) + '\n')
     print(dict(collections.Counter(x['label'] for x in functions.values())), 'import', sum(x['import'] for x in functions.values()),

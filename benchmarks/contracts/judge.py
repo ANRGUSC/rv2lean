@@ -1,8 +1,10 @@
-"""Judge a theorem of prove-contract in processes that never elaborate the contract file.
+"""Judge a theorem of prove-contract. The processes that judge never elaborate the contract file.
 
     judge.py CONTRACT_DIR ELF OUT             OUT holds MeetsID.lean, MeetsID.olean and ContractID.olean
     judge.py CONTRACT_DIR ELF OUT refuted     OUT holds RefutesID.lean, RefutesID.olean and ContractID.olean
 
+The contract is the file in CONTRACT_DIR: its text is compiled again into OUT, alone and in a process of its own, so that the
+theorem is judged against the contract that the caller names and not against one that an earlier run left compiled in OUT.
 The target is written again from the ELF file and contract.json, and compiled without the contract. Only the frame
 size and two flags for each data segment (read, written) are read from the module, because the proof search chooses
 them. The caller gets the frame, the hash of the ELF file, and whether start values of writable data are assumed. A
@@ -57,6 +59,9 @@ def judge(contract_dir, elf, out, limit=300, memory=6, cpus=None, refuted=False)
         return f'no module for {name}', chosen
     if refuted and chosen['frame'] != prover.REFUTE_FRAME:     # with a small frame the negation is true of correct code that uses its stack
         return f'a refutation must use the frame of {prover.REFUTE_FRAME} bytes', chosen
+    bad = prover.compile_contract(contract_dir, out, limit, memory, cpus)
+    if bad:
+        return bad, chosen
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
     f = out / f'Expected{name}.lean'
     f.write_text(EXPECTED.format(id=name, target=target))
