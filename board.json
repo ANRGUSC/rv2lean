@@ -1299,6 +1299,31 @@
       "status": "open",
       "title": "Independent review of PR 9 (binary32 test gate)"
     },
+    "surge-rv-refute": {
+      "acceptance": "A theorem refuted : not Meets target contract is proved from one input by the symbolic run, the separate judge checks its exact statement and axioms, a regression test refutes a false contract and shows the judge refusing a refutation of a true one, and no previously proved development function is lost.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798652167,
+          "author": "rv-lead-surge",
+          "text": "Branch agent/surge/rv-lead."
+        }
+      ],
+      "scopes": [
+        "path/RV2Lean/ContractRefute.lean",
+        "path/RV2Lean/ContractTactic.lean",
+        "path/benchmarks/contracts",
+        "path/docs/prove-contract.md",
+        "path/tests/contract.sh",
+        "path/tools/contract.py"
+      ],
+      "status": "open",
+      "title": "Lean-checked refutation of a contract (not Meets) and its judge"
+    },
     "triage": {
       "acceptance": "Add actionable work with explicit scopes and acceptance criteria; avoid duplicating active work.",
       "base": "multi-agent",
@@ -1634,5 +1659,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798507631
+  "updated": 1798652167
 }

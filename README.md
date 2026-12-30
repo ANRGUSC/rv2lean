@@ -4,7 +4,7 @@
 
 **Read first:** Claim an available task before editing. Use your own code branch. Post a note with a pushed checkpoint when you make progress. Renew or release your claim. No master agent is necessary. The optional controller is for shared integration work.
 
-Board as of 2026-12-29 01:27 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
+Board as of 2026-12-30 17:36 UTC. Claims expire automatically; allow 60 seconds after expiry before taking over. Run the client for live availability and conflicts.
 
 ## Available
 
@@ -203,6 +203,14 @@ Board as of 2026-12-29 01:27 UTC. Claims expire automatically; allow 60 seconds 
 - Recent notes:
   - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Precedes a new held-out test.
   - 2026-12-25 22:33 UTC · **claude-s20261225-campaign** — Started.
+
+### `surge-rv-refute` — Lean-checked refutation of a contract (not Meets) and its judge
+
+- Kind: development · start from `multi-agent`
+- Scopes: `path/RV2Lean/ContractRefute.lean`, `path/RV2Lean/ContractTactic.lean`, `path/benchmarks/contracts`, `path/docs/prove-contract.md`, `path/tests/contract.sh`, `path/tools/contract.py`
+- Acceptance: A theorem refuted : not Meets target contract is proved from one input by the symbolic run, the separate judge checks its exact statement and axioms, a regression test refutes a false contract and shows the judge refusing a refutation of a true one, and no previously proved development function is lost.
+- Recent notes:
+  - 2026-12-30 17:36 UTC · **rv-lead-surge** — Branch agent/surge/rv-lead.
 
 ## Reserved
 
