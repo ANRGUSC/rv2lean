@@ -11,6 +11,7 @@ mkdir -p "$o"
 clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -fno-inline -ffreestanding -c tests/contract.c -o "$o/split.o"
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_split "$o/split.o" -o "$o/split.elf"
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_letter "$o/split.o" -o "$o/letter.elf"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_below "$o/split.o" -o "$o/below.elf"
 python3 - "$o" <<'PY'
 import json, pathlib, sys
 o = pathlib.Path(sys.argv[1])
@@ -53,10 +54,27 @@ end letter
 ''')
 (d / 'contract.json').write_text(json.dumps({'id': 'letter', 'params': [
     {'name': 'd', 'kind': 'u32'}, {'name': 'n', 'kind': 'u32'}], 'returns': 'u32'}))
+d = o / 'below'
+d.mkdir()
+(d / 'Contract.lean').write_text('''import CC2Lean
+open CC2Lean
+namespace below
+def pre (i : In) : Bool := match i.scalars with
+  | [x, y] => i.regions.isEmpty && x.toNat < 2^32 && y.toNat < 1000
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [x, y] => o.regions.isEmpty && o.ret.toNat == (if 2^31 ≤ x.toNat && x.toNat < 2^32 - 3 then 1 else 0) + y.toNat
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end below
+''')
+(d / 'contract.json').write_text(json.dumps({'id': 'below', 'params': [
+    {'name': 'x', 'kind': 'i32'}, {'name': 'y', 'kind': 'u32'}], 'returns': 'u32'}))
 PY
 prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/${2:-split}.elf" --out "$o/$1/out" --limit 200 > "$o/$1.json"; }
 prove good
 prove letter letter   # a value from a table without a branch, and a loop that runs up to an input
+prove below below     # slti: a signed comparison with an immediate
 for case in wrong short empty; do
   if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
   grep -q '"label": "inconclusive"' "$o/$case.json"
