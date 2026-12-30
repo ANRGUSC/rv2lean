@@ -62,7 +62,7 @@ def row(sample=None, given=None, prove=(5, "inconclusive"), search=(40, None), r
         with patch.object(run.time, "time", lambda: c.now), patch.object(run, "Runs", Runs), patch.object(run, "Elf", elf), \
                 patch.object(run, "sha", lambda x: "h"), patch.object(run, "bring_in", lambda *a: None), patch.object(run, "judge", judged), \
                 patch.object(run, "admitted", lambda *a: 200), patch.object(run.prover, "prove", proved), patch.object(run.prover, "refute", refuted), \
-                patch.object(run.prover, "contract_olean", lambda *a: None), patch.object(run.prover, "read_samples", lambda *a: []), \
+                patch.object(run.prover, "compile_contract", lambda *a: ""), patch.object(run.prover, "read_samples", lambda *a: []), \
                 patch.dict(run.os.environ, {"CC2LEAN_COUNTEREXAMPLES": str(tmp / "inputs.json")}):
             r = run.one(cohort, tools, "f", tmp / "out", None)
     return r, c.calls
@@ -76,11 +76,11 @@ class Order(unittest.TestCase):
 
     def test_a_broken_sample_goes_to_the_refutation_first(self):
         r, calls = row(sample=EVIDENCE)
-        self.assertEqual((r["label"], r["lean_refuted"], r["frame"], calls), ("contradicted", True, 4096, [("refute", run.LIMIT)]))
+        self.assertEqual((r["label"], r["lean_refuted"], r["frame"], r["input"], calls), ("contradicted", True, 4096, "sample", [("refute", run.LIMIT)]))
 
     def test_a_given_input_is_tested_and_then_refuted(self):
         r, calls = row(given=EVIDENCE, refute=(250, True))
-        self.assertEqual((r["label"], r["lean_refuted"]), ("contradicted", True))
+        self.assertEqual((r["label"], r["lean_refuted"], r["input"]), ("contradicted", True, "given"))
         self.assertEqual(calls, [("given", None), ("refute", run.LIMIT - 1)])
         self.assertLessEqual(r["seconds"]["together"], run.LIMIT)
 
@@ -91,7 +91,7 @@ class Order(unittest.TestCase):
     def test_the_search_and_the_refutation_get_what_the_proof_attempt_left(self):
         r, calls = row(prove=(250, "inconclusive"), search=(30, EVIDENCE), refute=(15, True))
         self.assertEqual(calls, [("prove", run.LIMIT), ("search", 50), ("refute", 20)])
-        self.assertEqual((r["label"], r["lean_refuted"], r["seconds"]["together"]), ("contradicted", True, 295.0))
+        self.assertEqual((r["label"], r["lean_refuted"], r["input"], r["seconds"]["together"]), ("contradicted", True, "searched", 295.0))
 
     def test_a_refutation_that_runs_out_of_time_leaves_the_label_and_says_so(self):
         r, calls = row(prove=(250, "inconclusive"), search=(30, EVIDENCE), refute=(60, True))
@@ -109,6 +109,7 @@ class Order(unittest.TestCase):
         self.assertEqual(r["label"], "inconclusive")
         self.assertIn("FAULT IN THE TOOL", r["cause"])
         self.assertNotIn("lean_refuted", r)
+        self.assertNotIn("input", r)
 
     def test_a_broken_sample_without_a_refutation_stays_contradicted(self):
         r, calls = row(sample=EVIDENCE, refute=(20, False), prove=(10, "inconclusive"))

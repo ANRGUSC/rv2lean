@@ -8,7 +8,8 @@ bin/rv2lean prove-contract CONTRACT_DIR --elf image.elf --samples inputs.bin --o
 `CONTRACT_DIR` holds a [CC2Lean](../vendor/CC2Lean.lean) contract: `contract.json` with the parameter
 kinds, and `Contract.lean` with `pre` and `post`. `image.elf` is the linked RV32IMC executable of the
 compiled shim. The command looks for a proof that the bytes in the file meet the contract. It prints one
-JSON record and exits 0 only if Lean accepted the proof. Nobody has to write an invariant or a hint.
+JSON record and exits 0 only if Lean accepted the proof. Nobody has to write an invariant or a hint. The contract is copied and
+compiled again on every run, so a folder that an earlier run used can be used again.
 
 The contract text is copied, not changed. Contracts written for another Lean version are elaborated under
 Lean 4.35, against the same `CC2Lean` interface. The record says so if one doesn't elaborate.
@@ -54,7 +55,9 @@ Classical.choice and Quot.sound.
 
 The command reads this from Lean's output for a module that imports the contract, and a Lean file can change what
 later text means. `python3 benchmarks/contracts/judge.py CONTRACT_DIR ELF OUT` checks the compiled theorem in a separate
-process that doesn't elaborate the contract file. It writes the target again from the ELF file and prints the frame
+process that doesn't elaborate the contract file. It compiles the contract of `CONTRACT_DIR` again into `OUT` first, alone, so
+the theorem is judged against the contract file that the caller names and not against one that lies compiled in `OUT`.
+It writes the target again from the ELF file and prints the frame
 size that the theorem assumes. It refuses a module that lets the code change read-only data. The cohort command always does this. This is no sandbox: Lean runs code from a contract file
 while it compiles it. Read a contract from a source you don't trust before you run it.
 
@@ -66,8 +69,10 @@ python3 benchmarks/contracts/judge.py CONTRACT_DIR image.elf build/contract refu
 ```
 
 `inputs.json` holds `{"ID": {"scalars": [..], "regions": [[..], ..]}}`, one input per contract. The variable
-`CC2LEAN_COUNTEREXAMPLES` names such a file too. With an input for this contract, the command doesn't look for a proof of
-`meets`. It looks for this theorem in `RefutesID.lean`, and reports `"refuted": true` only if Lean accepted it with the three standard axioms.
+`CC2LEAN_COUNTEREXAMPLES` names such a file too. With an input for this contract, the command first looks for this theorem in
+`RefutesID.lean`. It reports `"refuted": true` and the label `contradicted`, and exits with code 3, only if Lean accepted it with
+the three standard axioms. If Lean didn't, the record says `"refuted": false` with the cause, and the command goes on to look
+for a proof of `meets` in the time that is left, as it does without an input.
 
 ```lean
 theorem refuted : ¬ Meets target contract
@@ -143,8 +148,9 @@ the proof, the search for a breaking input and the refutation share 300 seconds.
 
 [The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong
 result, a region that may be too short and a precondition without inputs aren't proved. The contract with the wrong result is
-refuted in Lean from one input, and the judge accepts that. It refuses the same module as a refutation of the true contract,
-and one that uses another axiom.
+refuted in Lean from one input, and the judge accepts that. The same input doesn't refute the true contract, also not in the
+folder where the false one was refuted before. The judge refuses that module as a refutation of the true contract, the proof
+of the true contract as a proof of the false one, a negation that uses another axiom, and one with a smaller frame.
 
 ## Result on the shared development cohort
 
