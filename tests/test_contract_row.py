@@ -1,6 +1,7 @@
 """The row logic of benchmarks/contracts/run.py: proof, search and refutation share one limit, in an order that follows from what is known.
 
-Every stage is replaced by a stand-in that takes a given time on a clock of its own. No compiler and no Lean runs."""
+Every stage is replaced by a stand-in that takes a given time on a clock of its own. No compiler, no Lean and no
+reference emulator runs, and Unicorn need not be installed."""
 import json
 from pathlib import Path
 import sys
@@ -10,6 +11,18 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "benchmarks/contracts"), str(ROOT / "tools")]
+try:
+    import unicorn
+except ImportError:
+    # run.py imports the reference emulator through machine.py. Every stage here is a stand-in, so where Unicorn isn't
+    # installed, empty modules with the names that machine.py imports are enough. Nothing of them is ever called.
+    import types
+    names = {"unicorn": ("Uc", "UcError", "UC_ARCH_RISCV", "UC_MODE_RISCV32", "UC_PROT_ALL", "UC_PROT_READ", "UC_PROT_EXEC"),
+             "unicorn.riscv_const": ("UC_RISCV_REG_X0", "UC_RISCV_REG_PC")}
+    for module, attributes in names.items():
+        sys.modules[module] = types.ModuleType(module)
+        for attribute in attributes:
+            setattr(sys.modules[module], attribute, None)
 import run
 
 EVIDENCE = {"scalars": [1], "regions": ["00"], "exit": "return", "a0": 0, "a1": 0}
