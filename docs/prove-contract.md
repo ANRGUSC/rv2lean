@@ -137,7 +137,8 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
 python3 benchmarks/contracts/run.py dev-v1 --out build/cohort --row row.json
 ```
 
-This builds, imports, compares and proves every contract of a frozen cohort and writes its scorecard row.
+This builds, imports, compares and proves every contract of a frozen cohort and writes its scorecard row. For one function,
+the proof, the search for a breaking input and the refutation share 300 seconds.
 [Its README](../benchmarks/contracts/README.md) says what each number means and how a contradiction is found.
 
 [The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong

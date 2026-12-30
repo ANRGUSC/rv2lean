@@ -36,7 +36,17 @@ contradiction, and then the label stays `inconclusive`. `searched` gives the num
 `unsupported` means that the build or the import failed. Functions without a contract or with a failed stage stay in the row with their cause.
 `cause` names the first obstacle in fixed words. The full text is in the work folder.
 
-**Limits:** two functions at a time, two cores each. Proof, import and comparison have 300 seconds and 6 GB each. There is no second try.
+**Limits:** two functions at a time, two cores each, 6 GB for each process. The proof with its witness, the test of a given input, the search and
+the refutation have 300 seconds **together** for one function; `seconds.together` is their sum. Import, comparison and the judge are
+measurements and have 300 seconds each. There is no second try. The order follows from what is known:
+
+1. The comparison runs first. If a frozen sample or a given input breaks the contract, no proof exists, and the time goes to the refutation.
+   Only if Lean doesn't accept it does a proof attempt get the rest, so that a proof of a broken contract would still show up as a fault of the tool.
+2. Otherwise the proof attempt comes first and may use all 300 seconds, as before. A function that is proved loses nothing.
+3. If the attempt ends early without a proof, the search gets what is left, at most 90 seconds, and the refutation what the search leaves.
+   An attempt that runs into the limit leaves nothing: the function is `inconclusive`, and `searched` says that the search had no time.
+
+So a contradiction that needs a long search is found only when the proof attempt fails fast, or when the input is given.
 If a sample breaks a contract that was proved, the function is `inconclusive` and the cause names a fault in the tool.
 Each result is also written to `rows/ID.json` in the work folder as soon as it exists. Compiler messages, symbol names and contract terms stay in the work folder.
 

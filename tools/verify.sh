@@ -20,6 +20,7 @@ lake env lean -DwarningAsError=true Audit.lean
 python3 tests/test_lift.py -v
 python3 tests/test_cfg.py -v
 python3 tests/test_budget.py -v
+python3 tests/test_contract_row.py -v
 python3 tests/test_frontier.py -v
 python3 tests/test_realize.py -v
 python3 benchmarks/corpus/history.py

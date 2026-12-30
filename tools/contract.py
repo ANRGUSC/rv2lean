@@ -285,6 +285,22 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     return done('unconditional')
 
 
+def contract_olean(contract_dir, out, limit=300, memory=6, cpus=None):
+    """Compile the frozen contract text in the work folder, unless the same text is compiled there already."""
+    d, out = pathlib.Path(contract_dir), pathlib.Path(out).resolve()
+    name = json.loads((d / 'contract.json').read_text())['id']
+    src, olean = out / f'Contract{name}.lean', out / f'Contract{name}.olean'
+    if olean.exists() and src.exists() and src.read_bytes() == (d / 'Contract.lean').read_bytes():
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(d / 'Contract.lean', src)
+    env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
+    r, log = lean(['-o', olean, src], out, env, out / f'{name}.contract.log', limit, memory, cpus)
+    if r != 0:
+        olean.unlink(missing_ok=True)
+        raise RuntimeError(f'the contract does not elaborate: {r if isinstance(r, str) else first_error(log)}')
+
+
 REFUTE_FRAME = 4096     # stack bytes in the target of a refutation
 
 
@@ -355,11 +371,10 @@ def refute(contract_dir, elf, out, given, limit=300, memory=6, steps=400000, cpu
     if len(scalars) != len(kinds) - kinds.count('region') or len(regions) != kinds.count('region') or any(not 0 <= v < 2 ** 64 for v in scalars):
         return done('the input does not have the parameters of the contract')
     env = dict(os.environ, LEAN_PATH=f'{ROOT}/.lake/build/lib/lean:{out}', LEAN_NUM_THREADS='2')
-    if not (out / f'Contract{name}.olean').exists():
-        shutil.copyfile(d / 'Contract.lean', out / f'Contract{name}.lean')
-        r, log = lean(['-o', out / f'Contract{name}.olean', out / f'Contract{name}.lean'], out, env, out / f'{name}.contract.log', left(), memory, cpus)
-        if r != 0:
-            return done(f'the contract does not elaborate: {r if isinstance(r, str) else first_error(log)}')
+    try:
+        contract_olean(d, out, left(), memory, cpus)
+    except RuntimeError as e:
+        return done(str(e))
     m = out / f'Refutes{name}.lean'
     m.write_text(refutation(image, contract, text, f'Contract{name}', steps, entry, scalars, regions))
     m.with_suffix('.olean').unlink(missing_ok=True)
