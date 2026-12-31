@@ -1,4 +1,4 @@
-import RV2Lean.ContractTactic
+import RV2Lean.ContractClass
 
 /-! What remains at the end of a path is a statement about numbers and byte lists. These
 tactics unfold the contract and close it. Nothing here names a function. -/
@@ -598,6 +598,42 @@ elab "contract_table" : tactic => do
     table g true
   replaceMainGoal []
 
+/-- Close a goal about two or more bytes by the few values that matter of each (`ContractClass.lean`). It says no at once
+if the goal speaks of anything else. -/
+elab "contract_classes" : tactic => do
+  let g ← getMainGoal
+  let byte (x : Expr) : MetaM Bool := do return ((← instantiateMVars (← inferType x)).app1? ``BitVec).bind numOf? == some 8
+  -- the inputs behind the names in the goal
+  let few ← g.withContext do
+    let mut defs : Std.HashMap FVarId Expr := {}
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      if let some (_, x, v) := (← instantiateMVars d.type).app3? ``Eq then
+        if x.isFVar && !v.containsFVar x.fvarId! then defs := defs.insert x.fvarId! v
+    let mut seen : Std.HashSet FVarId := {}
+    let mut todo := (collectFVars {} (← instantiateMVars (← g.getType))).fvarIds.toList
+    let mut n := 0
+    while !todo.isEmpty do
+      let x :: rest := todo | break
+      todo := rest
+      if seen.contains x then continue
+      seen := seen.insert x
+      if ← byte (.fvar x) then n := n + 1
+      else if let some v := defs[x]? then todo := (collectFVars {} v).fvarIds.toList ++ todo
+      else return false
+    return n ≥ 2
+  unless few do throwError "contract_classes: not about two or more bytes"
+  let g ← writeOut g
+  g.withContext do
+    let goal ← instantiateMVars (← g.getType)
+    let ys := (collectFVars {} goal).fvarIds.map Expr.fvar
+    let (cx, facts) ← leafCx
+    let used := facts.filter fun (t, _) => t.hasFVar && !t.hasAnyFVar fun f => !ys.any (· == .fvar f)
+    let P := used.foldr (fun (t, _) p => .forallE `f t p .default) goal
+    let pf ← byClasses cx ys P tableLimit
+    g.assign (mkAppN pf (used.map (·.2)))
+  replaceMainGoal []
+
 /-! ## Short words of bit operations
 
 A contract may hand a word of at most 32 bits to a function that no rule here opens, such as one step of a checksum.
@@ -834,6 +870,7 @@ macro_rules
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
+      all_goals (try contract_classes)
       all_goals (repeat' split)
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
