@@ -1070,7 +1070,7 @@ theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
 
 /-- One byte of a filled region against one byte of the list that the contract asks for. -/
 macro "contract_byte" : tactic => `(tactic| (
-  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_cons, List.getElem?_nil,
+  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_dropLast, List.length_dropLast, List.getElem?_cons, List.getElem?_nil,
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
     List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
   contract_ite
@@ -1115,7 +1115,7 @@ def filledOne : TacticM Unit := do
   let g :: rest ← getGoals | return
   let h :: rest := rest | return
   setGoals [g]
-  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, List.length_cons, List.length_nil, mout_length])))
+  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, List.length_cons, List.length_nil, List.length_dropLast, mout_length])))
   unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last))
   setGoals [h]
   let (j, h) ← h.intro `j

@@ -70,3 +70,9 @@ void cc2lean_leap(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i != n; i += 2)
 void cc2lean_root(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i * i < n; i++) p[i] = 9; }
 static uint8_t __attribute__((noinline)) twice(uint8_t x) { __asm__ volatile(""); return 2 * x; }
 void cc2lean_each(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i < n; i++) p[i] = twice(p[i]); }
+/* The length of a text, looked for byte by byte, and the text in capitals of a kind: the lowest bit goes. */
+uint32_t cc2lean_even(const uint8_t *s, uint8_t *out) {
+  uint32_t n = 0;
+  while (s[n]) { out[n] = s[n] & 0xfe; n++; }
+  return n;
+}
