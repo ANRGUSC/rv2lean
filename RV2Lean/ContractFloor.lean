@@ -18,6 +18,11 @@ theorem fl_flat {f u a v m e : Int} (ha : 0 < a) (hf : f = u / a) (he : e = f + 
     e / m = t / s := by
   subst hf he ht hs
   rw [← Int.ediv_ediv_of_nonneg (by omega), Int.add_mul_ediv_left _ _ (by omega)]
+theorem fl_neg {e x m q z : Int} (hm : 0 < m) (he : e = -1 - x) (h : x / m = q) (hz : -1 - q = z) : e / m = z := by
+  subst he h hz
+  have h1 := Int.mul_ediv_add_emod x m; have h2 := Int.emod_nonneg x (show m ≠ 0 by omega); have h3 := Int.emod_lt_of_pos x hm
+  have e1 : m * (-1 - x / m) = -m - m * (x / m) := by rw [Int.mul_sub, Int.mul_neg, Int.mul_one]
+  exact (Int.ediv_emod_unique hm (r := m - 1 - x % m)).2 ⟨by omega, by omega, by omega⟩ |>.1
 theorem fl_cong {x y m z : Int} (h : x = y) (h' : y / m = z) : x / m = z := h ▸ h'
 theorem nat_add {a b : Nat} {x y z : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) (h : x + y = z) : ((a + b : Nat) : Int) = z := by
   rw [Int.natCast_add, ha, hb, h]
@@ -246,7 +251,10 @@ def linear (mons : Array Mon) (f : (Mon → Expr) → MetaM Expr) (bound : Optio
     let goal' := hs.foldr (fun h g => mkForall `h .default h g) goal
     let m ← mkFreshExprMVar goal'
     let (_, g) ← m.mvarId!.introN hs.size
+    let t0 ← IO.monoMsNow
+    dbg s!"    omega: {mons.size} unknowns {hs.size} facts picked {picked.size} floors {floors.size} bound {bound.map fun b => (b.lower, b.need)}"
     let ok ← omegaRun g
+    dbg s!"    omega done {ok} {(← IO.monoMsNow) - t0} ms"
     unless ok do throwError "linear: {goal'}"
     let r ← mkLambdaFVars xs (← instantiateMVars m)
     return (mkAppN r (mons.map act), hargs)
@@ -305,6 +313,17 @@ partial def divP (p : Poly) (m : Nat) (fuel : Nat := 12) : FM (Poly × Expr) := 
   let fin (q : Poly) (h : Expr) : FM (Poly × Expr) := do return (q, mkExpectedPropHint h (← mkEq lhs (← polyE q)))
   if m == 1 then return ← fin p (mkApp (mkConst ``Int.ediv_one) pe)
   let ne ← mkDecideProof (mkNot (← mkEq mE (iLit 0)))
+  -- `(-1 - x) / m = -1 - x / m`: a comparison of words gives the left side and a carry the right one. The constant tells them apart.
+  dbg s!"   divP {repr p} / {m} fuel {fuel} atoms {(← get).atoms.size}"
+  let c0 := p.foldl (fun c (d, n) => if n.isEmpty then c + d else c) 0
+  if fuel > 0 && 2 * (c0 % mI) > mI then
+    let x := (Poly.const (-1)).pAdd (p.pSmul (-1))
+    let he ← linear (mons [p, x]) fun mk => mkEq (p.pExprWith mk) (iSub (iLit (-1)) (x.pExprWith mk))
+    let (q, h) ← divP x m (fuel - 1)
+    let z := (Poly.const (-1)).pAdd (q.pSmul (-1))
+    let hz ← linear (mons [q, z]) fun mk => mkEq (iSub (iLit (-1)) (q.pExprWith mk)) (z.pExprWith mk)
+    let pos ← mkDecideProof (← mkAppM ``LT.lt #[iLit 0, mE])
+    return ← fin z (mkAppN (mkConst ``fl_neg) #[pe, ← polyE x, mE, ← polyE q, ← polyE z, pos, he, h, hz])
   -- a common factor
   if !p.isEmpty then
     let g := p.foldl (fun g (c, _) => Nat.gcd g c.natAbs) m
@@ -359,15 +378,7 @@ partial def divP (p : Poly) (m : Nat) (fuel : Nat := 12) : FM (Poly × Expr) := 
   let bal (c : Int) : Int := if 2 * (c % mI) > mI then c % mI - mI else c % mI
   let h2 : Poly := (p.map fun (c, n) => ((c - bal c) / mI, n)).filter (·.1 != 0)
   let r2 : Poly := (p.map fun (c, n) => (bal c, n)).filter (·.1 != 0)
-  -- A word `u - m (u / m)` is below `m`. That is lost if its terms are reduced one by one, so also try to keep it whole and to take
-  -- only other quotients out. A carry that is computed as a comparison with a word has this form.
-  let quots := p.filterMap fun (c, n) => if c % mI == 0 && n.size == 1 && (s.atoms[n[0]!]!.floor.any (·.2 == m)) then some (c, n) else none
-  let mut whole : List (Poly × Poly) := []
-  if quots.size ≤ 5 then
-    for j in [1:2 ^ quots.size] do
-      let out := (Array.range quots.size).filterMap fun i => if j.testBit i then none else quots[i]?
-      whole := (out.map fun (c, n) => (c / mI, n), p.filter fun x => !out.contains x) :: whole
-  for (h, r) in (if r2 == r then [(h, r)] else [(h, r), (h2, r2)]) ++ whole do
+  for (h, r) in if r2 == r then [(h, r)] else [(h, r), (h2, r2)] do
     if let some (lo, hi) := ← interval r then
       if lo / mI == hi / mI then
         let k := lo / mI
@@ -382,11 +393,6 @@ partial def divP (p : Poly) (m : Nat) (fuel : Nat := 12) : FM (Poly × Expr) := 
         let f ← withLocalDeclD `x intTy fun x => do mkLambdaFVars #[x] (iAdd (← polyE h') x)
         let hc := mkExpectedPropHint (← mkCongrArg f hz) (← mkEq (iAdd (← polyE h') (iDiv re mE)) (iAdd (← polyE h') (iLit 0)))
         return ← fin h' (← mkEqTrans hs (← mkEqTrans hc he))
-  -- the remainder with fewer possible quotients
-  let width (r : Poly) : FM Int := do
-    let some (lo, hi) ← interval r | return 1000000
-    return hi / mI - lo / mI
-  let (h, r) := if (← width r2) < (← width r) then (h2, r2) else (h, r)
   -- a quotient inside
   let s ← get
   let re ← polyE r
@@ -683,6 +689,8 @@ def fromFacts (ps : List Poly) (goal : (Mon → Expr) → MetaM Expr) (fs : Arra
 words is equal to a word, to the multiple of the word size in that equation. -/
 def findPins (fs : Array (Fact × Expr)) : FM Unit := do
   let atoms := (← get).atoms
+  let two (m : Mon) := m.size == 1 && atoms[m[0]!]!.floor.isSome && atoms[m[0]!]!.hi == some (atoms[m[0]!]!.lo + 1)
+  let others := (mons (fs.toList.flatMap (·.1.ps))).foldl (fun (a : Array Mon) m => if two m && !a.contains m then a.push m else a) #[]
   let mut whole : List Poly := []
   for (f, _) in fs do
     if let [x, y] := f.ps then
@@ -701,7 +709,12 @@ def findPins (fs : Array (Fact × Expr)) : FM Unit := do
     let me : Mon := #[i]
     for v in [Poly.const a.lo, Poly.const hi] ++ whole do
       if v.any (·.2 == me) then continue
-      let r ← try some <$> fromFacts [#[(1, me)], v] (fun mk => mkEq (mk me) (v.pExprWith mk)) fs #[me] catch _ => pure none
+      let ask (only : Array Mon) : FM (Option Expr) := do
+        try some <$> fromFacts [#[(1, me)], v] (fun mk => mkEq (mk me) (v.pExprWith mk)) fs only catch _ => pure none
+      let mut r ← ask #[me]
+      -- the other carries that the facts speak about, one at a time
+      for m in others do
+        if r.isNone && m != me then r ← ask #[me, m]
       if let some h := r then
         let h := mkExpectedPropHint h (← mkEq a.e (← polyE v))
         modify fun s => { s with pins := s.pins.insert i (v, h) }

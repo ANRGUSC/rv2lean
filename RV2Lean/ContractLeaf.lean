@@ -806,7 +806,10 @@ elab "contract_floor" : tactic => do
       try
         let (r, st') ← (Floor.close goal facts).run st
         let some h := r | return (false, st', facts)
-        g.assign (← addTheorem goal h)
+        let t0 ← IO.monoMsNow
+        Floor.dbg s!"kernel starts"
+        g.assign (← addTheorem goal h (now := true))
+        Floor.dbg s!"kernel {(← IO.monoMsNow) - t0} ms"
         return (true, st', facts)
       catch ex =>
         trace[Meta.debug] "contract_floor: {ex.toMessageData}"
