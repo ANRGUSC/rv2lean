@@ -48,13 +48,13 @@ void cc2lean_slots(const uint8_t *a, uint32_t n, const uint8_t *b, uint32_t m, u
   for (uint32_t i = 0; i < m; i++) out[i] = pool[at + i];
   for (uint32_t i = 0; i < n; i++) out[m + i] = pool[i];
 }
-/* The shorter part of a text if it is wanted, and what was asked for in front, low byte first. */
-void cc2lean_ask(uint8_t want, const uint8_t *a, uint32_t n, uint32_t k, uint8_t *out) {
-  static uint32_t asked; static uint8_t yes;
-  asked = k; yes = want != 0;
-  __asm__ volatile("" ::: "memory");
-  for (int i = 0; i < 4; i++) out[i] = (uint8_t)(asked >> 8 * i);
-  if (yes) for (uint32_t i = 0; i < (k < n ? k : n); i++) out[4 + i] = a[i];
+/* One row of knitting: an edge stitch, the chart in relief or a plain ground, a hem behind it. Then the chart is wiped. */
+void cc2lean_knit(uint8_t *row, uint8_t *chart, uint32_t width, uint32_t hem, uint8_t relief) {
+  if (relief) for (uint32_t i = 0; i < width; i++) row[1 + i] = chart[i] | 0x80;
+  else for (uint32_t i = 0; i < width; i++) row[1 + i] = 0x11;
+  row[0] = 0x7e;
+  for (uint32_t i = 0; i < hem; i++) row[1 + width + i] = 0x33;
+  for (uint32_t i = 0; i < width; i++) chart[i] = 0;
 }
 /* Nothing without permission: the pointer is masked. */
 uint32_t cc2lean_gate(uint8_t on, const uint8_t *a, uint32_t n, uint8_t *out) {
