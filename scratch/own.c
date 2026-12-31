@@ -34,3 +34,14 @@ u cc2lean_p_drop(u x,u y){if(x<48) (void)*(const volatile b*)&fog[(x*x)>>6]; ret
 u cc2lean_p_relay(u x,u y){return x<60?goal[hop[(x*x)>>6]]+y:y;}
 u cc2lean_p_ledger(u x){return x<900?rows[x]:7;}
 u cc2lean_p_ledger2(u x){return x<1900?book[x]:7;}
+u cc2lean_s_r_shift(u x,u y){return x<60?y<<cnt[(x*x)>>6]:0;}
+u cc2lean_s_r_count(u x){if(x>=72) return 0; u r=1; for(u i=0,n=cnt[(x*x)>>6];i<n;i++){ r=(r*3)^i; __asm__ volatile(""); } return r;}
+u cc2lean_s_q_turns(u x){if(x>=50) return 0; u r=1; for(u i=0,n=turns[(x*x)>>5];i<n;i++){ r=(r*3)^i; __asm__ volatile(""); } return r;}
+u cc2lean_s_r_scale(u x,u y){return x<60?odd[(x*x)>>2]*y:0;}
+u cc2lean_s_own_loop(u x){if(x>=50) return 0; u s=1; for(u i=0;i<4;i++){ s=(s*5)^gain[((x*x)>>5)+i]; __asm__ volatile(""); } return s;}
+u cc2lean_veil_g(u x){if(x<12) (void)*(const volatile b*)&fog[(x*x)>>2]; return x>>2;}
+u cc2lean_veil_p(u x){(void)*(const volatile b*)&fog[(x*x)>>6]; return x>>2;}
+u cc2lean_veil_bg(u x){if(x<12&&*(const volatile b*)&fog[(x*x)>>2]==24) return x+1; __asm__ volatile(""); return x+1;}
+u cc2lean_veil_b(u x){if(x<40&&*(const volatile b*)&fog[(x*x)>>6]==24) return x+1; __asm__ volatile(""); return x+1;}
+u cc2lean_guard12(u x){return x<12?gain[(x*x)>>2]+x:0;}
+u cc2lean_ledger200(u x){return rows[x];}

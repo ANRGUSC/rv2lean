@@ -41,6 +41,25 @@ f('ledger2', 1, 'return x<1900?book[x]:7;', 'if x < 1900 then (31*x+5)%239 else 
 # p_*: the same code; the contract gives the range of x as well. Without that neither tool ever split the guarded ones into cases.
 for n, l in dict(r_shift=60, own_scale=45, r_scale=60, own_loop=50, r_count=64, q_turns=50, ghost=48, drop=48, relay=60, ledger=900, ledger2=1900).items():
     f('p_' + n, *F[n][:4], l)
+# s_*: the same code again; the contract names the value for each index, which RV2Lean can check after its split on the index
+def chain(k, n, v): return ' '.join(f'if {k} = {i} then {v(i)} else' for i in range(n)) + ' 0'
+def s(n, sh, l, v): f('s_' + n, *F[n][:2], chain(f'x*x/{2**sh}', (l-1)**2//2**sh + 1, v), F[n][3], l)
+s('r_shift', 6, 60, lambda k: f'(y*{2**(5*k%16)})%4294967296')
+s('r_count', 6, 64, lambda k: loop(1, 5*k%16)); s('q_turns', 5, 50, lambda k: loop(1, k%6))
+s('r_scale', 2, 16, lambda k: f'(y*{(7*k+3)%251})%4294967296')
+def turn4(k):
+    t = 1
+    for i in range(4): t = (t*5) ^ ((13*(k+i)+1) % 200)
+    return t
+s('own_loop', 5, 50, turn4)
+# labels: the value does not reach the result; veil_g and veil_bg have the range in a branch only, veil_p and veil_b in the contract
+VEIL = 'if(x<%d&&*(const volatile b*)&fog[(x*x)>>%d]==24) return x+1; __asm__ volatile(""); return x+1;'
+f('veil_g', 1, 'if(x<12) (void)*(const volatile b*)&fog[(x*x)>>2]; return x>>2;', 'x/4', lambda x: x//4)
+f('veil_p', 1, '(void)*(const volatile b*)&fog[(x*x)>>6]; return x>>2;', 'x/4', lambda x: x//4, 40)
+f('veil_bg', 1, VEIL % (12, 2), '(x+1)%4294967296', lambda x: (x+1)%M)
+f('veil_b', 1, VEIL % (40, 6), 'x+1', lambda x: x+1, 40)
+f('guard12', 1, 'return x<12?gain[(x*x)>>2]+x:0;', 'if x < 12 then (13*(x*x/4)+1)%200+x else 0', lambda x: (13*(x*x//4)+1)%200+x if x < 12 else 0)
+f('ledger200', 1, 'return rows[x];', '(29*x+5)%241', lambda x: (29*x+5)%241, 200)
 for n, (ps, body, *_) in F.items(): C += f'u cc2lean_{n}({"u x" if ps == 1 else "u x,u y"}){{{body}}}\n'
 (O / 'own.c').write_text(C)
 flags = ['-Os', '-ffreestanding', '-fno-builtin', '-ffunction-sections', '-fdata-sections']

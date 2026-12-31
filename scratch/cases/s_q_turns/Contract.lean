@@ -1,0 +1,12 @@
+import CC2Lean
+open CC2Lean
+namespace s_q_turns
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | [sx], [] => decide (sx.toNat < 2^32) && decide (sx.toNat < 50)
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, o.regions with
+  | [sx], [] => let x := sx.toNat; o.ret.toNat == (if x*x/32 = 0 then 1 else if x*x/32 = 1 then 3 else if x*x/32 = 2 then 8 else if x*x/32 = 3 then 26 else if x*x/32 = 4 then 77 else if x*x/32 = 5 then 227 else if x*x/32 = 6 then 1 else if x*x/32 = 7 then 3 else if x*x/32 = 8 then 8 else if x*x/32 = 9 then 26 else if x*x/32 = 10 then 77 else if x*x/32 = 11 then 227 else if x*x/32 = 12 then 1 else if x*x/32 = 13 then 3 else if x*x/32 = 14 then 8 else if x*x/32 = 15 then 26 else if x*x/32 = 16 then 77 else if x*x/32 = 17 then 227 else if x*x/32 = 18 then 1 else if x*x/32 = 19 then 3 else if x*x/32 = 20 then 8 else if x*x/32 = 21 then 26 else if x*x/32 = 22 then 77 else if x*x/32 = 23 then 227 else if x*x/32 = 24 then 1 else if x*x/32 = 25 then 3 else if x*x/32 = 26 then 8 else if x*x/32 = 27 then 26 else if x*x/32 = 28 then 77 else if x*x/32 = 29 then 227 else if x*x/32 = 30 then 1 else if x*x/32 = 31 then 3 else if x*x/32 = 32 then 8 else if x*x/32 = 33 then 26 else if x*x/32 = 34 then 77 else if x*x/32 = 35 then 227 else if x*x/32 = 36 then 1 else if x*x/32 = 37 then 3 else if x*x/32 = 38 then 8 else if x*x/32 = 39 then 26 else if x*x/32 = 40 then 77 else if x*x/32 = 41 then 227 else if x*x/32 = 42 then 1 else if x*x/32 = 43 then 3 else if x*x/32 = 44 then 8 else if x*x/32 = 45 then 26 else if x*x/32 = 46 then 77 else if x*x/32 = 47 then 227 else if x*x/32 = 48 then 1 else if x*x/32 = 49 then 3 else if x*x/32 = 50 then 8 else if x*x/32 = 51 then 26 else if x*x/32 = 52 then 77 else if x*x/32 = 53 then 227 else if x*x/32 = 54 then 1 else if x*x/32 = 55 then 3 else if x*x/32 = 56 then 8 else if x*x/32 = 57 then 26 else if x*x/32 = 58 then 77 else if x*x/32 = 59 then 227 else if x*x/32 = 60 then 1 else if x*x/32 = 61 then 3 else if x*x/32 = 62 then 8 else if x*x/32 = 63 then 26 else if x*x/32 = 64 then 77 else if x*x/32 = 65 then 227 else if x*x/32 = 66 then 1 else if x*x/32 = 67 then 3 else if x*x/32 = 68 then 8 else if x*x/32 = 69 then 26 else if x*x/32 = 70 then 77 else if x*x/32 = 71 then 227 else if x*x/32 = 72 then 1 else if x*x/32 = 73 then 3 else if x*x/32 = 74 then 8 else if x*x/32 = 75 then 26 else 0)
+  | _, _ => false
+def contract : Contract := ⟨pre, post⟩
+theorem witness : ∃ i, contract.pre i = true := ⟨⟨[1], []⟩, by decide⟩
+end s_q_turns
