@@ -303,7 +303,8 @@ where
     catch _ => return false
   /-- Range of an unknown, with proofs. -/
   rng (m : Mon) : FM (Int × Option Int × Expr × Expr) := do
-    let some a := (if m.size == 1 then (← get).atoms[m[0]!]? else none) | throwError "range"
+    let s ← get
+    let some a := (if m.size == 1 then s.atoms[m[0]!]? else none) | throwError "range"
     return (a.lo, a.hi, a.hlo, a.hhi)
 
 /-- The best interval of a polynomial that a `Bound` can prove. -/
