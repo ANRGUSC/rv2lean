@@ -373,3 +373,4 @@ grep -q 'must use the frame' "$o/small.judge"
 # Loops whose number of iterations is an argument.
 tests/loops.sh
 tests/tables.sh
+tests/runs.sh
