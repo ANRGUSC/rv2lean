@@ -164,6 +164,30 @@ takes the same steps as before. `loops` in the line `contract-run` counts the su
 `set_option trace.RV2Lean.loop true` says why a loop has none. [tests/loops.sh](../tests/loops.sh) has loops for every
 count, and cases that must stay open.
 
+### Loops that end on a byte they read
+
+A search for the end of a field, such as the 0 after a name, has no count among the inputs. Its count is the place of the first
+such byte in the region, `l.idxOf c`. The run uses it only if the precondition puts a `c` inside the region: it says `c ∈ l`, or
+`l.idxOf c < l.length` follows from its linear facts. [Two facts](../RV2Lean/ContractScan.lean) are then added to what the
+arithmetic knows, each proved from a fact of the path about one byte of that region: a byte that is not `c` is not at the first
+`c`, and a byte that is `c` is not before it. Nothing else is new. The condition to stay in the loop suggests the statement at the
+head, "the place of the byte read is at or below the first `c`", and the induction of the loop rule proves it, or the loop has no
+summary. That every read and store stays inside its region is proved in the iteration from that statement, so a search that
+could leave the region, a store that could pass the other region and a loop that may overwrite the byte it looks for stay open.
+After the loop the index is equal to `l.idxOf c`, and the contract is compared with that term. This rule is tried only after
+the linear rule has refused the condition of a loop.
+
+Three things came with it, each a fallback after the route that was there:
+
+* A trial run that fails because a store at a place that is not a constant meets values recorded at constant places asks for
+  the second run. An unrolled copy of literal length leaves such values.
+* In the second run a loop with a literal count of 32 or more gets a summary instead of being unrolled, so that what it copies
+  is a filled part and not a list of recorded values. The number is that of the sibling tools, and it only decides what is tried.
+* A read at a place that is not a constant may see a store of one byte or a value recorded at a constant place. Its value is
+  then chosen by the place: `V.sel k 1 j v rest`, one such choice for each recorded value that the facts don't rule out, at most 8.
+
+[tests/scans.sh](../tests/scans.sh) has such loops for every place of the byte, and cases that must stay open.
+
 The search itself is untrusted. If it makes a mistake, Lean rejects the module. The Python code that copies the
 bytes, the entry address and the parameter kinds of the ELF into `target` is trusted. The function is the one named
 `cc2lean_<id>`, and an ELF without that symbol is refused.
@@ -174,9 +198,10 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
   per count, and two such counts multiply. About 100,000 instructions over all paths fit in five minutes, less if the
   contract speaks about long regions. `--steps` stops a run earlier.
 * A loop has a summary only if its body has no call, no loop inside and at most four branches, each register grows by a constant or gets a value
-  that doesn't depend on earlier iterations, the exit is linear in the index, and an iteration stores at most once into a
-  block, next to the store before it and going up. So sums and checksums, loops that end on the data (such as the search for the end of a string),
-  and fills from the end have none. The lemmas cover stores of 2 and 4 bytes, but no example here shows that a contract about them closes.
+  that doesn't depend on earlier iterations, the exit is linear in the index or compares a byte of an unchanged region with a constant
+  whose first occurrence the precondition puts inside that region, and an iteration stores at most once into a
+  block, next to the store before it and going up. So sums and checksums, a search without a promised end, a loop that hands the byte it
+  read to the next iteration in a register, a comparison of two regions byte by byte, and fills from the end have none. The lemmas cover stores of 2 and 4 bytes, but no example here shows that a contract about them closes.
   A region that the code writes both at constant places and in such a loop stays open.
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
