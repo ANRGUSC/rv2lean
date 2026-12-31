@@ -1,4 +1,5 @@
 import RV2Lean.ContractClass
+import RV2Lean.ContractFloor
 
 /-! What remains at the end of a path is a statement about numbers and byte lists. These
 tactics unfold the contract and close it. Nothing here names a function. -/
@@ -392,6 +393,86 @@ elab "contract_mod" : tactic => do
       | none => replaceMainGoal []; return false
     unless again do break
 
+/-- `r` with a proof of `e % m = r % m`, where `r` is computed from remainders by `m = 2 ^ k`, at most a byte. Sums, products,
+differences and bit operations of words pass a remainder on to their operands, and multiples of `m` go away. -/
+partial def lowOf (k : Nat) (e : Expr) : M (Expr × Expr) := do
+  let m := 2 ^ k
+  let mE := numeral m
+  if let some n := litOf? e then return (numeral (n % m), reflNat (modN (numeral (n % m)) mE))
+  let cut := reflNat (numeral 0)
+  let two (op : String) (a b : Expr) : M (Expr × Expr) := do
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    let h := lem s!"low_{op}" #[a, b, r, s, mE, numeral k, reflNat mE, ha, hb]
+    -- one order of the operands, so that the same bits are the same term
+    if s.lt r then return (v2 op s r, lem "low_swap" #[e, v2 op r s, v2 op s r, mE, h, lem s!"{op}_swap" #[r, s]])
+    return (v2 op r s, h)
+  -- the contract's own operations on numbers are these by definition
+  for (op, h) in [("xor", ``HXor.hXor), ("and", ``HAnd.hAnd), ("or", ``HOr.hOr)] do
+    if let some (a, b) := isV op e then return ← two op a b
+    if e.isAppOfArity h 6 && e.getArg! 0 == nat then return ← two op (e.getArg! 4) (e.getArg! 5)
+  if let some (a, b) := isV "shl" e then
+    if let some n := litOf? b then
+      let c := numeral (2 ^ (n % 32) % m)
+      let (r, ha) ← lowOf k a
+      return (mulN r c, lem "low_shl" #[a, b, r, c, mE, cut, ha, reflNat (modN c mE)])
+  if let some (a, b, c, d) := isCat e then
+    let (r, ha) ← lowOf k a
+    return (r, lem "low_cat" #[a, b, c, d, r, mE, cut, ha])
+  if let some (a, b) := isV "sub" e then
+    let some hl ← below b two32 | return (modN e mE, lem "low_self" #[e, mE])
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    return (addN r (mulN (numeral (m - 1)) s), lem "low_sub" #[a, b, r, s, mE, cut, mkApp (.const ``Nat.two_pow_pos []) (numeral k), hl, ha, hb])
+  for (op, f) in [("add", addN), ("mul", mulN)] do
+    if let some (a, b) := isV op e then
+      let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+      return (f r s, lem s!"low_{op}" #[a, b, r, s, mE, cut, ha, hb])
+  match e.getAppFn.constName?, e.getAppNumArgs with
+  | some ``HAdd.hAdd, 6 =>
+    let a := e.getArg! 4; let b := e.getArg! 5
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    -- `r + 0` is `r` by definition
+    return (if litOf? s == some 0 then r else addN r s, lem "low_plus" #[a, b, r, s, mE, ha, hb])
+  | some ``HMod.hMod, 6 =>
+    let a := e.getArg! 4; let n := e.getArg! 5
+    unless (litOf? n).any (fun n => n != 0 && n % m == 0) do return (modN e mE, lem "low_self" #[e, mE])
+    let (r, ha) ← lowOf k a
+    return (r, lem "low_low" #[a, r, n, mE, cut, ha])
+  | some ``HMul.hMul, 6 =>
+    let a := e.getArg! 4; let b := e.getArg! 5
+    if (litOf? a).any (· % m == 0) then return (numeral 0, lem "low_zero" #[a, b, mE, cut])
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    return (mulN r s, lem "low_times" #[a, b, r, s, mE, ha, hb])
+  | _, _ => return (modN e mE, lem "low_self" #[e, mE])
+
+/-- Pass remainders by a power of two up to a byte on to the operands, in the goal and in the facts. What is left often depends on a few
+bits only, and `contract_table` checks it. -/
+elab "contract_low" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let mut ts := modTerms (← instantiateMVars (← g.getType)) {}
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      if ← isProp d.type then ts := modTerms (← instantiateMVars d.type) ts
+    let (cx, _) ← leafCx
+    let mut hs : Array Expr := #[]
+    for t in ts do
+      let some m := numOf? (t.getArg! 5) | continue
+      unless 1 < m && m ≤ 256 && 2 ^ m.log2 == m do continue
+      let e := t.getArg! 4
+      let ((r, h), _) ← ((lowOf m.log2 e).run cx).run {}
+      if r == modN e (numeral m) then continue
+      let h := hinted (eqNat t (modN r (numeral m))) h
+      Meta.check h
+      hs := hs.push h
+    return hs
+  if hs.isEmpty then throwError "contract_low: no remainder to pass on"
+  let g' ← g.withContext do
+    let mut thms : SimpTheorems := {}
+    for h in hs, i in [0:hs.size] do thms ← thms.add (.other (.mkSimple s!"low{i}")) #[] h
+    let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+    return (← simpGoal g ctx (fvarIdsToSimp := ← g.getNondepPropHyps)).1
+  replaceMainGoal (g'.toList.map (·.2))
+
 /-- Replace each input whose value is known by that value. -/
 elab "contract_pin" : tactic => do
   let mut again := true
@@ -616,8 +697,13 @@ partial def choices (e : Expr) (seen : Std.HashSet Expr) (acc : Std.HashSet Expr
   | .mdata _ e | .proj _ _ e => return choices e seen acc
   | _ => return (seen, acc)
 
-/-- What a goal is made of, also behind the names in it: whether that is two or more input bytes and nothing else, and
-how many two-way choices there are. -/
+/-- A product of words that comes from several bytes, or from a named value. Classes can't take it apart. -/
+def mixedProduct (bytes : Expr → Bool) (e : Expr) : Bool :=
+  (e.find? fun x => [``V.mul, ``V.mulhu, ``V.mulh, ``V.mulhsu].any (x.isAppOfArity · 2) &&
+    (let vars := (collectFVars {} x).fvarIds; vars.size ≥ 2 || vars.any fun v => !bytes (.fvar v))).isSome
+
+/-- What a goal is made of, also behind the names in it: whether that is two or more input bytes and nothing else, without
+products that mix them, and how many two-way choices there are. -/
 def onlyBytes (g : MVarId) : MetaM (Bool × Nat) := g.withContext do
   let byte (x : Expr) : MetaM Bool := do return ((← instantiateMVars (← inferType x)).app1? ``BitVec).bind numOf? == some 8
   let mut defs : Std.HashMap FVarId Expr := {}
@@ -626,6 +712,10 @@ def onlyBytes (g : MVarId) : MetaM (Bool × Nat) := g.withContext do
     if let some (_, x, v) := (← instantiateMVars d.type).app3? ``Eq then
       if x.isFVar && !v.containsFVar x.fvarId! then defs := defs.insert x.fvarId! v
   let goal ← instantiateMVars (← g.getType)
+  let mut names : Std.HashSet FVarId := {}
+  for d in ← getLCtx do unless ← byte d.toExpr do names := names.insert d.fvarId
+  let product := mixedProduct fun x => !names.contains x.fvarId!
+  if product goal then return (false, 0)
   let mut found := choices goal {} {}
   let mut seen : Std.HashSet FVarId := {}
   let mut todo := (collectFVars {} goal).fvarIds.toList
@@ -637,6 +727,7 @@ def onlyBytes (g : MVarId) : MetaM (Bool × Nat) := g.withContext do
     seen := seen.insert x
     if ← byte (.fvar x) then n := n + 1
     else if let some v := defs[x]? then
+      if product v then return (false, 0)
       found := choices v found.1 found.2
       todo := (collectFVars {} v).fvarIds.toList ++ todo
     else return (false, 0)
@@ -657,6 +748,46 @@ elab "contract_classes" : tactic => do
     let pf ← byClasses cx ys P tableLimit
     g.assign (mkAppN pf (used.map (·.2)))
   replaceMainGoal []
+
+/-- Close equations about words that are computed from products, in the normal form of
+[`ContractFloor`](ContractFloor.lean). Goals with the same names share their normal forms. The rest of the goals stay. -/
+elab "contract_floor" : tactic => do
+  let mut st : Floor.FSt := {}
+  let mut seen : Option (Array FVarId) := none
+  let mut facts : Array (Expr × Expr) := #[]
+  let mut left : List MVarId := []
+  for g in ← getGoals do
+    let (r, st', facts') ← g.withContext do
+      let vars := (← getLCtx).getFVarIds
+      let mut st := st
+      let mut facts := facts
+      if seen != some vars then
+        let (cx, all) ← leafCx
+        let mut names : Std.HashMap Expr (Expr × Expr) := {}
+        for (t, h) in all do
+          if let some (_, x, v) := t.app3? ``Eq then
+            if x.isFVar && !v.containsFVar x.fvarId! && !names.contains x then names := names.insert x (v, h)
+        facts := all.filter fun (t, _) => !((t.app3? ``Eq).any fun (_, x, _) => names.contains x) && Floor.wide {} t
+        st := { names, upper := fun e => do
+          let (r, _) ← ((do try pure (some (← ub e)) catch _ => pure none : M _).run cx).run {}
+          let some (m, h) := r | return none
+          if m = 0 then return none
+          return some (m - 1, mkAppN (.const ``Floor.lt_hi []) #[e, lit m, lit (m - 1), h, reflTrue]) }
+      let goal ← instantiateMVars (← g.getType)
+      unless goal.isAppOfArity ``Eq 3 && goal.getArg! 0 == nat && Floor.wide st.names goal do return (false, st, facts)
+      try
+        let (r, st') ← (Floor.close goal facts).run st
+        let some h := r | return (false, st', facts)
+        g.assign (← addTheorem goal h)
+        return (true, st', facts)
+      catch ex =>
+        trace[RV2Lean.floor] "contract_floor: {ex.toMessageData}"
+        return (false, st, facts)
+    seen := some (← g.withContext do return (← getLCtx).getFVarIds)
+    st := st'
+    facts := facts'
+    unless r do left := g :: left
+  setGoals left.reverse
 
 /-! ## Short words of bit operations
 
@@ -867,7 +998,7 @@ elab "contract_last" : tactic => do
 syntax "contract_tidy" : tactic
 macro_rules
   | `(tactic| contract_tidy) => `(tactic| (
-      try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq])
+      all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
@@ -880,10 +1011,12 @@ syntax "contract_deep" : tactic
 macro_rules
   | `(tactic| contract_plain) => `(tactic| (
       contract_tidy
-      all_goals (first | with_reducible assumption | contract_near | contract_table)))
+      try contract_floor
+      all_goals (first | with_reducible assumption | contract_near | contract_table | (contract_low; contract_table))))
   | `(tactic| contract_deep) => `(tactic| (
       contract_tidy
-      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_last)))
+      try contract_floor
+      all_goals (first | with_reducible assumption | contract_near | contract_table | (contract_low; contract_table) | contract_last)))
 
 /-- `contract_plain` on each case of a goal, one case after the other. The first case that stays open is an error, before
 the later ones are split. -/
@@ -904,16 +1037,29 @@ first tried by classes. Where the plain rules close all cases, nothing changes. 
 they could make more cases than the largest table, the plain rules can be as slow as the search, and classes come before
 them. -/
 elab "contract_end" : tactic => do
-  let g ← getMainGoal
-  let s ← saveState
-  let (bytes, n) ← onlyBytes g
-  if bytes then
-    if 2 ^ n ≤ tableLimit then
-      try return ← Term.withoutErrToSorry <| Tactic.withoutRecover plainCases
-      catch _ => s.restore
-    try return ← evalTactic (← `(tactic| contract_classes))
-    catch _ => s.restore
-  evalTactic (← `(tactic| ((repeat' split) <;> contract_deep)))
+  let mut left : Array MVarId := #[]
+  for g in ← getUnsolvedGoals do
+    setGoals [g]
+    let s ← saveState
+    let (bytes, n) ← onlyBytes g
+    let attempt (t : TacticM Unit) : TacticM Bool := do
+      try
+        Term.withoutErrToSorry <| Tactic.withoutRecover t
+        return (← getUnsolvedGoals).isEmpty
+      catch _ => return false
+    let mut done := false
+    if bytes then
+      if 2 ^ n ≤ tableLimit then
+        done ← attempt plainCases
+        unless done do s.restore
+      unless done do
+        done ← attempt (do evalTactic (← `(tactic| contract_classes)))
+        unless done do s.restore
+    unless done do left := left.push g
+  -- the other goals go on together, because `contract_floor` shares its work among them
+  setGoals left.toList
+  evalTactic (← `(tactic| (all_goals (repeat' split)
+                           contract_deep)))
 
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
@@ -946,5 +1092,5 @@ macro_rules
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
-      all_goals contract_end))
+      contract_end))
 end RV2Lean.Contract.Auto

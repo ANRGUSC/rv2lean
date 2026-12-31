@@ -122,6 +122,15 @@ The input is not searched for here. The cohort command passes the input that its
    shifts, OR, AND, XOR or sums without carries are taken apart into bit fields, each from one byte. The kernel checks over the
    256 values of each byte which combinations of these numbers it gives, and then the goal once per choice, up to the 4096 cases
    of the table rule. If it doesn't fit, the goal goes on to the other rules unchanged.
+   A goal about a product of words that is spread over several words is closed by an [integer normal form](../RV2Lean/ContractFloor.lean):
+   both sides become a sum of multiples of input bytes and of quotients `p / m`. The low and high word of a product are remainder and
+   quotient, a carry `sltu` is a quotient, and a quotient of a quotient is one quotient. When the run split on whether a sum of words is
+   equal to one of its summands, as compilers do to compare 64-bit sums, that fact replaces one quotient by others. The kernel compares the lists of
+   coefficients by evaluation (`Int.Internal.Linear.norm_eq` of Lean's library). In this rule `omega` proves only bounds.
+   A product of two inputs isn't covered: one factor must be a constant.
+   A remainder by a power of two up to 256 is passed on to the operands of sums, products, differences and bit operations, so that a goal
+   about the low bits of long words becomes a table over a few bits. This runs before the general solver, which can search for minutes on
+   the facts of a wide product.
    A contract may hand a word of at most 32 bits to a function that these rules don't open, such as a shift register that it
    states by its single moves while the code reads a table. If the word is built from XOR, AND, OR, shifts by a constant and
    cuts of the inputs, it is rewritten as four bytes, operation by operation. A path fact that fixes one of those bytes, such
