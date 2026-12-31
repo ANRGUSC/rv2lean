@@ -1229,7 +1229,7 @@ elab "contract_refute" : tactic => do
   if ids.isEmpty then throwError "contract_refute: no premise with a conditional"
   let (_, g) ← g.revert ids (preserveOrder := true)
   replaceMainGoal [g]
-  evalTactic (← `(tactic| (contract_ite; intros)))
+  evalTactic (← `(tactic| (contract_decided; intros)))
   try
     evalTactic (← `(tactic| first | contradiction
                                   | (simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, reduceCtorEq, and_false, false_and] at *; done)))
@@ -1249,9 +1249,10 @@ macro_rules
         try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
         try contract_strings
         contract_note "unfolded once"
-        -- a remainder inside a product or a sum stays: it is the word of the round before, which has a name
+        -- a remainder inside a product or a sum stays: it is the word of the round before, which has a name. So does a quotient that is cut
+        -- into bytes.
         simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
-          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul,
+          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq,
           -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod] at *
         contract_note "unfolded"
         contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor; done) | contract_near)
@@ -1269,14 +1270,17 @@ macro_rules
           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
         all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
           CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
-      all_goals contract_ite
-      -- the first conditional that holds has opened a `match` of the contract
       contract_by_rounds =>
+        contract_decided
+        -- the first conditional that holds has opened a `match` of the contract
         try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, ↓beq_iff_eq, BitVec.toNat_eq, BitVec.toNat_ofNat, List.cons.injEq,
           Option.isSome_some, true_and, and_true]
         -- what the `match` has brought to light
         contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor; done) | contract_near)
         contract_opaque
+        -- the high word of a product as a quotient, which has its small bound where it is the index of a table
+        try simp only [N.mulhu_open] at *
+      all_goals contract_ite
       contract_note "conditionals asked"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min

@@ -445,6 +445,40 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   let (_, g') ← g.introNP facts.size
   replaceMainGoal [g']
 
+/-- The first conditional of `e` from the outside, with a condition about no bound variable. -/
+partial def Rounds.outer? (e : Expr) : Option Expr :=
+  if e.isAppOfArity ``ite 5 && !e.hasLooseBVars then some e else
+  match e with
+  | .app f a => (outer? f).orElse fun _ => outer? a
+  | .lam _ t b _ | .forallE _ t b _ => (outer? t).orElse fun _ => outer? b
+  | .mdata _ b | .proj _ _ b => outer? b
+  | _ => none
+
+/-- Take the branches of conditionals that the facts decide, from the outside in, up to the first one that they don't. A contract that
+looks at one round after the other has its rounds nested like this, and the inner conditions are the long ones. -/
+elab "contract_decided" : tactic => do
+  let mut g ← getMainGoal
+  let (cx, facts) ← g.withContext leafCx
+  let facts := facts.filter fun (t, _) => (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isNone
+  for _ in [0:256] do
+    let next ← g.withContext do
+      let goal ← instantiateMVars (← g.getType)
+      let some t := Rounds.outer? goal | return none
+      let a := t.getAppArgs
+      let us := t.getAppFn.constLevels!
+      let h? ← do
+        if let some h ← settle cx facts a[1]! then pure (some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!], a[3]!))
+        else if let some h ← settle cx facts (notE a[1]!) then pure (some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!], a[4]!))
+        else pure none
+      let some (h, _) := h? | return none
+      let r ← g.rewrite goal h
+      return some (← g.replaceTargetEq r.eNew r.eqProof)
+    let some g' := next | break
+    g := g'
+  replaceMainGoal [g]
+
+theorem N.mulhu_open (a b : Nat) : V.mulhu a b = a * b / 4294967296 := rfl
+
 /-- The names that stand in `e` as numbers of the contract: as a summand, a factor, or a side of a comparison. -/
 partial def Rounds.spoken (e : Expr) : Std.HashSet Expr := Id.run do
   let mut seen : Std.HashSet Expr := {}
