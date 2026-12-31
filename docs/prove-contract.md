@@ -217,9 +217,9 @@ bound, and each comparison when there are more than 20 input bits. The first run
 generated module is the same as without this rule. `set_option trace.RV2Lean.contract true` shows the steps. [tests/tables.sh](../tests/tables.sh) has a lookup
 through two tables, one that the contract gives by a list of limits, one of signed bytes at a signed argument, and contracts that differ
 from the code, two of them at one argument, which must stay open. [tests/runs.sh](../tests/runs.sh) has contracts
-with 300 to 1500 runs: a field of a table entry, a table in two stages, output bytes computed from the number, and a list of lists. It also has eight contracts that differ from the code
-in one run or outside the range. Another way to search the list, such as from its end, is read by the older rules, one comparison at a time: that closes for some
-hundred runs and gets slow for thousands.
+with 300 to 1500 runs: a field of a table entry, a table in two stages, output bytes computed from the number, and a list of lists. It also has seven contracts that differ from the code
+in one run or outside the range, and a correct function that stays open. Another way to search the list, such as from its end, is read by the older rules, one comparison at a time: that closes for some
+hundred runs and gets slow for thousands. A wrong contract with more than a thousand runs can end at the time limit for the same reason.
 
 A two-stage table with a small first stage still takes the old route of one path per entry and can hit the memory limit: with 512 first-stage entries a correct function ended at 6 GB, with 2048 it proves in seconds.
 
