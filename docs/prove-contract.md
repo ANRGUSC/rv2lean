@@ -206,7 +206,8 @@ method is the one of ARM2Lean.
 
 5. [Sorted runs](../RV2Lean/ContractRuns.lean). A contract may give a number by a list of runs, `L.foldl (fun k p => if start p ≤ c then value p else k) k0`, also with
    the comparison the other way round, and over a list of lists. With increasing starts that is a step function of `c`. From 256 runs on it is read as one: on the inputs of a run
-   each bit of its value is constant, so one shift and one mask of each bit plane check it, and no comparison needs a truth table (`TV.runs`). `c` must be the input itself.
+   each bit of its value is constant, so one shift and one mask of each bit plane check it, and no comparison needs a truth table (`TV.runs`). `c` must be the input itself and
+   the starts must be increasing and within the inputs. Any other list is read a comparison at a time.
    For inputs that no start separates, the value is one number (`RunsBetw`).
 6. The cut (`cut_value`), tried when the truth tables leave the goal open. If the code makes its result from one value of a table and the contract makes it from one number of
    the input, the search looks for that number by its values at 24 inputs, proves by truth tables that the two are equal for every input, and the kernel then tries the rest of the goal
@@ -218,7 +219,8 @@ generated module is the same as without this rule. `set_option trace.RV2Lean.con
 through two tables, one that the contract gives by a list of limits, one of signed bytes at a signed argument, and contracts that differ
 from the code, two of them at one argument, which must stay open. [tests/runs.sh](../tests/runs.sh) has contracts
 with 300 to 1500 runs: a field of a table entry, a table in two stages, output bytes computed from the number, and a list of lists. It also has seven contracts that differ from the code
-in one run or outside the range, and a correct function that stays open. Another way to search the list, such as from its end, is read by the older rules, one comparison at a time: that closes for some
+in one run or outside the range, two contracts whose list is no step function
+of the input, and a correct function that stays open. Another way to search the list, such as from its end, is read by the older rules, one comparison at a time: that closes for some
 hundred runs and gets slow for thousands. A wrong contract with more than a thousand runs can end at the time limit for the same reason.
 
 A two-stage table with a small first stage still takes the old route of one path per entry and can hit the memory limit: with 512 first-stage entries a correct function ended at 6 GB, with 2048 it proves in seconds.
