@@ -7,69 +7,6 @@ tactics unfold the contract and close it. Nothing here names a function. -/
 open Lean Meta Elab Tactic
 namespace RV2Lean.Contract.Auto
 
-/-- The facts of a goal, and a context that knows the bounds among them. -/
-def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
-  let mut facts : Array (Expr × Expr) := #[]
-  for d in ← getLCtx do
-    if d.isImplementationDetail then continue
-    let ty ← instantiateMVars d.type
-    if ← isProp ty then facts := facts ++ (← parts ty d.toExpr)
-  let fetches ← IO.mkRef {}
-  let shapes ← IO.mkRef {}
-  let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
-  for (t, h) in facts do
-    if let some (x, n, h) := boundOf t h then
-      match bounds[x]? with
-      | some (m, _) => if n < m then bounds := bounds.insert x (n, h)
-      | none => bounds := bounds.insert x (n, h)
-  -- a named value is as small as the term it names
-  for (t, h) in facts do
-    if let some (_, x, v) := t.app3? ``Eq then
-      if x.isFVar && (← inferType x) == nat && !bounds.contains x then
-        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches shapes)).run {}
-        if let some (m, k) := r then bounds := bounds.insert x (m, lem "lt_eq" #[x, v, lit m, h, k])
-  return (small bounds fetches shapes, facts)
-where
-  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) (shapes : IO.Ref (Std.HashMap Nat Expr)) : Cx :=
-  let e := lit 0
-  {
-    T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
-    back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
-    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing }
-
-/-- Drop the equations that only name a value the goal doesn't speak about. They say nothing about anything else. -/
-def useful (facts : Array (Expr × Expr)) (goal : Expr) : Array (Expr × Expr) := Id.run do
-  let mut want := goal
-  let mut out := facts
-  let mut rest : Array (Expr × Expr) := #[]
-  for (t, h) in facts do
-    if let some (_, x, v) := t.app3? ``Eq then
-      if x.isFVar && !v.containsFVar x.fvarId! && !(facts.any fun (u, _) => u != t && !u.isAppOf ``Eq && u.containsFVar x.fvarId!) then
-        rest := rest.push (t, h)
-  -- names that the goal or a wanted name is made of
-  let mut keep : Std.HashSet Expr := {}
-  let mut grew := true
-  while grew do
-    grew := false
-    for (t, _) in rest do
-      let some (_, x, v) := t.app3? ``Eq | continue
-      if !keep.contains t && want.containsFVar x.fvarId! then
-        keep := keep.insert t
-        want := mkApp2 (.const ``Eq []) want v
-        grew := true
-  out := out.filter fun (t, _) => !(rest.any (·.1 == t)) || keep.contains t
-  return out
-
-/-- A proof of a side condition, from the facts about its own inputs or from all that share an input with it. -/
-def settle (cx : Cx) (facts : Array (Expr × Expr)) (goal : Expr) : MetaM (Option Expr) := do
-  let facts := useful facts goal
-  let ask (fs : Array (Expr × Expr)) : MetaM (Option Expr) := do return (← ((linear fs goal).run cx).run {}).1
-  let (near, _) ← ((direct facts goal).run cx).run {}
-  if let some h ← ask near then return some h
-  let (all, _) ← ((relevant facts goal).run cx).run {}
-  if all.size == near.size then return none
-  ask all
-
 /-- `omega` after the word operations are written out, on the hypotheses of the goal. -/
 elab "contract_arith" : tactic => do
   let g ← getMainGoal
@@ -587,26 +524,6 @@ where
 theorem N.byte_all {p : BitVec 8 → Prop} (h : ∀ i, i < 256 → p (BitVec.ofNat 8 i)) (b : BitVec 8) : p b := by
   have := h b.toNat b.isLt
   rwa [BitVec.ofNat_toNat, BitVec.setWidth_eq] at this
-
-/-- Replace named values in the goal by their terms. -/
-def writeOut (g : MVarId) : MetaM MVarId := do
-  let mut g := g
-  let mut again := true
-  while again do
-    again := false
-    let next ← g.withContext do
-      let t ← instantiateMVars (← g.getType)
-      for d in ← getLCtx do
-        if d.isImplementationDetail then continue
-        let some (_, x, v) := (← instantiateMVars d.type).app3? ``Eq | continue
-        if x.isFVar && t.containsFVar x.fvarId! && !v.containsFVar x.fvarId! then
-          let r ← g.rewrite t d.toExpr
-          if r.mvarIds.isEmpty then return some (← g.replaceTargetEq r.eNew r.eqProof)
-      return none
-    if let some g' := next then
-      g := g'
-      again := true
-  return g
 
 /-- Close a goal that is a finite table. -/
 def table (g : MVarId) (whole : Bool) : MetaM Unit := do
@@ -1177,6 +1094,14 @@ macro_rules
 `contract_unless_false => tac` if a goal is left and it is not. So such a leaf has its own short route, and its error is its own. -/
 elab "contract_when_false" "=>" tac:tacticSeq : tactic => do
   if (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isConstOf ``False then evalTactic tac
+/-- A mark in the leaves of the second way of running. It says nothing. -/
+def marked : MetaM Bool := do
+  for d in ← getLCtx do if (← instantiateMVars d.type).isConstOf ``ByRounds then return true
+  return false
+elab "contract_by_rounds" "=>" tac:tacticSeq : tactic => do
+  if ← withMainContext marked then evalTactic tac
+elab "contract_unless_rounds" "=>" tac:tacticSeq : tactic => do
+  unless ← withMainContext marked do evalTactic tac
 elab "contract_unless_false" "=>" tac:tacticSeq : tactic => do
   let g :: _ ← getUnsolvedGoals | return
   unless (← instantiateMVars (← g.getType)).consumeMData.isConstOf ``False do evalTactic tac
@@ -1210,30 +1135,31 @@ syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| contract_leaf [$xs,*]) => `(tactic| (
       intros
-      contract_when_false =>
-        contract_note "a path to exclude"
+      contract_by_rounds =>
+        contract_note "start"
+        contract_pin
         try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+        try contract_strings
         contract_note "unfolded once"
         -- a remainder inside a product or a sum stays: it is the word of the round before, which has a name
         simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul,
           -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod] at *
         contract_note "unfolded"
-        contract_rounds => first | (contract_floor; done) | contract_near
+        contract_rounds => first | (contract_halves; done) | (contract_floor; done) | contract_near
+        contract_note "rounds done"
+      contract_when_false =>
         contract_refute
         done
       contract_unless_false => (
-      contract_note "start"
-      contract_pin
-      try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
-      try contract_strings
-      simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
-        Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
-      all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
-        CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
-      contract_note "unfolded"
-      all_goals (contract_rounds => first | (contract_floor; done) | contract_near)
-      contract_note "rounds done"
+      contract_unless_rounds =>
+        contract_pin
+        try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+        try contract_strings
+        simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
+          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
+        all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
+          CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
       all_goals contract_ite
       contract_note "conditionals asked"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))

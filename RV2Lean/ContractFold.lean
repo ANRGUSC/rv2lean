@@ -12,6 +12,9 @@ round before. -/
 open Machine.RiscV
 namespace RV2Lean.Contract
 
+/-- The mark of a leaf of the second way of running, so that the leaf tactic takes the route for it. It says nothing. -/
+def ByRounds : Prop := True
+
 /-- Give the value of a register a name. What follows holds for every number that is equal to it, and such a number
 is below `2 ^ 32` because it is in a register. -/
 theorem Goal.fresh {E : Env} {P : Prop} {pc : Nat} {R : Tr} {M : List Tr} (r v : Nat) (hr : r < 32)

@@ -1,4 +1,4 @@
-import RV2Lean.ContractTactic
+import RV2Lean.ContractFacts
 
 /-! The leaf of a path that ran by rounds ([`ContractFold`](ContractFold.lean)).
 
@@ -123,36 +123,91 @@ partial def plainTerms (e : Expr) : Array Expr := Id.run do
     | _ => pure ()
   return out.qsort fun a b => a.approxDepth < b.approxDepth
 
+/-- The words of the run inside `e`, the smaller ones first. -/
+partial def wordTerms (e : Expr) : Array Expr := Id.run do
+  let mut seen : Std.HashSet Expr := {}
+  let mut out : Array Expr := #[]
+  let mut todo := #[e]
+  while !todo.isEmpty do
+    let x := todo.back!
+    todo := todo.pop
+    if seen.contains x then continue
+    seen := seen.insert x
+    match x with
+    | .app .. =>
+      if let some c := x.getAppFn.constName? then
+        if c.getPrefix == `RV2Lean.Contract.V && c != ``V.ltu && c != ``V.lts && !x.hasLooseBVars && x.hasFVar then out := out.push x
+      todo := todo.push x.appFn! |>.push x.appArg!
+    | .lam _ t b _ | .forallE _ t b _ => todo := todo.push t |>.push b
+    | .mdata _ b | .proj _ _ b => todo := todo.push b
+    | .letE _ t v b _ => todo := todo.push t |>.push v |>.push b
+    | _ => pure ()
+  return out.qsort fun a b => a.approxDepth < b.approxDepth
+
+/-- How many operations of the run a word is made of, up to two. A word that is read from the input has none. -/
+def ops (e : Expr) : Nat := min 2 ((wordTerms e).filter fun x => !x.isAppOf ``V.cat && !x.isAppOf ``V.byte).size
+
+/-- The equations between a word of the contract and words of the run that are proved so far, as closed statements. Leaves of
+one function share their first rounds. An entry without a name could not be proved. -/
+initialize proved : IO.Ref (Std.HashMap Expr (Option Name)) ← IO.mkRef {}
+
 /-- A made-up byte, the same on every run. -/
 def madeUp (k i : Nat) : Nat := ((i + 1) * 2654435761 + (k + 1) * 40503 * (i + 7) + (i * i + k) * 97) / 8 % 256
 
 end Rounds
+
+/-! A word operation on two 64-bit numbers that are given by their halves. -/
+theorem N.halves_mod {a b : Nat} (h : a < 4294967296) : (a + 4294967296 * b) % 2 ^ 32 = a := by omega
+theorem N.halves_div {a b : Nat} (h : a < 4294967296) : (a + 4294967296 * b) / 2 ^ 32 = b := by omega
+theorem N.low_xor {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
+    ((a + 4294967296 * b) ^^^ (c + 4294967296 * d)) % 4294967296 = V.xor a c := by
+  have := Nat.xor_mod_two_pow (a := a + 4294967296 * b) (b := c + 4294967296 * d) (n := 32)
+  rw [N.halves_mod ha, N.halves_mod hc] at this
+  exact this
+theorem N.high_xor {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
+    ((a + 4294967296 * b) ^^^ (c + 4294967296 * d)) / 4294967296 = V.xor b d := by
+  have := Nat.xor_div_two_pow (a := a + 4294967296 * b) (b := c + 4294967296 * d) (n := 32)
+  rw [N.halves_div ha, N.halves_div hc] at this
+  exact this
+theorem N.both_xor {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
+    (a + 4294967296 * b) ^^^ (c + 4294967296 * d) = V.xor a c + 4294967296 * V.xor b d := by
+  have h := Nat.mod_add_div ((a + 4294967296 * b) ^^^ (c + 4294967296 * d)) 4294967296
+  rw [N.low_xor ha hc, N.high_xor ha hc] at h
+  exact h.symm
+
+/-- Half of the XOR of two numbers that are given by their halves, or both halves. -/
+macro "contract_halves" : tactic => `(tactic| (
+  first
+  | refine Eq.trans (N.low_xor ?_ ?_) ?_
+  | refine Eq.trans (N.high_xor ?_ ?_) ?_
+  | refine Eq.trans (N.both_xor ?_ ?_) ?_
+  case' _ => skip
+  all_goals first | assumption | rfl | exact Nat.xor_comm _ _ | exact congrArg₂ _ (Nat.xor_comm _ _) (congrArg _ (Nat.xor_comm _ _))))
 
 /-- A line on standard error, with the number of goals, if `RV2LEAN_NOTES` is set. -/
 elab "contract_note" t:str : tactic => do
   let gs ← getUnsolvedGoals
   noteLine fun _ => s!"leaf: {t.getString}, {gs.length} goals"
 
-/-- `contract_rounds => tac`: match the words of the contract with the names of the rounds and replace them, proving each match
-with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
+/-- `contract_rounds => tac`: match the words of the contract with the names of the rounds and with the words of the run, and
+replace them, proving each match with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
 elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   let mut g ← getMainGoal
   -- the names: a number with a bound of `2 ^ 32` and an equation, both as hypotheses
-  let scan (g : MVarId) : MetaM (Array (Expr × Expr × FVarId) × Array Expr) := g.withContext do
+  let (names, small, inputs) ← g.withContext do
     let mut eqs : Array (Expr × Expr × FVarId) := #[]
-    let mut small : Std.HashSet Expr := {}
-    let mut bytes : Array Expr := #[]
+    let mut small : Std.HashMap Expr FVarId := {}
+    let mut inputs : Array (Expr × Nat) := #[]
     for d in ← getLCtx do
       if d.isImplementationDetail then continue
       let ty ← instantiateMVars d.type
-      if ty.isAppOfArity ``BitVec 1 && litOf? ty.appArg! == some 8 then bytes := bytes.push d.toExpr
+      if let some w := (ty.app1? ``BitVec).bind litOf? then inputs := inputs.push (d.toExpr, w)
       if let some (_, x, v) := ty.app3? ``Eq then
         if x.isFVar && (← inferType x) == nat && !v.containsFVar x.fvarId! then eqs := eqs.push (x, v, d.fvarId)
-      if ty.isAppOfArity ``LT.lt 4 && (ty.getArg! 2).isFVar && litOf? (ty.getArg! 3) == some two32 then small := small.insert (ty.getArg! 2)
-    return (eqs.filter fun (x, _) => small.contains x, bytes)
-  let (names, bytes) ← scan g
-  if names.isEmpty then return
-  noteLine fun _ => s!"rounds: {names.size} names, {bytes.size} bytes"
+      if ty.isAppOfArity ``LT.lt 4 && (ty.getArg! 2).isFVar && litOf? (ty.getArg! 3) == some two32 then
+        small := small.insert (ty.getArg! 2) d.fvarId
+    return (eqs.filter fun (x, _) => small.contains x, small, inputs)
+  noteLine fun _ => s!"rounds: {names.size} names, {inputs.size} inputs"
   -- The facts move into the goal, so that replacing a term there gives no hypothesis a new name. The equations and bounds of
   -- the names stay where they are.
   let keep : Std.HashSet FVarId := names.foldl (fun s (_, _, h) => s.insert h) {}
@@ -178,48 +233,58 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
     if v.isFVar || (litOf? v).isSome then continue
     g ← (do try replace g v (.fvar h) true catch _ => pure g)
   -- two made-up inputs, and the value of every name on them
-  let mut inputs : Array (Std.HashMap Expr Nat) := #[]
+  let mut samples : Array (Std.HashMap Expr Nat) := #[]
   for k in [0:2] do
     let mut at' : Std.HashMap Expr Nat := {}
-    for b in bytes, i in [0:bytes.size] do
-      at' := at'.insert (mkApp2 (.const ``BitVec.toNat []) (numeral 8) b) (Rounds.madeUp k i)
-      at' := at'.insert (mkApp2 (.const ``BitVec.toNat []) (lit 8) b) (Rounds.madeUp k i)
+    let mut i := 0
+    for (b, w) in inputs do
+      let mut v := 0
+      for _ in [0:(w + 7) / 8] do
+        v := 256 * v + Rounds.madeUp k i
+        i := i + 1
+      v := v % 2 ^ w
+      at' := at'.insert (mkApp2 (.const ``BitVec.toNat []) (numeral w) b) v
+      at' := at'.insert (mkApp2 (.const ``BitVec.toNat []) (lit w) b) v
     for (x, v, _) in names do
       let (r, _) ← (Rounds.value at' v).run {}
       if let some n := r then at' := at'.insert x n
-    inputs := inputs.push at'
+    samples := samples.push at'
   let big (n : Nat) : Bool := n ≥ 65536
+  let mut caches : Array (Std.HashMap Expr (Option Nat)) := #[{}, {}]
+  -- the words that the contract may speak of: the names, then the words that the goal and the facts are made of
+  let mut words : Array (Expr × Nat × Nat) := #[]
+  for x in names.map (·.1) ++ Rounds.wordTerms (← g.withContext do instantiateMVars (← g.getType)) do
+    if words.size ≥ 200 then break
+    let (a, c0) ← (Rounds.value samples[0]! x).run caches[0]!
+    let (b, c1) ← (Rounds.value samples[1]! x).run caches[1]!
+    caches := #[c0, c1]
+    if let (some a, some b) := (a, b) then
+      if big a && big b && a < two32 && b < two32 && !words.any (fun (_, c, d) => a == c && b == d) then words := words.push (x, a, b)
   let mut table : Std.HashMap (Nat × Nat) Expr := {}
-  let known := names.filterMap fun (x, _) => match inputs[0]![x]?, inputs[1]![x]? with
-    | some a, some b => some (x, a, b)
-    | _, _ => none
-  for (x, a, b) in known do
-    if big a && big b && !table.contains (a, b) then table := table.insert (a, b) x
-  for (x, a, b) in known do
-    for (y, c, d) in known do
-      -- both halves of a word must be large on both inputs: a small half would match by chance
-      if x != y && big a && big b && big c && big d then
+  for (x, a, b) in words do table := table.insert (a, b) x
+  -- Both halves of a word are large on both inputs: a small half would match by chance.
+  for (x, a, b) in words do
+    for (y, c, d) in words do
+      if x != y then
         let key := (a + two32 * c, b + two32 * d)
         unless table.contains key do table := table.insert key (addN x (mulN (numeral two32) y))
-  noteLine fun _ => s!"rounds: {known.size} names with values, table of {table.size}"
-  let mut caches : Array (Std.HashMap Expr (Option Nat)) := #[{}, {}]
+  noteLine fun _ => s!"rounds: {words.size} words with values"
   let mut failed : Std.HashSet Expr := {}
   let mut count : Nat := 0
   let mut matched : Std.HashSet Expr := {}
+  let mut opaque' : Array Expr := #[]
   for _ in [0:400] do
-    -- the smallest term of the contract with the value of a name
+    -- the smallest term of the contract with the value of a word or of a pair of words
     let (found, caches') ← g.withContext do
       let mut caches := caches
-      let ts := Rounds.plainTerms (← instantiateMVars (← g.getType))
-      noteLine fun _ => s!"rounds: {ts.size} terms to look at"
       let mut found : Option (Expr × Expr) := none
-      for t in ts do
+      for t in Rounds.plainTerms (← instantiateMVars (← g.getType)) do
         if failed.contains t then continue
-        let (a, c0) ← (Rounds.value inputs[0]! t).run caches[0]!
+        let (a, c0) ← (Rounds.value samples[0]! t).run caches[0]!
         caches := caches.set! 0 c0
         let some a := a | continue
         unless big a do continue
-        let (b, c1) ← (Rounds.value inputs[1]! t).run caches[1]!
+        let (b, c1) ← (Rounds.value samples[1]! t).run caches[1]!
         caches := caches.set! 1 c1
         let some b := b | continue
         if let some m := table[(a, b)]? then
@@ -230,32 +295,43 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
     caches := caches'
     let some (t, m) := found | break
     noteLine fun _ => s!"rounds: a match, depth {t.approxDepth}"
-    -- prove the match with the equations of its own names only
-    let saved ← saveState
+    -- The match as a statement of its own: about the inputs and names in it, with the bounds of the names, and with the
+    -- equations of the names in `m` and of those that these are written with. The names in `t` are plain numbers.
     let h? ← g.withContext do
-      let side ← mkFreshExprSyntheticOpaqueMVar (eqNat t m)
-      let mut sg := side.mvarId!
-      -- the equations that matter: of the names in the match, and of the names of this round that these are written with
-      let mut want := m
-      let mut keep : Std.HashSet Expr := {}
-      for (x, v, _) in names.reverse do
-        if want.containsFVar x.fvarId! && !matched.contains x && !t.containsFVar x.fvarId! then
-          keep := keep.insert x
+      let goal := eqNat t m
+      let mut want := goal
+      let mut hyps : Array Expr := #[]
+      for (x, v, h) in names.reverse do
+        if want.containsFVar x.fvarId! && !t.containsFVar x.fvarId! then
+          hyps := hyps.push (.fvar h)
           want := mkApp want v
-      for (x, _, h) in names do
-        unless keep.contains x do
-          sg ← (do try sg.clear h catch _ => pure sg)
-      let rest ← try Term.withoutErrToSorry <| Tactic.run sg (Tactic.withoutRecover (evalTactic tac)) catch ex => do
+      let vars := (collectFVars {} want).fvarIds.map Expr.fvar
+      for x in vars do if let some h := small[x]? then hyps := hyps.push (.fvar h)
+      let lctx ← getLCtx
+      let xs := (vars ++ hyps).qsort fun a b => (lctx.get! a.fvarId!).index < (lctx.get! b.fvarId!).index
+      let stmt ← instantiateMVars (← mkForallFVars xs goal)
+      match (← Rounds.proved.get)[stmt]? with
+      | some none => return none
+      | some (some n) => if (← getEnv).contains n then return some (mkAppN (.const n []) xs)
+      | none => pure ()
+      let saved ← saveState
+      let side ← withLCtx {} {} (mkFreshExprSyntheticOpaqueMVar stmt)
+      let rest ← try Term.withoutErrToSorry <| Tactic.run side.mvarId! (Tactic.withoutRecover (do
+          let (_, sg) ← side.mvarId!.intros
+          replaceMainGoal [sg]
+          evalTactic tac)) catch ex => do
         if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
-          let text ← (m!"{ex.toMessageData}\n{← ppGoal sg}").toString
+          let text ← (m!"{ex.toMessageData}\n{side.mvarId!}").toString
           noteLine fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "}"
-        pure [sg]
-      if rest.isEmpty then
-        let pf ← instantiateMVars side
-        return some (← addTheorem (eqNat t m) pf)
-      return none
+        pure [side.mvarId!]
+      unless rest.isEmpty do
+        saved.restore
+        Rounds.proved.modify (·.insert stmt none)
+        return none
+      let thm ← withLCtx {} {} do addTheorem stmt (← instantiateMVars side)
+      Rounds.proved.modify (·.insert stmt thm.getAppFn.constName?)
+      return some (mkAppN thm xs)
     let some h := h? | do
-      saved.restore
       failed := failed.insert t
       trace[RV2Lean.contract] "rounds: a match by value was not proved"
       noteLine fun _ => "rounds: not proved"
@@ -266,11 +342,33 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
     count := count + 1
     for (x, _, _) in names do
       if m.containsFVar x.fvarId! then matched := matched.insert x
+    for (x, _, _) in words do
+      if !x.isFVar && (m.find? (· == x)).isSome && Rounds.ops x ≥ 2 && !opaque'.contains x then opaque' := opaque'.push x
     noteLine fun _ => "rounds: proved and replaced"
   trace[RV2Lean.contract] "rounds: {count} terms of the contract replaced by names"
   -- a name that stands for a word of the contract is a plain number from here on
   for (x, _, h) in names do
     if matched.contains x then g ← (do try g.clear h catch _ => pure g)
+  -- and so is a word of the run that has no name, with its bound
+  let mut fresh := 0
+  for t in opaque'.qsort fun a b => a.approxDepth > b.approxDepth do
+    let next ← g.withContext do
+      let ty ← instantiateMVars (← g.getType)
+      if (ty.find? (· == t)).isNone then return none
+      let (cx, _) ← leafCx
+      let (r, _) ← ((do try pure (some (← ub t)) catch _ => pure none : M _).run cx).run {}
+      let some (n, h) := r | return none
+      let stmt := Expr.forallE `w nat (.forallE `hw (ltN (.bvar 0) (lit n))
+        (ty.replace fun e => if e == t then some (.bvar 1) else none) .default) .default
+      if (ty.find? fun e => e.isForall && e.hasLooseBVars && (e.find? (· == t)).isSome).isSome then return none
+      let k ← mkFreshExprSyntheticOpaqueMVar stmt
+      g.assign (mkApp2 k t h)
+      return some k.mvarId!
+    if let some g' := next then
+      let (_, g'') ← g'.introNP 2
+      g := g''
+      fresh := fresh + 1
+  noteLine fun _ => s!"rounds: {count} replaced, {fresh} words made plain"
   let (_, g') ← g.introNP facts.size
   replaceMainGoal [g']
 

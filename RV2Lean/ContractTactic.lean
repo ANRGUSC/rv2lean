@@ -2081,6 +2081,7 @@ def finishPath (st : St) (absurd := false) : M Expr := do
   let cases (t : Expr) : Bool := (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isSome
   let facts := if cx.names.isEmpty then facts else facts.filter fun (t, _) => !cases t
   let facts := facts ++ lens ++ pins ++ cx.names
+  let facts := if cx.fold then facts.push (.const ``ByRounds [], .const ``True.intro []) else facts
   let abs := getds ++ drops
   -- Values get names, so that no step of the leaf evaluates them inside the contract.
   let mut vals : Array Expr := #[]
