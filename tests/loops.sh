@@ -21,6 +21,25 @@ cases = {
     'veil': ('veil', [R, R, W], '[n]', '[a, b]', "[a', b']", 'a.length == n.toNat && b.length == n.toNat', "a' == a && b' == a.map (· ^^^ 0x5a)"),
     'parts': ('parts', [R, W, W], '[n, m]', '[p]', "[p']", 'n.toNat ≤ p.length && m.toNat ≤ n.toNat',
               "p' == List.replicate m.toNat 1 ++ List.replicate (n.toNat - m.toNat) 2 ++ p.drop n.toNat"),
+    # counts of at most 60 each: too many paths together, so the run starts again with summaries
+    'join': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
+             "a' == a && b' == b && out' == splice out 0 (42 :: (a ++ b))"),
+    'clip': ('clip', [R, W, W, R], '[n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 60 && k.toNat ≤ 60 && a.length == n.toNat && out.length == 62',
+             "a' == a && out' == splice out 0 ([1, BitVec.ofNat 8 (min k.toNat n.toNat)] ++ a.take k.toNat)"),
+    'trail': ('trail', [R, W, R], '[n]', '[a, out]', "[a', out']", 'n.toNat ≤ 100 && a.length == n.toNat && out.length == 102',
+              "a' == a && out' == splice out 0 (a ++ bytes 2 n.toNat)"),
+    'either': ('either', [B, R, W, R, W, R], '[s, n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 100 && m.toNat ≤ 100 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
+               "a' == a && b' == b && out' == splice out 0 (if s == 0 then 0 :: a else 1 :: b)"),
+    'relay': ('relay', [R, W, R], '[n]', '[a, out]', "[a', out']", 'n.toNat ≤ 64 && a.length == n.toNat && out.length == 64',
+              "a' == a && out' == splice out 0 (a.map (· ^^^ 1))"),
+    'slots': ('slots', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 64 && m.toNat ≤ 64 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
+              "a' == a && b' == b && out' == splice out 0 (b ++ a)"),
+    'ask': ('ask', [B, R, W, W, R], '[w, n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 64 && k.toNat ≤ 64 && a.length == n.toNat && out.length == 68',
+            "a' == a && out' == splice out 0 (bytes 4 k.toNat ++ (if w == 0 then [] else a.take k.toNat))"),
+    'gate': ('gate', [B, R, W, R], '[on, n]', '[a, out]', "[a', out']", 'a.length == n.toNat && n.toNat ≤ out.length',
+             "a' == a && o.ret == (if on == 0 then 0 else 1) && out' == if on == 0 then out else splice out 0 a"),
+    'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
+             "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
     # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
     'value': ('tail', [R, W, W, B], '[n, k, v]', '[p]', "[p']", 'p.length == n.toNat && k.toNat ≤ n.toNat',
               "p' == p.take k.toNat ++ List.replicate (n.toNat - k.toNat) (v.setWidth 8 + 1)"),
@@ -37,7 +56,7 @@ cases = {
 for case, (f, kinds, sc, rg, rg2, pre, post) in cases.items():
     d = o / case
     d.mkdir()
-    (d / 'contract.json').write_text(json.dumps({'id': f, 'params': [{'name': f'a{i}', 'kind': k} for i, k in enumerate(kinds)], 'returns': 'void'}))
+    (d / 'contract.json').write_text(json.dumps({'id': f, 'params': [{'name': f'a{i}', 'kind': k} for i, k in enumerate(kinds)], 'returns': 'u32' if f == 'gate' else 'void'}))
     (d / 'Contract.lean').write_text(f'''import CC2Lean
 open CC2Lean
 namespace {f}
@@ -50,36 +69,41 @@ def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
 def contract : Contract := ⟨pre, post⟩
 end {f}
 ''')
+# an input for the witness, where the plain guesses of the tool don't have `pre`
+for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)]),
+                              ('trail', [3], [b'abc', bytes(102)]), ('either', [1, 2, 1], [b'ab', b'c', bytes(128)]), ('relay', [2], [b'ab', bytes(64)]),
+                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('ask', [1, 2, 1], [b'ab', bytes(68)]), ('gate', [1, 2], [b'ab', bytes(100)])):
+    (o / f'{case}.bin').write_bytes(b''.join(v.to_bytes(8, 'little') for v in scalars) + b''.join(len(r).to_bytes(4, 'little') + r for r in regions))
 (o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
 PY
 prove() {
   f=$(awk -v c="$1" '$1 == c {print $2}' "$o/cases")
   [ -f "$o/$f.elf" ] || ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e "cc2lean_$f" "$o/loops.o" -o "$o/$f.elf"
-  bin/rv2lean prove-contract "$o/$1" --elf "$o/$f.elf" --out "$o/$1/out" --limit 200 --steps "${2:-3000}" > "$o/$1.json"
+  bin/rv2lean prove-contract "$o/$1" --elf "$o/$f.elf" --out "$o/$1/out" --limit 200 --steps "${2:-3000}" $([ ! -f "$o/$1.bin" ] || echo "--samples $o/$1.bin") > "$o/$1.json"
 }
 # `loops` counts the summaries that a run used.
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts; do
+for case in tail raise veil parts join clip trail either relay slots ask gate; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]
   f=$(awk -v c="$case" '$1 == c {print $2}' "$o/cases")
   python3 benchmarks/contracts/judge.py "$o/$case" "$o/$f.elf" "$o/$case/out"
 done
-for case in value early over comb leap root each; do
+for case in value early over comb leap root each cross; do
   want "$case" || continue
   if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
   grep -q '"label": "inconclusive"' "$o/$case.json"
   python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print(sys.argv[2], "refused:", r["cause"][:200])' "$o/$case.json" "$case"
 done
 # These fail because no proof was found, not at a limit of time or memory. The wrong contracts fail with a summary in use.
-for case in value early over leap; do
+for case in value early over leap cross; do
   want "$case" || continue
   if grep -qE 'time limit|memory limit' "$o/$case.json"; then echo "$case ran into a limit" >&2; exit 1; fi
 done
-for case in value early; do
+for case in value early cross; do
   want "$case" || continue
   [ "$(used "$case")" -gt 0 ]
   grep -q '"cause": "proof: ' "$o/$case.json"

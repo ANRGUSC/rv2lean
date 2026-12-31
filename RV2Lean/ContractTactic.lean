@@ -1269,6 +1269,18 @@ def direct (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr
     if (← rootsOf t).all want.contains then fs := fs.push (t, h)
   return fs
 
+/-- The facts about the goal's inputs and the inputs that share a fact with them. -/
+def close (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr)) := do
+  let first := Std.HashSet.ofArray (← rootsOf goal)
+  let mut want := first
+  for (t, _) in facts do
+    let rs ← rootsOf t
+    if rs.size ≤ 3 && rs.any first.contains then for r in rs do want := want.insert r
+  let mut fs := #[]
+  for (t, h) in facts do
+    if (← rootsOf t).all want.contains then fs := fs.push (t, h)
+  return fs
+
 /-! ## Known values -/
 
 /-- Rebuild a value with the values known on this path. Proofs use bound variable 0. -/
@@ -1353,6 +1365,14 @@ where
     | some (_, _, t), i + 1 => entry t i d
     | none, _ => return if l.isAppOf ``List.nil then numOf? d else none
 
+/-- DEBUG: print at once if the trace is on. -/
+def say (m : MessageData) : MetaM Unit := do
+  if (← getOptions).getBool `trace.RV2Lean.loop then
+    let h ← IO.FS.Handle.mk "/tmp/rvl2.say" .append
+    let rss := ((← IO.FS.readFile "/proc/self/statm").splitOn " ")[1]!.toNat! / 256
+    h.putStrLn s!"{← IO.monoMsNow} {rss}MB {← m.toString}"
+    h.flush
+
 /-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
 share inputs with the goal, directly or through other facts, are used. -/
 def prove? (st : St) (goal : Expr) : M (Option Expr) := do
@@ -1361,7 +1381,16 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
     let mut all := cx.facts
     for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
     let fs ← relevant (all ++ (← lookups st all goal p) ++ Scan.facts cx.firsts all) goal
-    match ← linear fs goal with
+    -- with summaries there are many facts about loops: those about the goal's own inputs settle most questions
+    let near ← if cx.eager then close fs goal else pure #[]
+    let t0 ← IO.monoMsNow
+    let r ← if cx.eager && near.size < fs.size then linear near goal else pure none
+    let t1 ← IO.monoMsNow
+    let r ← if r.isSome then pure r else linear fs goal
+    if cx.eager then say m!"  ask {near.size} of {fs.size}: {r.isSome} near {t1 - t0} ms all {(← IO.monoMsNow) - t1} ms"
+    -- a dry run needs the answer only
+    if cx.dry && cx.eager then return r.map fun _ => default
+    match r with
     | none => return none
     | some h => return some (h.abstract #[p])
 
@@ -2136,6 +2165,8 @@ def finishPath (st : St) : M Expr := do
   let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
+  -- an error that the tactic has only reported must stop the first run too, so that the second one can start
+  if cx.watch && (← cx.saw.get) && (← instantiateMVars m).hasSorry then throwError "leaf at end of path {(← get).paths} open"
   let thm ← tryCatchRuntimeEx (do aux type (← instantiateMVars m)) fun ex => throwError "check of a leaf: {ex.toMessageData}"
   modify fun s => {s with leafMs := s.leafMs + 0}
   let t1 ← IO.monoMsNow
@@ -2698,6 +2729,17 @@ def boundsFrom (c i : Expr) (outer : Expr → Bool) : M (Array Expr) := do
   let fn (T : Expr) : Expr := .lam `i nat (leN (size d (.bvar 0)) T) .default
   return if strict then #[fn T] else #[fn T, fn (addN T (lit 1))]
 
+/-- A truth value that masks a word, as compilers write `x ? y : 0`. A condition on the masked word says nothing linear about `x`. -/
+partial def flagIn (e : Expr) (masked := false) : Option Expr :=
+  let a := e.getAppArgs
+  match e.getAppFn.constName? with
+  | some n =>
+    if n == ``V.sltu || n == ``V.slt then (if masked then some e else none)
+    else if n == ``V.and || n == ``V.or || n == ``V.mul then a.findSome? (flagIn · true)
+    else if n.getPrefix == `RV2Lean.Contract.V || n == ``Eq || n == ``Ne || n == ``Not then a.findSome? (flagIn · masked)
+    else none
+  | none => none
+
 /-- A plan for the loop at whose head `st0` is, from trial runs. -/
 def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option Plan) := do
   let before ← get
@@ -2708,8 +2750,8 @@ def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option 
     | .error _ => "no"
   if logOn then note s!"plan at {head}: {how}"
   match r with
-  | .ok p => trace[RV2Lean.loop] "loop at {head}: {if p.isSome then "a plan" else "nothing to summarise"}"; return p
-  | .error ex => trace[RV2Lean.loop] "loop at {head}: no plan: {ex.toMessageData}"; return none
+  | .ok p => say m!"loop at {head}: {if p.isSome then "a plan" else "nothing to summarise"}"; return p
+  | .error ex => say m!"loop at {head}: no plan: {ex.toMessageData}"; return none
 where
   new (b b' : Block) : List Layer := b'.layers.take (b'.layers.length - b.layers.length)
   grows (st st' : St) (r : Nat) : M (Option Nat) := do
@@ -2982,7 +3024,7 @@ partial def pick (st : St) (e : Expr) : M Next := do
   let cx ← read
   if cx.trial.isSome then
     modify fun s => {s with wanted := some e}
-    throwError "one path for each value of {e}"
+    throwError "one path for each value of {e} at pc {st.pc}"
   let some (e, lo, n, hlo, h) ← interval st e
     | do
       -- inside a loop, a summary doesn't need the value
@@ -3024,6 +3066,7 @@ partial def step (st : St) : M Next := do
   let cx ← read
   modify fun s => {s with steps := s.steps + 1}
   if logOn && (← get).steps % 500 == 0 then note s!"step {(← get).steps} paths {(← get).paths} pc {st.pc} facts {st.facts.size}"
+  if (← get).steps % 500 == 0 then say m!"steps {(← get).steps} paths {(← get).paths} pc {st.pc} trial {cx.trial.isSome} index {cx.index.size} facts {st.facts.size}"
   if (← get).steps > cx.maxSteps then
     let t ← get
     throwError "more than {cx.maxSteps} symbolic steps ({t.paths} paths done, {t.calls} calls to omega in {t.omegaMs} ms)"
@@ -3083,6 +3126,7 @@ partial def step (st : St) : M Next := do
         if (c.cond.find? (·.isAppOf ``V.len)).isSome then
           if let some (b, h) ← byLength st c.cond then return one b h
           if let some e ← few c.cond then return ← pick st e
+        if cx.eager then if let some e := flagIn c.cond then return ← pick st e
         if let some h ← prove? st c.cond then long; return one true h
         if let some h ← prove? st (notE c.cond) then long; return one false h
         if let some e ← few c.cond then return ← pick st e
@@ -3475,20 +3519,29 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   loop. If the second one fails too, the first one goes on to its own end, and its error is the one that counts. -/
   let attempt (eager watch : Bool) : MetaM (Except Exception (Expr × Stats)) :=
     tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch}).run {})) fun ex => return .error ex
+  let logged ← Core.getMessageLog
   let again : MetaM (Except Exception (Expr × Stats)) := do
     trace[RV2Lean.loop] "the run with summaries first starts"
     if logOn then note "second run starts"
     let r ← attempt true false
-    if let .error ex := r then trace[RV2Lean.loop] "the run with summaries first: {ex.toMessageData}"
+    if let .error ex := r then say m!"the run with summaries first: {ex.toMessageData}"
     return r
   let r ← attempt false true
+  say m!"first run: {match r with | .ok _ => m!"ok" | .error ex => if isTooWide ex then m!"too wide" else ex.toMessageData}"
   let r ← match r with
     | .ok _ => pure r
     | .error ex =>
       if !(← cx.saw.get) || (← IO.checkCanceled) then pure r else
+      -- what the first run has reported counts only if the second one fails
+      let first ← Core.getMessageLog
+      Core.setMessageLog logged
       match ← again with
-      | .ok r => pure (.ok r)
-      | .error _ => if isTooWide ex then attempt false false else pure r
+      | .ok r =>
+        if r.1.hasSorry then Core.setMessageLog first
+        pure (.ok r)
+      | .error _ =>
+        Core.setMessageLog first
+        if isTooWide ex then attempt false false else pure r
   let (pf, stats) ← match r with
     | .ok r => pure r
     | .error ex => throw ex
