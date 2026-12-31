@@ -1368,8 +1368,7 @@ elab "contract_refute" : tactic => do
   if ids.isEmpty then
     let pf? ← g.withContext do
       let asks ← roundTool.questions
-      let some ask := asks[0]? | return none
-      for d in (← getLCtx).foldl (fun ds d => d :: ds) [] do
+      for ask in asks do for d in (← getLCtx).foldl (fun ds d => d :: ds) [] do
         if d.isImplementationDetail then continue
         let t := (← instantiateMVars d.type).consumeMData
         unless t.isAppOfArity ``LT.lt 4 || t.isAppOfArity ``LE.le 4 do continue
