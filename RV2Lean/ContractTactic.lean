@@ -2678,6 +2678,17 @@ def boundsFrom (c i : Expr) (outer : Expr → Bool) : M (Array Expr) := do
   let fn (T : Expr) : Expr := .lam `i nat (leN (size d (.bvar 0)) T) .default
   return if strict then #[fn T] else #[fn T, fn (addN T (lit 1))]
 
+/-- A truth value that masks a word, as compilers write `x ? y : 0`. A condition on the masked word says nothing linear about `x`. -/
+partial def flagIn (e : Expr) (masked := false) : Option Expr :=
+  let a := e.getAppArgs
+  match e.getAppFn.constName? with
+  | some n =>
+    if n == ``V.sltu || n == ``V.slt then (if masked then some e else none)
+    else if n == ``V.and || n == ``V.or || n == ``V.mul then a.findSome? (flagIn · true)
+    else if n.getPrefix == `RV2Lean.Contract.V || n == ``Eq || n == ``Ne || n == ``Not then a.findSome? (flagIn · masked)
+    else none
+  | none => none
+
 /-- A plan for the loop at whose head `st0` is, from trial runs. -/
 def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option Plan) := do
   let before ← get
@@ -2909,7 +2920,7 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
 
 partial def pick (st : St) (e : Expr) : M Next := do
   let cx ← read
-  if cx.trial.isSome then throwError "one path for each value of {e}"
+  if cx.trial.isSome then throwError "one path for each value of {e} at pc {st.pc}"
   let some (e, lo, n, hlo, h) ← interval st e
     | do
       -- inside a loop, a summary doesn't need the value
@@ -3006,6 +3017,7 @@ partial def step (st : St) : M Next := do
         if (c.cond.find? (·.isAppOf ``V.len)).isSome then
           if let some (b, h) ← byLength st c.cond then return one b h
           if let some e ← few c.cond then return ← pick st e
+        if cx.eager then if let some e := flagIn c.cond then return ← pick st e
         if let some h ← prove? st c.cond then return one true h
         if let some h ← prove? st (notE c.cond) then return one false h
         if let some e ← few c.cond then return ← pick st e

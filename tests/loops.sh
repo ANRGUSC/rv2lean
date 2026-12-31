@@ -36,6 +36,8 @@ cases = {
               "a' == a && b' == b && out' == splice out 0 (b ++ a)"),
     'ask': ('ask', [B, R, W, W, R], '[w, n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 64 && k.toNat ≤ 64 && a.length == n.toNat && out.length == 68',
             "a' == a && out' == splice out 0 (bytes 4 k.toNat ++ (if w == 0 then [] else a.take k.toNat))"),
+    'gate': ('gate', [B, R, W, R], '[on, n]', '[a, out]', "[a', out']", 'n.toNat ≤ 100 && a.length == n.toNat && out.length == 100',
+             "a' == a && o.ret == (if on == 0 then 0 else 1) && out' == if on == 0 then out else splice out 0 a"),
     'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
              "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
     # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
@@ -54,7 +56,7 @@ cases = {
 for case, (f, kinds, sc, rg, rg2, pre, post) in cases.items():
     d = o / case
     d.mkdir()
-    (d / 'contract.json').write_text(json.dumps({'id': f, 'params': [{'name': f'a{i}', 'kind': k} for i, k in enumerate(kinds)], 'returns': 'void'}))
+    (d / 'contract.json').write_text(json.dumps({'id': f, 'params': [{'name': f'a{i}', 'kind': k} for i, k in enumerate(kinds)], 'returns': 'u32' if f == 'gate' else 'void'}))
     (d / 'Contract.lean').write_text(f'''import CC2Lean
 open CC2Lean
 namespace {f}
@@ -70,7 +72,7 @@ end {f}
 # an input for the witness, where the plain guesses of the tool don't have `pre`
 for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)]),
                               ('trail', [3], [b'abc', bytes(102)]), ('either', [1, 2, 1], [b'ab', b'c', bytes(128)]), ('relay', [2], [b'ab', bytes(64)]),
-                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('ask', [1, 2, 1], [b'ab', bytes(68)])):
+                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('ask', [1, 2, 1], [b'ab', bytes(68)]), ('gate', [1, 2], [b'ab', bytes(100)])):
     (o / f'{case}.bin').write_bytes(b''.join(v.to_bytes(8, 'little') for v in scalars) + b''.join(len(r).to_bytes(4, 'little') + r for r in regions))
 (o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
 PY
@@ -83,7 +85,7 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts join clip trail either relay slots ask; do
+for case in tail raise veil parts join clip trail either relay slots ask gate; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]

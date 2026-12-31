@@ -56,6 +56,14 @@ void cc2lean_ask(uint8_t want, const uint8_t *a, uint32_t n, uint32_t k, uint8_t
   for (int i = 0; i < 4; i++) out[i] = (uint8_t)(asked >> 8 * i);
   if (yes) for (uint32_t i = 0; i < (k < n ? k : n); i++) out[4 + i] = a[i];
 }
+/* Nothing without permission: the pointer is masked. */
+uint32_t cc2lean_gate(uint8_t on, const uint8_t *a, uint32_t n, uint8_t *out) {
+  const uint8_t *p = on ? a : 0;
+  __asm__("" : "+r"(p));
+  if (!p) return 0;
+  for (uint32_t i = 0; i < n; i++) out[i] = p[i];
+  return 1;
+}
 /* No summary fits these. */
 void cc2lean_comb(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i < n; i += 2) p[i] = 9; }
 void cc2lean_leap(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i != n; i += 2) p[i] = p[i + 1] = 9; }
