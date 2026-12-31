@@ -1089,6 +1089,52 @@ elab "contract_index" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
+/-- The parts of a condition. -/
+partial def condParts (c : Expr) : List Expr :=
+  if c.isAppOfArity ``And 2 then condParts (c.getArg! 0) ++ condParts (c.getArg! 1) else [c]
+
+/-- Resolve the conditionals of a goal from the outside. Only the condition that comes first is looked at: the facts decide it, or
+the goal is split on the first of its parts that they leave open. Conditions in a branch that isn't taken are never asked about, and
+each split makes the later questions easier. At most `n` splits on one way. -/
+partial def outerIte (g : MVarId) (n : Nat) : MetaM (List MVarId) := g.withContext do
+  let (cx, facts) ← leafCx
+  let rec go (g : MVarId) : MetaM (List MVarId) := do
+    let t ← instantiateMVars (← g.getType)
+    let some e := t.find? fun e => e.isAppOfArity ``ite 5 && !(e.getArg! 1).hasLooseBVars && !(e.getArg! 2).hasLooseBVars | return [g]
+    let mut hs : Array Expr := #[]
+    let mut opened : Option Expr := none
+    for c in condParts (e.getArg! 1) do
+      if let some h ← settle cx facts c then hs := hs.push (← mkAppM ``eq_true #[h])
+      else if let some h ← settle cx facts (mkApp (.const ``Not []) c) then
+        hs := #[← mkAppM ``eq_false #[h]]
+        opened := none
+        break
+      else if opened.isNone then opened := some c
+    if let some c := opened then
+      if n == 0 then return [g]
+      let (yes, no) ← g.byCases c `at
+      let mut out := []
+      for (s, l) in [(yes, ``eq_true), (no, ``eq_false)] do
+        let next ← s.mvarId.withContext (do tidy s.mvarId #[← mkAppM l #[.fvar s.fvarId]])
+        if let some next := next then out := out ++ (← outerIte next (n - 1))
+      return out
+    match ← tidy g hs with
+    | some g => go g
+    | none => return []
+  go g
+where
+  tidy (g : MVarId) (hs : Array Expr) : MetaM (Option MVarId) := do
+    let mut thms : SimpTheorems := {}
+    for h in hs, i in [0:hs.size] do thms ← thms.add (.other (.mkSimple s!"eq{i}")) #[] h
+    for l in [``not_true_eq_false, ``not_false_eq_true, ``true_and, ``and_true, ``false_and, ``and_false, ``if_true, ``if_false] do
+      thms ← thms.addConst l
+    let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+    return (← simpTarget g ctx).1
+
+elab "contract_outer" : tactic => do
+  let g ← getMainGoal
+  replaceMainGoal (← outerIte g 40)
+
 theorem N.map_at (l : List (BitVec 8)) (f : BitVec 8 → BitVec 8) (j : Nat) :
     (l.map f)[j]?.getD 0#8 = if j < l.length then f (l[j]?.getD 0#8) else 0#8 := by
   rw [List.getElem?_map]
@@ -1107,8 +1153,8 @@ macro "contract_byte" : tactic => `(tactic| (
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
     List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
   contract_mark "byte simp"
-  contract_ite
-  contract_mark "byte ite"
+  contract_outer
+  contract_mark "byte outer"
   all_goals (repeat' split)
   all_goals (try (simp only [N.map_at]; repeat' split))
   contract_mark "byte split"

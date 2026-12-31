@@ -2181,6 +2181,7 @@ def finishPath (st : St) : M Expr := do
       some (eqNat (mkApp2 (.const ``List.length [0]) bv8 (mkApp3 (.const ``List.drop [0]) bv8 (lit m) cx.regions[k]!)) (subN len (lit m)),
         mkApp3 (.const ``List.length_drop [0]) bv8 (lit m) cx.regions[k]!)
   let facts := facts ++ lens ++ pins
+  let facts := if cx.eager then facts ++ facts.filterMap fun (t, h) => firstFact cx.firsts t h else facts
   let abs := getds ++ drops
   -- Values get names, so that no step of the leaf evaluates them inside the contract.
   let mut vals : Array Expr := #[]
@@ -3636,8 +3637,8 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let t0 ← IO.monoMsNow
   /- The run without `eager` comes first. A second one with it follows if the first one fails or grows too wide, and there was a
   loop. If the second one fails too, the first one goes on to its own end, and its error is the one that counts. -/
-  let attempt (eager watch : Bool) : MetaM (Except Exception (Expr × Stats)) :=
-    tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch}).run {})) fun ex => return .error ex
+  let attempt (eager watch : Bool) (dry := dry) : MetaM (Except Exception (Expr × Stats)) :=
+    tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch, dry}).run {})) fun ex => return .error ex
   let logged ← Core.getMessageLog
   let again : MetaM (Except Exception (Expr × Stats)) := do
     mark "second run"
@@ -3646,7 +3647,18 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     if let .error ex := r then say m!"the run with summaries first: {ex.toMessageData}"
     return r
   mark "first run"
-  let r ← attempt false true
+  -- A loop that ends on the first 0 is rarely covered by the first run, and an end that it can't prove may take minutes: it
+  -- shows without proofs that it gets to the end.
+  let r ← if dry || firsts.isEmpty then attempt false true else
+    let r ← attempt false true (dry := true)
+    -- what a run without proofs has kept has no theorems
+    fetches.set {}
+    shapes.set {}
+    match r with
+    | .ok _ =>
+      cx.saw.set false
+      attempt false true
+    | .error ex => pure (.error ex)
   mark s!"first run ended {match r with | .ok _ => "ok" | .error _ => "error"}"
   say m!"first run: {match r with | .ok _ => m!"ok" | .error ex => if isTooWide ex then m!"too wide" else ex.toMessageData}"
   let r ← match r with
