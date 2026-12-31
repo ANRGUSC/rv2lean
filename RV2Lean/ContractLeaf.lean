@@ -598,7 +598,7 @@ elab "contract_table" : tactic => do
     table g true
   replaceMainGoal []
 
-/-- Close equations about words that are computed from the high word of a product, in the normal form of
+/-- Close equations about words that are computed from products, in the normal form of
 [`ContractFloor`](ContractFloor.lean). Goals with the same names share their normal forms. The rest of the goals stay. -/
 elab "contract_floor" : tactic => do
   let mut st : Floor.FSt := {}

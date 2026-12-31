@@ -116,6 +116,12 @@ The input is not searched for here. The cohort command passes the input that its
 3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
    and linear arithmetic close `post`. A goal that depends on a few small numbers only, such as a byte or a six-bit
    digit, is checked as a finite table by the kernel. No rule names a function.
+   A goal about a product of words that is spread over several words is closed by an [integer normal form](../RV2Lean/ContractFloor.lean):
+   both sides become a sum of multiples of input bytes and of quotients `p / m`. The low and high word of a product are remainder and
+   quotient, a carry `sltu` is a quotient, and a quotient of a quotient is one quotient. When the run split on whether a sum of words is
+   equal to one of its summands, as compilers do to compare 64-bit sums, that fact replaces one quotient by others. The kernel compares the lists of
+   coefficients by evaluation (`Int.Internal.Linear.norm_eq` of Lean's library). `omega` proves only bounds.
+   A product of two inputs isn't covered: one factor must be a constant.
 
 Three things keep long runs affordable. The path condition stays short: after `x ≠ 0`, `x ≠ 1` and so on it says `7 ≤ x`,
 and when one value is left it says so. If a region may be too short, the run splits on an input with few values

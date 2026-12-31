@@ -595,9 +595,9 @@ where
 
 /-! ## The leaf rule -/
 open Auto in
-/-- Whether a term is computed from the high word of a product, itself or through the names of values. -/
+/-- Whether a term is computed from a product of words, itself or through the names of values. -/
 partial def wide (names : Std.HashMap Expr (Expr × Expr)) (e : Expr) : Bool :=
-  (e.find? fun t => t.isAppOf ``V.mulhu).isSome || (names.toList.any fun (x, v, _) => e.containsFVar x.fvarId! && wide (names.erase x) v)
+  (e.find? fun t => t.isAppOf ``V.mulhu || t.isAppOf ``V.mul).isSome || (names.toList.any fun (x, v, _) => e.containsFVar x.fvarId! && wide (names.erase x) v)
 
 /-- A fact of the path about a sum of words and one of its summands: `x - y = s + c - W * Q` with a word `s`, a carry `c` and quotients `Q`. -/
 structure Carry where
