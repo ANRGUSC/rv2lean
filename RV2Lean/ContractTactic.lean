@@ -1364,7 +1364,6 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
     let r ← if cx.eager && near.size < fs.size then linear near goal else pure none
     let t1 ← IO.monoMsNow
     let r ← if r.isSome then pure r else linear fs goal
-    if cx.eager then say m!"  ask {near.size} of {fs.size}: {r.isSome} near {t1 - t0} ms all {(← IO.monoMsNow) - t1} ms"
     -- a dry run needs the answer only
     if cx.dry && cx.eager then return r.map fun _ => default
     match r with
@@ -1398,7 +1397,16 @@ def addTheorem (type pf : Expr) (now := false) : MetaM Expr := do
   let xs := (vars.fvarIds.filterMap lctx.find?).qsort (·.index < ·.index) |>.map (·.toExpr)
   let name ← mkAuxDeclName `part
   let decl := .thmDecl { name, levelParams := [], type := ← mkForallFVars xs type, value := ← mkLambdaFVars xs pf }
-  if now then withOptions (Elab.async.set · false) (addDecl decl) else addDecl decl
+  if (← getOptions).getBool `trace.RV2Lean.loop then
+    let t0 ← IO.monoMsNow
+    say m!"add {type.getForallBody.getAppFn} by {pf.getAppFn} type {← type.numObjs} proof {← pf.numObjs}"
+    withOptions (Elab.async.set · false) (addDecl decl)
+    let dt := (← IO.monoMsNow) - t0
+    if dt > 1500 then
+      let size (e : Expr) : MetaM Nat := do return (← e.numObjs)
+      say m!"KERNEL {dt} ms type {← size type} proof {← size pf} head {type.getForallBody.getAppFn} pf {pf.getAppFn} : {((toString type).take 1500).toString}"
+  else if now then withOptions (Elab.async.set · false) (addDecl decl)
+  else addDecl decl
   return mkAppN (.const name []) xs
 
 def aux (type pf : Expr) : M Expr := do
@@ -1889,6 +1897,17 @@ def branchTy : Expr := pairT (.sort 0) nat
 def loadTy : Expr := pairT nat (pairT nat (pairT nat (.forallE `a nat nat .default)))
 def storeTy : Expr := pairT nat (pairT nat nat)
 
+/-- Byte `j` of a block at the call. If the code writes to the data around it, the second run takes the byte as unknown: a counter
+that goes up before it is set to 0 must not make the theorem depend on its start value. Otherwise the value in the file is used, and the
+theorem may need it as a premise. -/
+def atCall (b : Block) (j : Nat) : M Expr := do
+  let cx ← read
+  let .data d := b.kind | return b.byte j
+  if cx.dry && cx.eager && (← get).dirty.contains d then
+    return mkApp2 (.const ``byteAt []) (mkApp (.const ``Machine.RiscV.State.memory []) cx.s) (addN (lit b.base) (lit j))
+  modify fun s => {s with fresh := s.fresh.insert d}
+  return b.byte j
+
 /-- The words of the memory cells of a load. -/
 def cells (st : St) (o j n : Nat) : M (Array Expr) := do
   let b := (← read).blocks[o]!
@@ -1897,8 +1916,7 @@ def cells (st : St) (o j n : Nat) : M (Array Expr) := do
       match st.mem[o]!.get (j + k) with
       | some v => pure v
       | none =>
-        if let .data d := b.kind then modify fun s => {s with fresh := s.fresh.insert d}
-        pure (b.byte (j + k))
+        atCall b (j + k)
     else pure (lit 0)
 
 def addrOf (st : St) (a : Machine.RiscV.Reg) (d : Int) : M (Expr × Res) := do
@@ -1924,6 +1942,19 @@ def onlyValue (st : St) (x : Expr) : M (Option Nat) := do
   match left with
   | [n] => return some n
   | _ => return none
+
+/-- The blocks lie where they did at the call. Said block by block: a comparison of the lists as a whole would compare their bytes. -/
+def spansE (bs : Array Block) : Expr := Id.run do
+  let first := bs.map fun b => {b with expr := b.orig}
+  let mut pf := mkApp2 (.const ``Eq.refl [1]) (mkApp (.const ``List [0]) (pairT nat nat))
+    (mkApp4 (.const ``List.map [0, 0]) (.const ``Obj []) (pairT nat nat) (.const ``Obj.span []) (.app (.const ``List.nil [0]) (.const ``Obj [])))
+  for k' in [0:bs.size] do
+    let k := bs.size - 1 - k'
+    let b := bs[k]!
+    let (as, as') := (listE (bs.extract (k + 1) bs.size), listE (first.extract (k + 1) bs.size))
+    pf := if b.layers.isEmpty then mkAppN (.const ``spans_keep []) #[b.orig, as, as', pf]
+      else mkAppN (.const ``spans_put []) #[b.orig, b.start, as, as', pf]
+  return pf
 
 /-- The function `f` with the recorded values of `t`. -/
 def dressed (t : TN) (f : Expr) : Expr :=
@@ -2197,10 +2228,8 @@ def finishPath (st : St) : M Expr := do
         else mkAppN (.const ``clean_no []) #[l, Mx, cx.s, at', dataE d, ds, mkApp2 (.const ``Eq.refl [1]) trT (.const ``Tr.nil []),
           reflSome (.const ``Obj []) cx.blocks[1 + nr + k]!.expr, same]
       ds := mkApp3 (.const ``List.cons [0]) dataT (dataE d) ds
-    let pairs := mkApp (.const ``List [0]) (pairT nat nat)
-    let span := mkApp2 (.const ``Eq.refl [1]) pairs (mkApp4 (.const ``List.map [0, 0]) (.const ``Obj []) (pairT nat nat) (.const ``Obj.span []) l)
     return mkAppN (.const ``finishOn []) #[cx.T, cx.contract, cx.input, cx.ptrsE, cx.s, st.P, R, Mx, a, b, restNow, l, cx.entry,
-      reflNat a, reflNat b, under st hl, under st kept, span, same, under st postPf]
+      reflNat a, reflNat b, under st hl, under st kept, spansE cx.blocks, same, under st postPf]
   return mkAppN (.const ``finish []) #[cx.T, cx.contract, cx.input, cx.ptrsE, cx.s, st.P, R, Mx, a, b, restNow, cx.entry,
     reflNat a, reflNat b, under st hl, under st kept, clean, under st postPf]
 where
@@ -2343,9 +2372,7 @@ def Cx.withBlocks (cx : Cx) (bs : Array Block) : M Cx := do
   let objT := Expr.const ``Obj []
   let l := listE bs
   let E := mkApp2 (.const ``Env.on []) cx.E0 l
-  let pairs := mkApp (.const ``List [0]) (pairT nat nat)
-  let span := mkApp2 (.const ``Eq.refl [1]) pairs (mkApp4 (.const ``List.map [0, 0]) objT (pairT nat nat) (.const ``Obj.span []) l)
-  let ok ← if cx.dry then pure default else addTheorem (.app (.const ``Env.Ok []) E) (mkAppN (.const ``Env.Ok.on []) #[cx.E0, l, cx.ok0, span])
+  let ok ← if cx.dry then pure default else addTheorem (.app (.const ``Env.Ok []) E) (mkAppN (.const ``Env.Ok.on []) #[cx.E0, l, cx.ok0, spansE bs])
   return {cx with E, ok, blocks := bs.map fun b => {b with here := reflSome objT b.expr}}
 
 /-- A proof, or in a trial run possibly none. -/
@@ -2443,8 +2470,7 @@ partial def startByte (st : St) (b : Block) (ls : List Layer) (j : Expr) : M (Ex
   match ls with
   | [] =>
     if (litOf? j).isSome then
-      if let .data d := b.kind then modify fun s => {s with fresh := s.fresh.insert d}
-      let v := b.byte (litOf? j).get!
+      let v ← atCall b (litOf? j).get!
       return (v, reflNat v)
     if let some v := b.first? j then return (v, reflNat v)
     if lax then return (mkApp2 (.const ``byteAt []) (mkApp (.const ``Machine.RiscV.State.memory []) (← read).s) j, default)
@@ -3098,11 +3124,11 @@ partial def step (st : St) : M Next := do
       let y := st.reg rd.val
       let some (lo, hi, hj) ← gap st o j n | throwError "a store at {x} at pc {st.pc} may change a value at a known place"
       let hs' ← reading st (fun g => mkApp2 (.const ``store? []) g iE) storeTy (pairE nat (pairT nat nat) rawG (pairE nat nat (lit n) (.app (.bvar 0) (lit rd.val))))
-      let args := #[cx.E0, listE cx.blocks, st.P, lit st.pc, R, Mx, cx.ok, lit w, iE, raw, lit n, y, lit o, b.expr, j, lit lo, lit hi, hf, hs', b.here,
+      let args := #[cx.E0, listE cx.blocks, st.P, lit st.pc, R, Mx, cx.ok, lit w, iE, raw, lit n, y, lit o, b.orig, b.start, j, lit lo, lit hi, hf, hs', b.here,
         under st goalAddr, under st fits, reflTrue, under st hj]
       let cx' ← cx.withBlocks (cx.blocks.set! o (b.push (.over j n y (mkAppN (.const ``over []) #[j, lit n, y, b.start]))))
       let k ← withReader (fun _ => cx') (explore {st with pc := next})
-      return .done (mkAppN (.const ``Goal.storeAt []) (args.push k))
+      return .done (mkAppN (.const ``Goal.storeOn []) (args.push k))
   let (pl, st) ← locate st x n
   match pl with
   | .split e =>
