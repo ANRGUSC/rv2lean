@@ -86,8 +86,10 @@ structure Target where
 def Bytes (m : List Byte) (p : Nat) (r : List (BitVec 8)) : Prop :=
   ∀ j < r.length, byteAt m (p + j) = (r.getD j 0).toNat
 
+/-- Each region lies in memory at its address and holds its bytes. None reaches the end of the address space: the address one past
+its last byte is a number below `2 ^ 32`, so it doesn't wrap to 0. -/
 def Regions (m : List Byte) : List Nat → List (List (BitVec 8)) → Prop
-  | p :: ps, r :: rs => p < 4294967296 ∧ (r.length = 0 ∨ p + r.length ≤ m.length) ∧
+  | p :: ps, r :: rs => p + r.length < 4294967296 ∧ (r.length = 0 ∨ p + r.length ≤ m.length) ∧
       Bytes m p r ∧ Regions m ps rs
   | [], [] => True
   | _, _ => False
@@ -133,6 +135,8 @@ structure Entry (T : Target) (i : CC2Lean.In) (ps : List Nat) (s : State) : Prop
   room : T.frame ≤ look s 2
   top : look s 2 + above (place T.face.params i.scalars ps 0) ≤ s.memory.length
   args : Args s 0 (place T.face.params i.scalars ps 0)
+  /-- No region is at address 0, an empty one included: no pointer argument is null. -/
+  nonnull : 0 ∉ ps
   regions : Regions s.memory ps i.regions
   data : Loaded s.memory T.data
   /-- The stack, the regions and the file's data share no byte. -/

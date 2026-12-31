@@ -370,6 +370,8 @@ theorem mod_high {x m q : Nat} (hq : 4294967296 % q = 0) (hm : m % q = 0) : V.ad
 
 /-! Addresses -/
 theorem at_data {b : Obj} {n j a : Nat} (hb : b.base = n) (h : n + j = a) : a = b.base + j := by rw [hb, h]
+theorem nonnull {ps : List Nat} {p : Nat} (h : 0 ∉ ps) (k : Nat) (e : ps[k]? = some p) : 0 < p :=
+  Nat.pos_of_ne_zero fun z => h (z ▸ List.mem_of_getElem? e)
 theorem at_region {p c n len m : Nat} (room : len = 0 ∨ p + len ≤ m) (size : m ≤ 4294967296)
     (hn : Nat.ble 1 n = true) (hb : c + n ≤ len) : V.add p c = p + c := by
   have := Nat.le_of_ble_eq_true hn
