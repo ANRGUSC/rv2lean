@@ -150,45 +150,34 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
         if x.isFVar && (← inferType x) == nat && !v.containsFVar x.fvarId! then eqs := eqs.push (x, v, d.fvarId)
       if ty.isAppOfArity ``LT.lt 4 && (ty.getArg! 2).isFVar && litOf? (ty.getArg! 3) == some two32 then small := small.insert (ty.getArg! 2)
     return (eqs.filter fun (x, _) => small.contains x, bytes)
-  let (names0, _) ← scan g
-  if names0.isEmpty then return
-  -- A fact of the path may still hold the term that got a name later. Write the name there, the larger terms first, so that
-  -- every fact speaks about the names. The equations of the other names are rewritten too and stay one operation deep.
-  for (x, v, h) in names0.qsort fun a b => a.2.1.approxDepth > b.2.1.approxDepth do
-    if v.isFVar || (litOf? v).isSome then continue
-    g ← g.withContext do
-      let mut g := g
-      let some hd := (← getLCtx).findFVar? x | return g
-      let _ := hd
-      -- the equation of `x` itself is found again by its statement, since rewriting gives the facts new names
-      let find (g : MVarId) : MetaM (Option Expr) := g.withContext do
-        for d in ← getLCtx do
-          if d.isImplementationDetail then continue
-          if let some (_, x', v') := (← instantiateMVars d.type).app3? ``Eq then
-            if x' == x && v' == v then return some d.toExpr
-        return none
-      let some hx ← find g | return g
-      let _ := h
-      let ty ← instantiateMVars (← g.getType)
-      if (ty.find? (· == v)).isSome then
-        let r ← g.rewrite ty hx (symm := true)
-        g ← g.replaceTargetEq r.eNew r.eqProof
-      let ids ← g.withContext do
-        return ((← getLCtx).foldl (init := (#[] : Array FVarId)) fun acc d => if d.isImplementationDetail || d.toExpr == hx then acc else acc.push d.fvarId)
-      for id in ids do
-        let step? ← g.withContext do
-          let ty ← instantiateMVars (← id.getType)
-          unless (← isProp ty) && (ty.find? (· == v)).isSome do return none
-          -- the equation of another name keeps its left side
-          let r ← g.rewrite ty hx (symm := true)
-          return some (← g.replaceLocalDecl id r.eNew r.eqProof).mvarId
-        if let some g' := step? then g := g'
-      return g
   let (names, bytes) ← scan g
-  if names.isEmpty then
-    replaceMainGoal [g]
-    return
+  if names.isEmpty then return
   noteLine fun _ => s!"rounds: {names.size} names, {bytes.size} bytes"
+  -- The facts move into the goal, so that replacing a term there gives no hypothesis a new name. The equations and bounds of
+  -- the names stay where they are.
+  let keep : Std.HashSet FVarId := names.foldl (fun s (_, _, h) => s.insert h) {}
+  let facts ← g.withContext do
+    let mut ids : Array FVarId := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail || keep.contains d.fvarId then continue
+      let ty ← instantiateMVars d.type
+      unless ← isProp ty do continue
+      if ty.isAppOfArity ``LT.lt 4 && names.any (·.1 == ty.getArg! 2) then continue
+      ids := ids.push d.fvarId
+    return ids
+  let (_, g') ← g.revert facts (preserveOrder := true)
+  g := g'
+  let replace (g : MVarId) (t h : Expr) (symm : Bool) : MetaM MVarId := g.withContext do
+    let ty ← instantiateMVars (← g.getType)
+    unless (ty.find? (· == t)).isSome do return g
+    let r ← g.rewrite ty h (symm := symm)
+    g.replaceTargetEq r.eNew r.eqProof
+  -- A fact of the path may still hold the term that got a name later. Write the names there, the smaller terms first: what
+  -- was computed from a named value is then one operation on the name.
+  for (x, v, h) in names.qsort fun a b => a.2.1.approxDepth < b.2.1.approxDepth do
+    if v.isFVar || (litOf? v).isSome then continue
+    let _ := x
+    g ← (do try replace g v (.fvar h) true catch _ => pure g)
   -- two made-up inputs, and the value of every name on them
   let mut inputs : Array (Std.HashMap Expr Nat) := #[]
   for k in [0:2] do
@@ -217,18 +206,12 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   let mut failed : Std.HashSet Expr := {}
   let mut count : Nat := 0
   let mut matched : Std.HashSet Expr := {}
-  let skip : Std.HashSet FVarId := names.foldl (fun s (_, _, h) => s.insert h) {}
   for _ in [0:400] do
     -- the smallest term of the contract with the value of a name
     let (found, caches') ← g.withContext do
       let mut caches := caches
-      let mut ts := Rounds.plainTerms (← instantiateMVars (← g.getType))
-      for d in ← getLCtx do
-        if d.isImplementationDetail || skip.contains d.fvarId then continue
-        let ty ← instantiateMVars d.type
-        if ← isProp ty then ts := ts ++ Rounds.plainTerms ty
+      let ts := Rounds.plainTerms (← instantiateMVars (← g.getType))
       noteLine fun _ => s!"rounds: {ts.size} terms to look at"
-      ts := ts.qsort fun a b => a.approxDepth < b.approxDepth
       let mut found : Option (Expr × Expr) := none
       for t in ts do
         if failed.contains t then continue
@@ -265,24 +248,9 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       failed := failed.insert t
       trace[RV2Lean.contract] "rounds: a match by value was not proved"
       noteLine fun _ => "rounds: not proved"
-      continue
-    -- replace the term in the goal and in the facts
-    g ← g.withContext do
-      let mut g := g
-      let ty ← instantiateMVars (← g.getType)
-      if (ty.find? (· == t)).isSome then
-        let r ← g.rewrite ty h
-        g ← g.replaceTargetEq r.eNew r.eqProof
-      let ids ← g.withContext do
-        return ((← getLCtx).foldl (init := (#[] : Array FVarId)) fun acc d => if d.isImplementationDetail || skip.contains d.fvarId then acc else acc.push d.fvarId)
-      for id in ids do
-        let step? ← g.withContext do
-          let ty ← instantiateMVars (← id.getType)
-          unless (← isProp ty) && (ty.find? (· == t)).isSome do return none
-          let r ← g.rewrite ty h
-          return some (← g.replaceLocalDecl id r.eNew r.eqProof).mvarId
-        if let some g' := step? then g := g'
-      return g
+      -- a term further out holds this one, and would be asked in vain
+      break
+    g ← replace g t h false
     count := count + 1
     for (x, _, _) in names do
       if m.containsFVar x.fvarId! then matched := matched.insert x
@@ -291,6 +259,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   -- a name that stands for a word of the contract is a plain number from here on
   for (x, _, h) in names do
     if matched.contains x then g ← (do try g.clear h catch _ => pure g)
-  replaceMainGoal [g]
+  let (_, g') ← g.introNP facts.size
+  replaceMainGoal [g']
 
 end RV2Lean.Contract.Auto
