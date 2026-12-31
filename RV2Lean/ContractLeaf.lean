@@ -994,6 +994,98 @@ elab "contract_last" : tactic => do
       s.restore
       throw e
 
+/-! ## Regions that a loop has filled
+
+Their length may be any number, so two lists are compared byte by byte, at an index that stands for all. -/
+
+/-- Write equal places of a list in one way. -/
+elab "contract_index" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let ts := (elemTerms (← instantiateMVars (← g.getType)) {}).toArray
+    if ts.size < 2 then return #[]
+    let (cx, facts) ← leafCx
+    let mut kept : Array (Expr × Expr) := #[]
+    let mut out : Array Expr := #[]
+    for t in ts do
+      let q := (t.getArg! 1).getAppArgs
+      let (l, i) := (q[5]!, q[6]!)
+      let mut same := false
+      for (l', i') in kept do
+        if !same && l == l' && i != i' then
+          if let some h ← settle cx facts (eqNat i i') then
+            let at' ← withLocalDeclD `j nat fun j => do
+              mkLambdaFVars #[j] (mkAppN t.getAppFn (t.getAppArgs.set! 1 (mkAppN (t.getArg! 1).getAppFn (q.set! 6 j))))
+            let e ← mkCongrArg at' (mkApp2 (.const ``id [0]) (eqNat i i') h)
+            out := out.push (mkApp2 (.const ``id [0]) (← mkEq t (at'.beta #[i'])) e)
+            same := true
+      unless same do kept := kept.push (l, i)
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+
+theorem N.map_at (l : List (BitVec 8)) (f : BitVec 8 → BitVec 8) (j : Nat) :
+    (l.map f)[j]?.getD 0#8 = if j < l.length then f (l[j]?.getD 0#8) else 0#8 := by
+  rw [List.getElem?_map]
+  by_cases h : j < l.length <;> simp [h]
+
+theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
+    (e : ∀ j, j < a.length → a[j]?.getD 0#8 = b[j]?.getD 0#8) : a = b := by
+  apply List.ext_getElem h
+  intro j h1 h2
+  have := e j h1
+  rwa [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at this
+
+/-- One byte of a filled region against one byte of the list that the contract asks for. -/
+macro "contract_byte" : tactic => `(tactic| (
+  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at,
+    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.getD_eq_getElem?_getD]
+  repeat' split
+  all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  all_goals contract_index
+  all_goals (first
+    | rfl
+    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
+         BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
+       first | contract_near | contract_table | contract_last))))
+
+/-- Compare a region that a loop has filled per byte. Other goals stay as they are. -/
+elab "contract_filled" : tactic => do
+  let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
+  let some (_, a, b) := t.app3? ``Eq | return
+  if a.isAppOf ``mout then evalTactic (← `(tactic| refine mout_ext ?_ ?_))
+  else if b.isAppOf ``mout then evalTactic (← `(tactic| refine Eq.symm (mout_ext ?_ ?_)))
+  else return
+  let g :: rest ← getGoals | return
+  let h :: rest := rest | return
+  setGoals [g]
+  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, mout_length])))
+  unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last))
+  setGoals [h]
+  evalTactic (← `(tactic| (intro j hj; contract_byte)))
+  setGoals ((← getUnsolvedGoals) ++ rest)
+
+/-- `contract_last`, and if that leaves an equation between lists of bytes open, one byte at an index that stands for all. A
+path that doesn't enter a loop leaves such an equation about the region as it was. The error is the one of `contract_last`. -/
+elab "contract_final" : tactic => do
+  let s ← saveState
+  try evalTactic (← `(tactic| contract_last))
+  catch e =>
+    s.restore
+    let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
+    unless (t.app3? ``Eq).any fun (ty, _, _) => ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``BitVec 1 do throw e
+    try
+      evalTactic (← `(tactic| (refine N.bytes_ext ?_ ?_
+                               · (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map])
+                                 first | done | contract_near | contract_last
+                               · intro j hj; contract_byte)))
+      trace[RV2Lean.contract] "a leaf closed by one byte of a list"
+    catch _ =>
+      s.restore
+      throw e
+
 /-- The shape of lists and words in a goal without conditionals. -/
 syntax "contract_tidy" : tactic
 macro_rules
@@ -1016,7 +1108,7 @@ macro_rules
   | `(tactic| contract_deep) => `(tactic| (
       contract_tidy
       try contract_floor
-      all_goals (first | with_reducible assumption | contract_near | contract_table | (contract_low; contract_table) | contract_last)))
+      all_goals (first | with_reducible assumption | contract_near | contract_table | (contract_low; contract_table) | contract_final)))
 
 /-- `contract_plain` on each case of a goal, one case after the other. The first case that stays open is an error, before
 the later ones are split. -/
@@ -1092,5 +1184,6 @@ macro_rules
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
+      all_goals contract_filled
       contract_end))
 end RV2Lean.Contract.Auto

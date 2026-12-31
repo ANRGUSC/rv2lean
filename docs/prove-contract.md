@@ -142,15 +142,42 @@ Three things keep long runs affordable. The path condition stays short: after `x
 and when one value is left it says so. If a region may be too short, the run splits on an input with few values
 that its length depends on, and reads powers and constant tables at the known value. High bits set above a small number become a sum.
 
+### Loops with an open count
+
+A loop with a count that is an input is unrolled, one path per count, as long as at most 64 iterations may follow. If more may
+follow, or the run can't go on at an address inside the loop, the run looks for a summary:
+
+1. It goes back to the state at the head of the loop and tries one iteration a few times. These trial runs are thrown away. They suggest
+   how much each register grows, where the iteration stores, and bounds on the index from the conditions to stay in the loop.
+2. The proof is an induction over the index ([`count_up`](../RV2Lean/ContractLoop.lean)), with a statement at the head of the loop only.
+   One symbolic iteration, by the same step lemmas as any other code, leads from iteration `i` to `i + 1` or out of the loop. The bounds, the
+   place of each store, the stored value and that the index doesn't wrap are proved there. So the theorem holds for every count, and it says
+   that the loop ends.
+3. What a loop has stored is a filled part of the block: `n` bytes from some place on, given by a function of the index, and the old bytes elsewhere.
+   The length may be any number, so at the return the region is compared with the contract at one index that stands for all.
+
+A wrong guess ends as a failed proof, never as an accepted one. Unrolling comes first where a loop may run at most 64 times, and it is the
+only way for a loop without a plan. A loop that may run longer and has a plan gets a summary at once, and the run doesn't go back to unrolling
+if the proof then fails. The number 64 is that of the sibling tools: about as many paths as a run can afford for one
+loop. It only decides what is tried, so a bad value can cost a proof and nothing else. A run without an open branch in a loop
+takes the same steps as before. `loops` in the line `contract-run` counts the summaries that a run used, `loop_trials` the attempts to find one.
+`set_option trace.RV2Lean.loop true` says why a loop has none. [tests/loops.sh](../tests/loops.sh) has loops for every
+count, and cases that must stay open.
+
 The search itself is untrusted. If it makes a mistake, Lean rejects the module. The Python code that copies the
 bytes, the entry address and the parameter kinds of the ELF into `target` is trusted. The function is the one named
 `cc2lean_<id>`, and an ELF without that symbol is refused.
 
 ## Limits
 
-* Loops are unrolled and paths are not merged. A loop must have a bound that `pre` gives. A copy whose length is an input costs one path
-  per length, and two such lengths multiply. About 100,000 instructions over all paths fit in five minutes, less if the
+* Paths are not merged. A loop that has no summary is unrolled. It must have a bound that `pre` gives, costs one path
+  per count, and two such counts multiply. About 100,000 instructions over all paths fit in five minutes, less if the
   contract speaks about long regions. `--steps` stops a run earlier.
+* A loop has a summary only if its body has no call, no loop inside and at most four branches, each register grows by a constant or gets a value
+  that doesn't depend on earlier iterations, the exit is linear in the index, and an iteration stores at most once into a
+  block, next to the store before it and going up. So sums and checksums, loops that end on the data (such as the search for the end of a string),
+  and fills from the end have none. The lemmas cover stores of 2 and 4 bytes, but no example here shows that a contract about them closes.
+  A region that the code writes both at constant places and in such a loop stays open.
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
 * Equations that need reasoning about products of unknown words often stay open. For bit operations the byte-wise rule covers
