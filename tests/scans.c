@@ -8,5 +8,16 @@ void cc2lean_line(uint8_t *to, const uint8_t *from) { uint8_t c; do { c = *from+
 void cc2lean_blank(uint8_t *p) { for (uint32_t i = 0; p[i] != 9; i++) p[i] = 0x20; }
 /* Reads one byte further than the search has looked. */
 uint32_t cc2lean_peek(const uint8_t *p) { uint32_t n = 0; while (p[n + 1] != 0x3b) n++; return n; }
-/* Writes ahead of the search, so the tab that should end it may be gone. */
-void cc2lean_blot(uint8_t *p) { for (uint32_t i = 0; p[i] != 9; i++) p[i + 1] = 0x20; }
+/* Changes the byte ahead of the search, so the tab that should end it may be gone. */
+void cc2lean_blot(uint8_t *p) { for (uint32_t i = 0; p[i] != 9; i++) p[i + 1] ^= 0x20; }
+/* A field of 40 bytes: dashes, over them the word with its first space, a colon in place of that space, a hash mark at the end.
+   A copy of the field goes to `out`. */
+void cc2lean_stamp(uint8_t *field, const uint8_t *word, uint8_t *out) {
+  for (uint32_t i = 0; i < 40; i++) field[i] = 0x2d;
+  uint32_t n = 0;
+  uint8_t c;
+  do { c = word[n]; field[n] = c; n++; } while (c != 0x20);
+  field[n - 1] = 0x3a;
+  field[39] = 0x23;
+  for (uint32_t i = 0; i < 40; i++) out[i] = field[i];
+}

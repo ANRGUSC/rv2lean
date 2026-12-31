@@ -53,6 +53,25 @@ theorem over_sel {j x k a b : Nat} {f : Nat → Nat} (ha : V.byte x 0 = a) (hb :
   · rw [ite_eq_left c, ite_eq_left c, show k - j = 0 by omega]; exact ha
   · rw [ite_eq_right c, ite_eq_right c]; exact hb
 
+/-! A read at a place that is not a constant, in a block with values recorded at constant places: the value is the
+recorded one if the place is that constant, for each constant that the facts don't rule out. -/
+
+theorem dress_nil {f : Nat → Nat} {j b : Nat} (h : f j = b) : dress [] f j = b := h
+theorem dress_skip {k v : Nat} {ks : List (Nat × Nat)} {f : Nat → Nat} {j b : Nat} (hk : j ≠ k) (h : dress ks f j = b) :
+    dress ((k, v) :: ks) f j = b := by
+  show (if j = k then v else dress ks f j) = b
+  rw [ite_eq_right hk]; exact h
+theorem dress_sel {k v : Nat} {ks : List (Nat × Nat)} {f : Nat → Nat} {j b : Nat} (h : dress ks f j = b) :
+    dress ((k, v) :: ks) f j = V.sel k 1 j v b := by
+  show (if j = k then v else dress ks f j) = _
+  unfold V.sel
+  by_cases c : j = k
+  · rw [ite_eq_left c, ite_eq_left (by omega)]
+  · rw [ite_eq_right c, ite_eq_right (by omega)]; exact h
+theorem cell_dressed {t : Tr} {f : Nat → Nat} {all : List (Nat × Nat)} {j v : Nat}
+    (cover : (t.every fun k => all.any fun p => Nat.beq p.1 k) = true) (keeps : Keeps t all) (h : dress all f j = v) : cell t f j = v :=
+  (congrFun (cell_dress cover keeps) j).trans h
+
 namespace Scan
 open Lean Meta
 
