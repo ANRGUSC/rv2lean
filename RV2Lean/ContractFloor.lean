@@ -370,7 +370,6 @@ partial def divP (p : Poly) (m : Nat) (fuel : Nat := 12) : FM (Poly × Expr) := 
       let h1 := mkAppN (mkConst ``fl_gcd) #[pe, ye, mE', gE, mE, ← mkDecideProof (← mkAppM ``LT.lt #[iLit 0, gE]), he, hm]
       let (q, h2) ← divP y (m / g) (fuel - 1)
       return ← fin q (← mkEqTrans h1 h2)
-  let s ← get
   let h : Poly := (p.map fun (c, n) => (c / mI, n)).filter (·.1 != 0)
   let r : Poly := (p.map fun (c, n) => (c % mI, n)).filter (·.1 != 0)
   let split (h r : Poly) : FM Expr := do
@@ -512,7 +511,7 @@ where
     | (``V.sltu, #[a, b]) =>
       let some (n, la) ← (← get).upper a | return ← atom e
       let some (m, lb) ← (← get).upper b | return ← atom e
-      let K := 2 ^ ((max n m).log2 + 1)
+      let K : Nat := 2 ^ ((max n m).log2 + 1)
       let KE := iLit K
       let (p, ha) ← fnf a; let (q, hb) ← fnf b
       let D := q.pAdd ((p.pAdd (Poly.const 1)).pSmul (-1))
