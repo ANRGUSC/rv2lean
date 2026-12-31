@@ -117,8 +117,8 @@ The input is not searched for here. The cohort command passes the input that its
    and linear arithmetic close `post`. A goal that depends on a few small numbers only, such as a byte or a six-bit
    digit, is checked as a finite table by the kernel. No rule names a function.
    A goal about two or more bytes, and nothing else, can close by [classes](../RV2Lean/ContractClass.lean) as a
-   whole, before its conditionals are split. The plain rules go first, and classes come in when they leave a case open. Only a goal
-   that goes through an AND of two unknown words, as in code that selects by a mask, starts with classes. Often each byte matters only through a few numbers, such as a flag or two bits of a digit. Words that mix bytes by
+   whole, before its conditionals are split. The plain rules go first, and classes come in when they leave a case open. A goal
+   with so many comparisons, wraps, sign bits and conditionals that they could make more than 4096 cases starts with classes. Often each byte matters only through a few numbers, such as a flag or two bits of a digit. Words that mix bytes by
    shifts, OR, AND, XOR or sums without carries are taken apart into bit fields, each from one byte. The kernel checks over the
    256 values of each byte which combinations of these numbers it gives, and then the goal once per choice, up to the 4096 cases
    of the table rule. If it doesn't fit, the goal goes on to the other rules unchanged.

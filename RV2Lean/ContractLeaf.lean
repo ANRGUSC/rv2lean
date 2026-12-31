@@ -598,19 +598,35 @@ elab "contract_table" : tactic => do
     table g true
   replaceMainGoal []
 
+/-- The two-way choices in a term: comparisons, wraps, sign bits and conditionals, each counted once. Rules that split cases
+may need one case for every way to make them all. -/
+partial def choices (e : Expr) (seen : Std.HashSet Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr × Std.HashSet Expr := Id.run do
+  if seen.contains e then return (seen, acc)
+  let seen := seen.insert e
+  match e with
+  | .app f a =>
+    let two := [``V.sub, ``V.sra, ``V.sltu, ``V.slt, ``V.slti].any (e.isAppOfArity · 2)
+    let acc := if e.hasLooseBVars || !e.hasFVar then acc else if two then acc.insert e
+      else if e.isAppOfArity ``ite 5 then acc.insert (e.getArg! 1) else acc
+    let (seen, acc) := choices f seen acc
+    return choices a seen acc
+  | .lam _ t b _ | .forallE _ t b _ =>
+    let (seen, acc) := choices t seen acc
+    return choices b seen acc
+  | .mdata _ e | .proj _ _ e => return choices e seen acc
+  | _ => return (seen, acc)
+
 /-- What a goal is made of, also behind the names in it: whether that is two or more input bytes and nothing else, and
-whether a number in it goes through an AND of two unknown words. Code without branches selects by such masks. The linear
-rules know only a bound for the AND, and split cases on every sign bit that a mask is made of. -/
-def onlyBytes (g : MVarId) : MetaM (Bool × Bool) := g.withContext do
+how many two-way choices there are. -/
+def onlyBytes (g : MVarId) : MetaM (Bool × Nat) := g.withContext do
   let byte (x : Expr) : MetaM Bool := do return ((← instantiateMVars (← inferType x)).app1? ``BitVec).bind numOf? == some 8
-  let masks (e : Expr) : Bool := (e.find? fun x => x.isAppOfArity ``V.and 2 && x.appArg!.hasFVar && x.appFn!.appArg!.hasFVar).isSome
   let mut defs : Std.HashMap FVarId Expr := {}
   for d in ← getLCtx do
     if d.isImplementationDetail then continue
     if let some (_, x, v) := (← instantiateMVars d.type).app3? ``Eq then
       if x.isFVar && !v.containsFVar x.fvarId! then defs := defs.insert x.fvarId! v
   let goal ← instantiateMVars (← g.getType)
-  let mut masked := masks goal
+  let mut found := choices goal {} {}
   let mut seen : Std.HashSet FVarId := {}
   let mut todo := (collectFVars {} goal).fvarIds.toList
   let mut n := 0
@@ -621,10 +637,10 @@ def onlyBytes (g : MVarId) : MetaM (Bool × Bool) := g.withContext do
     seen := seen.insert x
     if ← byte (.fvar x) then n := n + 1
     else if let some v := defs[x]? then
-      masked := masked || masks v
+      found := choices v found.1 found.2
       todo := (collectFVars {} v).fvarIds.toList ++ todo
-    else return (false, masked)
-  return (n ≥ 2, masked)
+    else return (false, 0)
+  return (n ≥ 2, found.2.size)
 
 /-- Close a goal about two or more bytes by the few values that matter of each (`ContractClass.lean`). It says no at once
 if the goal speaks of anything else. -/
@@ -884,14 +900,15 @@ partial def plainCases : TacticM Unit := do
 
 /-- The end of a leaf. The conditionals of the goal are split and each case goes to the rules. A goal about several bytes may
 have far too many cases for that, and few classes. So if one of its cases is left to the rules that search, the whole goal is
-first tried by classes. Where the plain rules close all cases, nothing changes. If the goal goes through masks, the plain
-rules can be as slow as the search, and classes come before them. -/
+first tried by classes. Where the plain rules close all cases, nothing changes. If the goal has so many two-way choices that
+they could make more cases than the largest table, the plain rules can be as slow as the search, and classes come before
+them. -/
 elab "contract_end" : tactic => do
   let g ← getMainGoal
   let s ← saveState
-  let (bytes, masked) ← onlyBytes g
+  let (bytes, n) ← onlyBytes g
   if bytes then
-    unless masked do
+    if 2 ^ n ≤ tableLimit then
       try return ← Term.withoutErrToSorry <| Tactic.withoutRecover plainCases
       catch _ => s.restore
     try return ← evalTactic (← `(tactic| contract_classes))
