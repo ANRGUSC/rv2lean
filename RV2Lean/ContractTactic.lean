@@ -3826,7 +3826,11 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     return r
   -- A loop that ends on the first 0 is rarely covered by the first run, and an end that it can't prove may take minutes: it
   -- shows without proofs that it gets to the end.
-  let r ← if (← IO.getEnv "RVSUMM").isSome then (do let r ← attempt true false; if let .error ex := r then logInfo m!"summary run: {ex.toMessageData}"; if let .error ex := r then throw ex; pure r) else if dry || firsts.isEmpty then attempt false true else
+  let r ← if (← IO.getEnv "RVSUMM").isSome then
+      match ← attempt true false with
+      | .error ex => logInfo m!"summary run: {ex.toMessageData}"; pure (.error ex)
+      | r => pure r
+    else if dry || firsts.isEmpty then attempt false true else
     let r ← attempt false true (dry := true)
     -- what a run without proofs has kept has no theorems
     fetches.set {}
@@ -3839,6 +3843,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let r ← match r with
     | .ok _ => pure r
     | .error ex =>
+      if (← IO.getEnv "RVSUMM").isSome then pure r else
       if !(← cx.saw.get) || (← IO.checkCanceled) then pure r else
       -- what the first run has reported counts only if the second one fails
       let first ← Core.getMessageLog
