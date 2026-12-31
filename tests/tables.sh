@@ -3,7 +3,7 @@
 # argument. It closes none of the contracts that differ from the tables at one argument.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-lake build RV2Lean.ContractTruthTac RV2Lean.ContractWitness RV2Lean.ContractRefute CC2Lean contract-judge
+lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness RV2Lean.ContractRefute CC2Lean contract-judge
 o=build/tables
 rm -rf "$o"
 mkdir -p "$o"

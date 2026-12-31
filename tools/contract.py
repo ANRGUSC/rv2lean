@@ -160,7 +160,7 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
         for k, x in enumerate(xs):
             cases += f'  obtain ⟨{x}, {l}{k + 1}, rfl, {h}{k + 1}⟩ := cons_of_length {h}{k or ""}\n'
         cases += f'  obtain rfl := nil_of_length {h}{len(xs) or ""}\n'
-    out = head(image, contract, text, module_name, data, frame, entry, more='import RV2Lean.ContractTruthTac\n' if tables else '') + f'''set_option maxHeartbeats 0 in
+    out = head(image, contract, text, module_name, data, frame, entry) + f'''set_option maxHeartbeats 0 in
 theorem run{args} (s : Machine.RiscV.State)
     (hpre : {name}.contract.pre {i} = true) (e : Entry target {i} {L(ps)} s) :
     Goal (env target {name}.contract {i} {L(ps)} s) True (start target {i} {L(ps)} s) := by
