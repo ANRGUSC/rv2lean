@@ -21,6 +21,10 @@ theorem fld_none (x lo : Nat) : fld x lo 0 = 0 := by unfold fld; rw [Nat.pow_zer
 /-- A number is its own lowest field, if that is wide enough. -/
 theorem fld_all {x t m w : Nat} (h : x < m) (l : m = 2 ^ w) (e : fld x 0 w = t) : x = t := by
   subst l; rw [← e]; unfold fld; rw [Nat.pow_zero, Nat.div_one, Nat.mod_eq_of_lt h]
+/-- Bits of a word: only the lowest `w` count. -/
+theorem fld_word {x t w : Nat} (e : fld x 0 w = t) : BitVec.ofNat w x = BitVec.ofNat w t := by
+  subst e; refine BitVec.eq_of_toNat_eq ?_
+  unfold fld; rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.pow_zero, Nat.div_one, Nat.mod_mod]
 theorem fld_or {p q a b lo w : Nat} (h : fld p lo w = a) (k : fld q lo w = b) : fld (V.or p q) lo w = V.or a b := by
   subst h k
   refine Nat.eq_of_testBit_eq fun i => ?_
@@ -321,6 +325,11 @@ def Classes.step (c : Classes) (cx : Cx) (e : Expr) : Simp.SimpM Simp.Step := do
       return .done { expr := ← mkEq b (.const ``Bool.true []), proof? := some (lem "as_decide" #[e, inst]) }
     if t == nat || t.isConstOf ``Bool then return .done { expr := e }
     return .continue
+  if e.isAppOfArity ``BitVec.ofNat 2 then
+    let some w := numOf? (e.getArg! 0) | return .continue
+    let x := e.getArg! 1
+    let (some (r, h), _) ← ((c.field x 0 w).run cx).run {} | return .continue
+    return .done { expr := mkApp2 (.const ``BitVec.ofNat []) (e.getArg! 0) r, proof? := some (lem "fld_word" #[x, r, e.getArg! 0, h]) }
   unless t == nat do return .continue
   let mixes := (e.getAppFn.constName?.map (·.getPrefix)) == some `RV2Lean.Contract.V || e.isAppOfArity ``HAdd.hAdd 6 ||
     e.isAppOfArity ``HMul.hMul 6 || e.isAppOfArity ``HDiv.hDiv 6 || e.isAppOfArity ``HMod.hMod 6
