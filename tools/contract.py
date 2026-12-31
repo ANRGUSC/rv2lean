@@ -140,7 +140,9 @@ def target : Target where
 '''
 
 
-def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=()):
+def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), way=''):
+    """`way`: '' for the old way of running, 'rounds' for the run by rounds, 'ask' for a probe that stops where rounds could help."""
+    way = way and f' {way}'
     name = contract['id']
     kinds = [p['kind'] for p in contract['params']]
     ret = contract['returns']
@@ -152,7 +154,7 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
     B = lambda b: 'true' if b else 'false'
     unfold = ', '.join(definitions(text, name))
     args = ''.join(f' ({x} : BitVec 64)' for x in vs) + ''.join(f' ({x} : List (BitVec 8))' for x in rs) + ''.join(f' ({x} : Nat)' for x in ps)
-    body = f'contract_probe {steps}' if probe else f'contract_run {steps} => contract_leaf [{unfold}]'
+    body = f'contract_probe {steps}{way}' if probe else f'contract_run {steps}{way} => contract_leaf [{unfold}]'
     cases = ''
     for l, h, xs in (('sc', 'h1', vs), ('rg', 'h2', rs), ('ps', 'h3', ps)):
         for k, x in enumerate(xs):
@@ -247,6 +249,9 @@ def first_error(log):
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
+OLD_WAY = 15        # seconds for the dry run in the old way where a run by rounds could help
+
+
 def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=None, cpus=None):
     t0 = time.time()
     left = lambda: max(1, limit - (time.time() - t0))
@@ -274,16 +279,30 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     if bad:
         return done('unsupported', bad)
     probe = out / f'Probe{name}.lean'
-    probe.write_text(module(image, contract, text, f'Contract{name}', [(g, True, True) for g in image.data], 4096, True, steps, entry))
-    r, log = lean([probe], out, env, out / f'{name}.probe.log', left(), memory, cpus)
-    s = stats(log)
+
+    def dry(way, limit):
+        probe.write_text(module(image, contract, text, f'Contract{name}', [(g, True, True) for g in image.data], 4096, True, steps, entry, way=way))
+        r, log = lean([probe], out, env, out / f'{name}.probe.log', min(limit, left()), memory, cpus)
+        return r, log, stats(log)
+
+    way = ''
+    r, log, s = dry('ask', limit)
+    if not s and 'error: rounds:' in log:
+        # A run by rounds could help. The old way still comes first, and rounds only if it doesn't end soon.
+        r, log, s = dry('', OLD_WAY)
+        if not s:
+            old, way = (r, log), 'rounds'
+            r, log, s = dry(way, limit)
+            if not s:
+                way = ''
+                r, log, s = dry(way, limit) if isinstance(old[0], str) else (*old, None)
     if not s:
         return done('inconclusive', f'symbolic run: {r if isinstance(r, str) else first_error(log) or 'nothing to run, pre may hold for no input'}')
     row['probe'] = s
     data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
     frame = (s['frame'] + 15) // 16 * 16
     m = out / f'Meets{name}.lean'
-    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds)))
+    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), way))
     r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
     row['run'] = stats(log)
     if r != 0:

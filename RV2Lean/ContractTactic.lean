@@ -122,6 +122,8 @@ structure St where
   ask : Nat := 0
   /-- the registers have their names for this arrival at the head of a loop -/
   named : Bool := false
+  /-- the product of the numbers of values for which this path was split on an input -/
+  fan : Nat := 1
   deriving Inhabited
 
 /-- A change of the start bytes of a block by a store at a place that is not a constant. `fn` gives all bytes after it. -/
@@ -178,6 +180,8 @@ structure Plan where
   invs : Array Expr := #[]
   /-- few iterations follow -/
   short : Bool := false
+  /-- a number that the index doesn't pass, and the member of `invs` that it comes from. `i ≤ limit` is the last of `invs`. -/
+  limit : Option (Nat × Nat) := none
   deriving Inhabited
 
 /-- The loop that the run is inside of, in iteration `i`. -/
@@ -186,10 +190,14 @@ structure LoopIn where
   last : Nat
   again : Expr
   i : Expr
+  /-- proofs of the plan's `invs` for `i` -/
+  invs : Array Expr
   plan : Plan
   /-- the state at the head -/
   st : St
   blocks : Array Block
+  /-- a proof that the bound on the index is at most the plan's `limit`, under the path condition at the head -/
+  most : Expr := default
 
 /-- A run of one iteration that is thrown away. It collects the states that arrive at the head again. -/
 structure Trial where
@@ -239,12 +247,18 @@ structure Cx where
   index : Array Expr := #[]
   loop : Option LoopIn := none
   trial : Option Trial := none
-  /-- the second way of running: branches over a few computing instructions are joined, and registers get names at the heads of loops -/
+  /-- the run by rounds: branches over a few computing instructions are joined, and registers get names at the heads of loops -/
   fold : Bool := false
-  /-- never start the second way -/
+  /-- don't look for a place where a run by rounds could help -/
   noFold : Bool := false
   /-- the names: for each, its bound and its equation, with their proofs -/
   names : Array (Expr × Expr) := #[]
+  /-- the second run: summaries come first, and inputs with many values are not split on -/
+  eager : Bool := false
+  /-- stop when the splits on inputs multiply, so that the second run starts early -/
+  watch : Bool := false
+  /-- set when a path is at the head of a loop that a summary could be about -/
+  saw : IO.Ref Bool
 
 structure Stats where
   steps : Nat := 0
@@ -268,7 +282,7 @@ structure Stats where
   plans : Std.HashMap Nat Plan := {}
   /-- trial runs so far for a branch -/
   asked : Std.HashMap Nat Nat := {}
-  /-- branches joined and names given in the second way of running, and paths that the premises exclude -/
+  /-- branches joined and names given in the run by rounds, and paths that the premises exclude -/
   joined : Nat := 0
   named : Nat := 0
   cut : Nat := 0
@@ -936,6 +950,8 @@ structure Om where
   noisy : Bool := false
   /-- Split sums and reductions into cases instead of using `%`. -/
   split : Bool := false
+  /-- Shifted words are numbers that nothing is known about but their bound. -/
+  whole : Bool := false
 
 abbrev OM := StateRefT Om M
 
@@ -1020,6 +1036,7 @@ partial def atom (e : Expr) (type : Expr := nat) : OM Expr := do
       let (m, h) ← ub e
       if m ≤ 2 ^ 64 then addFact (ltN x (numeral m)) h
     catch _ => pure ()
+  if (← get).whole && (e.isAppOf ``V.shl || e.isAppOf ``V.shr) then return x
   let a := e.getAppArgs
   let f := e.getAppFn
   match f.constName? with
@@ -1083,6 +1100,7 @@ partial def val (e : Expr) : OM Expr := do
   let a := e.getAppArgs
   let w := numeral two32
   let lit1 (k : Nat) := (numOf? a[k]!).isSome
+  if (← get).whole && (e.isAppOf ``V.shl || e.isAppOf ``V.shr) then return ← atom e
   if let some h ← exact? e then
     let _ := h
     return ← atom e
@@ -1194,7 +1212,7 @@ def callOmega (lctx : LocalContext) (hyps : Array Expr) (g : Expr) : MetaM (Opti
     tryCatchRuntimeEx main fun e => return (none, ← e.toMessageData.toString)
 
 /-- Prove `goal` from facts by `omega`, over fresh variables. -/
-def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split := false) : M (Option Expr) := do
+def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split := false) (whole := false) : M (Option Expr) := do
   let t0 ← IO.monoMsNow
   let r ← (do
     let go : OM (Option Expr) := do
@@ -1208,7 +1226,7 @@ def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split 
       if pf.hasMVar then return none
       let f := o.lctx.mkLambda o.fvars pf
       return some (mkAppN f o.args)
-    go.run' {noisy, split})
+    go.run' {noisy, split, whole})
   let t1 ← IO.monoMsNow
   modify fun s => {s with calls := s.calls + 1, omegaMs := s.omegaMs + (t1 - t0)}
   return r
@@ -1270,6 +1288,18 @@ def direct (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr
             want := want.insert r
             grew := true
   let mut fs : Array (Expr × Expr) := #[]
+  for (t, h) in facts do
+    if (← rootsOf t).all want.contains then fs := fs.push (t, h)
+  return fs
+
+/-- The facts about the goal's inputs and the inputs that share a fact with them. -/
+def close (facts : Array (Expr × Expr)) (goal : Expr) : M (Array (Expr × Expr)) := do
+  let first := Std.HashSet.ofArray (← rootsOf goal)
+  let mut want := first
+  for (t, _) in facts do
+    let rs ← rootsOf t
+    if rs.size ≤ 3 && rs.any first.contains then for r in rs do want := want.insert r
+  let mut fs := #[]
   for (t, h) in facts do
     if (← rootsOf t).all want.contains then fs := fs.push (t, h)
   return fs
@@ -1366,7 +1396,18 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
     let mut all := cx.facts
     for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
     let fs ← relevant (all ++ (← lookups st all goal p)) goal
-    match ← linear fs goal with
+    -- with summaries there are many facts about loops: those about the goal's own inputs settle most questions
+    let near ← if cx.eager then close fs goal else pure #[]
+    let t0 ← IO.monoMsNow
+    let shifts := cx.eager && (goal.find? fun e => e.isAppOf ``V.shl || e.isAppOf ``V.shr).isSome
+    -- bounds alone are often enough, and give the shortest proofs
+    let r ← if cx.eager then linear #[] goal (whole := shifts) else pure none
+    let r ← if r.isNone && shifts then linear near goal (whole := true) else pure r
+    let r ← if r.isNone && cx.eager && near.size < fs.size then linear near goal else pure r
+    let r ← if r.isSome then pure r else linear fs goal
+    -- a dry run needs the answer only
+    if cx.dry && cx.eager then return r.map fun _ => default
+    match r with
     | none => return none
     | some h => return some (h.abstract #[p])
 
@@ -1679,8 +1720,8 @@ partial def loose (cx : Cx) (e : Expr) : List Expr :=
 
 /-- An input in `e` that has few values. Running once for each value keeps loops concrete. -/
 partial def few (e : Expr) : M (Option Expr) := do
-  if (litOf? e).isSome then return none
-  if let some (n, _) := (← read).bounds[e]? then return if n ≤ 66 then some e else none
+  if (litOf? e).isSome || (← read).index.contains e then return none
+  if let some (n, _) := (← read).bounds[e]? then return if n ≤ (if (← read).eager then 8 else 66) then some e else none
   let a := e.getAppArgs
   match e.getAppFn.constName? with
   | some n =>
@@ -1923,6 +1964,17 @@ def branchTy : Expr := pairT (.sort 0) nat
 def loadTy : Expr := pairT nat (pairT nat (pairT nat (.forallE `a nat nat .default)))
 def storeTy : Expr := pairT nat (pairT nat nat)
 
+/-- Byte `j` of a block at the call. If the code writes to the data around it, the second run takes the byte as unknown: a counter
+that goes up before it is set to 0 must not make the theorem depend on its start value. Otherwise the value in the file is used, and the
+theorem may need it as a premise. -/
+def atCall (b : Block) (j : Nat) : M Expr := do
+  let cx ← read
+  let .data d := b.kind | return b.byte j
+  if cx.dry && cx.eager && (← get).dirty.contains d then
+    return mkApp2 (.const ``byteAt []) (mkApp (.const ``Machine.RiscV.State.memory []) cx.s) (addN (lit b.base) (lit j))
+  modify fun s => {s with fresh := s.fresh.insert d}
+  return b.byte j
+
 /-- The words of the memory cells of a load. -/
 def cells (st : St) (o j n : Nat) : M (Array Expr) := do
   let b := (← read).blocks[o]!
@@ -1931,8 +1983,7 @@ def cells (st : St) (o j n : Nat) : M (Array Expr) := do
       match st.mem[o]!.get (j + k) with
       | some v => pure v
       | none =>
-        if let .data d := b.kind then modify fun s => {s with fresh := s.fresh.insert d}
-        pure (b.byte (j + k))
+        atCall b (j + k)
     else pure (lit 0)
 
 def addrOf (st : St) (a : Machine.RiscV.Reg) (d : Int) : M (Expr × Res) := do
@@ -1958,6 +2009,27 @@ def onlyValue (st : St) (x : Expr) : M (Option Nat) := do
   match left with
   | [n] => return some n
   | _ => return none
+
+/-- The blocks lie where they did at the call. Said block by block: a comparison of the lists as a whole would compare their bytes. -/
+def spansE (bs : Array Block) : Expr := Id.run do
+  let first := bs.map fun b => {b with expr := b.orig}
+  let mut pf := mkApp2 (.const ``Eq.refl [1]) (mkApp (.const ``List [0]) (pairT nat nat))
+    (mkApp4 (.const ``List.map [0, 0]) (.const ``Obj []) (pairT nat nat) (.const ``Obj.span []) (.app (.const ``List.nil [0]) (.const ``Obj [])))
+  for k' in [0:bs.size] do
+    let k := bs.size - 1 - k'
+    let b := bs[k]!
+    let (as, as') := (listE (bs.extract (k + 1) bs.size), listE (first.extract (k + 1) bs.size))
+    pf := if b.layers.isEmpty then mkAppN (.const ``spans_keep []) #[b.orig, as, as', pf]
+      else mkAppN (.const ``spans_put []) #[b.orig, b.start, as, as', pf]
+  return pf
+
+/-- The function `f` with the recorded values of `t`. -/
+def dressed (t : TN) (f : Expr) : Expr :=
+  let ks := t.keys 0 1
+  if ks.isEmpty then f else
+  let j := Expr.bvar 0
+  .lam `j nat (ks.foldr (init := f.beta #[j]) fun k e =>
+    mkApp5 (.const ``ite [1]) nat (eqNat j (lit k)) (mkApp2 (.const ``instDecidableEqNat []) j (lit k)) (t.get k).get! e) .default
 
 /-- The path arrived at the caller: state the leaf and hand it to the leaf tactic. -/
 def finishPath (st : St) (absurd := false) : M Expr := do
@@ -1994,7 +2066,6 @@ def finishPath (st : St) (absurd := false) : M Expr := do
     let mut m := st.mem[k + 1]!.top
     let mut loose := filled.any fun f => (f.find? fun e => e.isAppOfArity ``List.getD 4 && e.getArg! 1 == r).isSome
     if !blk.layers.isEmpty then
-      unless st.mem[k + 1]!.top == 0 do throwError "region {k} is written at known and at unknown places"
       views := views.push (0, false, leProof 0 0)
       continue
     for t in terms do
@@ -2049,7 +2120,7 @@ def finishPath (st : St) (absurd := false) : M Expr := do
       lasts := lasts.push l1
     else if m = 0 then
       firsts := firsts.push r
-      lasts := lasts.push (if blk.layers.isEmpty then r else mkApp2 (.const ``mout []) blk.len blk.start)
+      lasts := lasts.push (if blk.layers.isEmpty then r else mkApp2 (.const ``mout []) blk.len (dressed st.mem[k + 1]! blk.start))
     else
       drops := drops.push t
       firsts := firsts.push (append l0 t)
@@ -2071,12 +2142,27 @@ def finishPath (st : St) (absurd := false) : M Expr := do
     let r := cx.regions[k]!
     let (m, all, h) := views[k]!
     let l1 := lists[k]!.2
+    let blk := cx.blocks[k + 1]!
     let refl := mkApp2 (.const ``Eq.refl [1]) listT l1
     if changed then
       let start := mkApp2 (.const ``startOf []) (listE cx.blocks) (lit (k + 1))
       let hs := mkApp2 (.const ``Eq.refl [1]) natFn start
       if !cx.blocks[k + 1]!.layers.isEmpty then
-        hl := mkAppN (.const ``lastOn_fill []) #[listE cx.blocks, Mx, lit (k + 1), r, cx.blocks[k + 1]!.start, rest, restNow, hs,
+        let t := st.mem[k + 1]!
+        if t.top != 0 then
+          let two := pairT nat nat
+          let ks := (t.keys 0 1).foldr (fun k l => mkApp3 (.const ``List.cons [0]) two (pairE nat nat (lit k) (t.get k).get!) l) (.app (.const ``List.nil [0]) two)
+          let g := dressed t blk.start
+          let mut kept := Expr.const ``True.intro []
+          let mut tail := Expr.app (.const ``List.nil [0]) two
+          for k in (t.keys 0 1).reverse do
+            let v := (t.get k).get!
+            let p := pairE nat nat (lit k) v
+            kept := mkAppN (.const ``keeps_cons []) #[t.expr, lit k, v, tail, reflSome nat v, kept]
+            tail := mkApp3 (.const ``List.cons [0]) two p tail
+          hl := mkAppN (.const ``lastOn_dress []) #[listE cx.blocks, Mx, lit (k + 1), r, blk.start, g, rest, restNow, ks, hs, reflTrue, kept,
+            mkApp2 (.const ``Eq.refl [1]) natFn g, hl]
+        else hl := mkAppN (.const ``lastOn_fill []) #[listE cx.blocks, Mx, lit (k + 1), r, cx.blocks[k + 1]!.start, rest, restNow, hs,
           mkApp2 (.const ``Eq.refl [1]) (.const ``Tr []) (.const ``Tr.nil []), hl]
       else
         let last0 := mkApp2 (.const ``Eq.refl [1]) (mkApp (.const ``List [0]) listT) lnil
@@ -2159,7 +2245,7 @@ def finishPath (st : St) (absurd := false) : M Expr := do
   let type ← mkForallFVars used stmt
   let t0 ← IO.monoMsNow
   let m ← withLCtx {} {} (mkFreshExprMVar type)
-  -- In the second way of running a leaf that stays open must be an exception and leave no message: the first way then runs
+  -- In the run by rounds a leaf that stays open must be an exception and leave no message: the first way then runs
   -- to its end. In the first way an open leaf is an error message of the leaf tactic, as it always was.
   let strict : MetaM (List MVarId × Lean.Elab.Term.State) :=
     (Lean.Elab.Term.withoutErrToSorry (Lean.Elab.Term.withSynthesize
@@ -2167,6 +2253,8 @@ def finishPath (st : St) (absurd := false) : M Expr := do
   let (left, _) ← (tryCatchRuntimeEx (if absurd || cx.fold then strict else Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
+  -- an error that the tactic has only reported must stop the first run too, so that the second one can start
+  if cx.watch && (← cx.saw.get) && (← instantiateMVars m).hasSorry then throwError "leaf at end of path {(← get).paths} open"
   let thm ← tryCatchRuntimeEx (do aux type (← instantiateMVars m)) fun ex => throwError "check of a leaf: {ex.toMessageData}"
   modify fun s => {s with leafMs := s.leafMs + 0}
   let t1 ← IO.monoMsNow
@@ -2223,10 +2311,8 @@ def finishPath (st : St) (absurd := false) : M Expr := do
         else mkAppN (.const ``clean_no []) #[l, Mx, cx.s, at', dataE d, ds, mkApp2 (.const ``Eq.refl [1]) trT (.const ``Tr.nil []),
           reflSome (.const ``Obj []) cx.blocks[1 + nr + k]!.expr, same]
       ds := mkApp3 (.const ``List.cons [0]) dataT (dataE d) ds
-    let pairs := mkApp (.const ``List [0]) (pairT nat nat)
-    let span := mkApp2 (.const ``Eq.refl [1]) pairs (mkApp4 (.const ``List.map [0, 0]) (.const ``Obj []) (pairT nat nat) (.const ``Obj.span []) l)
     return mkAppN (.const ``finishOn []) #[cx.T, cx.contract, cx.input, cx.ptrsE, cx.s, st.P, R, Mx, a, b, restNow, l, cx.entry,
-      reflNat a, reflNat b, under st hl, under st kept, span, same, under st postPf]
+      reflNat a, reflNat b, under st hl, under st kept, spansE cx.blocks, same, under st postPf]
   return mkAppN (.const ``finish []) #[cx.T, cx.contract, cx.input, cx.ptrsE, cx.s, st.P, R, Mx, a, b, restNow, cx.entry,
     reflNat a, reflNat b, under st hl, under st kept, clean, under st postPf]
 where
@@ -2312,8 +2398,13 @@ def unrollLimit : Nat := 64
 
 initialize restartId : InternalExceptionId ← registerInternalExceptionId `rvLoopRestart
 def restart (k : Nat) : Exception := .internal restartId (KVMap.empty.setNat `state k)
+/-- The splits on inputs on one path multiply to more than this: about as many paths as fit in five minutes. -/
+def fanLimit : Nat := 2000
+def isTooWide : Exception → Bool
+  | .internal id m => id == restartId && m.contains `wide
+  | _ => false
 def restartOf? : Exception → Option Nat
-  | .internal id m => if id == restartId then some (m.getNat `state 0) else none
+  | .internal id m => if id == restartId && m.contains `state then some (m.getNat `state 0) else none
   | _ => none
 
 /-- The last of the next instructions that jumps back to `pc`, and the number of instructions up to it. A body that calls a
@@ -2352,6 +2443,7 @@ def enter (st : St) : M (St × Option Nat) := do
   if cx.trial.isSome || cx.loop.isSome then return (st, none)
   let st := if st.heads.isEmpty then st else {st with heads := st.heads.filter fun (h, l, _) => h ≤ st.pc && st.pc ≤ l}
   let some (last, len) ← loopAt st.pc | return (st, none)
+  cx.saw.set true
   if st.heads.any (·.1 == st.pc) then return (st, none)
   let k := (← get).snapNo
   let st := {st with heads := (st.pc, last, len, k) :: st.heads}
@@ -2363,9 +2455,7 @@ def Cx.withBlocks (cx : Cx) (bs : Array Block) : M Cx := do
   let objT := Expr.const ``Obj []
   let l := listE bs
   let E := mkApp2 (.const ``Env.on []) cx.E0 l
-  let pairs := mkApp (.const ``List [0]) (pairT nat nat)
-  let span := mkApp2 (.const ``Eq.refl [1]) pairs (mkApp4 (.const ``List.map [0, 0]) objT (pairT nat nat) (.const ``Obj.span []) l)
-  let ok ← if cx.dry then pure default else addTheorem (.app (.const ``Env.Ok []) E) (mkAppN (.const ``Env.Ok.on []) #[cx.E0, l, cx.ok0, span])
+  let ok ← if cx.dry then pure default else addTheorem (.app (.const ``Env.Ok []) E) (mkAppN (.const ``Env.Ok.on []) #[cx.E0, l, cx.ok0, spansE bs])
   return {cx with E, ok, blocks := bs.map fun b => {b with here := reflSome objT b.expr}}
 
 /-- A proof, or in a trial run possibly none. -/
@@ -2421,12 +2511,12 @@ def placeOf (cx : Cx) (x : Expr) : Option (Nat × Expr × Expr) := do
   let b := cx.blocks[o]!
   return (o, lit b.base, sumE ts (c - b.base))
 
-/-- An access of `n` bytes at a place that depends on the index of a loop, or in a block that a loop has filled: the block,
+/-- An access of `n` bytes at a place that depends on the index of a loop, or in a block that a loop has filled, or in the second run at any place that is not constant: the block,
 the place in it, and proofs that the address is this place and that the block is long enough. -/
 def unknownPlace (st : St) (x : Expr) (n : Nat) (isLoad : Bool) : M (Option (Nat × Expr × Expr × Expr)) := do
   let cx ← read
-  if cx.trial.isNone && cx.index.isEmpty then
-    -- the second way of running: a byte of constant data at an index with a bound, instead of one path for each value
+  if cx.trial.isNone && cx.index.isEmpty && !cx.eager then
+    -- the run by rounds: a byte of constant data at an index with a bound, instead of one path for each value
     unless cx.fold && isLoad && n == 1 do return none
     let some (o, base, j) := placeOf cx x | return none
     let b := cx.blocks[o]!
@@ -2437,10 +2527,9 @@ def unknownPlace (st : St) (x : Expr) (n : Nat) (isLoad : Bool) : M (Option (Nat
     return some (o, j, at', fits)
   let some (o, base, j) := placeOf cx x | return none
   let b := cx.blocks[o]!
-  unless cx.trial.isSome || !b.layers.isEmpty || cx.index.any (x.containsFVar ·.fvarId!) do return none
-  -- a store over a recorded value takes its place
-  if let some m := litOf? j then
-    if cx.trial.isNone && !isLoad && (List.range n).any fun k => (st.mem[o]!.get (m + k)).isSome then return none
+  unless cx.trial.isSome || !b.layers.isEmpty || cx.eager && (litOf? j).isNone && !(isLoad && b.kind matches .data _) || cx.index.any (x.containsFVar ·.fvarId!) do return none
+  -- a store at a constant place is recorded there, on top of what a loop has filled
+  if (litOf? j).isSome && cx.trial.isNone && !isLoad then return none
   if o == 0 then modify fun s => {s with deep := max s.deep cx.target.frame}
   return some (o, j, ← must st (eqNat x (addN base j)), ← must st (leN (addN j (lit n)) b.len))
 
@@ -2473,8 +2562,7 @@ partial def startByte (st : St) (b : Block) (ls : List Layer) (j : Expr) : M (Ex
   match ls with
   | [] =>
     if (litOf? j).isSome then
-      if let .data d := b.kind then modify fun s => {s with fresh := s.fresh.insert d}
-      let v := b.byte (litOf? j).get!
+      let v ← atCall b (litOf? j).get!
       return (v, reflNat v)
     if let some v := b.first? j then return (v, reflNat v)
     if let .data d := b.kind then
@@ -2573,7 +2661,11 @@ where
   invs (i : Expr) (n : Nat) (R : TN) (vs : Array Expr) : M α := do
     if n < p.invs.size then
       let ty := (mkApp p.invs[n]! i).headBeta
-      withLocalDeclD `inv ty fun v => withReader (fun cx => {cx with facts := cx.facts.push (ty, v)}) (invs i (n + 1) R (vs.push v))
+      withLocalDeclD `inv ty fun v => withReader (fun cx => {cx with
+          facts := cx.facts.push (ty, v)
+          bounds := match p.limit with
+            | some (m, _) => if n + 1 == p.invs.size then cx.bounds.insert i (m + 1, mkApp3 (.const ``Nat.lt_succ_of_le []) i (lit m) v) else cx.bounds
+            | none => cx.bounds }) (invs i (n + 1) R (vs.push v))
     else stores i 0 R vs (← read).blocks
   stores (i : Expr) (n : Nat) (R : TN) (vs : Array Expr) (bs : Array Block) : M α := do
     if n == bs.size then
@@ -2664,6 +2756,33 @@ def foldBlocks (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr))
   let args := #[cx.E0, st.P, listE bs, listE out, symE st, under st same]
   return (out, fun k => mkAppN (.const ``Goal.rebase []) (args.push k))
 
+/-- The run has left the loop. If the conditions say `i + 1 = N` in all, this one equation takes the place of all that was known about the
+index. The wrapper goes back to the longer path condition. -/
+def leaveLoop (L : LoopIn) (E : Expr) (st : St) : M (St × Array (Expr × Expr) × (Expr → Expr)) := do
+  let cx ← read
+  unless cx.eager do return (st, cx.facts, id)
+  let n0 := L.st.facts.size
+  for v in L.plan.invs do
+    let some (_, _, a, T) := (v.beta #[L.i]).app4? ``LE.le | continue
+    if a != L.i || (litOf? T).isSome then continue
+    let (N, _) ← norm "add" T (lit 1)
+    let goal := eqNat (addN L.i (lit 1)) N
+    let some h ← prove? st goal | continue
+    let hyp : Expr := .bvar 0
+    let mut st' := {L.st with pc := st.pc, regs := st.regs, mem := st.mem, atHead := false, heads := st.heads, fan := st.fan}
+    let mut pf := projs (st.facts.size - n0) hyp
+    let push (st' : St) (pf t h : Expr) : St × Expr :=
+      ({st' with P := mkApp2 (.const ``And []) st'.P t, facts := st'.facts.push t}, mkApp4 (.const ``And.intro []) st'.P t pf h)
+    for k in [n0:st.facts.size] do
+      unless st.facts[k]!.containsFVar L.i.fvarId! do
+        (st', pf) := push st' pf st.facts[k]! (st.factProof k hyp)
+        st' := learn st'
+    (st', pf) := push st' pf goal h
+    let final := st'
+    let facts := cx.facts.filter fun (t, _) => !t.containsFVar L.i.fvarId! || (t.app4? ``LE.le).any fun (_, _, _, m) => (litOf? m).isSome
+    return (final, facts, fun k => mkAppN (.const ``Goal.weaken []) #[E, st.P, final.P, symE final, .lam `p st.P pf .default, k])
+  return (st, cx.facts, id)
+
 /-- The run is at the head again: the goal follows from the hypothesis of the induction. -/
 def closeLoop (L : LoopIn) (st : St) : M Expr := do
   let cx ← read
@@ -2673,11 +2792,44 @@ def closeLoop (L : LoopIn) (st : St) : M Expr := do
   for b in bs, b' in want do
     unless b.expr == b'.expr do throwError "a block is not as expected after an iteration: {b.expr}, not {b'.expr}"
   unless st.mem.map (·.expr) == L.st.mem.map (·.expr) do throwError "an iteration changes a value at a known place"
-  let hw ← must st (ltN next (lit two32))
+  -- `i ≤ T` and a condition that says `i ≠ T` give `i + 1 ≤ T`, without a word about what `T` is
+  let mut steps : Array (Option Expr) := #[]
+  for v in L.plan.invs, h in L.invs, k in [0:L.plan.invs.size] do
+    if let some (m, from') := L.plan.limit then
+      if k + 1 == L.plan.invs.size then
+        let T := (L.plan.invs[from']!.beta #[L.i]).getArg! 3
+        steps := steps.push (← match steps[from']! with
+          | some s => pure (some (mkAppN (.const ``Nat.le_trans []) #[next, T, lit m, s, .app L.most (projs (st.facts.size - L.st.facts.size) (.bvar 0))]))
+          | none => pure none)
+        continue
+    let some (_, _, a, T) := (v.beta #[L.i]).app4? ``LE.le | steps := steps.push none; continue
+    if a != L.i || cx.dry then steps := steps.push none; continue
+    let own := st.facts.extract L.st.facts.size st.facts.size
+    let ne ← withLocalDeclD `p st.P fun p => do
+      let mut fs := #[]
+      for h : k in [0:own.size] do
+        if own[k].containsFVar L.i.fvarId! then fs := fs.push (own[k], st.factProof (L.st.facts.size + k) p)
+      let goal := notE (eqNat a T)
+      let r ← linear fs goal (whole := true)
+      return r.map (·.abstract #[p])
+    steps := steps.push (ne.map fun ne => mkAppN (.const ``Nat.lt_of_le_of_ne []) #[a, T, h, ne])
+  let wrap ← match (steps.zip L.plan.invs).findSome? fun (s, v) => s.map fun s => (s, v) with
+    | some (s, v) =>
+      let T := (v.beta #[L.i]).getArg! 3
+      match ← below T two32 with
+      | some h => pure (some (mkAppN (.const ``Nat.lt_of_le_of_lt []) #[next, T, lit two32, s, h]))
+      | none => pure none
+    | none => pure none
+  let hw ← match wrap with
+    | some h => pure h
+    | none => must st (ltN next (lit two32))
   let any := (List.range 32).toArray.filterMap fun r => if L.plan.grow[r]!.isNone then some (st.reg r) else none
   let mut args := #[hw, hw]
   for x in any do args := args ++ #[x, ← small x]
-  for v in L.plan.invs do args := args.push (← must st (mkApp v next).headBeta)
+  for v in L.plan.invs, s in steps do
+    args := args.push (← match s with
+      | some h => pure h
+      | none => must st (mkApp v next).headBeta)
   let E := mkApp2 (.const ``Env.on []) cx.E0 (listE bs)
   let (_, names) ← nameRegs E st (L.plan.regsAt L.st L.i next any)
   if cx.dry then return default
@@ -2716,6 +2868,17 @@ def boundsFrom (c i : Expr) (outer : Expr → Bool) : M (Array Expr) := do
   let (T, d) ← if d < 2147483648 then pure ((← norm "sub" b a0).1, d) else pure ((← norm "sub" a0 b).1, two32 - d)
   let fn (T : Expr) : Expr := .lam `i nat (leN (size d (.bvar 0)) T) .default
   return if strict then #[fn T] else #[fn T, fn (addN T (lit 1))]
+
+/-- A truth value that masks a word, as compilers write `x ? y : 0`. A condition on the masked word says nothing linear about `x`. -/
+partial def flagIn (e : Expr) (masked := false) : Option Expr :=
+  let a := e.getAppArgs
+  match e.getAppFn.constName? with
+  | some n =>
+    if n == ``V.sltu || n == ``V.slt then (if masked then some e else none)
+    else if n == ``V.and || n == ``V.or || n == ``V.mul then a.findSome? (flagIn · true)
+    else if n.getPrefix == `RV2Lean.Contract.V || n == ``Eq || n == ``Ne || n == ``Not then a.findSome? (flagIn · masked)
+    else none
+  | none => none
 
 /-- A plan for the loop at whose head `st0` is, from trial runs. -/
 def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option Plan) := do
@@ -2823,7 +2986,14 @@ where
           vals := some new'
         let some found := vals | throwError "no way back"
         return (#[], found)
-      if bad.isEmpty then return some {p1 with vals}
+      if bad.isEmpty then
+        if cx.eager then for b in invs, k in [0:invs.size] do
+          let (a, T) := ((b.beta #[lit 0]).getArg! 2, (b.beta #[lit 0]).getArg! 3)
+          if a != lit 0 || (litOf? T).isSome then continue
+          for m in [64, 256, 4096, 65536] do
+            if (← prove? st0 (leN T (lit m))).isSome then
+              return some {p1 with vals, invs := invs.push (.lam `i nat (leN (.bvar 0) (lit m)) .default), limit := some (m, k)}
+        return some {p1 with vals}
       invs := invs.filter (!bad.contains ·)
     throwError "nothing holds at the head"
 
@@ -2841,7 +3011,7 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
   note fun _ => s!"plan {if p?.isSome then "found" else "none"}"
   if p?.isNone then modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
   let some p := p? | return none
-  if p.short && !stuck && cx0.index.isEmpty then
+  if p.short && !stuck && !cx.eager && cx0.index.isEmpty then
     modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
     return none
   modify fun s => {s with plans := s.plans.insert k p}
@@ -2849,11 +3019,17 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
 
 /-! ## Rounds
 
-The second way of running, see [`ContractFold`](ContractFold.lean). It starts when a path meets, for the second time, an open
-branch that only skips a few computing instructions. The whole run then starts again and joins such branches, gives names at
-the heads of loops and reads constant tables at an index. If it fails, the first way runs to its end. -/
+The run by rounds, see [`ContractFold`](ContractFold.lean). It joins branches that only skip a few computing instructions, gives names
+at the heads of loops and reads constant tables at an index. It is a way of its own, and `tools/contract.py` takes it only after the
+old way has failed or found no end in its time. Where it could help is a guess: a path meets, for the second time, an open branch that
+only skips a few computing instructions, or the same open branch of a loop while a register holds a computed value. -/
 
-initialize foldId : InternalExceptionId ← registerInternalExceptionId `rvFoldRestart
+/-- The old way, the old way up to the place where a run by rounds could help, or the run by rounds. -/
+inductive Way where
+  | old | ask | rounds
+  deriving BEq
+
+initialize foldId : InternalExceptionId ← registerInternalExceptionId `rvRounds
 def isFold : Exception → Bool
   | .internal id _ => id == foldId
   | _ => false
@@ -3008,7 +3184,8 @@ partial def arrive (st : St) : M (Option Expr) := do
   if st.pc < L.head || L.last < st.pc then
     let (bs, w) ← foldBlocks st cx.blocks
     let cx' ← cx.withBlocks bs
-    return some (w (← withReader (fun _ => {cx' with loop := none}) (explore st)))
+    let (st', facts, w') ← leaveLoop L cx'.E st
+    return some (w (w' (← withReader (fun _ => {cx' with loop := none, facts}) (explore st'))))
   return none
 
 /-- Prove the goal at the head of a loop by induction over the iterations. -/
@@ -3019,10 +3196,13 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
   modify fun s => {s with loops := s.loops + 1}
   let S ← p.inside st0 true fun i vs st => do
     mkLambdaFVars #[i] (← mkForallFVars vs (goalE (← read).E st))
+  let most ← match p.limit with
+    | some (m, k) => if cx.dry then pure default else pure (under st0 (← must st0 (leN ((p.invs[k]!.beta #[lit 0]).getArg! 3) (lit m))))
+    | none => pure default
   let one ← p.inside st0 true fun i vs st => do
     let next := addN i (lit 1)
     withLocalDeclD `again (.forallE `h (ltN next (lit two32)) (mkApp S next).headBeta .default) fun again => do
-      let L : LoopIn := { head := st0.pc, last, again, i, plan := p, st, blocks := (← read).blocks }
+      let L : LoopIn := { head := st0.pc, last, again, i, invs := vs.extract (vs.size - p.invs.size) vs.size, plan := p, st, blocks := (← read).blocks, most }
       let body ← withReader (fun cx => {cx with loop := some L}) (explore st)
       if cx.dry then return default
       mkLambdaFVars (#[i, again] ++ vs) body
@@ -3050,7 +3230,7 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
     | _, _ => same := mkAppN (.const ``alike_keep []) #[b.expr, ls, ls', same]
   return mkAppN (.const ``Goal.rebase []) #[cx.E0, st0.P, listE cx.blocks, listE blocks0, symE st0, under st0 same, names inner]
 
-/-- At the head of a loop in the second way of running: give each computed register a name. The rest of the path is explored
+/-- At the head of a loop in the run by rounds: give each computed register a name. The rest of the path is explored
 under the names. -/
 partial def nameAt (st : St) : M (Option Expr) := do
   let cx ← read
@@ -3155,12 +3335,15 @@ partial def merge (st : St) (c : CondInfo) (w : Nat) (either : Expr → Expr →
 
 partial def pick (st : St) (e : Expr) : M Next := do
   let cx ← read
-  if cx.trial.isSome then throwError "one path for each value of {e}"
+  if cx.trial.isSome then throwError "one path for each value of {e} at pc {st.pc}"
   let some (e, lo, n, hlo, h) ← interval st e
     | do
       -- inside a loop, a summary doesn't need the value
       if let some k ← loopDue explore st (stuck := true) then throw (restart k)
       throwError "no small range for {e} at pc {st.pc}"
+  let fan := st.fan * n
+  if cx.watch && fan > fanLimit && n > 8 && (← cx.saw.get) then throw (.internal restartId (KVMap.empty.setNat `wide fan))
+  let st := {st with fan}
   let v := if lo = 0 then .bvar 0 else addN (lit lo) (.bvar 0)
   let grow (j : Nat) (gj k pf : Expr) : Expr :=
     let sofar := mkApp2 (.const ``Below []) (lit j) (.lam `j nat (mkApp3 (.const ``Goal []) cx.E
@@ -3244,11 +3427,11 @@ partial def step (st : St) : M Next := do
       let times := (st.opens.filter (· == st.pc)).length
       let inLoop := st.heads.find? fun (h, l, _) => h ≤ st.pc && st.pc ≤ l
       let dia ← if cx.noFold || cx.loop.isSome then pure false else diamondAt st c w
-      -- The second way of running starts here, before the facts are asked about terms that hold the rounds before: in a loop,
+      -- A run by rounds could help from here on, before the facts are asked about terms that hold the rounds before: in a loop,
       -- at a branch that was open the last time while a register holds a computed value, or at a second joinable branch.
       if !cx.fold && !cx.noFold && cx.trial.isNone && cx.loop.isNone && inLoop.isSome then
         if (dia && st.dias ≥ 1) || (times ≥ 1 && (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r)) then
-          note fun _ => s!"second way: asked at {st.pc}"
+          note fun _ => s!"rounds could help at {st.pc}"
           throw (.internal foldId {})
       let quick ← ruledOut st c.cond
       match quick with
@@ -3258,6 +3441,7 @@ partial def step (st : St) : M Next := do
         if (c.cond.find? (·.isAppOf ``V.len)).isSome then
           if let some (b, h) ← byLength st c.cond then return one b h
           if let some e ← few c.cond then return ← pick st e
+        if cx.eager then if let some e := flagIn c.cond then return ← pick st e
         if let some h ← prove? st c.cond then return one true h
         if let some h ← prove? st (notE c.cond) then return one false h
         if let some e ← few c.cond then return ← pick st e
@@ -3270,7 +3454,7 @@ partial def step (st : St) : M Next := do
       note fun _ => s!"open branch at {st.pc}, time {times + 1}, facts {st.facts.size}{if cx.trial.isSome then ", trial" else ""}"
       let st := if cx.noFold then st else {st with opens := st.pc :: st.opens, dias := if dia then st.dias + 1 else st.dias}
       if let some k ← loopDue explore st then throw (restart k)
-      -- In the second way of running the data may let a loop go on for ever. Only the premises can end it, and a leaf can ask
+      -- In the run by rounds the data may let a loop go on for ever. Only the premises can end it, and a leaf can ask
       -- them: from the second time on, the side that stays in the loop is first tried as a contradiction.
       let stays (pc : Nat) : Bool := cx.fold && cx.trial.isNone && cx.loop.isNone && times ≥ 1 && inLoop.any fun (h, l, _) => h ≤ pc && pc ≤ l
       -- The leaf is asked at the next head of the loop, where the values of this round have their names.
@@ -3350,11 +3534,11 @@ partial def step (st : St) : M Next := do
       let y := st.reg rd.val
       let some (lo, hi, hj) ← gap st o j n | throwError "a store at {x} at pc {st.pc} may change a value at a known place"
       let hs' ← reading st (fun g => mkApp2 (.const ``store? []) g iE) storeTy (pairE nat (pairT nat nat) rawG (pairE nat nat (lit n) (.app (.bvar 0) (lit rd.val))))
-      let args := #[cx.E0, listE cx.blocks, st.P, lit st.pc, R, Mx, cx.ok, lit w, iE, raw, lit n, y, lit o, b.expr, j, lit lo, lit hi, hf, hs', b.here,
+      let args := #[cx.E0, listE cx.blocks, st.P, lit st.pc, R, Mx, cx.ok, lit w, iE, raw, lit n, y, lit o, b.orig, b.start, j, lit lo, lit hi, hf, hs', b.here,
         under st goalAddr, under st fits, reflTrue, under st hj]
       let cx' ← cx.withBlocks (cx.blocks.set! o (b.push (.over j n y (mkAppN (.const ``over []) #[j, lit n, y, b.start]))))
       let k ← withReader (fun _ => cx') (explore {st with pc := next})
-      return .done (mkAppN (.const ``Goal.storeAt []) (args.push k))
+      return .done (mkAppN (.const ``Goal.storeOn []) (args.push k))
   let (pl, st) ← locate st x n
   match pl with
   | .split e =>
@@ -3493,7 +3677,7 @@ partial def given (p : Expr) (acc : List Expr) : Option (List Expr) :=
     | some (q, a) => given q (a :: acc)
     | none => none
 
-def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit := goal.withContext do
+def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way := .old) : MetaM Unit := goal.withContext do
   let type := (← instantiateMVars (← goal.getType)).consumeMData
   let some (E, P0, _) := type.app3? ``Goal | throwError "not a run: {type}"
   let #[T, c, i, ps, s] := E.getAppArgs | throwError "not a run: {type}"
@@ -3632,7 +3816,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     back := back, backEven := even, sp := sp, room := room, top := top, size := size, above := ab
     memLen := memLen, ptrs := ptrs, roomR := roomR, regions := regions, scalars := scalars, blocks := blocks
     hpre := hpre, facts := facts, bounds := bounds, fetches := fetches, shapes := shapes, leaf := leaf, dry := dry, maxSteps := steps
-    E0 := E, ok0 := ok }
+    E0 := E, ok0 := ok, saw := ← IO.mkRef false }
   -- arguments in their shortest form first
   let go : M Expr := do
     let mut st := st
@@ -3653,12 +3837,35 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     let pf ← explore st'
     return ws.foldr (fun w k => w k) (w pf)
   let t0 ← IO.monoMsNow
-  -- the second way of running starts when the first asks for it, and the first has the last word
-  let (pf, stats) ← try (go.run cx).run {} catch ex =>
-    unless isFold ex do throw ex
-    try (go.run {cx with fold := true}).run {} catch ex =>
-      trace[RV2Lean.contract] "the run by rounds failed: {ex.toMessageData}"
-      (go.run {cx with noFold := true}).run {}
+  /- The run without `eager` comes first. A second one with it follows if the first one fails or grows too wide, and there was a
+  loop. If the second one fails too, the first one goes on to its own end, and its error is the one that counts. -/
+  let attempt (eager watch : Bool) : MetaM (Except Exception (Expr × Stats)) :=
+    tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch, noFold := way != .ask}).run {})) fun ex => do
+      if isFold ex then throwError "rounds: a loop repeats a computation on its own results"
+      return .error ex
+  let logged ← Core.getMessageLog
+  let again : MetaM (Except Exception (Expr × Stats)) := do
+    let r ← attempt true false
+    if let .error ex := r then trace[RV2Lean.loop] "the run with summaries first: {ex.toMessageData}"
+    return r
+  let r ← if way == .rounds then .ok <$> (go.run {cx with fold := true}).run {} else attempt false true
+  let r ← match r with
+    | .ok _ => pure r
+    | .error ex =>
+      if !(← cx.saw.get) || (← IO.checkCanceled) then pure r else
+      -- what the first run has reported counts only if the second one fails
+      let first ← Core.getMessageLog
+      Core.setMessageLog logged
+      match ← again with
+      | .ok r =>
+        if r.1.hasSorry then Core.setMessageLog first
+        pure (.ok r)
+      | .error _ =>
+        Core.setMessageLog first
+        if isTooWide ex then attempt false false else pure r
+  let (pf, stats) ← match r with
+    | .ok r => pure r
+    | .error ex => throw ex
   let t1 ← IO.monoMsNow
   let js := Json.mkObj [("frame", toJson stats.deep), ("loaded", toJson stats.fresh.toList), ("written", toJson stats.dirty.toList),
     ("steps", toJson stats.steps), ("paths", toJson stats.paths), ("omega", toJson stats.calls), ("omega_ms", toJson stats.omegaMs),
@@ -3668,17 +3875,26 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   if dry then goal.admit else goal.assign pf
 
 /-- `contract_run n => tac` runs the function for at most `n` instructions over all paths and closes
-the end of each path with `tac`. `contract_probe n` only reports what a run would need. -/
-syntax "contract_run" num "=>" tacticSeq : tactic
-syntax "contract_probe" num : tactic
+the end of each path with `tac`. `contract_probe n` only reports what a run would need. `contract_run n rounds => tac` and
+`contract_probe n rounds` run by rounds. `contract_probe n ask` is `contract_probe n`, but it stops with an error that starts with
+`rounds:` where a run by rounds could help. -/
+syntax "contract_run" num (&"rounds")? "=>" tacticSeq : tactic
+syntax "contract_probe" num (&"rounds" <|> &"ask")? : tactic
 elab_rules : tactic
   | `(tactic| contract_run $n => $t) => do
-    let g ← getMainGoal
-    run g false n.getNat t
+    run (← getMainGoal) false n.getNat t
+    replaceMainGoal []
+  | `(tactic| contract_run $n rounds => $t) => do
+    run (← getMainGoal) false n.getNat t .rounds
     replaceMainGoal []
   | `(tactic| contract_probe $n) => do
-    let g ← getMainGoal
-    run g true n.getNat .missing
+    run (← getMainGoal) true n.getNat .missing
+    replaceMainGoal []
+  | `(tactic| contract_probe $n rounds) => do
+    run (← getMainGoal) true n.getNat .missing .rounds
+    replaceMainGoal []
+  | `(tactic| contract_probe $n ask) => do
+    run (← getMainGoal) true n.getNat .missing .ask
     replaceMainGoal []
 
 end RV2Lean.Contract.Auto

@@ -12,7 +12,7 @@ round before. -/
 open Machine.RiscV
 namespace RV2Lean.Contract
 
-/-- The mark of a leaf of the second way of running, so that the leaf tactic takes the route for it. It says nothing. -/
+/-- The mark of a leaf of the run by rounds, so that the leaf tactic takes the route for it. It says nothing. -/
 def ByRounds : Prop := True
 
 /-- Give the value of a register a name. What follows holds for every number that is equal to it, and such a number
