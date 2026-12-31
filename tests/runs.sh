@@ -35,7 +35,8 @@ def tier(f, runs, outside):
     """The contract of one of the examples in examples.json."""
     j = ex[f]
     step = 'if x < r.1 then acc else r.2' if f == 'tier_staged' else 'if r.1 ≤ x then r.2 else acc'
-    defs = f"""def runs : List (Nat × Nat) := {pairs(runs)}
+    defs = f"""set_option maxRecDepth 100000 in
+def runs : List (Nat × Nat) := {pairs(runs)}
 /-- The value of the last run that starts at or before `x`. -/
 def fold (x : Nat) : Nat := runs.foldl (fun acc r => {step}) {j['default']}
 """
