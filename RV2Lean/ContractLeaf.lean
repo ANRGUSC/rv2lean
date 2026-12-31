@@ -598,6 +598,211 @@ elab "contract_table" : tactic => do
     table g true
   replaceMainGoal []
 
+/-! ## Short words of bit operations
+
+A contract may hand a word of at most 32 bits to a function that no rule here opens, such as one step of a checksum.
+If the word is built from XOR, AND, OR, shifts and cuts of the inputs, it is rewritten as four bytes. A path fact that
+fixes one of these bytes, such as the index of a table that the run split on, puts a constant there. What is left
+often depends on one byte only, and `contract_table` checks it. -/
+
+/-- A `BitVec` term in the words of the run: a number `t` and a proof of `a.toNat = t`. XOR, AND, OR, shifts by a
+constant, cuts and constants are followed; anything else is its own number. -/
+partial def wordOf (a : Expr) : MetaM (Option (Expr × Expr)) := do
+  let ty ← whnfR (← inferType a)
+  let some wE := ty.app1? ``BitVec | return none
+  let toNat := mkApp2 (.const ``BitVec.toNat []) wE a
+  let leaf : Option (Expr × Expr) := some (toNat, reflNat toNat)
+  let some w := numOf? wE | return leaf
+  let two (op : String) : MetaM (Option (Expr × Expr)) := do
+    let x := a.getArg! 4
+    let y := a.getArg! 5
+    let some (tx, hx) ← wordOf x | return none
+    let some (ty, hy) ← wordOf y | return none
+    return some (v2 op tx ty, lem s!"bv_{op}" #[wE, x, y, tx, ty, hx, hy])
+  match a.getAppFn.constName?, a.getAppNumArgs with
+  | some ``HXor.hXor, 6 => two "xor"
+  | some ``HAnd.hAnd, 6 => two "and"
+  | some ``HOr.hOr, 6 => two "or"
+  | some ``HShiftLeft.hShiftLeft, 6 =>
+    let some n := numOf? (a.getArg! 5) | return leaf
+    unless n < 32 && w ≤ 32 && (← inferType (a.getArg! 5)) == nat do return leaf
+    let some (tx, hx) ← wordOf (a.getArg! 4) | return none
+    let m := lit (2 ^ w)
+    return some (modN (v2 "shl" tx (lit n)) m, lem "bv_shl" #[wE, a.getArg! 4, a.getArg! 5, tx, m, hx, reflTrue])
+  | some ``HShiftRight.hShiftRight, 6 =>
+    let some n := numOf? (a.getArg! 5) | return leaf
+    unless n < 32 && (← inferType (a.getArg! 5)) == nat do return leaf
+    let some (tx, hx) ← wordOf (a.getArg! 4) | return none
+    return some (v2 "shr" tx (lit n), lem "bv_shr" #[wE, a.getArg! 4, a.getArg! 5, tx, hx, reflTrue])
+  | some ``BitVec.setWidth, 3 =>
+    let some v := numOf? (a.getArg! 1) | return leaf
+    let some (tx, hx) ← wordOf (a.getArg! 2) | return none
+    let m := lit (2 ^ v)
+    return some (modN tx m, lem "bv_width" #[a.getArg! 0, a.getArg! 1, a.getArg! 2, tx, m, hx, reflNat m])
+  | some ``BitVec.ofNat, 2 =>
+    let some n := numOf? (a.getArg! 1) | return leaf
+    let m := lit (n % 2 ^ w)
+    return some (m, lem "bv_lit" #[wE, a.getArg! 1, m, reflNat m])
+  | some ``OfNat.ofNat, 3 =>
+    let some n := numOf? (a.getArg! 1) | return leaf
+    let m := lit (n % 2 ^ w)
+    return some (m, hinted (eqNat toNat m) (reflNat m))
+  | _, _ => return leaf
+
+def trans (a b c h k : Expr) : Expr := lem "trans3" #[a, b, c, h, k]
+
+/-- A number below `2 ^ 32` as four bytes, with a proof of `x = V.cat ..`. Bit operations go byte by byte, and the two
+operands of each byte are put in one order, so that the same byte is the same term wherever it comes from. -/
+partial def bytesOf (x : Expr) : M (Option (Array Expr × Expr)) := do
+  let cat (b : Array Expr) := cat4 b[0]! b[1]! b[2]! b[3]!
+  let z := lit 0
+  if let some (a, b, c, d) := isCat x then return some (#[a, b, c, d], reflNat x)
+  if let some n := litOf? x then
+    unless n < two32 do return none
+    let b := #[lit (n % 256), lit (n / 256 % 256), lit (n / 65536 % 256), lit (n / 16777216 % 256)]
+    return some (b, hinted (eqNat x (cat b)) (reflNat x))
+  for op in ["xor", "and", "or"] do
+    if let some (p, q) := isV op x then
+      let some (bp, hp) ← bytesOf p | return none
+      let some (bq, hq) ← bytesOf q | return none
+      let mut bs := #[]
+      let mut hs := #[]
+      for j in [0:4] do
+        let u := v2 op bp[j]! bq[j]!
+        let sw := bq[j]!.lt bp[j]!
+        let (l, r) := if sw then (bq[j]!, bp[j]!) else (bp[j]!, bq[j]!)
+        let (v, h) := chain u (v2 op l r) (if sw then some (lem s!"{op}_swap" #[bp[j]!, bq[j]!]) else none) (← norm op l r)
+        bs := bs.push v
+        hs := hs.push (h.getD (reflNat u))
+      let f := Expr.const (vn op) []
+      let m1 := mkApp2 f (cat bp) (cat bq)
+      let m2 := cat4 (v2 op bp[0]! bq[0]!) (v2 op bp[1]! bq[1]!) (v2 op bp[2]! bq[2]!) (v2 op bp[3]! bq[3]!)
+      let e1 := lem "two" #[f, p, q, cat bp, cat bq, hp, hq]
+      let e2 := lem s!"{op}_cat" (bp ++ bq)
+      let e3 := lem "four" (#[v2 op bp[0]! bq[0]!, v2 op bp[1]! bq[1]!, v2 op bp[2]! bq[2]!, v2 op bp[3]! bq[3]!] ++ bs ++ hs)
+      return some (bs, trans x m1 (cat bs) e1 (trans m1 m2 (cat bs) e2 e3))
+  for (op, l) in [("shl", "shl"), ("shr", "shr")] do
+    if let some (p, ke) := isV op x then
+      if let some k := litOf? ke then
+        if k == 8 || k == 16 || k == 24 then
+          let some (b, hp) ← bytesOf p | return none
+          let s := if op == "shl" then (if k == 8 then #[z, b[0]!, b[1]!, b[2]!] else if k == 16 then #[z, z, b[0]!, b[1]!] else #[z, z, z, b[0]!])
+            else (if k == 8 then #[b[1]!, b[2]!, b[3]!, z] else if k == 16 then #[b[2]!, b[3]!, z, z] else #[b[3]!, z, z, z])
+          let f := Expr.const (vn op) []
+          let m := mkApp2 f (cat b) ke
+          return some (s, trans x m (cat s) (lem "two" #[f, p, ke, cat b, ke, hp, reflNat ke]) (lem s!"{l}{k}" b))
+  -- one byte of a word, as the run writes the low byte of a value that it masks
+  if let some (p, ke) := isV "byte" x then
+    if let some k := litOf? ke then
+      if k < 4 then
+        let some (b, hp) ← bytesOf p | return none
+        let s := #[b[k]!, z, z, z]
+        let f := Expr.const (vn "byte") []
+        let m := mkApp2 f (cat b) ke
+        return some (s, trans x m (cat s) (lem "two" #[f, p, ke, cat b, ke, hp, reflNat ke]) (lem s!"byte_of_cat{k}" b))
+  if x.isAppOfArity ``HMod.hMod 6 then
+    if let some m := litOf? (x.getArg! 5) then
+      let name := if m == 256 then some "cat_mod8" else if m == 65536 then some "cat_mod16" else if m == 16777216 then some "cat_mod24"
+        else if m == two32 then some "cat_mod32" else none
+      if let some name := name then
+        let p := x.getArg! 4
+        let some (b, hp) ← bytesOf p | return none
+        let s := if m == 256 then #[b[0]!, z, z, z] else if m == 65536 then #[b[0]!, b[1]!, z, z] else if m == 16777216 then #[b[0]!, b[1]!, b[2]!, z] else b
+        let mid := modN (cat b) (x.getArg! 5)
+        return some (s, trans x mid (cat s) (lem "mod_congr" #[p, cat b, x.getArg! 5, hp]) (lem name b))
+  -- any other number, by its bound
+  if let some h ← below x 256 then return some (#[x, z, z, z], lem "to_cat" #[x, h])
+  let some h ← below x two32 | return none
+  let mut bs := #[]
+  let mut hs := #[]
+  for j in [0:4] do
+    let (v, k) ← norm "byte" x (lit j)
+    bs := bs.push v
+    hs := hs.push (k.getD (reflNat (v2 "byte" x (lit j))))
+  let raw := #[v2 "byte" x (lit 0), v2 "byte" x (lit 1), v2 "byte" x (lit 2), v2 "byte" x (lit 3)]
+  return some (bs, trans x (cat raw) (cat bs) (symNat (cat raw) x (lem "cat_bytes" #[x, h])) (lem "four" (raw ++ bs ++ hs)))
+
+/-- Short words built from bit operations that sit where no rule looks, such as the argument of a function of the contract. -/
+partial def wordTerms (e : Expr) (acc : Array Expr) : MetaM (Array Expr) := do
+  if e.hasLooseBVars then
+    match e with
+    | .app f a => return ← wordTerms a (← wordTerms f acc)
+    | _ => return acc
+  let op := match e.getAppFn.constName?, e.getAppNumArgs with
+    | some ``HXor.hXor, 6 | some ``HAnd.hAnd, 6 | some ``HOr.hOr, 6 | some ``HShiftLeft.hShiftLeft, 6 | some ``HShiftRight.hShiftRight, 6 => true
+    | _, _ => false
+  if op && e.hasFVar then
+    if let some w := ((← whnfR (← inferType e)).app1? ``BitVec).bind numOf? then
+      if w ≤ 32 then return if acc.contains e then acc else acc.push e
+  match e with
+  | .app f a => wordTerms a (← wordTerms f acc)
+  | .mdata _ b => wordTerms b acc
+  | _ => return acc
+
+/-- Rewrite short words of bit operations as four bytes each, and use the path facts that fix a byte. -/
+elab "contract_words" : tactic => do
+  let g ← getMainGoal
+  let g' ← g.withContext do
+    let goal ← instantiateMVars (← g.getType)
+    let (cx, facts) ← leafCx
+    let cat (b : Array Expr) := cat4 b[0]! b[1]! b[2]! b[3]!
+    let mut eqs : Array Expr := #[]
+    for a in ← wordTerms goal #[] do
+      let some (t, ha) ← wordOf a | continue
+      let (r, _) ← ((do
+        let some (bs, hb) ← bytesOf t | do trace[RV2Lean.contract] "no bytes for {t}"; return none
+        -- bytes that a fact fixes, modulo 256, which is all that a byte of a word shows
+        let mut fixed : Array (Expr × Nat × Expr) := #[]
+        for (ft, fh) in facts do
+          let some (_, l, ke) := ft.app3? ``Eq | continue
+          let some k := litOf? ke | continue
+          unless l.hasFVar && (l.getAppFn.constName?.map (·.getPrefix)) == some `RV2Lean.Contract.V do continue
+          let some (fb, hl) ← bytesOf l | continue
+          let whole := trans (cat fb) l ke (symNat l (cat fb) hl) fh
+          for j in [0:4] do
+            if (litOf? fb[j]!).isNone then
+              let v := k / 256 ^ j % 256
+              fixed := fixed.push (fb[j]!, v, lem s!"fact_byte{j}" #[fb[0]!, fb[1]!, fb[2]!, fb[3]!, ke, lit v, whole, reflNat (lit v)])
+        let mut out := #[]
+        let mut hs := #[]
+        let mut used := false
+        for j in [0:4] do
+          match fixed.find? (·.1 == bs[j]!) with
+          | some (_, v, h) => out := out.push (lit v); hs := hs.push h; used := true
+          | none => out := out.push bs[j]!; hs := hs.push (reflNat (modN bs[j]! (lit 256)))
+        unless used do
+          trace[RV2Lean.contract] "no fact fixes a byte of {bs}; facts fix {fixed.map (·.1)}"
+          return none
+        let (n, hn) ← normCat out[0]! out[1]! out[2]! out[3]!
+        let e := chain (cat bs) (cat out) (some (lem "cat_fix" (bs ++ out ++ hs))) (n, hn)
+        return some (e.1, trans t (cat bs) e.1 hb (e.2.getD (reflNat (cat bs)))) : M _).run cx).run {}
+      let some (n, hn) := r | continue
+      let wE := (← whnfR (← inferType a)).appArg!
+      let toNat := mkApp2 (.const ``BitVec.toNat []) wE a
+      let pf := lem "bv_named" #[wE, a, n, trans toNat t n ha hn]
+      -- a mistake in the terms above must show here, not in the kernel at the end
+      try Meta.check pf catch ex => trace[RV2Lean.contract] "a rewrite of {a} doesn't check: {ex.toMessageData}"; continue
+      eqs := eqs.push pf
+    if eqs.isEmpty then throwError "contract_words: no short word that a fact fixes a byte of"
+    let some g' ← rewriteAll g eqs | throwError "contract_words: closed"
+    return g'
+  replaceMainGoal [g']
+
+/-- The last rules of a leaf: `contract_arith`, and only if it leaves the goal open, the bytes of short words and then the
+table. So a leaf that closed before this rule existed closes by the same rule as before. If both fail, the error is the
+one of `contract_arith`, as it was. -/
+elab "contract_last" : tactic => do
+  let s ← saveState
+  try evalTactic (← `(tactic| contract_arith))
+  catch e =>
+    s.restore
+    try
+      evalTactic (← `(tactic| (contract_words; contract_table)))
+      trace[RV2Lean.contract] "a leaf closed by the bytes of a short word"
+    catch _ =>
+      s.restore
+      throw e
+
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
@@ -635,5 +840,5 @@ macro_rules
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
       all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
-      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_arith)))
+      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_last)))
 end RV2Lean.Contract.Auto

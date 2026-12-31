@@ -112,6 +112,12 @@ The input is not searched for here. The cohort command passes the input that its
 3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
    and linear arithmetic close `post`. A goal that depends on a few small numbers only, such as a byte or a six-bit
    digit, is checked as a finite table by the kernel. No rule names a function.
+   A contract may hand a word of at most 32 bits to a function that these rules don't open, such as a shift register that it
+   states by its single moves while the code reads a table. If the word is built from XOR, AND, OR, shifts by a constant and
+   cuts of the inputs, it is rewritten as four bytes, operation by operation. A path fact that fixes one of those bytes, such
+   as the index of a constant table that the run split on, puts a constant there, and the table rule checks what is left.
+   This is the last rule of all: a leaf reaches it only after every other rule, `contract_arith` included, left it open.
+   `set_option trace.RV2Lean.contract true` reports each leaf that it closes.
 
 Three things keep long runs affordable. The path condition stays short: after `x ≠ 0`, `x ≠ 1` and so on it says `7 ≤ x`,
 and when one value is left it says so. If a region may be too short, the run splits on an input with few values
@@ -128,7 +134,12 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
   contract speaks about long regions. `--steps` stops a run earlier.
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
-* Equations that need reasoning about products of unknown words, or about XOR beyond bytes and masks, often stay open.
+* Equations that need reasoning about products of unknown words often stay open. For bit operations the byte-wise rule covers
+  this much: the word is at most 32 bits, shifts in it are by 8, 16 or 24 bits, a path fact fixes whole bytes of it (the fact
+  may be about a word or about one byte of a word), and the bytes left unknown have at most 4096 combinations together, which
+  in practice is one byte. So a 16-bit register that takes a byte through a table closes, whether the index comes from its
+  high or its low byte. The same on a 32-bit register leaves three unknown bytes and stays open, and so does an index of
+  four bits. Every value of the index is a path, about half a second each.
 * A refutation needs an input from outside, a run that returns, and a frame of at most 4096 bytes. Each byte of the input is one
   condition of the run, so inputs of a few hundred bytes are the practical size.
 * `inconclusive` means that no proof was found. It says nothing about the function. `cause` gives the first obstacle.
@@ -154,7 +165,9 @@ the proof, the search for a breaking input and the refutation share 300 seconds.
 
 [The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong
 result, a region that may be too short and a precondition without inputs aren't proved. The contract with the wrong result is
-refuted in Lean from one input, and the judge accepts that. The same input doesn't refute the true contract, also not in the
+refuted in Lean from one input, and the judge accepts that. A 16-bit shift register that takes a byte through a table of 256
+constants is proved against a contract that states it by its single moves. [tests/Words.lean](../tests/Words.lean) has the
+ends of such paths for registers that move up and down, and one with a wrong constant that must stay open. The same input doesn't refute the true contract, also not in the
 folder where the false one was refuted before. The judge refuses that module as a refutation of the true contract, the proof
 of the true contract as a proof of the false one, a negation that uses another axiom, and one with a smaller frame.
 

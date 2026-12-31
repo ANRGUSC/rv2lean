@@ -104,6 +104,45 @@ if bin/rv2lean prove-contract "$o/count" --elf "$o/count.elf" --out "$o/count/ou
   echo "a theorem about the first call only counts as complete" >&2; exit 1
 fi
 grep -q '"label": "conditional"' "$o/count.json"
+# A shift register of 16 bits that takes in a byte through a table of 256 constants. The contract states the register by
+# its single moves, as arithmetic on a word that no linear rule reaches. The run splits on the index of the table, that
+# path fact fixes one byte of the word, and a table over the other byte is left. `pre` keeps the index below 16, so that
+# there are 16 paths. tests/Words.lean has the ends of such paths for a register that moves the other way.
+mkdir "$o/wind"
+python3 - "$o" <<'PY'
+import json, pathlib, sys
+o = pathlib.Path(sys.argv[1])
+MASK = 0x4A39
+def up(r): return (2 * r ^ (r >> 15) * MASK) & 0xffff
+def eight(r):
+    for _ in range(8): r = up(r)
+    return r
+(o / 'wind.c').write_text(f"""#include <stdint.h>
+static const uint16_t table[256] = {{{', '.join(hex(eight(i << 8)) for i in range(256))}}};
+uint16_t cc2lean_wind(uint16_t r, uint8_t b) {{ return (uint16_t)(r << 8) ^ table[(r >> 8) ^ b]; }}
+""")
+(o / 'wind/Contract.lean').write_text(f"""import CC2Lean
+open CC2Lean
+namespace wind
+def mask : Nat := {MASK}
+/-- The register moves one place up. Doubling pushes its top bit out, and that bit times the mask is added without carries. -/
+def move (r : BitVec 16) : BitVec 16 := BitVec.ofNat 16 (2 * r.toNat) ^^^ BitVec.ofNat 16 (r.toNat / 32768 * mask)
+def pre (i : In) : Bool := match i.scalars with
+  | [r, b] => i.regions.isEmpty && r.toNat < 2^12 && b.toNat < 2^4
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [r, b] => o.regions.isEmpty && o.ret.toNat == (Nat.repeat move 8 ((BitVec.setWidth 16 b <<< 8) ^^^ BitVec.setWidth 16 r)).toNat
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end wind
+""")
+(o / 'wind/contract.json').write_text(json.dumps({'id': 'wind', 'params': [
+    {'name': 'r', 'kind': 'u16'}, {'name': 'b', 'kind': 'u8'}], 'returns': 'u16'}))
+PY
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/wind.c" -o "$o/wind.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_wind "$o/wind.o" -o "$o/wind.elf"
+bin/rv2lean prove-contract "$o/wind" --elf "$o/wind.elf" --out "$o/wind/out" --limit 200 > "$o/wind.json"
+python3 benchmarks/contracts/judge.py "$o/wind" "$o/wind.elf" "$o/wind/out"
 # The statement is the general one, over the bytes of this file, and uses the three standard axioms.
 cat > "$o/Check.lean" <<'LEAN'
 import Meetssplit
