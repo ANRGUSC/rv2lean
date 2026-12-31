@@ -1683,7 +1683,28 @@ def boolGoal? (P : Expr) : Option Expr :=
   | some (_, b, t) => if t.isConstOf ``true then some b else none
   | none => none
 
-/-- As described above. -/
+/-- For a conditional term whose condition is one about inputs that bounds decide: the branch that counts, and the proof that the term
+equals it. -/
+def chosen? (e : Expr) (inputs : Array Range) : MetaM (Option (Expr × Expr)) := do
+  let cx : BCx := { inputs, hyps := #[], cache := ← IO.mkRef {}, fuel := ← IO.mkRef 2000 }
+  -- values, not propositions
+  if (← inferType (← inferType e)) != .sort 1 then return none
+  match e.getAppFnArgs with
+  | (``ite, #[α, c, inst, a, b]) =>
+    if !c.hasFVar || Auto.hasTab c then return none
+    match ← bProp cx c with
+    | some (true, h) => return some (a, mkAppN (mkConst ``ite_val_pos) #[α, c, inst, a, b, a, h, ← mkEqRefl a])
+    | some (false, h) => return some (b, mkAppN (mkConst ``ite_val_neg) #[α, c, inst, a, b, b, h, ← mkEqRefl b])
+    | none => return none
+  | (``cond, #[α, c, a, b]) =>
+    if !c.hasFVar || Auto.hasTab c then return none
+    match ← bBool cx c with
+    | some (true, h) => return some (a, mkAppN (mkConst ``cond_val_tt) #[α, c, a, b, a, h, ← mkEqRefl a])
+    | some (false, h) => return some (b, mkAppN (mkConst ``cond_val_ff) #[α, c, a, b, b, h, ← mkEqRefl b])
+    | none => return none
+  | _ => return none
+
+/-- As described above. A condition of the contract that the bounds of the inputs decide goes first: only its branch is read. -/
 def cutProve (P : Expr) (hyps : Array Expr) (inputs : Array Range) (narrow upper : Expr → MetaM (Option (Nat × Expr))) : MetaM (Option Expr) := do
   let some b := boolGoal? P | return none
   let rds := tabReads b
@@ -1707,17 +1728,37 @@ def cutProve (P : Expr) (hyps : Array Expr) (inputs : Array Range) (narrow upper
       -- numbers of the contract that have the values of `R` at these inputs
       let found ← IO.mkRef (none : Option Expr)
       let seen ← IO.mkRef ({} : Std.HashMap Expr Bool)
+      let picked ← IO.mkRef (none : Option (Expr × Expr × Expr))
       let stop (e : Expr) : MetaM Bool := do
-        if let some r := (← seen.get)[e]? then return r
+        if (← picked.get).any (·.1 == e) then return true
         let ok ← (do
+          if let some r := (← seen.get)[e]? then return r
           unless (← whnfR (← inferType e)).isConstOf ``Nat do return false
           for i in [0:24] do
             unless (← kernelNat (e.replaceFVar x (at_ i))) == rv[i]! do return false
           return true : MetaM Bool) <|> pure false
         seen.modify (·.insert e ok)
         if ok && (e.find? isTabRead).isNone && (← found.get).isNone then found.set (some e)
+        if !ok && (← picked.get).isNone && !e.hasLooseBVars then
+          if let some (br, h) ← chosen? e inputs then
+            picked.set (some (e, br, h))
+            return true
         return ok
-      let some b' ← (try some <$> expose stop b catch _ => pure none) | continue
+      -- the conditions one after the other, each step as `Q e` with the proof of `e = branch`
+      let mut cur := b
+      let mut steps : Array (Expr × Expr) := #[]
+      let mut done := false
+      for _ in [0:16] do
+        picked.set none
+        found.set none
+        let c := cur
+        let some c' ← (try some <$> expose stop c catch _ => pure none) | break
+        let some (e, br, h) ← picked.get | cur := c'; done := true; break
+        let F ← withLocalDeclD `z (← inferType e) fun z => mkLambdaFVars #[z] (c'.replace fun s => if s == e then some z else none)
+        steps := steps.push (← mkEq c (mkApp F br).headBeta, ← mkCongrArg F h)
+        cur := (mkApp F br).headBeta
+      unless done do continue
+      let b' := cur
       let some u ← found.get | continue
       -- `Q R u` with nothing else that depends on the input
       let some Q ← withLocalDeclD `r natTy fun r => withLocalDeclD `y natTy fun y => do
@@ -1749,7 +1790,9 @@ def cutProve (P : Expr) (hyps : Array Expr) (inputs : Array Range) (narrow upper
       let enc := mkLambda `y .default natTy (.bvar 0)
       let r := mkAppN (mkConst ``cut_value) #[natTy, Q, enc, R, R, u, nE, ← mkEqRefl R, hE, hS]
       note fun _ => return s!"cut: one number below {n}"
-      return some (mkExpectedPropHint r P)
+      let mut prf := mkExpectedPropHint r (← mkEq b' (mkConst ``true))
+      for (ty, h) in steps.reverse do prf ← mkEqTrans (mkExpectedPropHint h ty) prf
+      return some (mkExpectedPropHint prf P)
     throwError "cut: no value of a table equals a number of the contract"
   catch ex =>
     saved.restore
