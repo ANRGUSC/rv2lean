@@ -955,6 +955,33 @@ elab "contract_power" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
+/-- The byte at the place of the first 0 is 0. -/
+elab "contract_first" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let mut firsts : Array Expr := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      if let some e := d.type.find? fun e => e.isAppOfArity ``List.idxOf 4 && !e.hasLooseBVars then
+        unless firsts.contains e do firsts := firsts.push e
+    if firsts.isEmpty then return #[]
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    for t in elemTerms (← instantiateMVars (← g.getType)) {} do
+      let q := (t.getArg! 1).getAppArgs
+      let (l, i) := (q[5]!, q[6]!)
+      let some idx := firsts.find? (·.appArg! == l) | continue
+      let some h ← settle cx facts (eqNat i idx) | continue
+      let len := mkApp2 (.const ``List.length [0]) (mkApp (.const ``BitVec []) (numeral 8)) l
+      let some k ← settle cx facts (ltN i len) | continue
+      let pf := mkAppN (.const ``idx_at []) #[l, i, h, k]
+      out := out.push (mkApp2 (.const ``id [0]) (← mkEq t (toExpr (0 : BitVec 8))) pf)
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+
 /-- Write equal places of a list in one way. -/
 elab "contract_index" : tactic => do
   let g ← getMainGoal
@@ -983,6 +1010,83 @@ elab "contract_index" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
+/-- The parts of a condition. -/
+partial def condParts (c : Expr) : List Expr :=
+  if c.isAppOfArity ``And 2 then condParts (c.getArg! 0) ++ condParts (c.getArg! 1) else [c]
+
+/-- Resolve the conditionals of a goal from the outside. Only the condition that comes first is looked at: the facts decide it, or
+the goal is split on the first of its parts that they leave open. Conditions in a branch that isn't taken are never asked about, and
+each split makes the later questions easier. At most `n` splits on one way. -/
+partial def outerIte (g : MVarId) (n : Nat) : MetaM (List MVarId) := g.withContext do
+  let (cx, facts) ← leafCx
+  let rec go (g : MVarId) : MetaM (List MVarId) := do
+    let t ← instantiateMVars (← g.getType)
+    let some e := t.find? fun e => e.isAppOfArity ``ite 5 && !(e.getArg! 1).hasLooseBVars && !(e.getArg! 2).hasLooseBVars | return [g]
+    let mut hs : Array Expr := #[]
+    let mut opened : Option Expr := none
+    for c in condParts (e.getArg! 1) do
+      if let some h ← settle cx facts c then hs := hs.push (← mkAppM ``eq_true #[h])
+      else if let some h ← settle cx facts (mkApp (.const ``Not []) c) then
+        hs := #[← mkAppM ``eq_false #[h]]
+        opened := none
+        break
+      else if opened.isNone then opened := some c
+    if let some c := opened then
+      if n == 0 then return [g]
+      -- "the index is `k`", in the forms `j = k` and `j - k = 0`: a list of single bytes asks this for one `k` after the other.
+      -- One bound takes the place of all the answers "no", as each of them would double the work of `omega`.
+      if let some (j, k) := place? c then
+        let (yes, no) ← g.byCases (eqNat j (numeral k)) `at
+        let mut out := []
+        let (_, y) ← substCore yes.mvarId yes.fvarId (symm := false) (tryToSkip := true)
+        if let some y ← tidy y #[] (arith := true) then out ← outerIte y (n - 1)
+        let next ← no.mvarId.withContext do
+          let (cx, facts) ← leafCx
+          let some h ← settle cx facts (ltN (numeral k) j) | return no.mvarId
+          let mut old := #[no.fvarId]
+          for d in ← getLCtx do
+            if let some (_, _, a, b) := (← instantiateMVars d.type).app4? ``LT.lt then
+              if b == j && (numOf? a).any (· < k) then old := old.push d.fvarId
+          let (_, next) ← (← no.mvarId.assert `low (ltN (numeral k) j) h).intro1P
+          next.tryClearMany old
+        if next == no.mvarId then
+          let some next ← no.mvarId.withContext (do tidy no.mvarId #[← mkAppM ``eq_false #[.fvar no.fvarId]]) | return out
+          return out ++ (← outerIte next (n - 1))
+        return out ++ (← outerIte next (n - 1))
+      let (yes, no) ← g.byCases c `at
+      let mut out := []
+      for (s, l) in [(yes, ``eq_true), (no, ``eq_false)] do
+        let next ← s.mvarId.withContext (do tidy s.mvarId #[← mkAppM l #[.fvar s.fvarId]])
+        if let some next := next then out := out ++ (← outerIte next (n - 1))
+      return out
+    match ← tidy g hs with
+    | some g => if (← instantiateMVars (← g.getType)) == t then return [g] else go g
+    | none => return []
+  -- conditions that are `True` or `False` as they stand
+  match ← tidy g #[] with
+  | some g => go g
+  | none => return []
+where
+  place? (c : Expr) : Option (Expr × Nat) := do
+    let (ty, a, b) ← c.app3? ``Eq
+    guard (ty == nat)
+    let k ← numOf? b
+    if a.isFVar then return (a, k)
+    guard (k == 0 && a.isAppOfArity ``HSub.hSub 6 && (a.getArg! 4).isFVar)
+    return (a.getArg! 4, ← numOf? (a.getArg! 5))
+  tidy (g : MVarId) (hs : Array Expr) (arith := false) : MetaM (Option MVarId) := do
+    let mut thms : SimpTheorems := {}
+    for h in hs, i in [0:hs.size] do thms ← thms.add (.other (.mkSimple s!"eq{i}")) #[] h
+    for l in [``not_true_eq_false, ``not_false_eq_true, ``true_and, ``and_true, ``false_and, ``and_false, ``if_true, ``if_false] do
+      thms ← thms.addConst l
+    let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+    let arithmetic ← if arith then pure #[← Simp.getSimprocs] else pure #[]
+    return (← simpTarget g ctx (simprocs := arithmetic)).1
+
+elab "contract_outer" : tactic => do
+  let g ← getMainGoal
+  replaceMainGoal (← outerIte g 40)
+
 theorem N.map_at (l : List (BitVec 8)) (f : BitVec 8 → BitVec 8) (j : Nat) :
     (l.map f)[j]?.getD 0#8 = if j < l.length then f (l[j]?.getD 0#8) else 0#8 := by
   rw [List.getElem?_map]
@@ -995,8 +1099,26 @@ theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
   have := e j h1
   rwa [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at this
 
-/-- One byte of a filled region against one byte of the list that the contract asks for. -/
-macro "contract_byte" : tactic => `(tactic| (
+/-- One byte of a filled region against one byte of the list that the contract asks for: conditionals from the outside, one at a time. -/
+macro "contract_byte_outer" : tactic => `(tactic| (
+  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_dropLast, List.length_dropLast, List.getElem?_cons, List.getElem?_nil,
+    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
+    List.cons_append, List.nil_append, List.getD_eq_getElem?_getD, Nat.sub_sub, Nat.reduceAdd]
+  contract_outer
+  all_goals (repeat' split)
+  all_goals (try (simp only [N.map_at]; repeat' split))
+  all_goals contract_power
+  all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  all_goals contract_index
+  all_goals contract_first
+  all_goals (first
+    | rfl
+    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
+         BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
+       first | contract_near | contract_table | contract_last))))
+
+/-- The same with all conditionals split at once, each condition being decided first where the facts do. -/
+macro "contract_byte_split" : tactic => `(tactic| (
   simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_cons, List.getElem?_nil,
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
     List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
@@ -1011,6 +1133,18 @@ macro "contract_byte" : tactic => `(tactic| (
     | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
          BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
        first | contract_near | contract_table | contract_last))))
+
+/-- `contract_byte_outer`, and `contract_byte_split` on the goal as it was if that fails or leaves a goal open. Limits of depth and
+heartbeats count as a failure too. The error is the one of the second way. -/
+elab "contract_byte" : tactic => do
+  let s ← saveState
+  let done ← tryCatchRuntimeEx
+    (do Tactic.withoutRecover (evalTactic (← `(tactic| (contract_byte_outer; done)))); return true)
+    (fun _ => return false)
+  unless done do
+    s.restore
+    trace[RV2Lean.contract] "one byte of a list: all conditionals at once"
+    evalTactic (← `(tactic| contract_byte_split))
 
 /-- Drop hypotheses that say nothing new: `True`, copies, and conjunctions whose parts are there one by one. -/
 def dropCopies (g : MVarId) : MetaM MVarId := g.withContext do
@@ -1042,7 +1176,7 @@ def filledOne : TacticM Unit := do
   let g :: rest ← getGoals | return
   let h :: rest := rest | return
   setGoals [g]
-  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, List.length_cons, List.length_nil, mout_length])))
+  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, List.length_cons, List.length_nil, List.length_dropLast, mout_length])))
   unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last))
   setGoals [h]
   let (j, h) ← h.intro `j
@@ -1113,7 +1247,7 @@ elab "contract_final" : tactic => do
     unless (t.app3? ``Eq).any fun (ty, _, _) => ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``BitVec 1 do throw e
     try
       evalTactic (← `(tactic| (refine N.bytes_ext ?_ ?_
-                               · (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil])
+                               · (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil, List.length_dropLast])
                                  first | done | contract_near | contract_last
                                · intro j hj; contract_byte)))
       trace[RV2Lean.contract] "a leaf closed by one byte of a list"

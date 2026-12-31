@@ -284,6 +284,27 @@ theorem sel_or (off n j a b : Nat) : ((off ≤ j ∧ j < off + n) ∧ V.sel off 
   unfold V.sel; split
   · exact .inl ⟨by assumption, rfl⟩
   · exact .inr ⟨by assumption, rfl⟩
+theorem over_sel1 {j x k a b : Nat} {f : Nat → Nat} (ha : V.byte x 0 = a) (hb : f k = b) : over j 1 x f k = V.sel j 1 k a b := by
+  subst ha hb; unfold over V.sel V.byte
+  split
+  · rw [show k - j = 0 by omega]
+  · rfl
+theorem over_sel2 {j x k a0 a1 b : Nat} {f : Nat → Nat} (h0 : V.byte x 0 = a0) (h1 : V.byte x 1 = a1) (hb : f k = b) :
+    over j 2 x f k = V.sel j 1 k a0 (V.sel (j + 1) 1 k a1 b) := by
+  subst h0 h1 hb; unfold over V.sel V.byte
+  rcases (by omega : k = j ∨ k = j + 1 ∨ (k < j ∨ j + 2 ≤ k)) with c | c | c
+  · rw [ite_eq_left (by omega), ite_eq_left (by omega), show k - j = 0 by omega]
+  · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show k - j = 1 by omega]
+  · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+theorem over_sel4 {j x k a0 a1 a2 a3 b : Nat} {f : Nat → Nat} (h0 : V.byte x 0 = a0) (h1 : V.byte x 1 = a1) (h2 : V.byte x 2 = a2) (h3 : V.byte x 3 = a3)
+    (hb : f k = b) : over j 4 x f k = V.sel j 1 k a0 (V.sel (j + 1) 1 k a1 (V.sel (j + 2) 1 k a2 (V.sel (j + 3) 1 k a3 b))) := by
+  subst h0 h1 h2 h3 hb; unfold over V.sel V.byte
+  rcases (by omega : k = j ∨ k = j + 1 ∨ k = j + 2 ∨ k = j + 3 ∨ (k < j ∨ j + 4 ≤ k)) with c | c | c | c | c
+  · rw [ite_eq_left (by omega), ite_eq_left (by omega), show k - j = 0 by omega]
+  · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show k - j = 1 by omega]
+  · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show k - j = 2 by omega]
+  · rw [ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega), show k - j = 3 by omega]
+  · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
 theorem lt_sel {off n j a b m : Nat} (ha : a < m) (hb : b < m) : V.sel off n j a b < m := by unfold V.sel; split <;> assumption
 theorem gen_at {s k q r v : Nat} {f : Nat → Nat} (h : k = s * q + r) (hr : r < s) (hv : V.byte (f q) r = v) : gen s f k = v := by
   have h1 : k / s = q := by rw [h, Nat.mul_add_div (by omega), Nat.div_eq_of_lt hr, Nat.add_zero]
@@ -315,6 +336,27 @@ theorem fill_store_gen {off s o i x : Nat} {v f : Nat → Nat} (ho : o = off + s
     · rw [ite_eq_right h2, ite_eq_right (by omega)]
 theorem fill_none {off n : Nat} {g f : Nat → Nat} (h : n = 0) (j : Nat) : f j % 256 = fill off n g f j % 256 := by
   subst h; unfold fill; rw [ite_eq_right (by omega)]
+
+/-! ### First occurrences: what a byte says about where the first 0 is -/
+
+theorem idx_ne {l : List (BitVec 8)} {j : Nat} (h : ¬ (l.getD j 0#8).toNat = 0) : l.length ≤ l.idxOf 0#8 ∨ ¬ j = l.idxOf 0#8 := by
+  by_cases hl : l.idxOf 0#8 < l.length
+  · refine .inr fun e => h ?_
+    subst e
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl, List.getElem_idxOf hl]; rfl
+  · exact .inl (by omega)
+theorem idx_le {l : List (BitVec 8)} {j : Nat} (h : (l.getD j 0#8).toNat = 0) : l.length ≤ j ∨ l.idxOf 0#8 ≤ j := by
+  by_cases hj : j < l.length
+  · refine .inr (Nat.le_of_not_lt fun hlt => ?_)
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj] at h
+    have := List.not_of_lt_findIdx (p := (· == 0#8)) (xs := l) (i := j) (by simpa [List.idxOf] using hlt)
+    simp only [Option.getD_some] at h
+    have e : l[j] = 0#8 := BitVec.eq_of_toNat_eq h
+    simp [e] at this
+  · exact .inl (by omega)
+
+theorem idx_at {l : List (BitVec 8)} {j : Nat} (h : j = l.idxOf 0#8) (hj : j < l.length) : l[j]?.getD 0#8 = 0#8 := by
+  subst h; rw [List.getElem?_eq_getElem hj, List.getElem_idxOf hj]; rfl
 
 /-! ### The end of a run over changed blocks -/
 
