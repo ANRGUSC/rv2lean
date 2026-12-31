@@ -1364,7 +1364,10 @@ elab "contract_refute" : tactic => do
       let ty ← instantiateMVars d.type
       if (← isProp ty) && (ty.find? (·.isAppOfArity ``ite 5)).isSome then ids := ids.push d.fvarId
     return ids
-  if ids.isEmpty then throwError "contract_refute: no premise with a conditional"
+  -- a premise without conditionals is about the last round itself
+  if ids.isEmpty then
+    evalTactic (← `(tactic| contract_near))
+    return
   let (_, g) ← g.revert ids (preserveOrder := true)
   replaceMainGoal [g]
   evalTactic (← `(tactic| contract_decided))
@@ -1437,6 +1440,7 @@ macro_rules
       all_goals contract_filled
       contract_note "the rules"
       contract_by_rounds =>
+        all_goals (try simp only [N.cat_pair, N.cat_four, N.byte_rest, N.byte_first, N.byte_only, Nat.reducePow])
         contract_shared => contract_end
       contract_end)))
 end RV2Lean.Contract.Auto

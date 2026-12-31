@@ -63,6 +63,18 @@ elab "contract_note" t:str : tactic => do
       let text := toString (← ppGoal g)
       noteLine fun _ => s!"goal: {text.replace "\n" " "}"
 
+/-! The bytes of a number that is read from eight bytes, one step at a time: a solver needs seconds for each of them. -/
+theorem N.cat_pair (a b c d : BitVec 8) (h : Nat) : V.cat a.toNat b.toNat c.toNat d.toNat + 4294967296 * h =
+    a.toNat + 256 * (b.toNat + 256 * (c.toNat + 256 * (d.toNat + 256 * h))) := by
+  have := a.isLt; have := b.isLt; have := c.isLt; have := d.isLt
+  unfold V.cat; omega
+theorem N.cat_four (a b c d : BitVec 8) : V.cat a.toNat b.toNat c.toNat d.toNat = a.toNat + 256 * (b.toNat + 256 * (c.toNat + 256 * d.toNat)) := by
+  have := a.isLt; have := b.isLt; have := c.isLt; have := d.isLt
+  unfold V.cat; omega
+theorem N.byte_rest (a : BitVec 8) (r : Nat) : (a.toNat + 256 * r) / 256 = r := by have := a.isLt; omega
+theorem N.byte_first (a : BitVec 8) (r : Nat) : (a.toNat + 256 * r) % 256 = a.toNat := by have := a.isLt; omega
+theorem N.byte_only (a : BitVec 8) : a.toNat % 256 = a.toNat := by have := a.isLt; omega
+
 theorem N.mulhu_open (a b : Nat) : V.mulhu a b = a * b / 4294967296 := rfl
 
 /-- Write small quotients that are equal as linear terms in one way, in the goal and in the facts: the index of a table as the run computes
