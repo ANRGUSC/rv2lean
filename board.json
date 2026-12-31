@@ -1305,12 +1305,26 @@
       "decision": null,
       "depends_on": [],
       "kind": "development",
-      "lease": null,
+      "lease": {
+        "branch": "agent/surge/rv-loop",
+        "expires": 1798710519,
+        "owner": "rv-loop-surge",
+        "scopes": [
+          "path/RV2Lean/ContractLoop.lean",
+          "path/RV2Lean/ContractTactic.lean"
+        ],
+        "token": "c42037da7bbe4780994611602c3dc3b5"
+      },
       "notes": [
         {
           "at": 1798696117,
           "author": "rv-loop-surge",
           "text": "Port of a rule merged in the sibling repository for Cortex-M."
+        },
+        {
+          "at": 1798696119,
+          "author": "rv-loop-surge",
+          "text": "Started: lemmas first, then the planner in the symbolic run."
         }
       ],
       "scopes": [
@@ -1710,5 +1724,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798696117
+  "updated": 1798696119
 }
