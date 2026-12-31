@@ -171,6 +171,8 @@ structure Plan where
   invs : Array Expr := #[]
   /-- few iterations follow -/
   short : Bool := false
+  /-- a number that the index doesn't pass, and the member of `invs` that it comes from. `i ≤ limit` is the last of `invs`. -/
+  limit : Option (Nat × Nat) := none
   deriving Inhabited
 
 /-- The loop that the run is inside of, in iteration `i`. -/
@@ -179,10 +181,14 @@ structure LoopIn where
   last : Nat
   again : Expr
   i : Expr
+  /-- proofs of the plan's `invs` for `i` -/
+  invs : Array Expr
   plan : Plan
   /-- the state at the head -/
   st : St
   blocks : Array Block
+  /-- a proof that the bound on the index is at most the plan's `limit`, under the path condition at the head -/
+  most : Expr := default
 
 /-- A run of one iteration that is thrown away. It collects the states that arrive at the head again. -/
 structure Trial where
@@ -908,6 +914,8 @@ structure Om where
   noisy : Bool := false
   /-- Split sums and reductions into cases instead of using `%`. -/
   split : Bool := false
+  /-- Shifted words are numbers that nothing is known about but their bound. -/
+  whole : Bool := false
 
 abbrev OM := StateRefT Om M
 
@@ -992,6 +1000,7 @@ partial def atom (e : Expr) (type : Expr := nat) : OM Expr := do
       let (m, h) ← ub e
       if m ≤ 2 ^ 64 then addFact (ltN x (numeral m)) h
     catch _ => pure ()
+  if (← get).whole && (e.isAppOf ``V.shl || e.isAppOf ``V.shr) then return x
   let a := e.getAppArgs
   let f := e.getAppFn
   match f.constName? with
@@ -1055,6 +1064,7 @@ partial def val (e : Expr) : OM Expr := do
   let a := e.getAppArgs
   let w := numeral two32
   let lit1 (k : Nat) := (numOf? a[k]!).isSome
+  if (← get).whole && (e.isAppOf ``V.shl || e.isAppOf ``V.shr) then return ← atom e
   if let some h ← exact? e then
     let _ := h
     return ← atom e
@@ -1166,7 +1176,7 @@ def callOmega (lctx : LocalContext) (hyps : Array Expr) (g : Expr) : MetaM (Opti
     tryCatchRuntimeEx main fun e => return (none, ← e.toMessageData.toString)
 
 /-- Prove `goal` from facts by `omega`, over fresh variables. -/
-def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split := false) : M (Option Expr) := do
+def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split := false) (whole := false) : M (Option Expr) := do
   let t0 ← IO.monoMsNow
   let r ← (do
     let go : OM (Option Expr) := do
@@ -1180,7 +1190,7 @@ def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split 
       if pf.hasMVar then return none
       let f := o.lctx.mkLambda o.fvars pf
       return some (mkAppN f o.args)
-    go.run' {noisy, split})
+    go.run' {noisy, split, whole})
   let t1 ← IO.monoMsNow
   modify fun s => {s with calls := s.calls + 1, omegaMs := s.omegaMs + (t1 - t0)}
   return r
@@ -1361,14 +1371,22 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
     -- with summaries there are many facts about loops: those about the goal's own inputs settle most questions
     let near ← if cx.eager then close fs goal else pure #[]
     let t0 ← IO.monoMsNow
-    let r ← if cx.eager && near.size < fs.size then linear near goal else pure none
+    let shifts := cx.eager && (goal.find? fun e => e.isAppOf ``V.shl || e.isAppOf ``V.shr).isSome
+    -- bounds alone are often enough, and give the shortest proofs
+    let r ← if cx.eager then linear #[] goal (whole := shifts) else pure none
+    let r ← if r.isNone && shifts then linear near goal (whole := true) else pure r
+    let r ← if r.isNone && cx.eager && near.size < fs.size then linear near goal else pure r
     let t1 ← IO.monoMsNow
     let r ← if r.isSome then pure r else linear fs goal
     -- a dry run needs the answer only
     if cx.dry && cx.eager then return r.map fun _ => default
     match r with
     | none => return none
-    | some h => return some (h.abstract #[p])
+    | some h =>
+      if (← getOptions).getBool `trace.RV2Lean.loop then
+        let n ← h.numObjs
+        if n > 6000 then say m!"PROOF {n} near {near.size} of {fs.size} {t1 - t0} ms goal {goal.getAppFn} size {← goal.numObjs}: {((toString (← ppExpr goal)).take 300).toString}"
+      return some (h.abstract #[p])
 
 
 /-! ## Steps -/
@@ -1400,7 +1418,8 @@ def addTheorem (type pf : Expr) (now := false) : MetaM Expr := do
   if (← getOptions).getBool `trace.RV2Lean.loop then
     let t0 ← IO.monoMsNow
     say m!"add {type.getForallBody.getAppFn} by {pf.getAppFn} type {← type.numObjs} proof {← pf.numObjs}"
-    withOptions (Elab.async.set · false) (addDecl decl)
+    unless pf.isAppOf ``Goal.rebase do withOptions (Elab.async.set · false) (addDecl decl)
+    if pf.isAppOf ``Goal.rebase then addDecl (.axiomDecl { name, levelParams := [], type := ← mkForallFVars xs type, isUnsafe := false })
     let dt := (← IO.monoMsNow) - t0
     if dt > 1500 then
       let size (e : Expr) : MetaM Nat := do return (← e.numObjs)
@@ -2562,7 +2581,11 @@ where
   invs (i : Expr) (n : Nat) (R : TN) (vs : Array Expr) : M α := do
     if n < p.invs.size then
       let ty := (mkApp p.invs[n]! i).headBeta
-      withLocalDeclD `inv ty fun v => withReader (fun cx => {cx with facts := cx.facts.push (ty, v)}) (invs i (n + 1) R (vs.push v))
+      withLocalDeclD `inv ty fun v => withReader (fun cx => {cx with
+          facts := cx.facts.push (ty, v)
+          bounds := match p.limit with
+            | some (m, _) => if n + 1 == p.invs.size then cx.bounds.insert i (m + 1, mkApp3 (.const ``Nat.lt_succ_of_le []) i (lit m) v) else cx.bounds
+            | none => cx.bounds }) (invs i (n + 1) R (vs.push v))
     else stores i 0 R vs (← read).blocks
   stores (i : Expr) (n : Nat) (R : TN) (vs : Array Expr) (bs : Array Block) : M α := do
     if n == bs.size then
@@ -2653,6 +2676,33 @@ def foldBlocks (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr))
   let args := #[cx.E0, st.P, listE bs, listE out, symE st, under st same]
   return (out, fun k => mkAppN (.const ``Goal.rebase []) (args.push k))
 
+/-- The run has left the loop. If the conditions say `i + 1 = N` in all, this one equation takes the place of all that was known about the
+index. The wrapper goes back to the longer path condition. -/
+def leaveLoop (L : LoopIn) (E : Expr) (st : St) : M (St × Array (Expr × Expr) × (Expr → Expr)) := do
+  let cx ← read
+  unless cx.eager do return (st, cx.facts, id)
+  let n0 := L.st.facts.size
+  for v in L.plan.invs do
+    let some (_, _, a, T) := (v.beta #[L.i]).app4? ``LE.le | continue
+    if a != L.i || (litOf? T).isSome then continue
+    let (N, _) ← norm "add" T (lit 1)
+    let goal := eqNat (addN L.i (lit 1)) N
+    let some h ← prove? st goal | continue
+    let hyp : Expr := .bvar 0
+    let mut st' := {L.st with pc := st.pc, regs := st.regs, mem := st.mem, atHead := false, heads := st.heads, fan := st.fan}
+    let mut pf := projs (st.facts.size - n0) hyp
+    let push (st' : St) (pf t h : Expr) : St × Expr :=
+      ({st' with P := mkApp2 (.const ``And []) st'.P t, facts := st'.facts.push t}, mkApp4 (.const ``And.intro []) st'.P t pf h)
+    for k in [n0:st.facts.size] do
+      unless st.facts[k]!.containsFVar L.i.fvarId! do
+        (st', pf) := push st' pf st.facts[k]! (st.factProof k hyp)
+        st' := learn st'
+    (st', pf) := push st' pf goal h
+    let final := st'
+    let facts := cx.facts.filter fun (t, _) => !t.containsFVar L.i.fvarId! || (t.app4? ``LE.le).any fun (_, _, _, m) => (litOf? m).isSome
+    return (final, facts, fun k => mkAppN (.const ``Goal.weaken []) #[E, st.P, final.P, symE final, .lam `p st.P pf .default, k])
+  return (st, cx.facts, id)
+
 /-- The run is at the head again: the goal follows from the hypothesis of the induction. -/
 def closeLoop (L : LoopIn) (st : St) : M Expr := do
   let cx ← read
@@ -2662,11 +2712,44 @@ def closeLoop (L : LoopIn) (st : St) : M Expr := do
   for b in bs, b' in want do
     unless b.expr == b'.expr do throwError "a block is not as expected after an iteration: {b.expr}, not {b'.expr}"
   unless st.mem.map (·.expr) == L.st.mem.map (·.expr) do throwError "an iteration changes a value at a known place"
-  let hw ← must st (ltN next (lit two32))
+  -- `i ≤ T` and a condition that says `i ≠ T` give `i + 1 ≤ T`, without a word about what `T` is
+  let mut steps : Array (Option Expr) := #[]
+  for v in L.plan.invs, h in L.invs, k in [0:L.plan.invs.size] do
+    if let some (m, from') := L.plan.limit then
+      if k + 1 == L.plan.invs.size then
+        let T := (L.plan.invs[from']!.beta #[L.i]).getArg! 3
+        steps := steps.push (← match steps[from']! with
+          | some s => pure (some (mkAppN (.const ``Nat.le_trans []) #[next, T, lit m, s, .app L.most (projs (st.facts.size - L.st.facts.size) (.bvar 0))]))
+          | none => pure none)
+        continue
+    let some (_, _, a, T) := (v.beta #[L.i]).app4? ``LE.le | steps := steps.push none; continue
+    if a != L.i || cx.dry then steps := steps.push none; continue
+    let own := st.facts.extract L.st.facts.size st.facts.size
+    let ne ← withLocalDeclD `p st.P fun p => do
+      let mut fs := #[]
+      for h : k in [0:own.size] do
+        if own[k].containsFVar L.i.fvarId! then fs := fs.push (own[k], st.factProof (L.st.facts.size + k) p)
+      let goal := notE (eqNat a T)
+      let r ← linear fs goal (whole := true)
+      return r.map (·.abstract #[p])
+    steps := steps.push (ne.map fun ne => mkAppN (.const ``Nat.lt_of_le_of_ne []) #[a, T, h, ne])
+  let wrap ← match (steps.zip L.plan.invs).findSome? fun (s, v) => s.map fun s => (s, v) with
+    | some (s, v) =>
+      let T := (v.beta #[L.i]).getArg! 3
+      match ← below T two32 with
+      | some h => pure (some (mkAppN (.const ``Nat.lt_of_le_of_lt []) #[next, T, lit two32, s, h]))
+      | none => pure none
+    | none => pure none
+  let hw ← match wrap with
+    | some h => pure h
+    | none => must st (ltN next (lit two32))
   let any := (List.range 32).toArray.filterMap fun r => if L.plan.grow[r]!.isNone then some (st.reg r) else none
   let mut args := #[hw, hw]
   for x in any do args := args ++ #[x, ← small x]
-  for v in L.plan.invs do args := args.push (← must st (mkApp v next).headBeta)
+  for v in L.plan.invs, s in steps do
+    args := args.push (← match s with
+      | some h => pure h
+      | none => must st (mkApp v next).headBeta)
   let E := mkApp2 (.const ``Env.on []) cx.E0 (listE bs)
   let (_, names) ← nameRegs E st (L.plan.regsAt L.st L.i next any)
   if cx.dry then return default
@@ -2823,7 +2906,14 @@ where
           vals := some new'
         let some found := vals | throwError "no way back"
         return (#[], found)
-      if bad.isEmpty then return some {p1 with vals}
+      if bad.isEmpty then
+        for b in invs, k in [0:invs.size] do
+          let (a, T) := ((b.beta #[lit 0]).getArg! 2, (b.beta #[lit 0]).getArg! 3)
+          if a != lit 0 || (litOf? T).isSome then continue
+          for m in [64, 256, 4096, 65536] do
+            if (← prove? st0 (leN T (lit m))).isSome then
+              return some {p1 with vals, invs := invs.push (.lam `i nat (leN (.bvar 0) (lit m)) .default), limit := some (m, k)}
+        return some {p1 with vals}
       invs := invs.filter (!bad.contains ·)
     throwError "nothing holds at the head"
 
@@ -2904,7 +2994,8 @@ partial def arrive (st : St) : M (Option Expr) := do
   if st.pc < L.head || L.last < st.pc then
     let (bs, w) ← foldBlocks st cx.blocks
     let cx' ← cx.withBlocks bs
-    return some (w (← withReader (fun _ => {cx' with loop := none}) (explore st)))
+    let (st', facts, w') ← leaveLoop L cx'.E st
+    return some (w (w' (← withReader (fun _ => {cx' with loop := none, facts}) (explore st'))))
   return none
 
 /-- Prove the goal at the head of a loop by induction over the iterations. -/
@@ -2915,10 +3006,13 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
   modify fun s => {s with loops := s.loops + 1}
   let S ← p.inside st0 true fun i vs st => do
     mkLambdaFVars #[i] (← mkForallFVars vs (goalE (← read).E st))
+  let most ← match p.limit with
+    | some (m, k) => if cx.dry then pure default else pure (under st0 (← must st0 (leN ((p.invs[k]!.beta #[lit 0]).getArg! 3) (lit m))))
+    | none => pure default
   let one ← p.inside st0 true fun i vs st => do
     let next := addN i (lit 1)
     withLocalDeclD `again (.forallE `h (ltN next (lit two32)) (mkApp S next).headBeta .default) fun again => do
-      let L : LoopIn := { head := st0.pc, last, again, i, plan := p, st, blocks := (← read).blocks }
+      let L : LoopIn := { head := st0.pc, last, again, i, invs := vs.extract (vs.size - p.invs.size) vs.size, plan := p, st, blocks := (← read).blocks, most }
       let body ← withReader (fun cx => {cx with loop := some L}) (explore st)
       if cx.dry then return default
       mkLambdaFVars (#[i, again] ++ vs) body
