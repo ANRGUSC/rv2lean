@@ -109,6 +109,10 @@ The input is not searched for here. The cohort command passes the input that its
 2. A second run builds the proof. Each instruction is one use of a [step lemma](../RV2Lean/ContractRun.lean) that Lean checks against the machine model.
    The run follows every RV32IMC instruction that computes, branches, jumps, loads or stores. A system instruction ends the path.
    The kernel checks parts of up to 48 steps in the background.
+   RV32IMC has no instruction that counts leading zeros. Compilers OR a word with itself shifted by 1, 2, 4, 8 and 16 and count
+   the bits that are left. The run reads that chain as the word with all bits below the highest set bit of `x`, written `V.ones (V.len x)`.
+   A branch that depends on one such bit length only is decided by a table of at most 65 lengths, which the kernel checks, and one bound
+   such as `x < 2 ^ 16`. When the run splits on an input `n`, it also drops the values that a premise with a power `b ^ n` excludes.
 3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
    and linear arithmetic close `post`. A goal that depends on a few small numbers only, such as a byte or a six-bit
    digit, is checked as a finite table by the kernel. No rule names a function.

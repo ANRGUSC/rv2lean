@@ -104,6 +104,39 @@ if bin/rv2lean prove-contract "$o/count" --elf "$o/count.elf" --out "$o/count/ou
   echo "a theorem about the first call only counts as complete" >&2; exit 1
 fi
 grep -q '"label": "conditional"' "$o/count.json"
+# A branch on the number of bits that x needs. RV32IMC has no instruction that counts leading zeros, so the compiler smears the
+# highest set bit with shifts and ORs and counts bits with masks and a product. `pre` bounds x by a power, so the trap isn't reached.
+# With a bound that is one bit too large it can be, and nothing is proved.
+cat > "$o/bits.c" <<'C'
+unsigned cc2lean_bits(unsigned x, unsigned k) {
+  if (32 - __builtin_clz(x | 1) > k) __builtin_trap();
+  return 2 * x + 1;
+}
+C
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/bits.c" -o "$o/bits.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_bits "$o/bits.o" -o "$o/bits.elf"
+for case in bits toolong; do
+  mkdir "$o/$case"
+  echo '{"id": "bits", "params": [{"name": "x", "kind": "u32"}, {"name": "k", "kind": "u32"}], "returns": "u32"}' > "$o/$case/contract.json"
+  power='k.toNat'; if [ $case = toolong ]; then power='(k.toNat + 1)'; fi
+  cat > "$o/$case/Contract.lean" <<LEAN
+import CC2Lean
+open CC2Lean
+namespace bits
+def pre (i : In) : Bool := match i.scalars with
+  | [x, k] => i.regions.isEmpty && 0 < k.toNat && k.toNat < 20 && x.toNat < 2 ^ $power
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [x, _] => o.regions.isEmpty && o.ret.toNat == 2 * x.toNat + 1
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end bits
+LEAN
+done
+prove bits bits
+python3 benchmarks/contracts/judge.py "$o/bits" "$o/bits.elf" "$o/bits/out"
+if prove toolong bits; then echo "a function that can trap was proved" >&2; exit 1; fi
+grep -q '"label": "inconclusive"' "$o/toolong.json"
 # The statement is the general one, over the bytes of this file, and uses the three standard axioms.
 cat > "$o/Check.lean" <<'LEAN'
 import Meetssplit
