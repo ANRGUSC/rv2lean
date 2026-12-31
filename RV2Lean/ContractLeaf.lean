@@ -1085,6 +1085,26 @@ macro "contract_byte" : tactic => `(tactic| (
          BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
        first | contract_near | contract_table | contract_last))))
 
+/-- Drop hypotheses that say nothing new: `True`, copies, and conjunctions whose parts are there one by one. -/
+def dropCopies (g : MVarId) : MetaM MVarId := g.withContext do
+  let mut seen : Std.HashSet Expr := {}
+  let mut all : Array (FVarId × Expr) := #[]
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let t ← instantiateMVars d.type
+    if ← isProp t then all := all.push (d.fvarId, t)
+  for (_, t) in all do unless t.isAppOf ``And do seen := seen.insert t
+  let mut kept : Std.HashSet Expr := {}
+  let mut g := g
+  for (h, t) in all do
+    let copy ← if t.isConstOf ``True || kept.contains t then pure true
+      else if t.isAppOf ``And then return' (← parts t (.fvar h)) seen
+      else pure false
+    if copy then g ← g.tryClear h else kept := kept.insert t
+  return g
+where
+  return' (ps : Array (Expr × Expr)) (seen : Std.HashSet Expr) : MetaM Bool := return ps.all fun (t, _) => seen.contains t
+
 /-- One equation between a filled region and a list without conditionals. -/
 def filledOne : TacticM Unit := do
   let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
@@ -1102,6 +1122,7 @@ def filledOne : TacticM Unit := do
   let (_, h) ← h.intro `hj
   -- one goal for each place with a value of its own, and one for all others
   let mut h := h
+  let mut places : Array (Nat × FVarId) := #[]
   for _ in [0:300] do
     let t := (← instantiateMVars (← h.getType)).headBeta
     let own := t.find? fun e => e.isAppOfArity ``ite 5 && (match (e.getArg! 1).app3? ``Eq with
@@ -1109,6 +1130,7 @@ def filledOne : TacticM Unit := do
       | none => false)
     let some own := own | break
     let (yes, no) ← h.byCases (own.getArg! 1) `at
+    places := places.push ((numOf? ((own.getArg! 1).getArg! 2)).get!, no.fvarId)
     setGoals [← subst yes.mvarId yes.fvarId]
     evalTactic (← `(tactic| (simp only [↓reduceIte]; contract_byte)))
     unless (← getUnsolvedGoals).isEmpty do throwError "contract_filled: open"
@@ -1117,6 +1139,21 @@ def filledOne : TacticM Unit := do
     evalTactic (← `(tactic| simp only [↓reduceIte]))
     let [next] ← getUnsolvedGoals | throwError "contract_filled: a place"
     h := next
+  -- behind the first `k` places the index is `m + k`, and the lists lose their first `k` members
+  let k := places.size
+  if k > 0 && places.all (·.1 < k) then
+    let low := leN (numeral k) (.fvar j)
+    let pf? ← h.withContext do
+      let (cx, _) ← leafCx
+      settle cx (← places.mapM fun (_, f) => do return (← f.getType, .fvar f)) low
+    if let some pf := pf? then
+      let (_, h') ← (← h.assert `low low pf).intro1P
+      let mut h' := h'
+      for (_, f) in places do h' ← h'.tryClear f
+      setGoals [h']
+      let (m, l) := (mkIdent `m, mkIdent `low)
+      evalTactic (← `(tactic| (obtain ⟨$m, rfl⟩ := Nat.exists_eq_add_of_le' $l; clear $l; try simp only [List.cons_append, List.getElem?_cons_succ])))
+      h ← getMainGoal
   setGoals [h]
   evalTactic (← `(tactic| contract_byte))
   setGoals ((← getUnsolvedGoals) ++ rest)
@@ -1126,7 +1163,9 @@ case, or a list that a condition chooses: the conditions come first. -/
 elab "contract_filled" : tactic => do
   let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
   unless (t.getForallBody.app3? ``Eq).any fun (_, a, b) => a.isAppOf ``mout || b.isAppOf ``mout do return
-  evalTactic (← `(tactic| (intros; contract_ite)))
+  evalTactic (← `(tactic| intros))
+  replaceMainGoal [← dropCopies (← getMainGoal)]
+  evalTactic (← `(tactic| contract_ite))
   unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| all_goals (repeat' split)))
   let mut left := []
   for g in ← getUnsolvedGoals do
