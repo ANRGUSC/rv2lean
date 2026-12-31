@@ -140,7 +140,8 @@ def target : Target where
 '''
 
 
-def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=()):
+def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), tables=False):
+    """`tables`: the first run has read a constant table at an index with many values, so the ends of paths try truth tables first."""
     name = contract['id']
     kinds = [p['kind'] for p in contract['params']]
     ret = contract['returns']
@@ -152,13 +153,14 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
     B = lambda b: 'true' if b else 'false'
     unfold = ', '.join(definitions(text, name))
     args = ''.join(f' ({x} : BitVec 64)' for x in vs) + ''.join(f' ({x} : List (BitVec 8))' for x in rs) + ''.join(f' ({x} : Nat)' for x in ps)
-    body = f'contract_probe {steps}' if probe else f'contract_run {steps} => contract_leaf [{unfold}]'
+    leaf = f'first | contract_truth | contract_leaf [{unfold}]' if tables else f'contract_leaf [{unfold}]'
+    body = f'contract_probe {steps}' if probe else f'contract_run {steps} => {leaf}'
     cases = ''
     for l, h, xs in (('sc', 'h1', vs), ('rg', 'h2', rs), ('ps', 'h3', ps)):
         for k, x in enumerate(xs):
             cases += f'  obtain ⟨{x}, {l}{k + 1}, rfl, {h}{k + 1}⟩ := cons_of_length {h}{k or ""}\n'
         cases += f'  obtain rfl := nil_of_length {h}{len(xs) or ""}\n'
-    out = head(image, contract, text, module_name, data, frame, entry) + f'''set_option maxHeartbeats 0 in
+    out = head(image, contract, text, module_name, data, frame, entry, more='import RV2Lean.ContractTruthTac\n' if tables else '') + f'''set_option maxHeartbeats 0 in
 theorem run{args} (s : Machine.RiscV.State)
     (hpre : {name}.contract.pre {i} = true) (e : Entry target {i} {L(ps)} s) :
     Goal (env target {name}.contract {i} {L(ps)} s) True (start target {i} {L(ps)} s) := by
@@ -283,7 +285,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
     frame = (s['frame'] + 15) // 16 * 16
     m = out / f'Meets{name}.lean'
-    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds)))
+    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0))
     r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
     row['run'] = stats(log)
     if r != 0:
