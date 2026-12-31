@@ -558,6 +558,28 @@ def decideCases (tool : Tool) : TacticM Unit := do
     g := g'
   replaceMainGoal [g]
 
+/-- A proof of `¬ t`, where `t` is made of cases that are each against the facts, and the number of cases that are not. A premise like "the test
+holds now, or after a round, or after two" has one case for each round. -/
+partial def against (ask : Expr → MetaM (Option Expr)) (t : Expr) : MetaM (Option Expr × Nat) := do
+  if t.isAppOfArity ``Or 2 then
+    let (a, m) ← against ask (t.getArg! 0)
+    -- later rounds are longer, and as open as this one
+    let (b, n) ← if a.isSome then against ask (t.getArg! 1) else pure (none, cases (t.getArg! 1))
+    match a, b with
+    | some a, some b => return (some (mkApp4 (.const ``not_or_intro []) (t.getArg! 0) (t.getArg! 1) a b), 0)
+    | _, _ => return (none, m + n)
+  if t.isAppOfArity ``And 2 then
+    if let (some a, _) ← against ask (t.getArg! 0) then
+      return (some (.lam `h t (.app a (.proj ``And 0 (.bvar 0))) .default), 0)
+    if let (some b, _) ← against ask (t.getArg! 1) then
+      return (some (.lam `h t (.app b (.proj ``And 1 (.bvar 0))) .default), 0)
+    return (none, 1)
+  match ← ask (notE t) with
+  | some h => return (some h, 0)
+  | none => return (none, 1)
+where
+  cases (t : Expr) : Nat := if t.isAppOfArity ``Or 2 then cases (t.getArg! 0) + cases (t.getArg! 1) else 1
+
 /-- The names that stand in `e` as numbers of the contract: as a summand, a factor, or a side of a comparison. -/
 partial def spoken (t' : Tool) (e : Expr) : Std.HashSet Expr := Id.run do
   let mut seen : Std.HashSet Expr := {}
