@@ -392,6 +392,73 @@ elab "contract_mod" : tactic => do
       | none => replaceMainGoal []; return false
     unless again do break
 
+/-- `r` with a proof of `e % m = r % m`, where `r` is computed from remainders by `m = 2 ^ k`, at most a byte. Sums, products,
+differences and bit operations of words pass a remainder on to their operands, and multiples of `m` go away. -/
+partial def lowOf (k : Nat) (e : Expr) : M (Expr × Expr) := do
+  let m := 2 ^ k
+  let mE := numeral m
+  if let some n := litOf? e then return (numeral (n % m), reflNat (modN (numeral (n % m)) mE))
+  let cut := reflNat (numeral 0)
+  let two (op : String) (a b : Expr) : M (Expr × Expr) := do
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    let h := lem s!"low_{op}" #[a, b, r, s, mE, numeral k, reflNat mE, ha, hb]
+    -- one order of the operands, so that the same bits are the same term
+    if s.lt r then return (v2 op s r, lem "low_swap" #[e, v2 op r s, v2 op s r, mE, h, lem s!"{op}_swap" #[r, s]])
+    return (v2 op r s, h)
+  for op in ["xor", "and", "or"] do
+    if let some (a, b) := isV op e then return ← two op a b
+  if let some (a, b, c, d) := isCat e then
+    let (r, ha) ← lowOf k a
+    return (r, lem "low_cat" #[a, b, c, d, r, mE, cut, ha])
+  if let some (a, b) := isV "sub" e then
+    let some hl ← below b two32 | return (modN e mE, lem "low_self" #[e, mE])
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    return (addN r (mulN (numeral (m - 1)) s), lem "low_sub" #[a, b, r, s, mE, cut, mkApp (.const ``Nat.two_pow_pos []) (numeral k), hl, ha, hb])
+  for (op, f) in [("add", addN), ("mul", mulN)] do
+    if let some (a, b) := isV op e then
+      let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+      return (f r s, lem s!"low_{op}" #[a, b, r, s, mE, cut, ha, hb])
+  match e.getAppFn.constName?, e.getAppNumArgs with
+  | some ``HAdd.hAdd, 6 =>
+    let a := e.getArg! 4; let b := e.getArg! 5
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    return (addN r s, lem "low_plus" #[a, b, r, s, mE, ha, hb])
+  | some ``HMul.hMul, 6 =>
+    let a := e.getArg! 4; let b := e.getArg! 5
+    if (litOf? a).any (· % m == 0) then return (numeral 0, lem "low_zero" #[a, b, mE, cut])
+    let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
+    return (mulN r s, lem "low_times" #[a, b, r, s, mE, ha, hb])
+  | _, _ => return (modN e mE, lem "low_self" #[e, mE])
+
+/-- Pass remainders by a power of two up to a byte on to the operands, in the goal and in the facts. What is left often depends on a few
+bits only, and `contract_table` checks it. -/
+elab "contract_low" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let mut ts := modTerms (← instantiateMVars (← g.getType)) {}
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      if ← isProp d.type then ts := modTerms (← instantiateMVars d.type) ts
+    let (cx, _) ← leafCx
+    let mut hs : Array Expr := #[]
+    for t in ts do
+      let some m := numOf? (t.getArg! 5) | continue
+      unless 1 < m && m ≤ 256 && 2 ^ m.log2 == m do continue
+      let e := t.getArg! 4
+      let ((r, h), _) ← ((lowOf m.log2 e).run cx).run {}
+      if r == modN e (numeral m) then continue
+      let h := hinted (eqNat t (modN r (numeral m))) h
+      Meta.check h
+      hs := hs.push h
+    return hs
+  if hs.isEmpty then throwError "contract_low: no remainder to pass on"
+  let g' ← g.withContext do
+    let mut thms : SimpTheorems := {}
+    for h in hs, i in [0:hs.size] do thms ← thms.add (.other (.mkSimple s!"low{i}")) #[] h
+    let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+    return (← simpGoal g ctx (fvarIdsToSimp := ← g.getNondepPropHyps)).1
+  replaceMainGoal (g'.toList.map (·.2))
+
 /-- Replace each input whose value is known by that value. -/
 elab "contract_pin" : tactic => do
   let mut again := true
@@ -676,5 +743,5 @@ macro_rules
       all_goals (repeat' apply And.intro)
       all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
       try contract_floor
-      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_arith)))
+      all_goals (first | with_reducible assumption | contract_near | contract_table | (contract_low; contract_table) | contract_arith)))
 end RV2Lean.Contract.Auto
