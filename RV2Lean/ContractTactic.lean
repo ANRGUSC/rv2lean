@@ -3067,10 +3067,13 @@ def joinedValue (st : St) (c : CondInfo) (a b : Expr) : M (Option (Expr × Expr 
   if let some (_, t, s) := c.yes.app3? ``Eq then
     if c.no == notE c.yes && isV "sltu" b == some (t, s) then
       if let some hc ← below a 2 then
+        -- the summand `s` may be a sum itself
         let (ts, k) := addends t
-        let rest := (ts.erase s).erase a
-        if k == 0 && ts.contains s && (ts.erase s).contains a && !rest.isEmpty then
-          let X := rest.tail.foldl (v2 "add") rest.head!
+        let (ss, l) := addends s
+        let mut rest := some (ts.erase a)
+        for y in ss do rest := rest.bind fun r => if r.contains y then some (r.erase y) else none
+        if let (some (x :: xs), true) := (rest, k == l && ts.contains a) then
+          let X := xs.foldl (v2 "add") x
           let t' := v2 "add" (v2 "add" X s) a
           let hT? ← if t' == t then pure (some (reflNat t)) else
             (do return (← prove? st (eqNat t t')).map (·.instantiate1 (.proj ``And 0 (.bvar 0))))

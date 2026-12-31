@@ -1253,7 +1253,7 @@ macro_rules
           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul,
           -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod] at *
         contract_note "unfolded"
-        contract_rounds => first | (contract_halves; done) | (contract_floor; done) | contract_near
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor; done) | contract_near)
         contract_note "rounds done"
       contract_when_false =>
         contract_refute

@@ -114,7 +114,7 @@ partial def plainTerms (e : Expr) : Array Expr := Id.run do
       let a := x.getAppArgs
       if !x.hasLooseBVars && a.size == 6 && a[0]! == nat && a[1]! == nat then
         if let some c := x.getAppFn.constName? then
-          if c == ``HAdd.hAdd || c == ``HMul.hMul || c == ``HMod.hMod || c == ``HDiv.hDiv || c == ``HXor.hXor || c == ``HSub.hSub then
+          if c == ``HAdd.hAdd || c == ``HMul.hMul || c == ``HMod.hMod || c == ``HDiv.hDiv || c == ``HXor.hXor || c == ``HAnd.hAnd || c == ``HOr.hOr || c == ``HSub.hSub then
             if (litOf? x).isNone then out := out.push x
       todo := todo.push x.appFn! |>.push x.appArg!
     | .lam _ t b _ | .forallE _ t b _ => todo := todo.push t |>.push b
@@ -122,6 +122,24 @@ partial def plainTerms (e : Expr) : Array Expr := Id.run do
     | .letE _ t v b _ => todo := todo.push t |>.push v |>.push b
     | _ => pure ()
   return out.qsort fun a b => a.approxDepth < b.approxDepth
+
+/-- The bytes `b₀, b₁, ..` of `b₀ + 256 * (b₁ + 256 * (.. bₙ))`, a number that is read from the input. -/
+partial def chain? (e : Expr) : Option (Array Expr) := do
+  if e.isAppOfArity ``BitVec.toNat 2 then return #[e]
+  guard (e.isAppOfArity ``HAdd.hAdd 6)
+  let a := e.getArg! 4
+  let r := e.getArg! 5
+  guard (a.isAppOfArity ``BitVec.toNat 2 && r.isAppOfArity ``HMul.hMul 6 && litOf? (r.getArg! 4) == some 256)
+  return #[a] ++ (← chain? (r.getArg! 5))
+
+/-- The two halves of every number of eight bytes that `e` reads from the input, as words of the run. The run may have read only one of
+them, or left both in memory. -/
+def inputWords (e : Expr) : Array Expr := Id.run do
+  let mut out := #[]
+  for t in plainTerms e do
+    if let some bs := chain? t then
+      if bs.size == 8 then out := (out.push (cat4 bs[0]! bs[1]! bs[2]! bs[3]!)).push (cat4 bs[4]! bs[5]! bs[6]! bs[7]!)
+  return out
 
 /-- The words of the run inside `e`, the smaller ones first. -/
 partial def wordTerms (e : Expr) : Array Expr := Id.run do
@@ -159,43 +177,56 @@ end Rounds
 /-! A word operation on two 64-bit numbers that are given by their halves. -/
 theorem N.halves_mod {a b : Nat} (h : a < 4294967296) : (a + 4294967296 * b) % 2 ^ 32 = a := by omega
 theorem N.halves_div {a b : Nat} (h : a < 4294967296) : (a + 4294967296 * b) / 2 ^ 32 = b := by omega
-theorem N.low_xor {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
-    ((a + 4294967296 * b) ^^^ (c + 4294967296 * d)) % 4294967296 = V.xor a c := by
-  have := Nat.xor_mod_two_pow (a := a + 4294967296 * b) (b := c + 4294967296 * d) (n := 32)
-  rw [N.halves_mod ha, N.halves_mod hc] at this
-  exact this
-theorem N.high_xor {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
-    ((a + 4294967296 * b) ^^^ (c + 4294967296 * d)) / 4294967296 = V.xor b d := by
-  have := Nat.xor_div_two_pow (a := a + 4294967296 * b) (b := c + 4294967296 * d) (n := 32)
-  rw [N.halves_div ha, N.halves_div hc] at this
-  exact this
 theorem N.both_xor {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
     (a + 4294967296 * b) ^^^ (c + 4294967296 * d) = V.xor a c + 4294967296 * V.xor b d := by
-  have h := Nat.mod_add_div ((a + 4294967296 * b) ^^^ (c + 4294967296 * d)) 4294967296
-  rw [N.low_xor ha hc, N.high_xor ha hc] at h
+  have h := Nat.mod_add_div ((a + 4294967296 * b) ^^^ (c + 4294967296 * d)) (2 ^ 32)
+  rw [Nat.xor_mod_two_pow, Nat.xor_div_two_pow, N.halves_mod ha, N.halves_mod hc, N.halves_div ha, N.halves_div hc] at h
+  exact h.symm
+theorem N.both_and {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
+    (a + 4294967296 * b) &&& (c + 4294967296 * d) = V.and a c + 4294967296 * V.and b d := by
+  have h := Nat.mod_add_div ((a + 4294967296 * b) &&& (c + 4294967296 * d)) (2 ^ 32)
+  rw [Nat.and_mod_two_pow, Nat.and_div_two_pow, N.halves_mod ha, N.halves_mod hc, N.halves_div ha, N.halves_div hc] at h
+  exact h.symm
+theorem N.both_or {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
+    (a + 4294967296 * b) ||| (c + 4294967296 * d) = V.or a c + 4294967296 * V.or b d := by
+  have h := Nat.mod_add_div ((a + 4294967296 * b) ||| (c + 4294967296 * d)) (2 ^ 32)
+  rw [Nat.or_mod_two_pow, Nat.or_div_two_pow, N.halves_mod ha, N.halves_mod hc, N.halves_div ha, N.halves_div hc] at h
   exact h.symm
 
-/-- `x < 2 ^ 32` for a word of the run. -/
-elab "contract_small" : tactic => do
-  let g ← getMainGoal
-  g.withContext do
-    let ty ← instantiateMVars (← g.getType)
-    unless ty.isAppOfArity ``LT.lt 4 && litOf? (ty.getArg! 3) == some two32 do throwError "contract_small: not such a bound"
-    let (cx, _) ← leafCx
-    let (r, _) ← ((below (ty.getArg! 2) two32 : M _).run cx).run {}
-    let some h := r | throwError "contract_small: open"
-    g.assign h
-  replaceMainGoal []
-
-/-- Half of the XOR of two numbers that are given by their halves, or both halves. -/
+/-- Write XOR, AND and OR of two numbers that are given by their halves with the operations of the run on the halves, in the
+order of the operands that the goal has already. -/
 elab "contract_halves" : tactic => do
-  let goal ← instantiateMVars (← (← getMainGoal).getType)
-  let some (_, t, _) := goal.app3? ``Eq | throwError "contract_halves: not an equation"
-  let whole := t.isAppOfArity ``HXor.hXor 6
-  unless whole || ((t.isAppOfArity ``HMod.hMod 6 || t.isAppOfArity ``HDiv.hDiv 6) && (t.getArg! 4).isAppOfArity ``HXor.hXor 6) do
-    throwError "contract_halves: not such a word"
-  evalTactic (← `(tactic| with_reducible (first | refine Eq.trans (N.low_xor ?_ ?_) ?_ | refine Eq.trans (N.high_xor ?_ ?_) ?_ | refine Eq.trans (N.both_xor ?_ ?_) ?_)))
-  evalTactic (← `(tactic| all_goals (first | with_reducible assumption | with_reducible rfl | contract_small | exact Nat.xor_comm _ _ | exact congr (congrArg _ (Nat.xor_comm _ _)) (congrArg _ (Nat.xor_comm _ _)))))
+  let mut g ← getMainGoal
+  for _ in [0:16] do
+    let next ← g.withContext do
+      let goal ← instantiateMVars (← g.getType)
+      let half? (e : Expr) : Option (Expr × Expr) := do
+        guard (e.isAppOfArity ``HAdd.hAdd 6 && (e.getArg! 5).isAppOfArity ``HMul.hMul 6 && litOf? ((e.getArg! 5).getArg! 4) == some two32)
+        return (e.getArg! 4, (e.getArg! 5).getArg! 5)
+      for t in Rounds.plainTerms goal do
+        let some (op, both) := (match t.getAppFn.constName? with
+          | some ``HXor.hXor => some ("xor", ``N.both_xor)
+          | some ``HAnd.hAnd => some ("and", ``N.both_and)
+          | some ``HOr.hOr => some ("or", ``N.both_or)
+          | _ => none) | continue
+        let some (a, b) := half? (t.getArg! 4) | continue
+        let some (c, d) := half? (t.getArg! 5) | continue
+        let (cx, _) ← leafCx
+        let (r, _) ← ((do return (← below a two32, ← below c two32) : M _).run cx).run {}
+        let (some ha, some hc) := r | continue
+        let mut h := mkAppN (.const both []) #[a, b, c, d, ha, hc]
+        let swapped := v2 op c a
+        if (goal.find? (· == swapped)).isSome && (goal.find? (· == v2 op a c)).isNone then
+          let (r, _) ← ((do return (← below c two32, ← below a two32) : M _).run cx).run {}
+          let (some hc, some ha) := r | continue
+          let comm := match op with | "xor" => ``Nat.xor_comm | "and" => ``Nat.and_comm | _ => ``Nat.or_comm
+          h ← mkEqTrans (mkApp2 (.const comm []) (t.getArg! 4) (t.getArg! 5)) (mkAppN (.const both []) #[c, d, a, b, hc, ha])
+        let r ← g.rewrite goal h
+        return some (← g.replaceTargetEq r.eNew r.eqProof)
+      return none
+    let some g' := next | break
+    g := g'
+  replaceMainGoal [g]
 
 /-- A line on standard error, with the number of goals, if `RV2LEAN_NOTES` is set. -/
 elab "contract_note" t:str : tactic => do
@@ -270,7 +301,8 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   let mut caches : Array (Std.HashMap Expr (Option Nat)) := #[{}, {}]
   -- the words that the contract may speak of: the names, then the words that the goal and the facts are made of
   let mut words : Array (Expr × Nat × Nat) := #[]
-  for x in names.map (·.1) ++ Rounds.wordTerms (← g.withContext do instantiateMVars (← g.getType)) do
+  let whole ← g.withContext do instantiateMVars (← g.getType)
+  for x in names.map (·.1) ++ Rounds.inputWords whole ++ Rounds.wordTerms whole do
     if words.size ≥ 200 then break
     let (a, c0) ← (Rounds.value samples[0]! x).run caches[0]!
     let (b, c1) ← (Rounds.value samples[1]! x).run caches[1]!
@@ -336,9 +368,11 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       let rest ← try Term.withoutErrToSorry <| Tactic.run side.mvarId! (Tactic.withoutRecover (do
           let (_, sg) ← side.mvarId!.intros
           replaceMainGoal [sg]
-          evalTactic tac)) catch ex => do
-        if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
-          let text ← (m!"{ex.toMessageData}\n{side.mvarId!}").toString
+          -- an equation of one round is quick; what is not may be a wrong guess
+          let now ← IO.getNumHeartbeats
+          withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 100000000}) (evalTactic tac))) catch ex => do
+        if (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2") then
+          let text := toString (← ppExpr goal)
           noteLine fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "}"
         pure [side.mvarId!]
       unless rest.isEmpty do
