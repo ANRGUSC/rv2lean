@@ -2362,6 +2362,10 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     roomR := roomR.push rm
     lens := lens.push len
     rg := .proj ``And 1 (.proj ``And 1 (.proj ``And 1 rg))
+  -- no region is at address 0
+  for p in ptrs, k in [0:ptrs.size] do
+    let at' := mkApp2 (.const ``Eq.refl [1]) (mkApp (.const ``Option [0]) nat) (someE nat p)
+    facts := facts.push (ltN (lit 0) p, lem "nonnull" #[ps, p, fld ``Entry.nonnull, lit k, at'])
   -- one spelling for the bytes of a region
   facts := facts.map fun (t, h) => (t.replace fun e =>
     if e.isAppOfArity ``List.getD 4 then (litOf? (e.getArg! 2)).map fun j => mkAppN e.getAppFn (e.getAppArgs.set! 2 (lit j)) else none, h)

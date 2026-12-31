@@ -117,6 +117,8 @@ example (m : List (Fin 256)) (h : m.length = 4294967296) (b : byteAt m 429496729
   obtain rfl : j = 0 := by simp at hj; omega
   exact b
 example (m : List (Fin 256)) : ¬ Regions m [4294967295] [[7#8]] := fun h => absurd h.1 (by decide)
+-- No pointer is null, whatever the length of the region.
+example (T : Target) (r : List (BitVec 8)) (s : Machine.RiscV.State) : ¬ Entry T ⟨[], [r]⟩ [0] s := fun e => e.nonnull (by simp)
 LEAN
 LEAN_PATH="$PWD/.lake/build/lib/lean:$o/good/out" lean -DwarningAsError=true "$o/Check.lean"
 python3 - "$o" <<'PY'

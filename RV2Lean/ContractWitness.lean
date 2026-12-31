@@ -44,14 +44,15 @@ structure Room (T : Target) (i : CC2Lean.In) (ps : List Nat) (sp ra N : Nat) : P
   room : T.frame ≤ sp
   top : sp + above (words T i ps) ≤ N
   small : ∀ w ∈ words T i ps, w.getD 0 < 4294967296
+  nonnull : 0 ∉ ps
   regions : ∀ q ∈ ps.zip i.regions, q.1 + q.2.length < 4294967296 ∧ (q.2.length = 0 ∨ q.1 + q.2.length ≤ N)
   data : ∀ d ∈ T.data, d.seg.base + d.seg.size ≤ N
   clear : (spans T i ps sp).Pairwise Clear
 
 instance (T i ps sp ra N) : Decidable (Room T i ps sp ra N) :=
-  decidable_of_iff (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _)
-    ⟨fun ⟨a, b, c, d, e, f, g, h, i, j, k, l, m⟩ => ⟨a, b, c, d, e, f, g, h, i, j, k, l, m⟩,
-     fun ⟨a, b, c, d, e, f, g, h, i, j, k, l, m⟩ => ⟨a, b, c, d, e, f, g, h, i, j, k, l, m⟩⟩
+  decidable_of_iff (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _)
+    ⟨fun ⟨a, b, c, d, e, f, g, h, i, j, k, l, m, n⟩ => ⟨a, b, c, d, e, f, g, h, i, j, k, l, m, n⟩,
+     fun ⟨a, b, c, d, e, f, g, h, i, j, k, l, m, n⟩ => ⟨a, b, c, d, e, f, g, h, i, j, k, l, m, n⟩⟩
 
 /-- The byte of the first block that covers an address. -/
 def value : List Obj → Nat → Nat
@@ -221,7 +222,7 @@ theorem Room.entry (h : Room T i ps sp ra N) : Entry T i ps (first T i ps sp ra 
     align := by rw [h2]; exact h.stack.2
     room := by rw [h2]; exact h.room
     top := by rw [h2, len]; exact h.top
-    args := ?_, regions := ?_, data := ?_, apart := ap }
+    args := ?_, nonnull := h.nonnull, regions := ?_, data := ?_, apart := ap }
   · refine args_of _ 0 fun k w e => ?_
     rw [Nat.zero_add]
     split
