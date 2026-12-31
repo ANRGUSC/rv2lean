@@ -271,6 +271,12 @@ structure Stats where
 
 abbrev M := ReaderT Cx (StateRefT Stats MetaM)
 
+/-- A line on standard error while the run goes on, if the variable `RV2LEAN_NOTES` is set. Messages of Lean come only at the end,
+and a run that is stopped at the time limit shows none. Numbers and plain words only. -/
+def note (s : Unit → String) : M Unit := do
+  if (← IO.getEnv "RV2LEAN_NOTES").isSome then
+    IO.eprintln s!"note {(← IO.monoMsNow) % 10000000} steps {(← get).steps} paths {(← get).paths} omega {(← get).calls}: {s ()}"
+
 def St.reg (st : St) (r : Nat) : Expr := (st.regs.get r).getD (lit 0)
 def projs (n : Nat) (e : Expr) : Expr := n.fold (fun _ _ e => .proj ``And 0 e) e
 /-- The proof of path fact `k` from the proof of the whole condition. -/
@@ -1912,6 +1918,7 @@ def onlyValue (st : St) (x : Expr) : M (Option Nat) := do
 /-- The path arrived at the caller: state the leaf and hand it to the leaf tactic. -/
 def finishPath (st : St) (absurd := false) : M Expr := do
   let cx ← read
+  note fun _ => s!"end of a path at {st.pc}, facts {st.facts.size}, names {cx.names.size / 2}{if absurd then ", for a contradiction" else ""}"
   unless absurd do modify fun s => {s with paths := s.paths + 1}
   for r in saved do
     if absurd then break
@@ -2775,7 +2782,9 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
   let n := (← get).asked.getD st.pc 0
   if n ≥ 4 then return none
   let some (st0, cx0) := (← get).snaps[k]? | return none
+  note fun _ => s!"plan for the loop at {head}, asked at {st.pc}"
   let p? ← withReader (fun _ => cx0) (planLoop run st0 head last len)
+  note fun _ => s!"plan {if p?.isSome then "found" else "none"}"
   if p?.isNone then modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
   let some p := p? | return none
   if p.short && !stuck && cx0.index.isEmpty then
@@ -2986,6 +2995,7 @@ partial def nameAt (st : St) : M (Option Expr) := do
   let cx ← read
   let some _ ← loopAt st.pc | return none
   let rs := (List.range 32).filter fun r => r ≥ 1 && computed cx (st.reg r)
+  note fun _ => s!"head of a loop at {st.pc}: names for {rs.length} registers"
   if rs.isEmpty then return some (← explore {st with named := true})
   return some (← go rs st #[])
 where
@@ -3152,13 +3162,18 @@ partial def step (st : St) : M Next := do
           if let some nx ← merge st c w fun k n =>
               mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, k, n]) then
             return nx
-        else if cx.trial.isNone && st.opens.contains st.pc then throw (.internal foldId {})
+        else if cx.trial.isNone && st.opens.contains st.pc then
+          note fun _ => s!"second way: a joinable branch again at {st.pc}"
+          throw (.internal foldId {})
       -- how often this path has stood here without an answer, and the loop it is in
       let times := (st.opens.filter (· == st.pc)).length
       let inLoop := st.heads.find? fun (h, l, _) => h ≤ st.pc && st.pc ≤ l
       if !cx.fold && !cx.noFold && cx.trial.isNone && cx.loop.isNone && times ≥ 2 && inLoop.isSome then
         -- a loop that computes on its own results and ends on them
-        if (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r) then throw (.internal foldId {})
+        if (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r) then
+          note fun _ => s!"second way: an open branch for the third time at {st.pc}"
+          throw (.internal foldId {})
+      note fun _ => s!"open branch at {st.pc}, time {times + 1}, facts {st.facts.size}{if cx.trial.isSome then ", trial" else ""}"
       let st := if cx.noFold then st else {st with opens := st.pc :: st.opens}
       if let some k ← loopDue explore st then throw (restart k)
       -- In the second way of running the data may let a loop go on for ever. Only the premises can end it, and a leaf can ask
@@ -3168,7 +3183,11 @@ partial def step (st : St) : M Next := do
         unless stays s.pc do return none
         if times ≥ 63 then throwError "a loop that depends on data goes on after {times} rounds at pc {st.pc}"
         if cx.dry then return if times ≥ 15 then some default else none
-        let some pf ← excluded s | return none
+        note fun _ => s!"ask the premises at {st.pc}"
+        let some pf ← excluded s | do
+          note fun _ => "not excluded"
+          return none
+        note fun _ => "excluded"
         modify fun s => {s with cut := s.cut + 1}
         return some pf
       let sy ← (do
