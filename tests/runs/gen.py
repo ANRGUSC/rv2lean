@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the sorted-runs examples (see README.md).
+"""Generate the sorted-runs examples (runs.sh writes their contracts).
 
   python3 gen.py [--out DIR]            C files + JSON, all checks
   python3 gen.py --writable DIR         also write the writable-table variants to DIR
