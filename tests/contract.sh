@@ -150,6 +150,14 @@ open RV2Lean.Contract RV2Lean.Meetssplit
 example : ∀ i ps s, split.contract.pre i = true → Entry target i ps s →
     ∃ t, Run (tick target.code) (look s 1) s t ∧ Exit target split.contract i ps s t := meets
 example : ∃ i ps s, split.contract.pre i = true ∧ Entry target i ps s := inhabited
+-- A region may end one byte below the end of the address space, and not at the end.
+example (m : List (Fin 256)) (h : m.length = 4294967296) (b : byteAt m 4294967294 = 7) : Regions m [4294967294] [[7#8]] := by
+  refine ⟨by decide, .inr (by simp [h]), fun j hj => ?_, trivial⟩
+  obtain rfl : j = 0 := by simp at hj; omega
+  exact b
+example (m : List (Fin 256)) : ¬ Regions m [4294967295] [[7#8]] := fun h => absurd h.1 (by decide)
+-- No pointer is null, whatever the length of the region.
+example (T : Target) (r : List (BitVec 8)) (s : Machine.RiscV.State) : ¬ Entry T ⟨[], [r]⟩ [0] s := fun e => e.nonnull (by simp)
 LEAN
 LEAN_PATH="$PWD/.lake/build/lib/lean:$o/good/out" lean -DwarningAsError=true "$o/Check.lean"
 python3 - "$o" <<'PY'
