@@ -2874,18 +2874,21 @@ def joinedValue (st : St) (c : CondInfo) (a b : Expr) : M (Option (Expr × Expr 
       mkAppN (.const ``N.sel_pos []) #[c.no, inst, b, a, hno])
   return none
 
-/-- A value that was computed, not read: at the head of a loop it gets a name. Addresses and words of input bytes stay. -/
+/-- A value that was computed, not read: at the head of a loop it gets a name. Addresses and words of input bytes stay. Two
+operations make a computed value, or one operation on a value that has a name already. -/
 def computed (cx : Cx) (v : Expr) : Bool := Id.run do
   if (litOf? v).isSome || v.isFVar || v.hasLooseBVars then return false
   if (v.find? fun e => cx.ptrs.contains e || e == cx.sp).isSome then return false
   let mut seen : Std.HashSet Expr := {}
   let mut todo := [v]
   let mut n := 0
+  let mut onName := false
   while !todo.isEmpty do
     let e := todo.head!
     todo := todo.tail!
     if seen.contains e then continue
     seen := seen.insert e
+    if e.isFVar && cx.bounds.contains e && cx.names.any (fun (t, _) => t.isAppOfArity ``Eq 3 && t.getArg! 1 == e) then onName := true
     let f := e.getAppFn
     let a := e.getAppArgs
     match f.constName? with
@@ -2899,7 +2902,7 @@ def computed (cx : Cx) (v : Expr) : Bool := Id.run do
         todo := a.toList ++ todo
     | none => pure ()
     if n ≥ 2 then return true
-  return false
+  return n ≥ 1 && onName
 
 mutual
 /-- Follow all paths from `st`. The result proves `Goal E P σ`. -/
