@@ -1164,10 +1164,44 @@ macro_rules
       all_goals contract_shape
       all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, N.le_slice, N.le_none, -List.getD_eq_getElem?_getD] at $h:ident)))
 
+/-- Whether the goal is `False`: the leaf of a path that the premises should exclude. -/
+elab "contract_goal_false" : tactic => do
+  unless (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isConstOf ``False do throwError "the goal is not False"
+elab "contract_goal_other" : tactic => do
+  if (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isConstOf ``False then throwError "the goal is False"
+
+/-- Close `False` from a premise with conditionals whose conditions the facts of the path decide, such as "one of the next
+`n` values passes the test" against `n` failed tests. The premises with conditionals move into the goal, where `contract_ite`
+asks the facts, and what is left must be plainly false. Nothing here searches. -/
+elab "contract_refute" : tactic => do
+  let g ← getMainGoal
+  let ids ← g.withContext do
+    let mut ids : Array FVarId := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      let ty ← instantiateMVars d.type
+      if (← isProp ty) && (ty.find? (·.isAppOfArity ``ite 5)).isSome then ids := ids.push d.fvarId
+    return ids
+  if ids.isEmpty then throwError "contract_refute: no premise with a conditional"
+  let (_, g) ← g.revert ids (preserveOrder := true)
+  replaceMainGoal [g]
+  evalTactic (← `(tactic| (contract_ite; intros
+                           first | contradiction
+                                 | (simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, reduceCtorEq, and_false, false_and] at *; done))))
+
 syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| contract_leaf [$xs,*]) => `(tactic| (
       intros
+      first
+      | (contract_goal_false
+         contract_note "a path to exclude"
+         simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+         simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
+           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
+         contract_rounds => first | (contract_floor; done) | contract_near
+         contract_refute)
+      | (contract_goal_other
       contract_note "start"
       contract_pin
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
@@ -1192,5 +1226,5 @@ macro_rules
       all_goals (repeat' apply And.intro)
       all_goals contract_filled
       contract_note "the rules"
-      contract_end))
+      contract_end)))
 end RV2Lean.Contract.Auto

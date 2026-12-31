@@ -2117,7 +2117,12 @@ def finishPath (st : St) (absurd := false) : M Expr := do
   let type ← mkForallFVars used stmt
   let t0 ← IO.monoMsNow
   let m ← withLCtx {} {} (mkFreshExprMVar type)
-  let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
+  -- In the second way of running a leaf that stays open must be an exception and leave no message: the first way then runs
+  -- to its end. In the first way an open leaf is an error message of the leaf tactic, as it always was.
+  let strict : MetaM (List MVarId × Lean.Elab.Term.State) :=
+    (Lean.Elab.Term.withoutErrToSorry (Lean.Elab.Term.withSynthesize
+      (Lean.Elab.Tactic.run m.mvarId! (Lean.Elab.Tactic.withoutRecover (Lean.Elab.Tactic.evalTactic cx.leaf))))).run {} {}
+  let (left, _) ← (tryCatchRuntimeEx (if absurd || cx.fold then strict else Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
   let thm ← tryCatchRuntimeEx (do aux type (← instantiateMVars m)) fun ex => throwError "check of a leaf: {ex.toMessageData}"
