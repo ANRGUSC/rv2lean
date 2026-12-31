@@ -2746,10 +2746,20 @@ partial def startByte (st : St) (b : Block) (ls : List Layer) (j : Expr) : M (Ex
         let (v, k) ← norm "byte" x (lit q)
         return (v, mkAppN (.const ``over_in []) #[j0, lit n, x, j, lit q, v, f', h, leProof (q + 1) n, k.getD (reflNat v)])
     if lax then return (mkApp2 (.const ``byteAt []) (mkApp (.const ``Machine.RiscV.State.memory []) (← read).s) j, default)
-    let (c, hc) ← startByte st b ls j
     let bytes ← (Array.range n).mapM fun q => do
       let (v, k) ← norm "byte" x (lit q)
       return (v, k.getD (reflNat v))
+    let rest ← try Except.ok <$> startByte st b ls j catch ex => pure (.error ex)
+    let (c, hc) ← match rest with
+      | .ok r => pure r
+      | .error ex =>
+        -- a place that may be the one of this byte, and is known only if it is not: the byte that ends a copied text
+        unless n == 1 do throw ex
+        let no := orE (ltN j j0) (leN (addN j0 (lit 1)) j)
+        let (c, hc) ← startByte (fact st no) b ls j
+        let hc := .lam `q no (hc.instantiate1 (mkApp4 (.const ``And.intro []) st.P no (.bvar 1) (.bvar 0))) .default
+        return (mkAppN (.const ``V.sel []) #[j0, lit 1, j, bytes[0]!.1, c],
+          mkAppN (.const ``over_sel1_else []) #[j0, x, j, bytes[0]!.1, c, f', bytes[0]!.2, hc])
     let place (q : Nat) : Expr := if q == 0 then j0 else match litOf? j0 with
       | some a => lit (a + q)
       | none => addN j0 (lit q)

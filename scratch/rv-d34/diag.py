@@ -37,7 +37,7 @@ def cause(b): return next((c for c in CAUSES if c in b[:400]), 'other: ' + ' '.j
 def place(a): return 'L%d' % o.setdefault(a, len(o))
 with open(res, 'a') as f:
     ev, last, n = [], None, 0
-    for m in re.finditer(r'^(\d+)  ?(?:plan at (\d+) took (\d+) ms: (.*)|START LOOP at (\d+)| ?pick pc (\d+) .*|PATH (\d+) steps (\d+) index (\d+) facts (\d+)|PATH.*)$', t, re.M):
+    for m in re.finditer(r'^(\d+)  ?(?:plan at (\d+) took (\d+) ms: (.*)|START LOOP at (\d+)| ?pick pc (\d+) .*|PATH (\d+) steps (\d+) index (\d+) facts (\d+).*)$', t, re.M):
         s0 = int(m[1]) // 1000
         x = f'plan {place(m[2])} {m[3]} ms: {cause(m[4])}' if m[2] else f'START {place(m[5])}' if m[5] else f'pick {place(m[6])}' if m[6] else f'PATH steps {m[8]} index {m[9]} facts {m[10]}'
         ev.append((s0, x))
