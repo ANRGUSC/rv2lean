@@ -184,7 +184,10 @@ method is the one of ARM2Lean.
 The kernel keeps all numbers of one check until its end. So each check is small and a theorem of its own: 512 entries, 128 blocks, 1024 entries for a
 bound, and each comparison when there are more than 20 input bits. The first run counts such loads (`tables` in the line `contract-run`). If there are none, the
 generated module is the same as without this rule. `set_option trace.RV2Lean.contract true` shows the steps. [tests/tables.sh](../tests/tables.sh) has a lookup
-through three tables, one at a signed argument, and contracts that differ from the tables at one argument, which must stay open.
+through two tables, one that the contract gives by a list of limits, one of signed bytes at a signed argument, and contracts that differ
+from the code, two of them at one argument, which must stay open.
+
+A two-stage table with a small first stage still takes the old route of one path per entry and can hit the memory limit: with 512 first-stage entries a correct function ended at 6 GB, with 2048 it proves in seconds.
 
 The search itself is untrusted. If it makes a mistake, Lean rejects the module. The Python code that copies the
 bytes, the entry address and the parameter kinds of the ELF into `target` is trusted. The function is the one named
