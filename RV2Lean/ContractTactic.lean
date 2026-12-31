@@ -2888,7 +2888,9 @@ where
       if grow[r]!.isSome then
         let want := (st1.reg r).replaceFVar i (addN i (lit 1))
         unless st'.reg r == want do
-          if (← prove? st' (eqNat (st'.reg r) want)).isNone then grow := grow.set! r none
+          -- a register that holds the index itself: that it doesn't wrap is shown later
+          let same := Expr.forallE `h (ltN (addN i (lit 1)) (lit two32)) (eqNat (st'.reg r) want) .default
+          if (← prove? st' same).isNone then grow := grow.set! r none
     for h : k in [0:bs.size] do
       match p.stores[k]!, new cx.blocks[k]! bs[k] with
       | none, [] => pure ()
