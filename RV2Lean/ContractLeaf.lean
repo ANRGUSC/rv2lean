@@ -1201,7 +1201,8 @@ macro_rules
            Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
          contract_rounds => first | (contract_floor; done) | contract_near
          contract_refute)
-      | (contract_goal_other
+      | (
+      contract_goal_other
       contract_note "start"
       contract_pin
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
