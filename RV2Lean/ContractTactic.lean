@@ -2690,7 +2690,7 @@ def nameRegs (E : Expr) (st : St) (to : TN) : M (St × (Expr → Expr)) := do
   return (st, fun k => ws.foldr (fun w k => w k) k)
 
 /-- The last store joins the filled part, if it is next to it. The wrapper goes back to the blocks before. -/
-def foldBlocks (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr)) := do
+def foldBlocks (index : Expr) (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr)) := do
   let cx ← read
   let mut out := bs
   let mut pfs : Array (Option Expr) := #[]
@@ -2698,7 +2698,7 @@ def foldBlocks (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr))
     let b := bs[o]
     let r ← (match b.layers with
       | .over j n x _ :: .fill off s i v fn :: ls => do
-        unless n == s do return none
+        unless n == s && i == index do return none
         let some ho ← prove? st (eqNat j (addN off (size s i))) | return none
         let vi := (mkApp v i).headBeta
         let some hv ← (if x == vi then pure (some (reflNat x)) else prove? st (eqNat x vi)) | return none
@@ -2763,7 +2763,7 @@ def leaveLoop (L : LoopIn) (E : Expr) (st : St) : M (St × Array (Expr × Expr) 
 def closeLoop (L : LoopIn) (st : St) : M Expr := do
   let cx ← read
   let next := addN L.i (lit 1)
-  let (bs, w) ← foldBlocks st cx.blocks
+  let (bs, w) ← foldBlocks L.i st cx.blocks
   let want := L.blocks.map (·.at' L.i next)
   for b in bs, b' in want do
     unless b.expr == b'.expr do throwError "a block is not as expected after an iteration: {b.expr}, not {b'.expr}"
@@ -2953,40 +2953,45 @@ where
         if (← prove? st0 (leN T (lit unrollLimit))).isSome then short := true
       if (← prove? st0 (b.beta #[lit 0])).isSome then invs := invs.push b
     -- 3. what holds at the head, and the stored values
+    let check (p1 : Plan) (invs : Array Expr) : M (Array Expr × Array (Option Expr)) := p1.inside st0 false fun i vs st => do
+      let (back, _) ← oneTrip run st head last len false
+      let mut bad : Array Expr := #[]
+      for (st', _) in back do
+        for b in invs do
+          if !bad.contains b then
+            if (← prove? st' (b.beta #[addN i (lit 1)])).isNone then bad := bad.push b
+      unless bad.isEmpty do return (bad, #[])
+      let mut vals : Option (Array (Option Expr)) := none
+      for (st', bs) in back do
+        if (← prove? st' (ltN (addN i (lit 1)) (lit two32))).isNone then throwError "the index may wrap"
+        unless (← compare p1 i st st' bs) == p1.grow do throwError "registers"
+        for r in [1:32] do
+          if p1.grow[r]!.isNone then unless outer vs (st'.reg r) do throwError "register {r} depends on its value before"
+        let mut new' := #[]
+        for h : k in [0:bs.size] do
+          match new (← read).blocks[k]! bs[k] with
+          | [.over _ _ x _] =>
+            unless outer vs x do throwError "a stored value depends on earlier iterations: {x}"
+            new' := new'.push (some (.lam `i nat (x.abstract #[i]) .default))
+          | _ => new' := new'.push none
+        if let some old := vals then unless old == new' do throwError "the stored values differ"
+        vals := some new'
+      let some found := vals | throwError "no way back"
+      return (#[], found)
     for _ in [0:invs.size + 1] do
       let p1 := {p with invs, short, small}
-      let (bad, vals) ← p1.inside st0 false fun i vs st => do
-        let (back, _) ← oneTrip run st head last len false
-        let mut bad : Array Expr := #[]
-        for (st', _) in back do
-          for b in invs do
-            if !bad.contains b then
-              if (← prove? st' (b.beta #[addN i (lit 1)])).isNone then bad := bad.push b
-        unless bad.isEmpty do return (bad, #[])
-        let mut vals : Option (Array (Option Expr)) := none
-        for (st', bs) in back do
-          if (← prove? st' (ltN (addN i (lit 1)) (lit two32))).isNone then throwError "the index may wrap"
-          unless (← compare p1 i st st' bs) == p1.grow do throwError "registers"
-          for r in [1:32] do
-            if p1.grow[r]!.isNone then unless outer vs (st'.reg r) do throwError "register {r} depends on its value before"
-          let mut new' := #[]
-          for h : k in [0:bs.size] do
-            match new (← read).blocks[k]! bs[k] with
-            | [.over _ _ x _] =>
-              unless outer vs x do throwError "a stored value depends on earlier iterations: {x}"
-              new' := new'.push (some (.lam `i nat (x.abstract #[i]) .default))
-            | _ => new' := new'.push none
-          if let some old := vals then unless old == new' do throwError "the stored values differ"
-          vals := some new'
-        let some found := vals | throwError "no way back"
-        return (#[], found)
+      let (bad, vals) ← check p1 invs
       if bad.isEmpty then
         if cx.eager then for b in invs, k in [0:invs.size] do
           let (a, T) := ((b.beta #[lit 0]).getArg! 2, (b.beta #[lit 0]).getArg! 3)
           if a != lit 0 || (litOf? T).isSome then continue
           for m in [64, 256, 4096, 65536] do
             if (← prove? st0 (leN T (lit m))).isSome then
-              return some {p1 with vals, invs := invs.push (.lam `i nat (leN (.bvar 0) (lit m)) .default), limit := some (m, k)}
+              let p2 := {p1 with vals, invs := invs.push (.lam `i nat (leN (.bvar 0) (lit m)) .default), limit := some (m, k)}
+              -- a value read from several parts of a block looks simpler once the bound is known
+              unless vals.any (·.any fun v => (v.find? (·.isAppOf ``V.sel)).isSome) do return some p2
+              let (bad, vals') ← check p2 p2.invs
+              return some (if bad.isEmpty then {p2 with vals := vals'} else p2)
         return some {p1 with vals}
       invs := invs.filter (!bad.contains ·)
     throwError "nothing holds at the head"
@@ -3084,7 +3089,7 @@ partial def arrive (st : St) : M (Option Expr) := do
   let some L := cx.loop | return none
   if st.pc == L.head then return some (← closeLoop L st)
   if st.pc < L.head || L.last < st.pc then
-    let (bs, w) ← foldBlocks st cx.blocks
+    let (bs, w) ← foldBlocks L.i st cx.blocks
     let cx' ← cx.withBlocks bs
     let (st', facts, w') ← leaveLoop L cx'.E st
     return some (w (w' (← withReader (fun _ => {cx' with loop := none, facts}) (explore st'))))
