@@ -159,8 +159,9 @@ the proof, the search for a breaking input and the refutation share 300 seconds.
 
 [The test](../tests/contract.sh) proves a function that calls through a table. It also checks that a wrong
 result, a region that may be too short and a precondition without inputs aren't proved. The contract with the wrong result is
-refuted in Lean from one input, and the judge accepts that. Two 16-bit shift registers that take a byte through a table of
-256 constants, one moving up and one moving down, are proved against contracts that state them by their single moves. The same input doesn't refute the true contract, also not in the
+refuted in Lean from one input, and the judge accepts that. A 16-bit shift register that takes a byte through a table of 256
+constants is proved against a contract that states it by its single moves. [tests/Words.lean](../tests/Words.lean) has the
+ends of such paths for registers that move up and down, and one with a wrong constant that must stay open. The same input doesn't refute the true contract, also not in the
 folder where the false one was refuted before. The judge refuses that module as a refutation of the true contract, the proof
 of the true contract as a proof of the false one, a negation that uses another axiom, and one with a smaller frame.
 
