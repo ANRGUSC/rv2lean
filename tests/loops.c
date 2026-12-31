@@ -93,13 +93,12 @@ uint32_t cc2lean_badge(const uint8_t *s, uint8_t *out) {
   return good;
 }
 /* Controls: conditionals within conditionals at the end of a path, closed also by splitting all of them at once. */
-/* A pennant of three bands, the middle one in another colour at night. What is behind it stays. */
-void cc2lean_pennant(uint8_t *cloth, uint32_t top, uint32_t mid, uint32_t low, uint8_t night) {
+/* A pennant of two bands, the second one in another colour at night. What is behind it stays. */
+void cc2lean_pennant(uint8_t *cloth, uint32_t top, uint32_t end, uint8_t night) {
   uint8_t dye = night ? 0x61 : 0x24;
   uint32_t i = 0;
   for (; i < top; i++) cloth[i] = 0x52;
-  for (; i < mid; i++) cloth[i] = dye;
-  for (; i < low; i++) cloth[i] = 0x47;
+  for (; i < end; i++) cloth[i] = dye;
 }
 /* A window of n panes seen through tinted glass, with a blind over the first of them. */
 void cc2lean_blind(const uint8_t *view, uint8_t *pane, uint32_t n, uint32_t down) {
