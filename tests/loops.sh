@@ -26,6 +26,12 @@ cases = {
              "a' == a && b' == b && out' == splice out 0 (42 :: (a ++ b))"),
     'clip': ('clip', [R, W, W, R], '[n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 60 && k.toNat ≤ 60 && a.length == n.toNat && out.length == 62',
              "a' == a && out' == splice out 0 ([1, BitVec.ofNat 8 (min k.toNat n.toNat)] ++ a.take k.toNat)"),
+    'trail': ('trail', [R, W, R], '[n]', '[a, out]', "[a', out']", 'n.toNat ≤ 100 && a.length == n.toNat && out.length == 102',
+              "a' == a && out' == splice out 0 (a ++ bytes 2 n.toNat)"),
+    'either': ('either', [B, R, W, R, W, R], '[s, n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 100 && m.toNat ≤ 100 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
+               "a' == a && b' == b && out' == splice out 0 (if s == 0 then 0 :: a else 1 :: b)"),
+    'relay': ('relay', [R, W, R], '[n]', '[a, out]', "[a', out']", 'n.toNat ≤ 64 && a.length == n.toNat && out.length == 64',
+              "a' == a && out' == splice out 0 (a.map (· ^^^ 1))"),
     'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
              "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
     # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
@@ -58,7 +64,8 @@ def contract : Contract := ⟨pre, post⟩
 end {f}
 ''')
 # an input for the witness, where the plain guesses of the tool don't have `pre`
-for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)])):
+for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)]),
+                              ('trail', [3], [b'abc', bytes(102)]), ('either', [1, 2, 1], [b'ab', b'c', bytes(128)]), ('relay', [2], [b'ab', bytes(64)])):
     (o / f'{case}.bin').write_bytes(b''.join(v.to_bytes(8, 'little') for v in scalars) + b''.join(len(r).to_bytes(4, 'little') + r for r in regions))
 (o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
 PY
@@ -71,7 +78,7 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts join clip; do
+for case in tail raise veil parts join clip trail either relay; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]

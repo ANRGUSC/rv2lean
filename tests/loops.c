@@ -19,6 +19,25 @@ void cc2lean_clip(const uint8_t *a, uint32_t n, uint32_t k, uint8_t *out) {
   out[0] = 1; out[1] = (uint8_t)k;
   for (uint32_t i = 0; i < k; i++) out[2 + i] = a[i];
 }
+/* The length in two bytes behind the text. */
+void cc2lean_trail(const uint8_t *a, uint32_t n, uint8_t *out) {
+  for (uint32_t i = 0; i < n; i++) out[i] = a[i];
+  out[n] = (uint8_t)n; out[n + 1] = (uint8_t)(n >> 8);
+}
+/* One of two texts, and which one it was. */
+void cc2lean_either(uint8_t s, const uint8_t *a, uint32_t n, const uint8_t *b, uint32_t m, uint8_t *out) {
+  const uint8_t *p = a; uint32_t k = n;
+  if (s) { p = b; k = m; }
+  *out++ = s != 0;
+  for (uint32_t i = 0; i < k; i++) *out++ = p[i];
+}
+/* Through a buffer of its own. */
+void cc2lean_relay(const uint8_t *a, uint32_t n, uint8_t *out) {
+  static uint8_t hold[64];
+  for (uint32_t i = 0; i < n; i++) hold[i] = a[i] ^ 1;
+  __asm__ volatile("" ::: "memory");
+  for (uint32_t i = 0; i < n; i++) out[i] = hold[i];
+}
 /* No summary fits these. */
 void cc2lean_comb(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i < n; i += 2) p[i] = 9; }
 void cc2lean_leap(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i != n; i += 2) p[i] = p[i + 1] = 9; }
