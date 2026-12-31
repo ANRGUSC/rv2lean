@@ -268,13 +268,22 @@ structure Stats where
   asked : Std.HashMap Nat Nat := {}
   /-- a store at a place that is not a constant met values recorded at constant places -/
   blocked : Bool := false
+  /-- a trial run stopped at a value that the run has to split on -/
+  wanted : Option Expr := none
+  /-- the split to make at the head of a loop before the loop is run again, and the loops that had one -/
+  pending : Option Expr := none
+  hoisted : Std.HashSet Nat := {}
 
 abbrev M := ReaderT Cx (StateRefT Stats MetaM)
 
-/-- Debugging: with `RV2LEAN_LOG` set, where a run is, on standard error at once. A run that ends at a limit leaves no messages.
-Only fixed words and numbers are written, never a term. -/
-initialize logOn : Bool ← do return (← IO.getEnv "RV2LEAN_LOG").isSome
-def note (msg : String) : IO Unit := do IO.eprintln s!"RVLOG {(← IO.monoMsNow)} {msg}"
+/-- Debugging: with `RV2LEAN_LOG` set to the name of a file, where a run is, appended to that file at once. A run that ends at a
+limit leaves no messages. Only fixed words and numbers are written, never a term. -/
+initialize logFile : Option String ← IO.getEnv "RV2LEAN_LOG"
+def logOn : Bool := logFile.isSome
+def note (msg : String) : IO Unit := do
+  if let some f := logFile then
+    let t ← IO.monoMsNow
+    IO.FS.withFile f .append fun h => h.putStrLn s!"RVLOG {t} {msg}"
 
 def St.reg (st : St) (r : Nat) : Expr := (st.regs.get r).getD (lit 0)
 def projs (n : Nat) (e : Expr) : Expr := n.fold (fun _ _ e => .proj ``And 0 e) e
@@ -2693,7 +2702,7 @@ def boundsFrom (c i : Expr) (outer : Expr → Bool) : M (Array Expr) := do
 def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option Plan) := do
   let before ← get
   let r ← tryCatchRuntimeEx (do return Except.ok (← withReader (fun cx => {cx with dry := true}) act)) fun ex => return .error ex
-  modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt, blocked := s.blocked}
+  modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt, blocked := s.blocked, wanted := s.wanted}
   let how := match r with
     | .ok p => if p.isSome then "yes" else "nothing"
     | .error _ => "no"
@@ -2828,10 +2837,18 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) (long := false) : M
   let n := (← get).asked.getD key 0
   if n ≥ 4 then return none
   let some (st0, cx0) := (← get).snaps[k]? | return none
-  modify fun s => {s with blocked := false}
+  modify fun s => {s with blocked := false, wanted := none}
   let p? ← withReader (fun _ => cx0) (planLoop run st0 head last len)
   if p?.isNone then
     modify fun s => {s with asked := s.asked.insert key (n + 1)}
+    -- A trial run stopped at a value that the run splits on inside the loop, such as a pointer that may be null. The split is made
+    -- once at the head, and the loop is looked at again on each side. Only in the second run and for a search: other runs keep their route.
+    if let some e := (← get).wanted then
+      if (cx.eager || !cx.firsts.isEmpty) && !(← get).hoisted.contains k then
+        trace[RV2Lean.loop] "loop at {head}: the split of a trial run comes before the loop"
+        if logOn then note s!"split before the loop at {head}"
+        modify fun s => {s with hoisted := s.hoisted.insert k, pending := some e}
+        return some k
     -- A store of the loop met values that an unrolled loop recorded at constant places. The run with summaries first records none there.
     if cx.watch && !long && (← get).blocked && (← cx.saw.get) then
       trace[RV2Lean.loop] "loop at {head}: a store met recorded values: the run with summaries first is asked for"
@@ -2882,7 +2899,16 @@ partial def explore (st : St) : M Expr := do
       let some (_, n) := marks.find? (·.1 == k) | throwError "loop"
       let some (st0, _) := (← get).snaps[k]? | throwError "loop"
       ws := ws.extract 0 n
-      let pf ← startLoop st0 k
+      let pf ← match (← get).pending with
+        | none => startLoop st0 k
+        | some e => do
+          -- the split that a trial run asked for, at the head; if it can't be made here, the run goes on as it did
+          modify fun s => {s with pending := none}
+          let again := {st0 with heads := st0.heads.filter (·.2.2.2 != k), atHead := false}
+          let r ← try (do return some (← pick again e)) catch ex => if ex.isInterrupt || ex matches .internal .. then throw ex else pure none
+          match r with
+          | some (.done pf) => pure pf
+          | _ => explore {st0 with atHead := false}
       last ← if cx.dry then pure pf else aux (goalE cx.E st0) pf
       break
   let mut pf := last
@@ -2954,7 +2980,9 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
 
 partial def pick (st : St) (e : Expr) : M Next := do
   let cx ← read
-  if cx.trial.isSome then throwError "one path for each value of {e}"
+  if cx.trial.isSome then
+    modify fun s => {s with wanted := some e}
+    throwError "one path for each value of {e}"
   let some (e, lo, n, hlo, h) ← interval st e
     | do
       -- inside a loop, a summary doesn't need the value

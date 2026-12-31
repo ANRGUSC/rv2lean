@@ -25,6 +25,9 @@ cases = {
               'a.length == 40 && c.length == 40 && b.idxOf 0x20 < b.length && b.idxOf 0x20 < 39',
               "b' == b && a' == b.take (b.idxOf 0x20) ++ [0x3A] ++ List.replicate (38 - b.idxOf 0x20) 0x2D ++ [0x23] && c' == a'",
               [[0] * 40, [0x20], [0] * 40]),
+    'crest': ('crest', [R, R, R], 'void', '[a, b, c]', "[a', b', c']",
+              'a.length == 32 && b.length == 32 && c.idxOf 0x1F + 1 == c.length && c.length ≤ 30',
+              "b' == b && c' == c && a' == splice (splice b 0 [0xC3, 0x5A]) 2 (c.dropLast ++ [0x7E])", [[0] * 32, [0] * 32, [0x1f]]),
     # no semicolon promised
     'bare': ('seek', [R], 'u32', '[p]', "[p']", '1 ≤ p.length', "p' == p", [[0x3b]]),
     # a read one byte past the place that the search has reached; a store that can pass the other region
@@ -67,7 +70,7 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in seek line blank stamp; do
+for case in seek line blank stamp crest; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]

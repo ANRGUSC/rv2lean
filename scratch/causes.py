@@ -64,7 +64,7 @@ for line in sys.stdin:
     m = re.search(r'contract-run (\{[^{}]*\})', line)
     if m:
         out.append('contract-run ' + m[1])
-    elif m := re.search(r'\[RV2Lean\.loop\] loop at (\d+): (a plan|nothing to summarise|literal count (\d+|none), (long|not long)|a store met recorded values: the run with summaries first is asked for)$', line):
+    elif m := re.search(r'\[RV2Lean\.loop\] loop at (\d+): (a plan|nothing to summarise|literal count (\d+|none), (long|not long)|a store met recorded values: the run with summaries first is asked for|the split of a trial run comes before the loop)$', line):
         out.append(f'loop at {m[1]}: {m[2]}')
     elif m := re.search(r'\[RV2Lean\.loop\] loop at (\d+): no plan: (.*)', line):
         out.append(f'loop at {m[1]}: no plan: {reason(m[2])}')
@@ -78,7 +78,7 @@ for line in sys.stdin:
         out.append('axioms: ' + m[1])
     elif re.search(r'excessive memory consumption|dumped core|Killed', line):
         out.append('the Lean process ended at its memory limit')
-    elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|path|step|second run starts)[A-Za-z0-9 :]*)', line):
+    elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|split before the loop at|path|step|second run starts)[A-Za-z0-9 :]*)', line):
         log.append((int(m[1]), m[2]))
     elif line.strip():
         other += 1

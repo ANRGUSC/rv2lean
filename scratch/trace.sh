@@ -24,6 +24,7 @@ PY
     [ -f "$o/$m$id.lean" ] || continue
     sed -E "s/^set_option maxRecDepth.*/&\nset_option trace.RV2Lean.loop true/" "$o/$m$id.lean" > "$o/T$m$id.lean"
     echo "== trace $m"
-    (cd "$o" && LEAN_PATH=$OLDPWD/.lake/build/lib/lean:. RV2LEAN_LOG=1 LEAN_NUM_THREADS=2 timeout 280 lean -M 5500 T$m$id.lean 2>&1) | python3 scratch/causes.py
+    rm -f "$PWD/$o/log.txt"
+    { (cd "$o" && LEAN_PATH=$OLDPWD/.lake/build/lib/lean:. RV2LEAN_LOG="$OLDPWD/$o/log.txt" LEAN_NUM_THREADS=2 timeout 280 lean -M 5500 T$m$id.lean 2>&1); cat "$o/log.txt" 2>/dev/null; } | python3 scratch/causes.py
   done; } > "$ADHOC_OUT/$id.txt" 2>&1
 echo "$id done"
