@@ -1173,11 +1173,13 @@ macro_rules
       all_goals contract_shape
       all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, N.le_slice, N.le_none, -List.getD_eq_getElem?_getD] at $h:ident)))
 
-/-- Whether the goal is `False`: the leaf of a path that the premises should exclude. -/
-elab "contract_goal_false" : tactic => do
-  unless (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isConstOf ``False do throwError "the goal is not False"
-elab "contract_goal_other" : tactic => do
-  if (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isConstOf ``False then throwError "the goal is False"
+/-- `contract_when_false => tac` runs `tac` if the goal is `False`, the leaf of a path that the premises should exclude, and
+`contract_unless_false => tac` if a goal is left and it is not. So such a leaf has its own short route, and its error is its own. -/
+elab "contract_when_false" "=>" tac:tacticSeq : tactic => do
+  if (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isConstOf ``False then evalTactic tac
+elab "contract_unless_false" "=>" tac:tacticSeq : tactic => do
+  let g :: _ ← getUnsolvedGoals | return
+  unless (← instantiateMVars (← g.getType)).consumeMData.isConstOf ``False do evalTactic tac
 
 /-- Close `False` from a premise with conditionals whose conditions the facts of the path decide, such as "one of the next
 `n` values passes the test" against `n` failed tests. The premises with conditionals move into the goal, where `contract_ite`
@@ -1202,16 +1204,17 @@ syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| contract_leaf [$xs,*]) => `(tactic| (
       intros
-      first
-      | (contract_goal_false
-         contract_note "a path to exclude"
-         simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
-         simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
-           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
-         contract_rounds => first | (contract_floor; done) | contract_near
-         contract_refute)
-      | (
-      contract_goal_other
+      contract_when_false =>
+        contract_note "a path to exclude"
+        try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+        contract_note "unfolded once"
+        simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
+          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
+        contract_note "unfolded"
+        contract_rounds => first | (contract_floor; done) | contract_near
+        contract_refute
+        done
+      contract_unless_false => (
       contract_note "start"
       contract_pin
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
