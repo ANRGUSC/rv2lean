@@ -431,6 +431,11 @@ partial def lowOf (k : Nat) (e : Expr) : M (Expr × Expr) := do
     let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
     -- `r + 0` is `r` by definition
     return (if litOf? s == some 0 then r else addN r s, lem "low_plus" #[a, b, r, s, mE, ha, hb])
+  | some ``HMod.hMod, 6 =>
+    let a := e.getArg! 4; let n := e.getArg! 5
+    unless (litOf? n).any (fun n => n != 0 && n % m == 0) do return (modN e mE, lem "low_self" #[e, mE])
+    let (r, ha) ← lowOf k a
+    return (r, lem "low_low" #[a, r, n, mE, cut, ha])
   | some ``HMul.hMul, 6 =>
     let a := e.getArg! 4; let b := e.getArg! 5
     if (litOf? a).any (· % m == 0) then return (numeral 0, lem "low_zero" #[a, b, mE, cut])

@@ -367,6 +367,8 @@ theorem mod_xor {a b m : Nat} (k : Nat) (h : 2 ^ k = m) : V.xor a b % m = V.xor 
 
 /-! The low `k` bits, `m = 2 ^ k`, of an operation are those of the operation on the low bits of its operands. -/
 theorem low_self (a m : Nat) : a % m = a % m % m := (Nat.mod_mod a m).symm
+theorem low_low {a r n m : Nat} (hn : n % m = 0) (ha : a % m = r % m) : a % n % m = r % m := by
+  rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hn), ha]
 theorem low_xor {a b r s m : Nat} (k : Nat) (h : 2 ^ k = m) (ha : a % m = r % m) (hb : b % m = s % m) : V.xor a b % m = V.xor r s % m := by
   subst h; unfold V.xor; rw [Nat.xor_mod_two_pow, ha, hb, ← Nat.xor_mod_two_pow]
 theorem low_and {a b r s m : Nat} (k : Nat) (h : 2 ^ k = m) (ha : a % m = r % m) (hb : b % m = s % m) : V.and a b % m = V.and r s % m := by
