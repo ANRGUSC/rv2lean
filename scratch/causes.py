@@ -80,7 +80,7 @@ for line in sys.stdin:
         out.append('the Lean process ended at its memory limit')
     elif m := re.fullmatch(r'RVLOG (\d+) second run failed: (.*)', line):
         log.append((int(m[1]), 'second run failed: ' + reason(m[2], LEAF)))
-    elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|split before the loop at|path|step|second run starts)[A-Za-z0-9 :]*)', line):
+    elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|split before the loop at|path|step|leaf|second run starts)[A-Za-z0-9 :]*)', line):
         log.append((int(m[1]), m[2]))
     elif line.strip():
         other += 1
@@ -95,6 +95,7 @@ print(f'{other} other lines not shown')
 if log:
     t0 = log[0][0]
     calls, slow, start, steps = 0, [], None, 0
+    quiet = sum(1 for _, x in log if x.startswith('plan at')) > 40
     for t, text in log:
         if text.startswith('omega?'):
             start, calls = (t, text), calls + 1
@@ -102,7 +103,7 @@ if log:
             if start and t - start[0] >= 1000:
                 slow.append(f'{(start[0] - t0) / 1000:.1f} s: {start[1]} took {t - start[0]} ms')
             start = None
-        elif text.startswith(('step', 'path')):
+        elif text.startswith(('step', 'path')) or (text.startswith('plan at') and quiet):
             steps += 1
         else:
             print(f'log {(t - t0) / 1000:.1f} s: {text}')

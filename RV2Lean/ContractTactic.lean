@@ -2161,6 +2161,7 @@ def finishPath (st : St) : M Expr := do
   let used := (← stmt |> collectFVarsOf)
   let type ← mkForallFVars used stmt
   let t0 ← IO.monoMsNow
+  if logOn then note s!"leaf {(← get).paths} starts"
   let m ← withLCtx {} {} (mkFreshExprMVar type)
   let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
@@ -2172,6 +2173,7 @@ def finishPath (st : St) : M Expr := do
   let t1 ← IO.monoMsNow
   modify fun s => {s with leafMs := s.leafMs + (t1 - t0)}
   trace[RV2Lean.loop] "leaf {(← get).paths}: {t1 - t0} ms"
+  if logOn then note s!"leaf {(← get).paths} took {t1 - t0} ms"
   let listlist := mkApp (.const ``List [0]) listT
   let boolT := Expr.const ``Bool []
   -- cast the contract between the two forms of the regions
