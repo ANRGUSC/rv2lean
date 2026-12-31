@@ -172,7 +172,7 @@ structure Plan where
   invs : Array Expr := #[]
   /-- few iterations follow -/
   short : Bool := false
-  /-- the least literal bound on the index, if there is one -/
+  /-- the least literal bound on the index, if there is one: one less than the number of iterations -/
   count : Option Nat := none
   deriving Inhabited
 
@@ -2898,9 +2898,9 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) (long := false) : M
       throw (.internal restartId (KVMap.empty.setNat `wide 0))
   let some p := p? | return none
   if long then
-    trace[RV2Lean.loop] "loop at {head}: literal count {match p.count with | some c => toString c | none => "none"}, {if p.count.any (longCount ≤ ·) then "long" else "not long"}"
+    trace[RV2Lean.loop] "loop at {head}: literal count {match p.count with | some c => toString c | none => "none"}, {if p.count.any (longCount ≤ · + 1) then "long" else "not long"}"
     if logOn then note s!"literal count at {head}: {p.count.getD 0}"
-    unless p.count.any (longCount ≤ ·) do
+    unless p.count.any (longCount ≤ · + 1) do
       modify fun s => {s with asked := s.asked.insert key (n + 1)}
       return none
   else if p.short && !stuck && !cx.eager && cx0.index.isEmpty then
