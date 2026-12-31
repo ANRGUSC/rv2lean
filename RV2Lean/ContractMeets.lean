@@ -86,8 +86,10 @@ structure Target where
 def Bytes (m : List Byte) (p : Nat) (r : List (BitVec 8)) : Prop :=
   ∀ j < r.length, byteAt m (p + j) = (r.getD j 0).toNat
 
+/-- Each region lies in memory at its address and holds its bytes. None reaches the end of the address space: the address one past
+its last byte is a number below `2 ^ 32`, so it doesn't wrap to 0. -/
 def Regions (m : List Byte) : List Nat → List (List (BitVec 8)) → Prop
-  | p :: ps, r :: rs => p < 4294967296 ∧ (r.length = 0 ∨ p + r.length ≤ m.length) ∧
+  | p :: ps, r :: rs => p + r.length < 4294967296 ∧ (r.length = 0 ∨ p + r.length ≤ m.length) ∧
       Bytes m p r ∧ Regions m ps rs
   | [], [] => True
   | _, _ => False

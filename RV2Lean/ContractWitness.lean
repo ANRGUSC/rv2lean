@@ -44,7 +44,7 @@ structure Room (T : Target) (i : CC2Lean.In) (ps : List Nat) (sp ra N : Nat) : P
   room : T.frame ≤ sp
   top : sp + above (words T i ps) ≤ N
   small : ∀ w ∈ words T i ps, w.getD 0 < 4294967296
-  regions : ∀ q ∈ ps.zip i.regions, q.1 < 4294967296 ∧ (q.2.length = 0 ∨ q.1 + q.2.length ≤ N)
+  regions : ∀ q ∈ ps.zip i.regions, q.1 + q.2.length < 4294967296 ∧ (q.2.length = 0 ∨ q.1 + q.2.length ≤ N)
   data : ∀ d ∈ T.data, d.seg.base + d.seg.size ≤ N
   clear : (spans T i ps sp).Pairwise Clear
 
@@ -136,7 +136,7 @@ theorem apart_contents {o os} (h : (o :: os).Pairwise Apart) {a : Obj}
   omega
 
 theorem regions_of {m : List Byte} : ∀ (ps : List Nat) (rs : List (List (BitVec 8))), ps.length = rs.length →
-    (∀ q ∈ ps.zip rs, q.1 < 4294967296 ∧ (q.2.length = 0 ∨ q.1 + q.2.length ≤ m.length)) →
+    (∀ q ∈ ps.zip rs, q.1 + q.2.length < 4294967296 ∧ (q.2.length = 0 ∨ q.1 + q.2.length ≤ m.length)) →
     (∀ o ∈ List.zipWith regionBlock ps rs, ∀ j < o.len, byteAt m (o.base + j) = o.start j) → Regions m ps rs
   | [], [], _, _, _ => trivial
   | [], _ :: _, h, _, _ => by simp at h

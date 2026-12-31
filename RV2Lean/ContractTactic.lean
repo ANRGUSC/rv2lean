@@ -2351,11 +2351,14 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let mut lens : Array Expr := #[]
   for r in regions, p in ptrs do
     let len := mkApp2 (.const ``List.length [0]) bv8 r
-    let lt := hinted (ltN p (lit two32)) (.proj ``And 0 rg)
+    -- `Entry` says that the end of the region is below `2 ^ 32`, and so is its start
+    let et := ltN (addN p len) (lit two32)
+    let em := hinted et (.proj ``And 0 rg)
+    let lt := mkApp5 (.const ``Nat.lt_of_le_of_lt []) p (addN p len) (lit two32) (mkApp2 (.const ``Nat.le_add_right []) p len) em
     let rt := orE (eqNat len (lit 0)) (leN (addN p len) memLen)
     let rm := hinted rt (.proj ``And 0 (.proj ``And 1 rg))
     bounds := add bounds p two32 lt
-    facts := facts.push (rt, rm)
+    facts := facts.push (rt, rm) |>.push (et, em)
     roomR := roomR.push rm
     lens := lens.push len
     rg := .proj ``And 1 (.proj ``And 1 (.proj ``And 1 rg))
