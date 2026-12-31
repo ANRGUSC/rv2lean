@@ -69,7 +69,6 @@ def TM.push (n : TN) : TM Nat := do
   set { s with nodes := s.nodes.push { n with sup } }
   return s.nodes.size
 
-def natLitT (n : Nat) : Expr := mkRawNatLit n
 def closedNat? (e : Expr) : MetaM (Option Nat) := do
   if let some n := e.nat? <|> e.rawNatLit? then return some n
   if e.hasFVar || e.hasMVar then return none
@@ -1136,7 +1135,7 @@ where
     for h in hyps do
       let saved ← get
       let ty ← instantiateMVars (← inferType h)
-      -- with the block rule a fact about a value read from the image is left out: it follows from the image, and its table would be needed whole
+      -- with the block rule a fact about a value from a table is left out: it follows from the table, whose truth table would be needed whole
       if blk && Auto.hasTab ty then continue
       try hs := hs.push (← rProp ty, h) catch _ => set saved
     return (g, hs)

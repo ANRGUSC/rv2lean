@@ -497,8 +497,6 @@ theorem tn_ror (n : Nat) : (x.rotateRight n).toNat = (x.toNat / 2 ^ (n % w) + x.
   generalize 2 ^ k * P = l at *
   rw [Nat.mod_eq_of_lt (a := q) (by omega), Nat.mod_eq_of_lt (a := q + m) (by omega), Nat.add_comm]
 theorem bv_eq : (x = y) = (x.toNat = y.toNat) := propext BitVec.toNat_inj.symm
-theorem bv_lt : (x < y) = (x.toNat < y.toNat) := rfl
-theorem bv_le : (x ≤ y) = (x.toNat ≤ y.toNat) := rfl
 theorem bit_true (i : Nat) : (x.getLsbD i = true) = (x.toNat / 2 ^ i % 2 = 1) := by
   rw [BitVec.getLsbD, Nat.testBit_eq_decide_div_mod_eq]; simp
 theorem tn_boolNat (b : Bool) : b.toNat = if b = true then 1 else 0 := by cases b <;> rfl
