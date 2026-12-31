@@ -25,24 +25,26 @@ def spread(runs, end):
     return [z for (a, z), b in zip(runs, [a for a, _ in runs[1:]] + [end]) for _ in range(b - a)]
 
 toll_end, sieve_end = 7300, 9100
-toll = zones(toll_end, lambda k: 9 + k * k % 31, lambda k: k * 7 % 23)
+# the first 150 metres belong to zone 6, which the list leaves out
+toll = [(a + 150, z) for a, z in zones(toll_end - 150, lambda k: 9 + k * k % 31, lambda k: k * 7 % 23)]
 sieve = zones(sieve_end, lambda k: 12 + k * 5 % 29, lambda k: (k ^ k // 4) % 13)
 mesh = [100 + 61 * k for k in range(13)]
 assert len(toll) > 256 and len(sieve) > 256
-(o / 'runs.h').write_text(f'#define TOLL_END {toll_end}\n#define SIEVE_END {sieve_end}\n' + rows('uint8_t', 'toll_zone', spread(toll, toll_end)) +
+(o / 'runs.h').write_text(f'#define TOLL_END {toll_end}\n#define SIEVE_END {sieve_end}\n' + rows('uint8_t', 'toll_zone', [6] * 150 + spread(toll, toll_end)) +
     rows('uint8_t', 'sieve_part', spread(sieve, sieve_end)) + rows('uint16_t', 'sieve_mesh', mesh))
 pairs = lambda runs: '[' + ', '.join(f'({a}, {z})' for a, z in runs) + ']'
 metre = lambda runs: '[' + ',\n  '.join(pairs(runs[k:k + 50]) for k in range(0, len(runs), 50)) + ']'
 
 def toll_contract(runs, none=0):
-    return f'''def zones : List (Nat × Nat) := {pairs(runs)}
-/-- The zone of a metre: that of the last run that has begun. -/
-def zone (m : Nat) : Nat := zones.foldl (fun z r => if r.1 ≤ m then r.2 else z) 0
+    return f'''/-- Each gate as (zone behind it, its metre). -/
+def gates : List (Nat × Nat) := {pairs([(z, a) for a, z in runs])}
+/-- A car stays in its zone until it has come to the next gate. The road begins in zone 6. -/
+def paid (m : Nat) : Nat := gates.foldl (fun here gate => if m < gate.2 then here else gate.1) 6
 def pre (i : In) : Bool := match i.scalars, i.regions with
   | [m], [t] => m.toNat < 2^32 && t.length == 2
   | _, _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars, o.regions with
-  | [m], [t] => o.ret == 0 && t.length == 2 && le t == (if m.toNat < {toll_end} then 25 + 40 * zone m.toNat else {none})
+  | [m], [t] => o.ret == 0 && t.length == 2 && le t == (if m.toNat < {toll_end} then 25 + 40 * paid m.toNat else {none})
   | _, _ => false
 '''
 
