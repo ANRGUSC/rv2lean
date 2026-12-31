@@ -262,6 +262,7 @@ AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
 OLD_WAY = 15        # seconds for the dry run in the old way where a run by rounds could help
+ROUNDS = 180        # seconds for the proof by rounds; the old way gets what is left if it fails
 
 
 def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=None, cpus=None):
@@ -297,13 +298,13 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         r, log = lean([probe], out, env, out / f'{name}.probe.log', min(limit, left()), memory, cpus)
         return r, log, stats(log)
 
-    def full(way, s):
+    def full(way, s, most=limit):
         """The proof run after the dry run with the numbers `s`."""
         row['probe'] = s
         data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
         frame = (s['frame'] + 15) // 16 * 16
         m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, way))
-        r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
+        r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', min(most, left()), memory, cpus)
         row['run'] = stats(log)
         if way and r == 0:
             r, more = axioms(name, out, env, left(), memory, cpus)
@@ -321,7 +322,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
             ended = not isinstance(r, str)
             t = dry('rounds', limit)[2]
             if t:
-                r, log, data = full('rounds', t)
+                r, log, data = full('rounds', t, ROUNDS)
                 rounds = r == 0
             if not rounds and not ended:
                 r, log, s = dry('', limit)
