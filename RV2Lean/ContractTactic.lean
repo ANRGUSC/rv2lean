@@ -2200,7 +2200,11 @@ def finishPath (st : St) : M Expr := do
   let t0 ← IO.monoMsNow
   let m ← withLCtx {} {} (mkFreshExprMVar type)
   let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
+    if (← IO.getEnv "RVADMIT").isSome then
+      logInfo m!"OPEN LEAF {(← get).paths} after {(← IO.monoMsNow) - t0} ms: {ex.toMessageData}"
+      m.mvarId!.admit; return ([], {})
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
+  if (← IO.getEnv "RVADMIT").isSome then logInfo m!"LEAF {(← get).paths} ms {(← IO.monoMsNow) - t0} steps {(← get).steps}"
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
   -- an error that the tactic has only reported must stop the first run too, so that the second one can start
   if cx.watch && (← cx.saw.get) && (← instantiateMVars m).hasSorry then throwError "leaf at end of path {(← get).paths} open"
@@ -3822,7 +3826,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     return r
   -- A loop that ends on the first 0 is rarely covered by the first run, and an end that it can't prove may take minutes: it
   -- shows without proofs that it gets to the end.
-  let r ← if dry || firsts.isEmpty then attempt false true else
+  let r ← if (← IO.getEnv "RVSUMM").isSome then (do let r ← attempt true false; if let .error ex := r then logInfo m!"summary run: {ex.toMessageData}"; if let .error ex := r then throw ex; pure r) else if dry || firsts.isEmpty then attempt false true else
     let r ← attempt false true (dry := true)
     -- what a run without proofs has kept has no theorems
     fetches.set {}
