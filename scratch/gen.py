@@ -9,7 +9,7 @@ C = '#include <stdint.h>\ntypedef uint32_t u; typedef uint8_t b; typedef uint16_
 C += tab('turns', [k % 6 for k in range(100)]) + tab('cnt', [5*k%16 for k in range(100)]) + tab('odd', [(7*k+3)%251 for k in range(1200)])
 C += tab('duty', [(9*k+4)%128 for k in range(64)]) + tab('gain', [(13*k+1)%200 for k in range(90)])
 C += tab('mark', [(301*k+17)%1000 for k in range(80)], 'h') + tab('fog', [(11*k+2)%97 for k in range(50)])
-C += tab('hop', [(5*k+3)%40 for k in range(60)]) + tab('goal', [(23*k+9)%150 for k in range(40)]) + tab('rows', [(29*k+5)%241 for k in range(900)])
+C += tab('hop', [(5*k+3)%40 for k in range(60)]) + tab('goal', [(23*k+9)%150 for k in range(40)]) + tab('rows', [(29*k+5)%241 for k in range(900)]) + tab('book', [(31*k+5)%239 for k in range(1900)])
 M = 2**32
 def loop(r, n):
     for i in range(n): r = (r*3 ^ i) % M
@@ -35,6 +35,12 @@ f('ghost', 2, 'if(x<48&&*(const volatile b*)&fog[(x*x)>>6]==24) return y-x; __as
 f('relay', 2, 'return x<60?goal[hop[(x*x)>>6]]+y:y;', 'if x < 60 then (y + (23*((5*(x*x/64)+3)%40)+9)%150)%4294967296 else y', lambda x, y: (y+(23*((5*(x*x//64)+3)%40)+9)%150) % M if x < 60 else y)
 # many cases, and still below the limits of the split (1100 on RV2Lean, 2000 on Wasm2Lean)
 f('ledger', 1, 'return x<900?rows[x]:7;', 'if x < 900 then (29*x+5)%241 else 7', lambda x: (29*x+5)%241 if x < 900 else 7)
+# the value is read and dropped
+f('drop', 2, 'if(x<48) (void)*(const volatile b*)&fog[(x*x)>>6]; return x^y;', 'x ^^^ y', lambda x, y: x ^ y)
+f('ledger2', 1, 'return x<1900?book[x]:7;', 'if x < 1900 then (31*x+5)%239 else 7', lambda x: (31*x+5)%239 if x < 1900 else 7)
+# p_*: the same code; the contract gives the range of x as well. Without that neither tool ever split the guarded ones into cases.
+for n, l in dict(r_shift=60, own_scale=45, r_scale=60, own_loop=50, r_count=64, q_turns=50, ghost=48, drop=48, relay=60, ledger=900, ledger2=1900).items():
+    f('p_' + n, *F[n][:4], l)
 for n, (ps, body, *_) in F.items(): C += f'u cc2lean_{n}({"u x" if ps == 1 else "u x,u y"}){{{body}}}\n'
 (O / 'own.c').write_text(C)
 flags = ['-Os', '-ffreestanding', '-fno-builtin', '-ffunction-sections', '-fdata-sections']
