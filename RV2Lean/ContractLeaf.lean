@@ -1085,13 +1085,8 @@ macro "contract_byte" : tactic => `(tactic| (
          BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
        first | contract_near | contract_table | contract_last))))
 
-/-- Compare a region that a loop has filled per byte. Other goals stay as they are. -/
-elab "contract_filled" : tactic => do
-  let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
-  -- a contract with cases leaves `c → ..` for each case
-  if t.isArrow && (t.getForallBody.app3? ``Eq).any fun (_, a, b) => a.isAppOf ``mout || b.isAppOf ``mout then
-    evalTactic (← `(tactic| intros))
-    if (← getUnsolvedGoals).isEmpty then return
+/-- One equation between a filled region and a list without conditionals. -/
+def filledOne : TacticM Unit := do
   let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
   let some (_, a, b) := t.app3? ``Eq | return
   if a.isAppOf ``mout then evalTactic (← `(tactic| refine mout_ext ?_ ?_))
@@ -1125,6 +1120,20 @@ elab "contract_filled" : tactic => do
   setGoals [h]
   evalTactic (← `(tactic| contract_byte))
   setGoals ((← getUnsolvedGoals) ++ rest)
+
+/-- Compare a region that a loop has filled per byte. Other goals stay as they are. A contract with cases leaves `c → ..` for each
+case, or a list that a condition chooses: the conditions come first. -/
+elab "contract_filled" : tactic => do
+  let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
+  unless (t.getForallBody.app3? ``Eq).any fun (_, a, b) => a.isAppOf ``mout || b.isAppOf ``mout do return
+  evalTactic (← `(tactic| (intros; contract_ite)))
+  unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| all_goals (repeat' split)))
+  let mut left := []
+  for g in ← getUnsolvedGoals do
+    setGoals [g]
+    filledOne
+    left := left ++ (← getUnsolvedGoals)
+  setGoals left
 
 /-- `contract_last`, and if that leaves an equation between lists of bytes open, one byte at an index that stands for all. A
 path that doesn't enter a loop leaves such an equation about the region as it was. The error is the one of `contract_last`. -/
