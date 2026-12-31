@@ -3711,7 +3711,9 @@ partial def step (st : St) : M Next := do
       -- A run by rounds could help from here on, before the facts are asked about terms that hold the rounds before: in a loop,
       -- at a branch that was open the last time while a register holds a computed value, or at a second joinable branch.
       if !cx.fold && !cx.noFold && cx.trial.isNone && cx.loop.isNone && inLoop.isSome then
-        if (dia && st.dias ≥ 1) || (times ≥ 1 && (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r)) then
+        -- a loop that a summary was found for, or none was asked for yet, is not of this kind
+        let tried := (← get).asked.toList.any fun (pc, _) => inLoop.any fun (h, l, _) => h ≤ pc && pc ≤ l
+        if tried && ((dia && st.dias ≥ 1) || (times ≥ 1 && (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r))) then
           note fun _ => s!"rounds could help at {st.pc}"
           throw (.internal foldId {})
       let quick ← ruledOut st c.cond

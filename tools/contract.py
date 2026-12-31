@@ -287,26 +287,35 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         r, log = lean([probe], out, env, out / f'{name}.probe.log', min(limit, left()), memory, cpus)
         return r, log, stats(log)
 
-    way = ''
+    def full(way, s):
+        """The proof run after the dry run with the numbers `s`."""
+        row['probe'] = s
+        data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
+        frame = (s['frame'] + 15) // 16 * 16
+        m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, way))
+        r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
+        row['run'] = stats(log)
+        return r, log, data
+
+    m = out / f'Meets{name}.lean'
     r, log, s = dry('ask', limit)
+    rounds = False
     if not s and 'error: rounds:' in log:
-        # A run by rounds could help. The old way still comes first, and rounds only if it doesn't end soon.
+        # A run by rounds could help. The old way comes first, and rounds only if its dry run fails or finds no end soon. If a run by rounds
+        # fails, the old way has the time that is left.
         r, log, s = dry('', OLD_WAY)
         if not s:
-            old, way = (r, log), 'rounds'
-            r, log, s = dry(way, limit)
-            if not s:
-                way = ''
-                r, log, s = dry(way, limit) if isinstance(old[0], str) else (*old, None)
-    if not s:
-        return done('inconclusive', f'symbolic run: {r if isinstance(r, str) else first_error(log) or 'nothing to run, pre may hold for no input'}')
-    row['probe'] = s
-    data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
-    frame = (s['frame'] + 15) // 16 * 16
-    m = out / f'Meets{name}.lean'
-    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, way))
-    r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
-    row['run'] = stats(log)
+            ended = not isinstance(r, str)
+            t = dry('rounds', limit)[2]
+            if t:
+                r, log, data = full('rounds', t)
+                rounds = r == 0
+            if not rounds and not ended:
+                r, log, s = dry('', limit)
+    if not rounds:
+        if not s:
+            return done('inconclusive', f'{'proof by rounds' if row.get('run') or row.get('probe') else 'symbolic run'}: {r if isinstance(r, str) else first_error(log) or 'nothing to run, pre may hold for no input'}')
+        r, log, data = full('', s)
     if r != 0:
         return done('inconclusive', f'proof: {r if isinstance(r, str) else first_error(log)}')
     used = set()

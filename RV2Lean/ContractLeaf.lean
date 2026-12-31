@@ -1335,15 +1335,19 @@ macro_rules
 /-- `contract_when_false => tac` runs `tac` if the goal is `False`, the leaf of a path that the premises should exclude, and
 `contract_unless_false => tac` if a goal is left and it is not. So such a leaf has its own short route, and its error is its own. -/
 elab "contract_when_false" "=>" tac:tacticSeq : tactic => do
-  if (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isConstOf ``False then evalTactic tac
+  let g :: _ ← getUnsolvedGoals | return
+  if (← instantiateMVars (← g.getType)).consumeMData.isConstOf ``False then evalTactic tac
 /-- A mark in the leaves of the run by rounds. It says nothing. -/
 def marked : MetaM Bool := do
   for d in ← getLCtx do if (← instantiateMVars d.type).isConstOf ``ByRounds then return true
   return false
+/-- `contract_by_rounds => tac` runs `tac` in such a leaf, and `contract_unless_rounds => tac` in any other. Nothing happens if no goal is left. -/
 elab "contract_by_rounds" "=>" tac:tacticSeq : tactic => do
-  if ← withMainContext marked then evalTactic tac
+  let g :: _ ← getUnsolvedGoals | return
+  if ← g.withContext marked then evalTactic tac
 elab "contract_unless_rounds" "=>" tac:tacticSeq : tactic => do
-  unless ← withMainContext marked do evalTactic tac
+  let g :: _ ← getUnsolvedGoals | return
+  unless ← g.withContext marked do evalTactic tac
 elab "contract_unless_false" "=>" tac:tacticSeq : tactic => do
   let g :: _ ← getUnsolvedGoals | return
   unless (← instantiateMVars (← g.getType)).consumeMData.isConstOf ``False do evalTactic tac
