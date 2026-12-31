@@ -1,5 +1,6 @@
 import RV2Lean.ContractClass
 import RV2Lean.ContractFloor
+import RV2Lean.ContractRounds
 
 /-! What remains at the end of a path is a statement about numbers and byte lists. These
 tactics unfold the contract and close it. Nothing here names a function. -/
@@ -1174,6 +1175,7 @@ macro_rules
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
       all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
         CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
+      all_goals (contract_rounds => first | (contract_floor; done) | contract_near)
       all_goals contract_ite
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min
