@@ -2818,7 +2818,11 @@ def isFold : Exception → Bool
 
 /-- A proof that the premises and the facts of the path contradict each other, if the leaf finds one. -/
 def excluded (st : St) : M (Option Expr) := do
-  try return some (← finishPath st (absurd := true)) catch _ => return none
+  try return some (← finishPath st (absurd := true)) catch ex =>
+    if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
+      let m ← ex.toMessageData.toString
+      note fun _ => s!"the leaf said: {(m.take 1500).replace "\n" " "}"
+    return none
 
 /-- A branch forward over at most eight instructions that only compute, to the place right behind them. -/
 def diamondAt (st : St) (c : CondInfo) (w : Nat) : M Bool := do

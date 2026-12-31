@@ -164,6 +164,41 @@ takes the same steps as before. `loops` in the line `contract-run` counts the su
 `set_option trace.RV2Lean.loop true` says why a loop has none. [tests/loops.sh](../tests/loops.sh) has loops for every
 count, and cases that must stay open.
 
+### Loops that go on until their own results let them go (in work)
+
+A loop may repeat a computation on its own results and leave when a test on them passes, such as a generator that is stepped until a
+value is accepted. No count bounds it in the code. Only the contract can, by a premise like "one of the next `n` values passes". Unrolled
+in the usual way such a loop has three problems: a branch that only chooses how a carry is computed doubles the paths in every round,
+the terms of a round contain those of the round before, and the solver is asked about terms that hold several rounds.
+The run therefore has a second way, and it starts only when the first asks for it: inside a loop, a path stands again at a
+branch that was open before while a register holds a computed value, or it meets a second branch that only skips a few computing
+instructions. The whole run then starts again, and:
+
+1. A branch forward over at most eight computing instructions is not split. The run takes both ways to the place where they meet,
+   gives each register that differs one value, and goes on once. The carry out of a sum of three words, which compilers compute
+   as "if the sum word is equal to a summand, the carry that came in, otherwise the comparison", becomes the quotient
+   `(x + s + c) / 2 ^ 32` ([`N.carry_same`, `N.carry_other`](../RV2Lean/ContractFold.lean)). Any other pair of values becomes a conditional.
+2. At the head of a loop each register that holds a computed value gets a name: a number below `2 ^ 32` with an equation
+   ([`Goal.fresh`](../RV2Lean/ContractFold.lean)). The next round is about the names. The facts during the run know the bounds only.
+3. A byte load from constant data at `base + e`, with `e` below the length of the table by the facts, is one value, the number of the table
+   shifted by `8 * e`, and not one path for each `e`.
+4. From the second time on that a branch of the loop is open, the side that stays in the loop is first given to the leaf with the
+   goal `False`. If the premises exclude another round, the path ends there. A dry run can't ask a leaf and stops such a path after 16 rounds.
+5. A [leaf](../RV2Lean/ContractRounds.lean) of such a path knows the names by their equations, and the contract speaks about the same
+   numbers nested as deep as there were rounds. It computes the terms of the contract and the names on two made-up inputs, takes equal
+   values as a guess that a term is a name or a pair of names `lo + 2 ^ 32 * hi`, proves each guess by the rule for products with the older
+   names as plain numbers, and replaces the term. A guess that is wrong or not proved changes nothing.
+
+If the second way fails, the first runs to its end as before, without this start. In the second way a leaf that stays open is an
+exception and leaves no message. `joined`, `named` and `cut` in the line `contract-run` count the joined branches, the names and the
+paths that the premises excluded. With the variable `RV2LEAN_NOTES` set, a run prints lines of plain words and numbers on standard
+error while it goes on (from a thread of its own, so that they are there when a run is stopped at the time limit).
+
+State: the run side is done. The dry run of a function with eight possible rounds of a 128-bit multiply with carries went from the
+time limit to under four seconds (17 paths). The leaf side is not: no function is proved by rounds yet, see [tests/rounds.sh](../tests/rounds.sh)
+for the example in work. Not covered at all: names for values in memory, a loop whose rounds differ in their code, and a premise that
+bounds the rounds in another form than nested conditionals.
+
 The search itself is untrusted. If it makes a mistake, Lean rejects the module. The Python code that copies the
 bytes, the entry address and the parameter kinds of the ELF into `target` is trusted. The function is the one named
 `cc2lean_<id>`, and an ELF without that symbol is refused.
