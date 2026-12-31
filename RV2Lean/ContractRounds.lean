@@ -198,7 +198,8 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
     if big a && big b && !table.contains (a, b) then table := table.insert (a, b) x
   for (x, a, b) in known do
     for (y, c, d) in known do
-      if x != y && big c && big d then
+      -- both halves of a word must be large on both inputs: a small half would match by chance
+      if x != y && big a && big b && big c && big d then
         let key := (a + two32 * c, b + two32 * d)
         unless table.contains key do table := table.insert key (addN x (mulN (numeral two32) y))
   noteLine fun _ => s!"rounds: {known.size} names with values, table of {table.size}"
@@ -238,7 +239,11 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       for (x, _, h) in names do
         unless m.containsFVar x.fvarId! do
           sg ← (do try sg.clear h catch _ => pure sg)
-      let rest ← try Term.withoutErrToSorry <| Tactic.run sg (Tactic.withoutRecover (evalTactic tac)) catch _ => pure [sg]
+      let rest ← try Term.withoutErrToSorry <| Tactic.run sg (Tactic.withoutRecover (evalTactic tac)) catch ex => do
+        if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
+          let text ← (m!"{ex.toMessageData}\n{← ppGoal sg}").toString
+          noteLine fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "}"
+        pure [sg]
       if rest.isEmpty then
         let pf ← instantiateMVars side
         return some (← addTheorem (eqNat t m) pf)
@@ -248,8 +253,9 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       failed := failed.insert t
       trace[RV2Lean.contract] "rounds: a match by value was not proved"
       noteLine fun _ => "rounds: not proved"
-      -- a term further out holds this one, and would be asked in vain
-      break
+      -- a few wrong guesses are cheap, many mean that the leaf is not of this kind
+      if failed.size > 8 then break
+      continue
     g ← replace g t h false
     count := count + 1
     for (x, _, _) in names do
