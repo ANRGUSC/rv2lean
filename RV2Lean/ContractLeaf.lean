@@ -1208,8 +1208,10 @@ macro_rules
         contract_note "a path to exclude"
         try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
         contract_note "unfolded once"
+        -- a remainder inside a product or a sum stays: it is the word of the round before, which has a name
         simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
-          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
+          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul,
+          -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod] at *
         contract_note "unfolded"
         contract_rounds => first | (contract_floor; done) | contract_near
         contract_refute
