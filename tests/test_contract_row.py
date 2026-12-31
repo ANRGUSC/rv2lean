@@ -42,7 +42,7 @@ class Clock:
         return result
 
 
-def row(sample=None, given=None, prove=(5, "inconclusive"), search=(40, None), refute=(20, True)):
+def row(sample=None, given=None, prove=(5, "inconclusive"), search=(40, None), refute=(20, True), judge=None):
     """One function. `sample` and `given` say whether a sample or the given input breaks the contract."""
     c = Clock()
 
@@ -54,7 +54,7 @@ def row(sample=None, given=None, prove=(5, "inconclusive"), search=(40, None), r
 
     def proved(d, path, out, limit, memory, **k):
         label = c.take("prove", prove[0], prove[1], limit)
-        return {"label": label or "inconclusive", "cause": "" if label in ("unconditional", "conditional") else "proof: time limit" if label is None else "proof: open",
+        return {"label": label or "inconclusive", "cause": "" if label in run.PROVED else "proof: time limit" if label is None else "proof: open",
                 "module_sha256": "m"}
 
     def refuted(d, path, out, given, limit, memory, **k):
@@ -62,7 +62,7 @@ def row(sample=None, given=None, prove=(5, "inconclusive"), search=(40, None), r
         return {"refuted": bool(ok), "cause": "" if ok else "refutation: time limit" if ok is None else "refutation: unsolved goals", "theorem": "t", "module_sha256": "r"}
 
     def judged(d, path, out, limit, memory, cpus, refuted=False):
-        return "", {"frame": 4096 if refuted else 16, "conditional": False, "elf_sha256": "h", **({"refuted": True} if refuted else {})}
+        return "", {"frame": 4096 if refuted else 16, "class": judge or prove[1], "elf_sha256": "h", **({"refuted": True} if refuted else {})}
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -127,6 +127,37 @@ class Order(unittest.TestCase):
     def test_a_broken_sample_without_a_refutation_stays_contradicted(self):
         r, calls = row(sample=EVIDENCE, refute=(20, False), prove=(10, "inconclusive"))
         self.assertEqual((r["label"], r["lean_refuted"], r["refute_cause"]), ("contradicted", False, "refute: this stage failed"))
+
+    def test_each_class_of_a_proof_counts_apart(self):
+        for label, field in run.PROVED.items():
+            r, _ = row(prove=(5, label))
+            self.assertEqual((r["label"], r[field]), (label, 200))
+            for other in set(run.PROVED.values()) - {field}:
+                self.assertFalse(r.get(other))
+
+    def test_the_judge_must_give_the_same_class(self):
+        for label in run.PROVED:
+            for judge in run.PROVED:
+                r, _ = row(prove=(5, label), judge=judge)
+                self.assertEqual(r["label"], label if judge == label else "inconclusive")
+
+
+class StartClass(unittest.TestCase):
+    """The class of a list of data segments, before Lean decides it again."""
+
+    def klass(self, writable, held, stray=()):
+        image = type("Image", (), {"writable": set(writable), "stray": list(stray)})()
+        return run.prover.start_class(image, [((b, 4, b""), b in held, True) for b in (16, 32, 48)])[0]
+
+    def test_all_writable_segments_or_none(self):
+        self.assertEqual(self.klass([16, 32], []), "unconditional")
+        self.assertEqual(self.klass([16, 32], [48]), "unconditional")        # a constant is no start value of writable data
+        self.assertEqual(self.klass([16, 32], [16, 32, 48]), "start-data")
+        self.assertEqual(self.klass([16, 32], [16]), "conditional")
+
+    def test_a_writable_section_outside_of_the_segments(self):
+        self.assertEqual(self.klass([16], [16], [".tdata"]), "conditional")
+        self.assertEqual(self.klass([16], [], [".tdata"]), "unconditional")
 
 
 if __name__ == "__main__":

@@ -18,6 +18,8 @@ RUST = 'riscv32imc-unknown-none-elf'
 ABSENT = 0x10F00000     # address of a symbol that neither the target nor the kit defines
 CLANG, LLD = os.environ.get('CLANG', 'clang-18'), os.environ.get('LLD', 'ld.lld-18')
 LIMIT, MEMORY = 300, 6  # seconds for one stage, GB
+# labels of a proof, each with the field for the number of samples in its `pre`. They are counted apart and never added up
+PROVED = {'unconditional': 'admitted', 'start-data': 'admitted_start_data', 'conditional': 'admitted_conditional'}
 CONTRADICTED = 'the original code breaks its documentation on an intended input'
 SEARCH = 90             # seconds for the search for a contradiction
 
@@ -297,6 +299,8 @@ def plain(cause):
         return f"{stage}: {steps[0] if steps else 'Lean stops with an error'}"
     if stage in ('symbolic run', 'proof', 'the contract does not elaborate'):
         return cause
+    if cause.startswith('assumes start values'):
+        return 'assumes start values of some of the writable data, and not all of it'
     if cause.startswith('assumes that the writable data'):
         return 'assumes that writable data still holds its start value'
     if not cause or cause in PLAIN.values():
@@ -383,18 +387,20 @@ def one(cohort, tools, name, out, cpus):
         return row
     r, _ = shared('prove', lambda: prover.prove(d, path, out, left(), MEMORY, samples=samples_file, cpus=cpus)) if left() >= 1 else ({'label': 'inconclusive', 'cause': 'proof: time limit'}, '')
     r = r or {'label': 'inconclusive', 'cause': (out / 'prove.error').read_text()[-300:]}
-    if r['label'] in ('unconditional', 'conditional'):
+    if 'any_data' in r:     # why the claim without start values has no proof
+        row['any_data'] = 'proved' if r['any_data'] == 'proved' else plain('proof: ' + r['any_data'])
+    if r['label'] in PROVED:
         row.update(label=r['label'], cause=plain(r['cause']), theorem=f'RV2Lean.Meets{name}.meets', module_sha256=r['module_sha256'])
         for k in ('lean_refuted', 'refute_cause', 'input'):
             row.pop(k, None)
         if evidence:
             return {**row, 'label': 'inconclusive', 'cause': 'FAULT IN THE TOOL: proved, and a sample breaks the contract'}
         judged, bad = stage('judge', lambda: judge(d, path, out, LIMIT, MEMORY, cpus))
-        if bad or judged[0] or judged[1]['conditional'] != (r['label'] == 'conditional') or judged[1]['elf_sha256'] != row['elf_sha256']:
+        if bad or judged[0] or judged[1]['class'] != r['label'] or judged[1]['elf_sha256'] != row['elf_sha256']:
             return {**row, 'label': 'inconclusive', 'cause': 'the separate judge refuses the theorem'}
         row['frame'] = judged[1]['frame']
         n, bad = stage('admit', lambda: admitted(name, out, kinds, samples_file))
-        row['admitted' if r['label'] == 'unconditional' else 'admitted_conditional'] = n or 0
+        row[PROVED[r['label']]] = n or 0
         if bad:
             row['cause'] = '; '.join(x for x in (row['cause'], plain(bad)) if x)
         return row
@@ -432,7 +438,7 @@ def main():
         raise SystemExit('commit first: the row names one commit')
     cohort.fetch(src)
     print('building RV2Lean', flush=True)
-    sp.run(['lake', 'build', 'RV2Lean.ContractLeaf', 'RV2Lean.ContractWitness', 'RV2Lean.ContractRefute', 'RV2Lean.Reached', 'RV2Lean.Rules', 'CC2Lean', 'contract-replay', 'contract-step', 'contract-judge'], cwd=ROOT, check=True)
+    sp.run(['lake', 'build', 'RV2Lean.ContractLeaf', 'RV2Lean.ContractWitness', 'RV2Lean.ContractRefute', 'RV2Lean.ContractStart', 'RV2Lean.Reached', 'RV2Lean.Rules', 'CC2Lean', 'contract-replay', 'contract-step', 'contract-judge'], cwd=ROOT, check=True)
     tools = Toolchain(cohort, src)
     forms = out / 'forms.json'
     if not a.only:
@@ -459,12 +465,14 @@ def main():
     with cf.ThreadPoolExecutor(2) as ex:
         functions = dict(zip(names, ex.map(job, names)))
     side = {'dev': 'development', 'heldout': 'held-out'}.get(cohort.index.get('side'), cohort.index.get('side', ''))
-    row = {'scorecard': 1, 'tool': 'RV2Lean', 'profile': 'RV32IMC', 'side': side, 'commit': commit,
+    row = {'scorecard': 1.1, 'scorecard_date': '2026-12-31', 'tool': 'RV2Lean', 'profile': 'RV32IMC', 'side': side, 'commit': commit,
            'command': 'python3 benchmarks/contracts/run.py COHORT --out DIR --row ROW.json',
            'evidence': f'https://github.com/ANRGUSC/rv2lean/tree/{commit}',
            'toolchain': [output(CLANG, '--version').split('\n')[0], output(LLD, '--version').strip(), output('rustc', '-V').strip(), output('lean', '--version').strip()],
            **({'forms': {k: json.loads(forms.read_text())[k] for k in ('total', 'modelled', 'validated')}} if not a.only else {}),
            'functions': functions,
+           'classes': {'unconditional': sum(r['label'] == 'unconditional' for r in functions.values()), 'start_data': sum(r['label'] == 'start-data' for r in functions.values()),
+                       'refuted_in_lean': sum(bool(r.get('lean_refuted')) for r in functions.values())},
            'notes': ['contradicted: an input that satisfies pre was run on the imported model and in Unicorn, both agree, and Lean evaluates post to false. '
                      f'The inputs are the frozen samples and random changes of them, for at most {SEARCH} seconds and only in the time that the proof attempt left of its {LIMIT} seconds. The search looks at neither the function nor the contract text, so it can miss a contradiction. An input from the file named by CC2LEAN_COUNTEREXAMPLES passes the same test first. '
                      'input says where the input came from: a frozen sample, the given file, or the search. lean_refuted: Lean checked a proof of ¬ Meets target contract from that input, and the separate judge accepted the statement and its axioms. Where it is false, there is no Lean proof of the failure. The input is not published']}

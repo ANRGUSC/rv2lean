@@ -40,6 +40,7 @@ tests/flow.sh
 tests/auto.sh
 tests/contracts.sh
 tests/contract.sh
+tests/start.sh
 tests/explore.sh
 tests/dispatch.sh
 tests/sparse.sh
@@ -54,6 +55,7 @@ tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 lake env lean tests/Words.lean
 lake env lean tests/Classes.lean
+lake env lean -DwarningAsError=true tests/Start.lean
 lake env lean -DwarningAsError=true tests/EveryCaller.lean
 lake env lean -DwarningAsError=true tests/EveryReturn.lean
 tools/compile.sh
