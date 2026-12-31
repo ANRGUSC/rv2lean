@@ -153,7 +153,7 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
     B = lambda b: 'true' if b else 'false'
     unfold = ', '.join(definitions(text, name))
     args = ''.join(f' ({x} : BitVec 64)' for x in vs) + ''.join(f' ({x} : List (BitVec 8))' for x in rs) + ''.join(f' ({x} : Nat)' for x in ps)
-    leaf = f'first | contract_truth | contract_leaf [{unfold}]' if tables else f'contract_leaf [{unfold}]'
+    leaf = f'first | (intros; contract_truth) | contract_leaf [{unfold}]' if tables else f'contract_leaf [{unfold}]'
     body = f'contract_probe {steps}' if probe else f'contract_run {steps} => {leaf}'
     cases = ''
     for l, h, xs in (('sc', 'h1', vs), ('rg', 'h2', rs), ('ps', 'h3', ps)):

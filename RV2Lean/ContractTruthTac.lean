@@ -154,6 +154,8 @@ where
   viaEq (e : Expr) (h : Expr) : TM Nat := do
     let r ← rNat (← eqRhs h)
     TM.push { k := .cast h, args := #[r], e, prop := false }
+  /-- `a / 1` -/
+  viaRfl' (e a : Expr) : TM Nat := do viaEq e (mkExpectedPropHint (mkApp (mkConst ``Nat.div_one) a) (← mkEq e a))
   viaRfl (e e' : Expr) : TM Nat := do
     viaEq e (mkExpectedPropHint (← mkEqRefl e) (← mkEq e e'))
   atom (e x : Expr) (w : Nat) : TM Nat := do
@@ -215,6 +217,7 @@ where
       | some n =>
         if let (``HDiv.hDiv, #[_, _, _, _, x, c]) := a.getAppFnArgs then
           if (← closedNat? c).isSome then return ← viaEq e (mkApp3 (mkConst ``Nat.div_div_eq_div_mul) x c b)
+        if n == 1 then return ← viaRfl' e a
         let some k := log2? n | throwError "div {e}"
         if let some (u, c, j, r, h, hl) ← asSum (← get).prove a then
           if j ≤ k then
@@ -1383,6 +1386,7 @@ elab "contract_truth" : tactic => do
     let t ← instantiateMVars (← g.getType)
     let (cx, facts) ← Auto.leafCx
     let mut ranges : Array Range := #[]
+    note fun _ => return s!"goal {(toString (← ppExpr t)).take 600}, {(inputsOf t).size} variables"
     for v in inputsOf t do
       if (← whnfR (← inferType v)).isAppOf ``BitVec then
         if let some r ← rangeOf cx facts (← mkAppM ``BitVec.toNat #[v]) then ranges := ranges.push r

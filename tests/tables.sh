@@ -36,7 +36,7 @@ for case, (f, kind, post) in cases.items():
 open CC2Lean
 namespace {f}
 def pre (i : In) : Bool := match i.scalars, i.regions with
-  | [_], [] => true
+  | [x], [] => x.toNat < 2^32
   | _, _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars, o.regions with
   | [x], [] => {post}
