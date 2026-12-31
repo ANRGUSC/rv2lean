@@ -598,31 +598,39 @@ elab "contract_table" : tactic => do
     table g true
   replaceMainGoal []
 
+/-- What a goal is made of, also behind the names in it: whether that is two or more input bytes and nothing else, and
+whether a number in it goes through an AND of two unknown words. Code without branches selects by such masks. The linear
+rules know only a bound for the AND, and split cases on every sign bit that a mask is made of. -/
+def onlyBytes (g : MVarId) : MetaM (Bool × Bool) := g.withContext do
+  let byte (x : Expr) : MetaM Bool := do return ((← instantiateMVars (← inferType x)).app1? ``BitVec).bind numOf? == some 8
+  let masks (e : Expr) : Bool := (e.find? fun x => x.isAppOfArity ``V.and 2 && x.appArg!.hasFVar && x.appFn!.appArg!.hasFVar).isSome
+  let mut defs : Std.HashMap FVarId Expr := {}
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    if let some (_, x, v) := (← instantiateMVars d.type).app3? ``Eq then
+      if x.isFVar && !v.containsFVar x.fvarId! then defs := defs.insert x.fvarId! v
+  let goal ← instantiateMVars (← g.getType)
+  let mut masked := masks goal
+  let mut seen : Std.HashSet FVarId := {}
+  let mut todo := (collectFVars {} goal).fvarIds.toList
+  let mut n := 0
+  while !todo.isEmpty do
+    let x :: rest := todo | break
+    todo := rest
+    if seen.contains x then continue
+    seen := seen.insert x
+    if ← byte (.fvar x) then n := n + 1
+    else if let some v := defs[x]? then
+      masked := masked || masks v
+      todo := (collectFVars {} v).fvarIds.toList ++ todo
+    else return (false, masked)
+  return (n ≥ 2, masked)
+
 /-- Close a goal about two or more bytes by the few values that matter of each (`ContractClass.lean`). It says no at once
 if the goal speaks of anything else. -/
 elab "contract_classes" : tactic => do
   let g ← getMainGoal
-  let byte (x : Expr) : MetaM Bool := do return ((← instantiateMVars (← inferType x)).app1? ``BitVec).bind numOf? == some 8
-  -- the inputs behind the names in the goal
-  let few ← g.withContext do
-    let mut defs : Std.HashMap FVarId Expr := {}
-    for d in ← getLCtx do
-      if d.isImplementationDetail then continue
-      if let some (_, x, v) := (← instantiateMVars d.type).app3? ``Eq then
-        if x.isFVar && !v.containsFVar x.fvarId! then defs := defs.insert x.fvarId! v
-    let mut seen : Std.HashSet FVarId := {}
-    let mut todo := (collectFVars {} (← instantiateMVars (← g.getType))).fvarIds.toList
-    let mut n := 0
-    while !todo.isEmpty do
-      let x :: rest := todo | break
-      todo := rest
-      if seen.contains x then continue
-      seen := seen.insert x
-      if ← byte (.fvar x) then n := n + 1
-      else if let some v := defs[x]? then todo := (collectFVars {} v).fvarIds.toList ++ todo
-      else return false
-    return n ≥ 2
-  unless few do throwError "contract_classes: not about two or more bytes"
+  unless (← onlyBytes g).1 do throwError "contract_classes: not about two or more bytes"
   let g ← writeOut g
   g.withContext do
     let goal ← instantiateMVars (← g.getType)
@@ -839,6 +847,57 @@ elab "contract_last" : tactic => do
       s.restore
       throw e
 
+/-- The shape of lists and words in a goal without conditionals. -/
+syntax "contract_tidy" : tactic
+macro_rules
+  | `(tactic| contract_tidy) => `(tactic| (
+      try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq])
+      all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
+        Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
+      all_goals (repeat' apply And.intro)
+      all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))))
+
+/-- What is done with a goal whose conditionals are split: the shape of lists and words, and then the rules. The rules
+that search with case splits and the rewriting of short words come only with `contract_deep`. -/
+syntax "contract_plain" : tactic
+syntax "contract_deep" : tactic
+macro_rules
+  | `(tactic| contract_plain) => `(tactic| (
+      contract_tidy
+      all_goals (first | with_reducible assumption | contract_near | contract_table)))
+  | `(tactic| contract_deep) => `(tactic| (
+      contract_tidy
+      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_last)))
+
+/-- `contract_plain` on each case of a goal, one case after the other. The first case that stays open is an error, before
+the later ones are split. -/
+partial def plainCases : TacticM Unit := do
+  let s ← saveState
+  let split? ← try evalTactic (← `(tactic| split)); pure true catch _ => s.restore; pure false
+  if split? then
+    for g in ← getUnsolvedGoals do
+      setGoals [g]
+      plainCases
+      unless (← getUnsolvedGoals).isEmpty do throwError "contract_end: open"
+    setGoals []
+  else evalTactic (← `(tactic| contract_plain))
+
+/-- The end of a leaf. The conditionals of the goal are split and each case goes to the rules. A goal about several bytes may
+have far too many cases for that, and few classes. So if one of its cases is left to the rules that search, the whole goal is
+first tried by classes. Where the plain rules close all cases, nothing changes. If the goal goes through masks, the plain
+rules can be as slow as the search, and classes come before them. -/
+elab "contract_end" : tactic => do
+  let g ← getMainGoal
+  let s ← saveState
+  let (bytes, masked) ← onlyBytes g
+  if bytes then
+    unless masked do
+      try return ← Term.withoutErrToSorry <| Tactic.withoutRecover plainCases
+      catch _ => s.restore
+    try return ← evalTactic (← `(tactic| contract_classes))
+    catch _ => s.restore
+  evalTactic (← `(tactic| ((repeat' split) <;> contract_deep)))
+
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
@@ -870,12 +929,5 @@ macro_rules
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
-      all_goals (try contract_classes)
-      all_goals (repeat' split)
-      all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
-      all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
-        Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
-      all_goals (repeat' apply And.intro)
-      all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
-      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_last)))
+      all_goals contract_end))
 end RV2Lean.Contract.Auto
