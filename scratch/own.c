@@ -45,3 +45,7 @@ void cc2lean_four(u8*p,u32 a,u32 b){
   for(u32 i=0;i<b;i++)p[2+a+i]=2;
 }
 void cc2lean_cut(const u8*s,u32 n,u8*p,u32 k){ u32 m=n<k?n:k; for(u32 i=0;i<m;i++)p[i]=s[i]; for(u32 i=m;i<k;i++)p[i]=0x20; }
+/* third batch: a search for the first 0 and a load from a constant table at a long index */
+static const u8 band[4096]={[0 ... 2047]=3,[2048 ... 4095]=9};
+u32 cc2lean_both(const u8*s,u8*t,u32 x){u32 i=0;while(s[i])i++;for(u32 k=0;k<i;k++)t[k]=7;return band[x&4095];}
+u32 cc2lean_only(u32 x){return band[x&4095];}

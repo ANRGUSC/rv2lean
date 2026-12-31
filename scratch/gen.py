@@ -40,6 +40,11 @@ c = {
  'd-four': ('four', [R, W, W], '[a, b]', '[p]', "[p']", 'a.toNat ≤ 100 && b.toNat ≤ 100 && p.length == 210', "p' == 8 :: (List.replicate a.toNat 1 ++ 7 :: List.replicate b.toNat 2) ++ p.drop (a.toNat + b.toNat + 2)", [2, 1], [bytes(210)], 'void'),
  'd-cut': ('cut', [R, W, R, W], '[n, k]', '[s, p]', "[s', p']", 's.length == n.toNat && p.length == k.toNat && n.toNat ≤ 200 && k.toNat ≤ 200', "s' == s && p' == if k.toNat ≤ n.toNat then s.take k.toNat else if n.toNat == 0 then List.replicate k.toNat 0x20 else s ++ List.replicate (k.toNat - n.toNat) 0x20", [2, 3], [b'ab', b'xyz'], 'void'),
  'y-cut': ('cut', [R, W, R, W], '[n, k]', '[s, p]', "[s', p']", 's.length == n.toNat && p.length == k.toNat && n.toNat ≤ 200 && k.toNat ≤ 200', "s' == s && p' == if k.toNat ≤ n.toNat then s.take k.toNat else if n.toNat == 199 then List.replicate k.toNat 0x20 else s ++ List.replicate (k.toNat - n.toNat) 0x20", [2, 3], [b'ab', b'xyz'], 'void'),
+ # third batch
+ 'm-both': ('both', [R, R, W], '[x]', '[s, t]', "[s', t']", z + ' && s.length ≤ 300 && t.length == s.length', "s' == s && t' == List.replicate (s.length - 1) 7 ++ t.drop (s.length - 1) && o.ret.toNat == if x.toNat % 4096 < 2048 then 3 else 9", [2047], [b'ab\0', b'xyz'], 'u32'),
+ 'w-both': ('both', [R, R, W], '[x]', '[s, t]', "[s', t']", z + ' && s.length ≤ 300 && t.length == s.length', "s' == s && t' == List.replicate (s.length - 1) 7 ++ t.drop (s.length - 1) && o.ret.toNat == if x.toNat % 4096 < 2047 then 3 else 9", [2047], [b'ab\0', b'xyz'], 'u32'),
+ 'm-only': ('only', [W], '[x]', '[]', "[]", 'true', "o.ret.toNat == if x.toNat % 4096 < 2048 then 3 else 9", [5], [], 'u32'),
+ 'w-only': ('only', [W], '[x]', '[]', "[]", 'true', "o.ret.toNat == if x.toNat % 4096 < 2047 then 3 else 9", [5], [], 'u32'),
 }
 for k, (f, kinds, sc, rg, rg2, pre, post, xs, rs, ret) in c.items():
     d = o / k; d.mkdir(exist_ok=True)
