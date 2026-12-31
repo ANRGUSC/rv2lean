@@ -2,7 +2,7 @@ import RV2Lean.ContractTactic
 /-!
 Sums, products, quotients and remainders by constants, in one normal form: a polynomial over the integers whose
 unknowns are the inputs and quotients `p / m` with `p` in normal form and coefficients below `m`. Arithmetic on several
-words with carries, and division by multiplication with a rounded inverse, become equal terms that way: a carry
+words with carries becomes equal terms that way: a carry
 `V.sltu (V.add a b) b` is the quotient of `a + b` by `2 ^ 32`, `V.mul` and `V.mulhu` are remainder and quotient of one product, and a
 quotient of a quotient is one quotient. ARM2Lean and CortexM2Lean use the same normal form.
 -/
@@ -44,9 +44,6 @@ theorem sltu_int {a b n m : Nat} {A B D K q z : Int} (ha : (a : Int) = A) (hb : 
     have h1 : ((b : Int) - a - 1) / K < 0 := Int.ediv_lt_of_lt_mul hK (by omega)
     have h2 : -1 ≤ ((b : Int) - a - 1) / K := (Int.le_ediv_iff_mul_le hK).2 (by omega)
     simp [h]; omega
-theorem mul_rng {a b A B : Int} (h1 : 0 ≤ a) (h2 : a ≤ A) (h3 : 0 ≤ b) (h4 : b ≤ B) : 0 ≤ a * b ∧ a * b ≤ A * B :=
-  ⟨Int.mul_nonneg h1 h3, Int.le_trans (Int.mul_le_mul_of_nonneg_left h4 h1) (Int.mul_le_mul_of_nonneg_right h2 (Int.le_trans h3 h4))⟩
-
 theorem fl_lo (e m k : Int) (hm : 0 < m) (h : k * m ≤ e) : k ≤ e / m := (Int.le_ediv_iff_mul_le hm).2 h
 theorem fl_hi (e m k : Int) (hm : 0 < m) (h : e < (k + 1) * m) : e / m ≤ k := by
   have := Int.ediv_lt_of_lt_mul hm h; omega
@@ -109,7 +106,7 @@ structure FSt where
   atoms : Array FAtom := #[]
   ids : Std.HashMap Expr Nat := {}
   cache : Std.HashMap Expr (Poly × Expr) := {}
-  /-- unknowns that the facts of the path fix, each with its value and the equation -/
+  /-- quotients that the facts of the path express by others, each with its value and the equation -/
   pins : Std.HashMap Nat (Poly × Expr) := {}
   /-- whether `pins` have been looked for -/
   looked : Bool := false
@@ -304,25 +301,10 @@ where
       g.withContext do Lean.Elab.Tactic.Omega.omega ((← getLCtx).foldl (init := []) fun l d => if d.isImplementationDetail then l else d.toExpr :: l) g {}
       return true
     catch _ => return false
-  /-- Range of a product, with proofs. -/
+  /-- Range of an unknown, with proofs. -/
   rng (m : Mon) : FM (Int × Option Int × Expr × Expr) := do
-    let s ← get
-    let a := s.atoms[m[0]!]!
-    let mut e := a.e; let mut lo := a.lo; let mut hi := a.hi; let mut h1 := a.hlo; let mut h2 := a.hhi
-    for i in m.toList.drop 1 do
-      let b := s.atoms[i]!
-      match hi, b.hi with
-      | some A, some B =>
-        if lo < 0 || b.lo < 0 then throwError "range"
-        let zero (l : Int) (x h : Expr) : MetaM Expr := do
-          if l == 0 then return h else mkAppM ``Int.le_trans #[← mkDecideProof (← iLe (iLit 0) (iLit l)), h] >>= fun p => do mkExpectedTypeHint p (← iLe (iLit 0) x)
-        let h ← mkAppM ``mul_rng #[← zero lo e h1, h2, ← zero b.lo b.e b.hlo, b.hhi]
-        e := iMul e b.e
-        lo := 0; hi := some (A * B)
-        h1 ← mkAppM ``And.left #[h]
-        h2 := mkExpectedPropHint (← mkAppM ``And.right #[h]) (← iLe e (iLit (A * B)))
-      | _, _ => throwError "range"
-    return (lo, hi, h1, h2)
+    let some a := (if m.size == 1 then (← get).atoms[m[0]!]? else none) | throwError "range"
+    return (a.lo, a.hi, a.hlo, a.hhi)
 
 /-- The best interval of a polynomial that a `Bound` can prove. -/
 def interval (p : Poly) : FM (Option (Int × Int)) := do
@@ -532,11 +514,10 @@ where
       return (r, mkAppN (mkConst ``nat_add) #[a, b, ← polyE p, ← polyE q, ← polyE r, h1, h2, h])
     | (``HMul.hMul, #[_, _, _, _, a, b]) =>
       let (p, h1) ← fnf a; let (q, h2) ← fnf b
+      -- one factor must be a constant
+      if p.pConst?.isNone && q.pConst?.isNone then return ← atom e
       let r := p.pMul q
-      let ty ← mkEq (iMul (← polyE p) (← polyE q)) (← polyE r)
-      let h ← if p.pConst?.isSome || q.pConst?.isSome then
-          linear (mons [p, q]) fun mk => do mkEq (iMul (p.pExprWith mk) (q.pExprWith mk)) (r.pExprWith mk)
-        else ring ty
+      let h ← linear (mons [p, q]) fun mk => do mkEq (iMul (p.pExprWith mk) (q.pExprWith mk)) (r.pExprWith mk)
       return (r, mkAppN (mkConst ``nat_mul) #[a, b, ← polyE p, ← polyE q, ← polyE r, h1, h2, h])
     | (``HSub.hSub, #[_, _, _, _, a, b]) =>
       let (p, h1) ← fnf a; let (q, h2) ← fnf b
@@ -590,11 +571,6 @@ where
       let hz ← linear (mons [p]) fun mk => do mkEq (iSub (iSub K (iLit 1)) (p.pExprWith mk)) (r.pExprWith mk)
       return (r, mkAppN (mkConst ``nat_xor_ones) #[a, b, mkNatLit k, ← polyE p, ← polyE r, K, h1, tR, hK, hl, hz])
     | _ => atom e
-  ring (ty : Expr) : MetaM Expr := do
-    let m ← mkFreshExprMVar ty
-    let (gs, _) ← Lean.Elab.runTactic m.mvarId! (← `(tactic| grind))
-    unless gs.isEmpty do throwError "ring"
-    instantiateMVars m
 
 /-! ## The leaf rule -/
 open Auto in
