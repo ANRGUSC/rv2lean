@@ -429,7 +429,8 @@ partial def lowOf (k : Nat) (e : Expr) : M (Expr × Expr) := do
   | some ``HAdd.hAdd, 6 =>
     let a := e.getArg! 4; let b := e.getArg! 5
     let (r, ha) ← lowOf k a; let (s, hb) ← lowOf k b
-    return (addN r s, lem "low_plus" #[a, b, r, s, mE, ha, hb])
+    -- `r + 0` is `r` by definition
+    return (if litOf? s == some 0 then r else addN r s, lem "low_plus" #[a, b, r, s, mE, ha, hb])
   | some ``HMul.hMul, 6 =>
     let a := e.getArg! 4; let b := e.getArg! 5
     if (litOf? a).any (· % m == 0) then return (numeral 0, lem "low_zero" #[a, b, mE, cut])

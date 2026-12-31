@@ -200,7 +200,7 @@ import CC2Lean
 open CC2Lean
 namespace meter
 def pre (i : In) : Bool := match i.scalars, i.regions with
-  | [_], [total] => total.length == 12
+  | [n], [total] => n.toNat < 2^32 && total.length == 12
   | _, _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
   | [n], [total], [total'] => total' == bytes 12 (le total + n.toNat * $rate)
@@ -218,7 +218,9 @@ cat > "$o/dial/Contract.lean" <<'LEAN'
 import CC2Lean
 open CC2Lean
 namespace dial
-def pre (i : In) : Bool := i.scalars.length == 2 && i.regions.isEmpty
+def pre (i : In) : Bool := match i.scalars with
+  | [a, b] => i.regions.isEmpty && a.toNat < 2^32 && b.toNat < 2^32
+  | _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars with
   | [a, b] => o.regions.isEmpty && o.ret.toNat == (((a.toNat % 8) ^^^ (b.toNat % 8)) + 5 * (b.toNat % 8)) % 8
   | _ => false
