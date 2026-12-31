@@ -207,7 +207,7 @@ theorem Goal.storeAt {E : Env} {l : List Obj} {P : Prop} {pc : Nat} {R : Tr} {M 
     obtain ⟨t, run, q⟩ := k p _ rep
     refine ⟨t, .step (by simp [r.halted, r.trap]) (by rw [hp]; exact ok.back _ _ _ hf) ?_ run, q⟩
     change tick E.code s = _
-    unfold tick; rw [hp, hf]; exact x'
+    unfold tick; rw [hp, hf]; rw [hp] at x'; exact x'
   refine ⟨r.halted, r.trap, by rw [hp], r.regs, ml.trans size, ?_, ?_, ?_⟩
   · change M.length = (l.set o _).length; rw [List.length_set]; exact r.count
   · intro i' o' h' j' hj'
