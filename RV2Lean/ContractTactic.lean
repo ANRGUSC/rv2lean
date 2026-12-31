@@ -2715,8 +2715,8 @@ where
             | _ => new' := new'.push none
           if let some old := vals then unless old == new' do throwError "the stored values differ"
           vals := some new'
-        let some vals := vals | throwError "no way back"
-        return (#[], vals)
+        let some found := vals | throwError "no way back"
+        return (#[], found)
       if bad.isEmpty then return some {p1 with vals}
       invs := invs.filter (!bad.contains ·)
     throwError "nothing holds at the head"
