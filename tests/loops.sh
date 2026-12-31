@@ -55,7 +55,7 @@ PY
 prove() {
   f=$(awk -v c="$1" '$1 == c {print $2}' "$o/cases")
   [ -f "$o/$f.elf" ] || ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e "cc2lean_$f" "$o/loops.o" -o "$o/$f.elf"
-  bin/rv2lean prove-contract "$o/$1" --elf "$o/$f.elf" --out "$o/$1/out" --limit 200 --steps "${2:-20000}" > "$o/$1.json"
+  bin/rv2lean prove-contract "$o/$1" --elf "$o/$f.elf" --out "$o/$1/out" --limit 200 --steps "${2:-3000}" > "$o/$1.json"
 }
 # `loops` counts the summaries that a run used.
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }

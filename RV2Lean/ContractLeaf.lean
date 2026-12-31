@@ -836,9 +836,16 @@ elab "contract_index" : tactic => do
     | none => replaceMainGoal []
 
 theorem N.map_at (l : List (BitVec 8)) (f : BitVec 8 → BitVec 8) (j : Nat) :
-    (l.map f)[j]?.getD 0 = if j < l.length then f (l[j]?.getD 0) else 0 := by
+    (l.map f)[j]?.getD 0#8 = if j < l.length then f (l[j]?.getD 0#8) else 0#8 := by
   rw [List.getElem?_map]
   by_cases h : j < l.length <;> simp [h]
+
+theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
+    (e : ∀ j, j < a.length → a[j]?.getD 0#8 = b[j]?.getD 0#8) : a = b := by
+  apply List.ext_getElem h
+  intro j h1 h2
+  have := e j h1
+  rwa [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at this
 
 /-- One byte of a filled region against one byte of the list that the contract asks for. -/
 macro "contract_byte" : tactic => `(tactic| (
@@ -868,6 +875,25 @@ elab "contract_filled" : tactic => do
   setGoals [h]
   evalTactic (← `(tactic| (intro j hj; contract_byte)))
   setGoals ((← getUnsolvedGoals) ++ rest)
+
+/-- `contract_last`, and if that leaves an equation between lists of bytes open, one byte at an index that stands for all. A
+path that doesn't enter a loop leaves such an equation about the region as it was. The error is the one of `contract_last`. -/
+elab "contract_final" : tactic => do
+  let s ← saveState
+  try evalTactic (← `(tactic| contract_last))
+  catch e =>
+    s.restore
+    let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
+    unless (t.app3? ``Eq).any fun (ty, _, _) => ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``BitVec 1 do throw e
+    try
+      evalTactic (← `(tactic| (refine N.bytes_ext ?_ ?_
+                               · (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map])
+                                 first | done | contract_near | contract_last
+                               · intro j hj; contract_byte)))
+      trace[RV2Lean.contract] "a leaf closed by one byte of a list"
+    catch _ =>
+      s.restore
+      throw e
 
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
@@ -907,5 +933,5 @@ macro_rules
         Nat.zero_add, Nat.reduceAdd, List.drop_succ_cons, List.drop_zero, List.cons.injEq, true_and, and_true])
       all_goals (repeat' apply And.intro)
       all_goals (try (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]))
-      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_last)))
+      all_goals (first | with_reducible assumption | contract_near | contract_table | contract_final)))
 end RV2Lean.Contract.Auto

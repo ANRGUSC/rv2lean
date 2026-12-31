@@ -158,7 +158,7 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
 * A loop has a summary only if its body has no call, no loop inside and at most four branches, each register grows by a constant or gets a value
   that doesn't depend on earlier iterations, the exit is linear in the index, and an iteration stores at most once into a
   block, next to the store before it and going up. So sums and checksums, loops that end on the data (such as the search for the end of a string),
-  and fills from the end have none. Values of 2 or 4 bytes can be stored, but no rule compares them with the contract at the end.
+  and fills from the end have none. The lemmas cover stores of 2 and 4 bytes, but no example here shows that a contract about them closes.
   A region that the code writes both at constant places and in such a loop stays open.
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
