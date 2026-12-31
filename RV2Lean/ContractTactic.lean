@@ -114,12 +114,10 @@ structure St where
   atHead : Bool := false
   /-- the loops the path is in: first and last instruction, length, and the number of the saved state at the first arrival -/
   heads : List (Nat × Nat × Nat × Nat) := []
-  /-- branches over a few computing instructions that this path has split at -/
+  /-- the branches that this path has split at, one entry for each time -/
   opens : List Nat := []
   /-- the registers have their names for this arrival at the head of a loop -/
   named : Bool := false
-  /-- heads of loops that the path arrived at in the second way of running, one entry for each arrival -/
-  arrivals : List Nat := []
   deriving Inhabited
 
 /-- A change of the start bytes of a block by a store at a place that is not a constant. `fn` gives all bytes after it. -/
@@ -2982,21 +2980,11 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
     | _, _ => same := mkAppN (.const ``alike_keep []) #[b.expr, ls, ls', same]
   return mkAppN (.const ``Goal.rebase []) #[cx.E0, st0.P, listE cx.blocks, listE blocks0, symE st0, under st0 same, names inner]
 
-/-- At the head of a loop in the second way of running: ask whether the premises exclude this arrival, and give each computed
-register a name. The rest of the path is explored under the names. -/
+/-- At the head of a loop in the second way of running: give each computed register a name. The rest of the path is explored
+under the names. -/
 partial def nameAt (st : St) : M (Option Expr) := do
   let cx ← read
   let some _ ← loopAt st.pc | return none
-  let n := (st.arrivals.filter (· == st.pc)).length + 1
-  let st := {st with arrivals := st.pc :: st.arrivals}
-  -- The data may let the loop go on for ever. Only the premises can end it, and a leaf can ask them.
-  if n ≥ 4 && n &&& (n - 1) == 0 then
-    if n > 64 then throwError "a loop that depends on data goes on after {n} rounds at pc {st.pc}"
-    if cx.dry then
-      if n == 64 then return some default
-    else if let some pf ← excluded st then
-      modify fun s => {s with cut := s.cut + 1}
-      return some pf
   let rs := (List.range 32).filter fun r => r ≥ 1 && computed cx (st.reg r)
   if rs.isEmpty then return some (← explore {st with named := true})
   return some (← go rs st #[])
@@ -3165,18 +3153,40 @@ partial def step (st : St) : M Next := do
               mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, k, n]) then
             return nx
         else if cx.trial.isNone && st.opens.contains st.pc then throw (.internal foldId {})
-      let st := if dia then {st with opens := st.pc :: st.opens} else st
+      -- how often this path has stood here without an answer, and the loop it is in
+      let times := (st.opens.filter (· == st.pc)).length
+      let inLoop := st.heads.find? fun (h, l, _) => h ≤ st.pc && st.pc ≤ l
+      if !cx.fold && !cx.noFold && cx.trial.isNone && cx.loop.isNone && times ≥ 2 && inLoop.isSome then
+        -- a loop that computes on its own results and ends on them
+        if (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r) then throw (.internal foldId {})
+      let st := if cx.noFold then st else {st with opens := st.pc :: st.opens}
       if let some k ← loopDue explore st then throw (restart k)
+      -- In the second way of running the data may let a loop go on for ever. Only the premises can end it, and a leaf can ask
+      -- them: from the second time on, the side that stays in the loop is first tried as a contradiction.
+      let stays (pc : Nat) : Bool := cx.fold && cx.trial.isNone && cx.loop.isNone && times ≥ 1 && inLoop.any fun (h, l, _) => h ≤ pc && pc ≤ l
+      let cutOff (s : St) : M (Option Expr) := do
+        unless stays s.pc do return none
+        if times ≥ 63 then throwError "a loop that depends on data goes on after {times} rounds at pc {st.pc}"
+        if cx.dry then return if times ≥ 15 then some default else none
+        let some pf ← excluded s | return none
+        modify fun s => {s with cut := s.cut + 1}
+        return some pf
       let sy ← (do
         let s1 := learn (fact {st with pc := V.add st.pc c.off} c.yes)
-        let (s1, t1) ← tidy cx.E s1
-        let (s1', w1) ← refresh cx.E s1
-        let k1 ← explore s1'
+        let k1 ← match ← cutOff s1 with
+          | some pf => pure pf
+          | none =>
+            let (s1, t1) ← tidy cx.E s1
+            let (s1', w1) ← refresh cx.E s1
+            pure (t1 (w1 (← explore s1')))
         let s2 := learn (fact {st with pc := next} c.no)
-        let (s2, t2) ← tidy cx.E s2
-        let (s2', w2) ← refresh cx.E s2
-        let k2 ← explore s2'
-        pure (t1 (w1 k1), t2 (w2 k2)))
+        let k2 ← match ← cutOff s2 with
+          | some pf => pure pf
+          | none =>
+            let (s2, t2) ← tidy cx.E s2
+            let (s2', w2) ← refresh cx.E s2
+            pure (t2 (w2 (← explore s2')))
+        pure (k1, k2))
       return .done (mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, sy.1, sy.2]))
   match i with
   | .jal rd d =>
