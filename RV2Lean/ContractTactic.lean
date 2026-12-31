@@ -113,6 +113,8 @@ structure St where
   atHead : Bool := false
   /-- the loops the path is in: first and last instruction, length, and the number of the saved state at the first arrival -/
   heads : List (Nat × Nat × Nat × Nat) := []
+  /-- the product of the numbers of values for which this path was split on an input -/
+  fan : Nat := 1
   deriving Inhabited
 
 /-- A change of the start bytes of a block by a store at a place that is not a constant. `fn` gives all bytes after it. -/
@@ -230,6 +232,12 @@ structure Cx where
   index : Array Expr := #[]
   loop : Option LoopIn := none
   trial : Option Trial := none
+  /-- the second run: summaries come first, and inputs with many values are not split on -/
+  eager : Bool := false
+  /-- stop when the splits on inputs multiply, so that the second run starts early -/
+  watch : Bool := false
+  /-- set when a path is at the head of a loop that a summary could be about -/
+  saw : IO.Ref Bool
 
 structure Stats where
   steps : Nat := 0
@@ -1609,7 +1617,7 @@ partial def loose (cx : Cx) (e : Expr) : List Expr :=
 /-- An input in `e` that has few values. Running once for each value keeps loops concrete. -/
 partial def few (e : Expr) : M (Option Expr) := do
   if (litOf? e).isSome then return none
-  if let some (n, _) := (← read).bounds[e]? then return if n ≤ 66 then some e else none
+  if let some (n, _) := (← read).bounds[e]? then return if n ≤ (if (← read).eager then 8 else 66) then some e else none
   let a := e.getAppArgs
   match e.getAppFn.constName? with
   | some n =>
@@ -1888,6 +1896,14 @@ def onlyValue (st : St) (x : Expr) : M (Option Nat) := do
   | [n] => return some n
   | _ => return none
 
+/-- The function `f` with the recorded values of `t`. -/
+def dressed (t : TN) (f : Expr) : Expr :=
+  let ks := t.keys 0 1
+  if ks.isEmpty then f else
+  let j := Expr.bvar 0
+  .lam `j nat (ks.foldr (init := f.beta #[j]) fun k e =>
+    mkApp5 (.const ``ite [1]) nat (eqNat j (lit k)) (mkApp2 (.const ``instDecidableEqNat []) j (lit k)) (t.get k).get! e) .default
+
 /-- The path arrived at the caller: state the leaf and hand it to the leaf tactic. -/
 def finishPath (st : St) : M Expr := do
   let cx ← read
@@ -1921,7 +1937,6 @@ def finishPath (st : St) : M Expr := do
     let mut m := st.mem[k + 1]!.top
     let mut loose := filled.any fun f => (f.find? fun e => e.isAppOfArity ``List.getD 4 && e.getArg! 1 == r).isSome
     if !blk.layers.isEmpty then
-      unless st.mem[k + 1]!.top == 0 do throwError "region {k} is written at known and at unknown places"
       views := views.push (0, false, leProof 0 0)
       continue
     for t in terms do
@@ -1976,7 +1991,7 @@ def finishPath (st : St) : M Expr := do
       lasts := lasts.push l1
     else if m = 0 then
       firsts := firsts.push r
-      lasts := lasts.push (if blk.layers.isEmpty then r else mkApp2 (.const ``mout []) blk.len blk.start)
+      lasts := lasts.push (if blk.layers.isEmpty then r else mkApp2 (.const ``mout []) blk.len (dressed st.mem[k + 1]! blk.start))
     else
       drops := drops.push t
       firsts := firsts.push (append l0 t)
@@ -1998,12 +2013,27 @@ def finishPath (st : St) : M Expr := do
     let r := cx.regions[k]!
     let (m, all, h) := views[k]!
     let l1 := lists[k]!.2
+    let blk := cx.blocks[k + 1]!
     let refl := mkApp2 (.const ``Eq.refl [1]) listT l1
     if changed then
       let start := mkApp2 (.const ``startOf []) (listE cx.blocks) (lit (k + 1))
       let hs := mkApp2 (.const ``Eq.refl [1]) natFn start
       if !cx.blocks[k + 1]!.layers.isEmpty then
-        hl := mkAppN (.const ``lastOn_fill []) #[listE cx.blocks, Mx, lit (k + 1), r, cx.blocks[k + 1]!.start, rest, restNow, hs,
+        let t := st.mem[k + 1]!
+        if t.top != 0 then
+          let two := pairT nat nat
+          let ks := (t.keys 0 1).foldr (fun k l => mkApp3 (.const ``List.cons [0]) two (pairE nat nat (lit k) (t.get k).get!) l) (.app (.const ``List.nil [0]) two)
+          let g := dressed t blk.start
+          let mut kept := Expr.const ``True.intro []
+          let mut tail := Expr.app (.const ``List.nil [0]) two
+          for k in (t.keys 0 1).reverse do
+            let v := (t.get k).get!
+            let p := pairE nat nat (lit k) v
+            kept := mkAppN (.const ``keeps_cons []) #[t.expr, lit k, v, tail, reflSome nat v, kept]
+            tail := mkApp3 (.const ``List.cons [0]) two p tail
+          hl := mkAppN (.const ``lastOn_dress []) #[listE cx.blocks, Mx, lit (k + 1), r, blk.start, g, rest, restNow, ks, hs, reflTrue, kept,
+            mkApp2 (.const ``Eq.refl [1]) natFn g, hl]
+        else hl := mkAppN (.const ``lastOn_fill []) #[listE cx.blocks, Mx, lit (k + 1), r, cx.blocks[k + 1]!.start, rest, restNow, hs,
           mkApp2 (.const ``Eq.refl [1]) (.const ``Tr []) (.const ``Tr.nil []), hl]
       else
         let last0 := mkApp2 (.const ``Eq.refl [1]) (mkApp (.const ``List [0]) listT) lnil
@@ -2225,8 +2255,13 @@ def unrollLimit : Nat := 64
 
 initialize restartId : InternalExceptionId ← registerInternalExceptionId `rvLoopRestart
 def restart (k : Nat) : Exception := .internal restartId (KVMap.empty.setNat `state k)
+/-- The splits on inputs on one path multiply to more than this: about as many paths as fit in five minutes. -/
+def fanLimit : Nat := 2000
+def isTooWide : Exception → Bool
+  | .internal id m => id == restartId && m.contains `wide
+  | _ => false
 def restartOf? : Exception → Option Nat
-  | .internal id m => if id == restartId then some (m.getNat `state 0) else none
+  | .internal id m => if id == restartId && m.contains `state then some (m.getNat `state 0) else none
   | _ => none
 
 /-- The last of the next instructions that jumps back to `pc`, and the number of instructions up to it. A body that calls a
@@ -2265,6 +2300,7 @@ def enter (st : St) : M (St × Option Nat) := do
   if cx.trial.isSome || cx.loop.isSome then return (st, none)
   let st := if st.heads.isEmpty then st else {st with heads := st.heads.filter fun (h, l, _) => h ≤ st.pc && st.pc ≤ l}
   let some (last, len) ← loopAt st.pc | return (st, none)
+  cx.saw.set true
   if st.heads.any (·.1 == st.pc) then return (st, none)
   let k := (← get).snapNo
   let st := {st with heads := (st.pc, last, len, k) :: st.heads}
@@ -2334,17 +2370,16 @@ def placeOf (cx : Cx) (x : Expr) : Option (Nat × Expr × Expr) := do
   let b := cx.blocks[o]!
   return (o, lit b.base, sumE ts (c - b.base))
 
-/-- An access of `n` bytes at a place that depends on the index of a loop, or in a block that a loop has filled: the block,
+/-- An access of `n` bytes at a place that depends on the index of a loop, or in a block that a loop has filled, or in the second run at any place that is not constant: the block,
 the place in it, and proofs that the address is this place and that the block is long enough. -/
 def unknownPlace (st : St) (x : Expr) (n : Nat) (isLoad : Bool) : M (Option (Nat × Expr × Expr × Expr)) := do
   let cx ← read
-  if cx.trial.isNone && cx.index.isEmpty then return none
+  if cx.trial.isNone && cx.index.isEmpty && !cx.eager then return none
   let some (o, base, j) := placeOf cx x | return none
   let b := cx.blocks[o]!
-  unless cx.trial.isSome || !b.layers.isEmpty || cx.index.any (x.containsFVar ·.fvarId!) do return none
-  -- a store over a recorded value takes its place
-  if let some m := litOf? j then
-    if cx.trial.isNone && !isLoad && (List.range n).any fun k => (st.mem[o]!.get (m + k)).isSome then return none
+  unless cx.trial.isSome || !b.layers.isEmpty || cx.eager && (litOf? j).isNone && !(isLoad && b.kind matches .data _) || cx.index.any (x.containsFVar ·.fvarId!) do return none
+  -- a store at a constant place is recorded there, on top of what a loop has filled
+  if (litOf? j).isSome && cx.trial.isNone && !isLoad then return none
   if o == 0 then modify fun s => {s with deep := max s.deep cx.target.frame}
   return some (o, j, ← must st (eqNat x (addN base j)), ← must st (leN (addN j (lit n)) b.len))
 
@@ -2736,7 +2771,7 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
   let p? ← withReader (fun _ => cx0) (planLoop run st0 head last len)
   if p?.isNone then modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
   let some p := p? | return none
-  if p.short && !stuck && cx0.index.isEmpty then
+  if p.short && !stuck && !cx.eager && cx0.index.isEmpty then
     modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
     return none
   modify fun s => {s with plans := s.plans.insert k p}
@@ -2851,6 +2886,9 @@ partial def pick (st : St) (e : Expr) : M Next := do
       -- inside a loop, a summary doesn't need the value
       if let some k ← loopDue explore st (stuck := true) then throw (restart k)
       throwError "no small range for {e} at pc {st.pc}"
+  let fan := st.fan * n
+  if cx.watch && fan > fanLimit && n > 8 && (← cx.saw.get) then throw (.internal restartId (KVMap.empty.setNat `wide fan))
+  let st := {st with fan}
   let v := if lo = 0 then .bvar 0 else addN (lit lo) (.bvar 0)
   let grow (j : Nat) (gj k pf : Expr) : Expr :=
     let sofar := mkApp2 (.const ``Below []) (lit j) (.lam `j nat (mkApp3 (.const ``Goal []) cx.E
@@ -3298,7 +3336,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     back := back, backEven := even, sp := sp, room := room, top := top, size := size, above := ab
     memLen := memLen, ptrs := ptrs, roomR := roomR, regions := regions, scalars := scalars, blocks := blocks
     hpre := hpre, facts := facts, bounds := bounds, fetches := fetches, shapes := shapes, leaf := leaf, dry := dry, maxSteps := steps
-    E0 := E, ok0 := ok }
+    E0 := E, ok0 := ok, saw := ← IO.mkRef false }
   -- arguments in their shortest form first
   let go : M Expr := do
     let mut st := st
@@ -3319,7 +3357,25 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     let pf ← explore st'
     return ws.foldr (fun w k => w k) (w pf)
   let t0 ← IO.monoMsNow
-  let (pf, stats) ← (go.run cx).run {}
+  /- The run without `eager` comes first. A second one with it follows if the first one fails or grows too wide, and there was a
+  loop. If the second one fails too, the first one goes on to its own end, and its error is the one that counts. -/
+  let attempt (eager watch : Bool) : MetaM (Except Exception (Expr × Stats)) :=
+    tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch}).run {})) fun ex => return .error ex
+  let again : MetaM (Except Exception (Expr × Stats)) := do
+    let r ← attempt true false
+    if let .error ex := r then trace[RV2Lean.loop] "the run with summaries first: {ex.toMessageData}"
+    return r
+  let r ← attempt false true
+  let r ← match r with
+    | .ok _ => pure r
+    | .error ex =>
+      if !(← cx.saw.get) || (← IO.checkCanceled) then pure r else
+      match ← again with
+      | .ok r => pure (.ok r)
+      | .error _ => if isTooWide ex then attempt false false else pure r
+  let (pf, stats) ← match r with
+    | .ok r => pure r
+    | .error ex => throw ex
   let t1 ← IO.monoMsNow
   let js := Json.mkObj [("frame", toJson stats.deep), ("loaded", toJson stats.fresh.toList), ("written", toJson stats.dirty.toList),
     ("steps", toJson stats.steps), ("paths", toJson stats.paths), ("omega", toJson stats.calls), ("omega_ms", toJson stats.omegaMs),
