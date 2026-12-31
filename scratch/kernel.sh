@@ -4,9 +4,9 @@ lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness RV2Lean.ContractRefute C
 echo "build $r"; [ $r = 0 ] || exit 1
 id=$1; d=$(ls -d "$CC2LEAN_COHORT"/contracts/*/$id); o=$PWD/build/k; mkdir -p $o
 bin/rv2lean prove-contract "$d" --elf "$ADHOC_IMAGES/$id/image.elf" --out "$o" --limit 300 --memory 6 > /dev/null 2>&1
-cd $o; export LEAN_PATH=$OLDPWD/.lake/build/lib/lean:$o
-for a in false true; do
-  s=$(date +%s.%N); RV2LEAN_NOTES=$([ $a = false ] && echo 4 || echo 1) /usr/bin/env timeout 900 lean -j2 -DElab.async=$a $([ $a = true ] && echo "-o x.olean") Meets$id.lean > log.$a 2>&1; e=$(date +%s.%N)
+L=$(lake env which lean); cd $o; export LEAN_PATH=$OLDPWD/.lake/build/lib/lean:$o
+tail -c 300 $id.log | tr -cd "a-zA-Z .:\n" | tail -2; for a in false true; do
+  s=$(date +%s.%N); RV2LEAN_NOTES=$([ $a = false ] && echo 4 || echo 1) /usr/bin/env timeout 900 $L -j2 -DElab.async=$a $([ $a = true ] && echo "-o x.olean") Meets$id.lean > log.$a 2>&1; e=$(date +%s.%N)
   python3 - $a $s $e >> "$ADHOC_OUT/kernel.txt" <<'PY'
 import re, sys, collections
 a, s, e = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
