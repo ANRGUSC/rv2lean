@@ -31,11 +31,30 @@ class Image:
                 self.data.append(g)
                 if s['p_flags'] & 2:
                     self.writable.add(s['p_vaddr'])
+        # Writable sections that no writable data segment holds, such as thread-local ones: the class `start-data` doesn't cover them.
+        inside = [(b, b + n) for b, n, _ in self.data if b in self.writable]
+        self.stray = [s.name for s in e.iter_sections() if s['sh_flags'] & 3 == 3 and s['sh_size'] and (s['sh_flags'] & 0x400 or
+                      not any(b <= s['sh_addr'] and s['sh_addr'] + s['sh_size'] <= t for b, t in inside))]
         self.symbols = {}
         t = e.get_section_by_name('.symtab')
         for s in t.iter_symbols() if t else ():
             if s['st_info']['type'] == 'STT_FUNC':
                 self.symbols[s.name] = s['st_value']
+
+
+def start_class(image, data):
+    """The class of a theorem over `data`, a list of (segment, loaded, written), and why it isn't in a better one. The premise of `start-data`
+    is the same for every function: all writable data segments of the file hold their start values, each in full. The separate judge
+    decides the class again, by `classOf` in RV2Lean/ContractStart.lean."""
+    held = {g[0] for g, loaded, _ in data if loaded and g[0] in image.writable}
+    if not held:
+        return 'unconditional', ''
+    places = ', '.join(f'{b:#x}' for b in sorted(held))
+    if image.stray:
+        return 'conditional', f'assumes start values at {places}, and a writable section lies outside of the writable data segments'
+    if held != image.writable:
+        return 'conditional', f'assumes start values at {places} and not of all writable data segments'
+    return 'start-data', f'assumes that the writable data at {places} still holds its start value'
 
 
 def number(data):
@@ -246,6 +265,9 @@ def first_error(log):
     return ' '.join(m[1].split())[:400] if m else ' '.join(log.split())[:400]
 
 
+ANY_DATA = 1 / 6         # share of the time left for a proof that assumes no start value of writable data, if the run reads one
+
+
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
@@ -285,8 +307,27 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
     frame = (s['frame'] + 15) // 16 * 16
     m = out / f'Meets{name}.lean'
-    m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0))
-    r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
+
+    def attempt(data, time_limit):
+        m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0))
+        return lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', time_limit, memory, cpus)
+
+    r = None
+    if start_class(image, data)[0] != 'unconditional':
+        # The run reads start values of writable data. First without them: the stronger claim. Then with all of them, whichever the run reads.
+        t = time.time()
+        r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], left() * ANY_DATA)
+        row['any_data'] = 'proved' if r == 0 else r if isinstance(r, str) else first_error(log)
+        row['any_data_seconds'] = round(time.time() - t, 1)
+        if r == 0:
+            data = [(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)]
+        else:
+            (out / f'{name}.log').replace(out / f'{name}.any.log')
+            (out / f'Meets{name}.olean').unlink(missing_ok=True)
+            data = [(g, k in s['loaded'] or g[0] in image.writable, k in s['written']) for k, g in enumerate(image.data)
+                    if k in s['loaded'] or k in s['written'] or g[0] in image.writable]
+    if r != 0:
+        r, log = attempt(data, left())
     row['run'] = stats(log)
     if r != 0:
         return done('inconclusive', f'proof: {r if isinstance(r, str) else first_error(log)}')
@@ -298,10 +339,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     if not used <= AXIOMS:
         return done('inconclusive', f'axioms beyond the standard three: {sorted(used - AXIOMS)}')
     row['module_sha256'] = hashlib.sha256(m.read_bytes()).hexdigest()
-    start = [f'{g[0]:#x}' for g, loaded, _ in data if loaded and g[0] in image.writable]
-    if start:       # The `data` premise fixes values that an earlier call may have changed.
-        return done('conditional', f'assumes that the writable data at {', '.join(start)} still holds its start value')
-    return done('unconditional')
+    return done(*start_class(image, data))
 
 
 REFUTE_FRAME = 4096     # stack bytes in the target of a refutation
