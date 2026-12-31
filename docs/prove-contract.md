@@ -39,7 +39,8 @@ There is no bound on the input beyond `pre`, and no path is left out. `Entry` is
 | `even`, `outside` | The return address is even and not in the code segment |
 | `align`, `room`, `top` | `sp` is a multiple of 16, the frame fits below it and stack arguments lie in memory |
 | `args` | Arguments are placed by the ILP32 convention: `a0` to `a7`, then the stack |
-| `regions` | Each region lies in memory at its address and holds the input bytes. An empty region may have any address |
+| `regions` | Each region lies in memory at its address, holds the input bytes and ends strictly below 2³², so the address one past its last byte doesn't wrap to 0. An empty region may have any other address |
+| `nonnull` | No region is at address 0, an empty one included |
 | `data` | Constants and initial data of the file that the run reads are in memory. If some of it is writable, the label is `conditional`, because an earlier call may have changed it |
 | `apart` | The frame, the regions and the file's data that the run uses don't overlap |
 
@@ -135,6 +136,11 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
   a copy of the code in memory, so the theorem doesn't speak about code that is overwritten while it runs.
 * Time and interrupts aren't modelled. The machine is the one that the rest of this repository uses.
 * Regions don't overlap each other. A contract that allows aliasing isn't covered.
+* A theorem says nothing about a call with a region whose last byte is the last byte of the address space. The address one past that
+  byte wraps to 0, and code that compares a pointer with it can stop too early. C and Rust have no such objects. The
+  statements of CortexM2Lean and ARM2Lean exclude them too. Wasm2Lean's statement allows them. A refutation can't use such a placement either.
+* A theorem says nothing about a call with a region at address 0. C and Rust have no object there, and code may test a pointer for null.
+  CortexM2Lean and ARM2Lean exclude it too. A refutation can't use such a placement either.
 
 ## Measuring a cohort
 
