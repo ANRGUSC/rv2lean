@@ -803,6 +803,66 @@ elab "contract_last" : tactic => do
       s.restore
       throw e
 
+/-! ## Regions that a loop has filled
+
+Their length may be any number, so two lists are compared byte by byte, at an index that stands for all. -/
+
+/-- Write equal places of a list in one way. -/
+elab "contract_index" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let ts := (elemTerms (← instantiateMVars (← g.getType)) {}).toArray
+    if ts.size < 2 then return #[]
+    let (cx, facts) ← leafCx
+    let mut kept : Array (Expr × Expr) := #[]
+    let mut out : Array Expr := #[]
+    for t in ts do
+      let q := (t.getArg! 1).getAppArgs
+      let (l, i) := (q[5]!, q[6]!)
+      let mut same := false
+      for (l', i') in kept do
+        if !same && l == l' && i != i' then
+          if let some h ← settle cx facts (eqNat i i') then
+            let at' ← withLocalDeclD `j nat fun j => do
+              mkLambdaFVars #[j] (mkAppN t.getAppFn (t.getAppArgs.set! 1 (mkAppN (t.getArg! 1).getAppFn (q.set! 6 j))))
+            let e ← mkCongrArg at' (mkApp2 (.const ``id [0]) (eqNat i i') h)
+            out := out.push (mkApp2 (.const ``id [0]) (← mkEq t (at'.beta #[i'])) e)
+            same := true
+      unless same do kept := kept.push (l, i)
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+
+/-- One byte of a filled region against one byte of the list that the contract asks for. -/
+macro "contract_byte" : tactic => `(tactic| (
+  simp only [fill, over, gen, V.sel, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, List.getElem?_map,
+    List.getElem?_reverse, List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.getD_eq_getElem?_getD]
+  repeat' split
+  all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  all_goals contract_index
+  all_goals (first
+    | rfl
+    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]
+       first | contract_near | contract_last))))
+
+/-- Compare a region that a loop has filled per byte. Other goals stay as they are. -/
+elab "contract_filled" : tactic => do
+  let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
+  let some (_, a, b) := t.app3? ``Eq | return
+  if a.isAppOf ``mout then evalTactic (← `(tactic| refine mout_ext ?_ ?_))
+  else if b.isAppOf ``mout then evalTactic (← `(tactic| refine Eq.symm (mout_ext ?_ ?_)))
+  else return
+  let g :: rest ← getGoals | return
+  let h :: rest := rest | return
+  setGoals [g]
+  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, mout_length])))
+  unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last))
+  setGoals [h]
+  evalTactic (← `(tactic| (intro j hj; contract_byte)))
+  setGoals ((← getUnsolvedGoals) ++ rest)
+
 /-- Turn a hypothesis about the input into linear facts, splitting it where the contract matches
 on the shape of a region. -/
 syntax "contract_facts" "[" ident,* "]" "at" ident : tactic
@@ -834,6 +894,7 @@ macro_rules
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
+      all_goals contract_filled
       all_goals (repeat' split)
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals (try simp only [List.cons_append, List.nil_append, List.append_nil, List.length_cons, List.length_nil,
