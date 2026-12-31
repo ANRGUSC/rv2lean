@@ -34,8 +34,8 @@ cases = {
               "a' == a && out' == splice out 0 (a.map (· ^^^ 1))"),
     'slots': ('slots', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 64 && m.toNat ≤ 64 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
               "a' == a && b' == b && out' == splice out 0 (b ++ a)"),
-    'ask': ('ask', [B, R, W, W, R], '[w, n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 64 && k.toNat ≤ 64 && a.length == n.toNat && out.length == 68',
-            "a' == a && out' == splice out 0 (bytes 4 k.toNat ++ (if w == 0 then [] else a.take k.toNat))"),
+    'knit': ('knit', [R, R, W, W, B], '[w, h, r]', '[row, chart]', "[row', chart']", 'w.toNat ≤ 56 && h.toNat ≤ 40 && chart.length == w.toNat && row.length == 100',
+             "chart' == List.replicate w.toNat 0 && row' == splice row 0 (0x7e :: ((if r == 0 then List.replicate w.toNat 0x11 else chart.map (· ||| 0x80)) ++ List.replicate h.toNat 0x33))"),
     'gate': ('gate', [B, R, W, R], '[on, n]', '[a, out]', "[a', out']", 'a.length == n.toNat && n.toNat ≤ out.length',
              "a' == a && o.ret == (if on == 0 then 0 else 1) && out' == if on == 0 then out else splice out 0 a"),
     'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
@@ -72,7 +72,7 @@ end {f}
 # an input for the witness, where the plain guesses of the tool don't have `pre`
 for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)]),
                               ('trail', [3], [b'abc', bytes(102)]), ('either', [1, 2, 1], [b'ab', b'c', bytes(128)]), ('relay', [2], [b'ab', bytes(64)]),
-                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('ask', [1, 2, 1], [b'ab', bytes(68)]), ('gate', [1, 2], [b'ab', bytes(100)])):
+                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('knit', [2, 1, 1], [bytes(100), b'ab']), ('gate', [1, 2], [b'ab', bytes(100)])):
     (o / f'{case}.bin').write_bytes(b''.join(v.to_bytes(8, 'little') for v in scalars) + b''.join(len(r).to_bytes(4, 'little') + r for r in regions))
 (o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
 PY
@@ -85,7 +85,7 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts join clip trail either relay slots ask gate; do
+for case in tail raise veil parts join clip trail either relay slots knit gate; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]
