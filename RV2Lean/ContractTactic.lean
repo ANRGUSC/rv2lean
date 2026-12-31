@@ -1474,6 +1474,14 @@ def addTheorem (type pf : Expr) (now := false) : MetaM Expr := do
   let xs := (vars.fvarIds.filterMap lctx.find?).qsort (·.index < ·.index) |>.map (·.toExpr)
   let name ← mkAuxDeclName `part
   let decl := .thmDecl { name, levelParams := [], type := ← mkForallFVars xs type, value := ← mkLambdaFVars xs pf }
+  -- DEBUG (scratch branch only)
+  if (← IO.getEnv "RV2LEAN_NOTES") == some "4" then
+    let t0 ← IO.monoMsNow
+    withOptions (Elab.async.set · false) (addDecl decl)
+    let t1 ← IO.monoMsNow
+    let line := s!"note {t1 % 10000000} kernel: {t1 - t0} ms, {if (type.find? (·.isConstOf ``ByRounds)).isSome then "leaf" else if type.getForallBody.isAppOf ``Goal then "run" else "part"}"
+    discard <| IO.asTask (prio := .dedicated) (IO.eprintln line)
+    return mkAppN (.const name []) xs
   if now then withOptions (Elab.async.set · false) (addDecl decl) else addDecl decl
   return mkAppN (.const name []) xs
 
