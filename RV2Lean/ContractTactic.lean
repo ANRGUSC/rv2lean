@@ -5,6 +5,10 @@ import RV2Lean.ContractNorm
 from `ContractRun`, `ContractMeets` and `ContractNorm` and the kernel checks the proof that
 comes out. A mistake here can only make a proof fail. -/
 open Lean Meta Elab Tactic
+
+/-- `set_option trace.RV2Lean.contract true` says which late rule closed a leaf. -/
+initialize registerTraceClass `RV2Lean.contract
+
 namespace RV2Lean.Contract.Auto
 
 deriving instance ToExpr for Machine.RiscV.Instr

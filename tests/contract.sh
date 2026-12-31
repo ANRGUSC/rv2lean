@@ -137,6 +137,96 @@ prove bits bits
 python3 benchmarks/contracts/judge.py "$o/bits" "$o/bits.elf" "$o/bits/out"
 if prove toolong bits; then echo "a function that can trap was proved" >&2; exit 1; fi
 grep -q '"label": "inconclusive"' "$o/toolong.json"
+# A shift register of 16 bits that takes in a byte through a table of 256 constants. The contract states the register by
+# its single moves, as arithmetic on a word that no linear rule reaches. The run splits on the index of the table, that
+# path fact fixes one byte of the word, and a table over the other byte is left. `pre` keeps the index below 16, so that
+# there are 16 paths. tests/Words.lean has the ends of such paths for a register that moves the other way.
+mkdir "$o/wind"
+python3 - "$o" <<'PY'
+import json, pathlib, sys
+o = pathlib.Path(sys.argv[1])
+MASK = 0x4A39
+def up(r): return (2 * r ^ (r >> 15) * MASK) & 0xffff
+def eight(r):
+    for _ in range(8): r = up(r)
+    return r
+(o / 'wind.c').write_text(f"""#include <stdint.h>
+static const uint16_t table[256] = {{{', '.join(hex(eight(i << 8)) for i in range(256))}}};
+uint16_t cc2lean_wind(uint16_t r, uint8_t b) {{ return (uint16_t)(r << 8) ^ table[(r >> 8) ^ b]; }}
+""")
+(o / 'wind/Contract.lean').write_text(f"""import CC2Lean
+open CC2Lean
+namespace wind
+def mask : Nat := {MASK}
+/-- The register moves one place up. Doubling pushes its top bit out, and that bit times the mask is added without carries. -/
+def move (r : BitVec 16) : BitVec 16 := BitVec.ofNat 16 (2 * r.toNat) ^^^ BitVec.ofNat 16 (r.toNat / 32768 * mask)
+def pre (i : In) : Bool := match i.scalars with
+  | [r, b] => i.regions.isEmpty && r.toNat < 2^12 && b.toNat < 2^4
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [r, b] => o.regions.isEmpty && o.ret.toNat == (Nat.repeat move 8 ((BitVec.setWidth 16 b <<< 8) ^^^ BitVec.setWidth 16 r)).toNat
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end wind
+""")
+(o / 'wind/contract.json').write_text(json.dumps({'id': 'wind', 'params': [
+    {'name': 'r', 'kind': 'u16'}, {'name': 'b', 'kind': 'u8'}], 'returns': 'u16'}))
+PY
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/wind.c" -o "$o/wind.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_wind "$o/wind.o" -o "$o/wind.elf"
+bin/rv2lean prove-contract "$o/wind" --elf "$o/wind.elf" --out "$o/wind/out" --limit 200 > "$o/wind.json"
+python3 benchmarks/contracts/judge.py "$o/wind" "$o/wind.elf" "$o/wind/out"
+# A meter of three words that adds a count times a constant. The sum of 64 bits carries into the third word, and the compiler finds
+# that carry by comparing the high words, with a branch for the case that they are equal. The contract speaks about one number of 96 bits.
+# With another constant in the contract nothing is proved. `dial` depends on the low three bits of two words only.
+cat > "$o/meter.c" <<'C'
+void cc2lean_meter(unsigned total[3], unsigned frames) {
+  unsigned long long low = (unsigned long long)total[1] << 32 | total[0];
+  unsigned long long sum = low + frames * 48000ull;
+  total[0] = sum;
+  total[1] = sum >> 32;
+  total[2] += sum < low;
+}
+unsigned cc2lean_dial(unsigned a, unsigned b) { return ((a ^ b) - 3 * b) & 7; }
+C
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/meter.c" -o "$o/meter.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_meter "$o/meter.o" -o "$o/meter.elf"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_dial "$o/meter.o" -o "$o/dial.elf"
+for rate in 48000 48001; do
+  d="$o/meter$rate"; mkdir "$d"
+  echo '{"id": "meter", "params": [{"name": "total", "kind": "region"}, {"name": "frames", "kind": "u32"}], "returns": "void"}' > "$d/contract.json"
+  cat > "$d/Contract.lean" <<LEAN
+import CC2Lean
+open CC2Lean
+namespace meter
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | [_], [total] => total.length == 12
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
+  | [n], [total], [total'] => total' == bytes 12 (le total + n.toNat * $rate)
+  | _, _, _ => false
+def contract : Contract := ⟨pre, post⟩
+end meter
+LEAN
+done
+prove meter48000 meter
+python3 benchmarks/contracts/judge.py "$o/meter48000" "$o/meter.elf" "$o/meter48000/out"
+if prove meter48001 meter; then echo "a meter with another rate was proved" >&2; exit 1; fi
+mkdir "$o/dial"
+echo '{"id": "dial", "params": [{"name": "a", "kind": "u32"}, {"name": "b", "kind": "u32"}], "returns": "u32"}' > "$o/dial/contract.json"
+cat > "$o/dial/Contract.lean" <<'LEAN'
+import CC2Lean
+open CC2Lean
+namespace dial
+def pre (i : In) : Bool := i.scalars.length == 2 && i.regions.isEmpty
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [a, b] => o.regions.isEmpty && o.ret.toNat == (((a.toNat % 8) ^^^ (b.toNat % 8)) + 5 * (b.toNat % 8)) % 8
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end dial
+LEAN
+prove dial dial
+python3 benchmarks/contracts/judge.py "$o/dial" "$o/dial.elf" "$o/dial/out"
 # The statement is the general one, over the bytes of this file, and uses the three standard axioms.
 cat > "$o/Check.lean" <<'LEAN'
 import Meetssplit
