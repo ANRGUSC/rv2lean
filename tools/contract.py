@@ -262,7 +262,7 @@ AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
 OLD_WAY = 15        # seconds for the dry run in the old way where a run by rounds could help
-ROUNDS = 180        # seconds for the proof by rounds; the old way gets what is left if it fails
+ROUNDS = 180        # seconds for the dry run and the proof by rounds together; the old way gets what is left if they fail
 
 
 def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=None, cpus=None):
@@ -304,7 +304,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
         frame = (s['frame'] + 15) // 16 * 16
         m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, way))
-        r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', min(most, left()), memory, cpus)
+        r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}{'.' + way if way else ''}.log', min(most, left()), memory, cpus)
         row['run'] = stats(log)
         if way and r == 0:
             r, more = axioms(name, out, env, left(), memory, cpus)
@@ -319,11 +319,15 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         # fails, the old way has the time that is left.
         r, log, s = dry('', OLD_WAY)
         if not s:
-            ended = not isinstance(r, str)
-            t = dry('rounds', limit)[2]
+            old, ended = (r, log), not isinstance(r, str)
+            t1 = time.time()
+            r, log, t = dry('rounds', ROUNDS)
             if t:
-                r, log, data = full('rounds', t, ROUNDS)
+                r, log, data = full('rounds', t, max(1, ROUNDS - (time.time() - t1)))
                 rounds = r == 0
+            if not rounds:      # the old way follows, and its cause is the one of the row
+                row['rounds'] = r if isinstance(r, str) else first_error(log)
+                r, log = old
             if not rounds and not ended:
                 r, log, s = dry('', limit)
     if not rounds:

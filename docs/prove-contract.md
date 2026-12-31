@@ -214,8 +214,8 @@ the solver is asked about terms that hold several rounds. For such loops there i
 The old way comes first. The first dry run stops where a run by rounds could help: a path in a loop meets a second open branch that only
 skips a few instructions, or the same open branch again while a register holds a computed value, and no loop summary was found. Then the dry
 run of the old way gets 15 seconds (`OLD_WAY` in [tools/contract.py](../tools/contract.py)). If it ends, everything is as without this rule. If not, the run by
-rounds follows, with at most 180 seconds for its proof (`ROUNDS`), and if that fails the old way has what is left of the time. So a function
-whose dry run needs more than 15 seconds in the old way, and whose proof by rounds fails, has up to about 200 seconds less than before.
+rounds follows, with at most 180 seconds for its dry run and its proof together (`ROUNDS`), and if that fails the old way has what is left of the time. So a function
+whose dry run needs more than 15 seconds in the old way, and whose proof by rounds fails, has about 200 of its 300 seconds less than before.
 
 `joined`, `named` and `cut` in the line `contract-run` count the joined branches, the names and the paths that the premises excluded. The
 axioms of a proof by rounds are listed by a second process from the compiled module: in the process that made the proof this can

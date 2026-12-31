@@ -670,7 +670,8 @@ elab "contract_classes" : tactic => do
 
 /-- Close equations about words that are computed from products, in the normal form of
 [`ContractFloor`](ContractFloor.lean). Goals with the same names share their normal forms. The rest of the goals stay. -/
-elab "contract_floor" : tactic => do
+syntax "contract_floor" (&"carries")? : tactic
+elab_rules : tactic | `(tactic| contract_floor $[carries%$carries]?) => do
   let mut st : Floor.FSt := {}
   let mut seen : Option (Array FVarId) := none
   let mut facts : Array (Expr × Expr) := #[]
@@ -695,7 +696,8 @@ elab "contract_floor" : tactic => do
       let goal ← instantiateMVars (← g.getType)
       unless goal.isAppOfArity ``Eq 3 && goal.getArg! 0 == nat && Floor.wide st.names goal do return (false, st, facts)
       let again : MetaM Bool := do
-        -- the second try: the carry of a sum as a quotient, which the first reading leaves as a comparison
+        -- the second try, with `carries` only: the carry of a sum as a quotient, which the first reading leaves as a comparison
+        if carries.isNone then return false
         try
           let (r, _) ← (Floor.close goal facts).run { names := st.names, upper := st.upper, carry := true }
           let some h := r | return false
@@ -1366,15 +1368,23 @@ elab "contract_refute" : tactic => do
     return ids
   -- a premise without conditionals is about the last round itself
   if ids.isEmpty then
-    let pf? ← g.withContext do
+    let (pf?, open') ← g.withContext do
       let asks ← roundTool.questions
-      for ask in asks do for d in (← getLCtx).foldl (fun ds d => d :: ds) [] do
+      let ask (c : Expr) : MetaM (Option Expr) := do
+        for q in asks do if let some h ← q c then return some h
+        return none
+      let mut best := 0
+      for d in (← getLCtx).foldl (fun ds d => d :: ds) [] do
         if d.isImplementationDetail then continue
         let t := (← instantiateMVars d.type).consumeMData
-        unless t.isAppOfArity ``LT.lt 4 || t.isAppOfArity ``LE.le 4 do continue
-        if (t.getArg! 2).isFVar || (RoundMatch.spoken roundTool t).isEmpty then continue
-        if let some h ← ask (notE t) then return some (Expr.app h d.toExpr)
-      return none
+        if (t.app3? ``Eq).any (·.2.1.isFVar) || t.isAppOfArity ``LT.lt 4 && (t.getArg! 2).isFVar then continue
+        if (RoundMatch.spoken roundTool t).isEmpty then continue
+        let (h?, n) ← RoundMatch.against ask t
+        if let some h := h? then return (some (Expr.app h d.toExpr), 0)
+        -- a premise that offers one case for each round
+        if t.isAppOfArity ``Or 2 then best := if best == 0 then n else min best n
+      return (none, best)
+    roundsLeft.set open'
     let some pf := pf? | throwError "contract_refute: no premise against the tests of the path"
     g.assign pf
     replaceMainGoal []
@@ -1411,7 +1421,7 @@ macro_rules
           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq,
           -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod] at *
         contract_note "unfolded"
-        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor; done) | contract_near)
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near)
         contract_note "rounds done"
       contract_when_false =>
         contract_opaque
@@ -1432,7 +1442,7 @@ macro_rules
         try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, ↓beq_iff_eq, BitVec.toNat_eq, BitVec.toNat_ofNat, List.cons.injEq,
           Option.isSome_some, true_and, and_true]
         -- what the `match` has brought to light
-        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor; done) | contract_near)
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near)
         contract_opaque
         -- the high word of a product as a quotient, which has its small bound where it is the index of a table
         try simp only [N.mulhu_open] at *

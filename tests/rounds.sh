@@ -11,18 +11,43 @@ clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestand
 python3 - "$o" <<'PY'
 import json, pathlib, sys
 o = pathlib.Path(sys.argv[1])
-decay = """/-- What is left after a week. -/
-def week (a : Nat) : Nat := a * KEPT / 2 ^ 32
-/-- Three weeks are enough. -/
+def rounds(state, step, done, more_args, start, before, bound, claim, late=None, more=''):
+    """`stops` and `final` with a step and an exit test: the exit test holds after at most `bound` steps, and the claim is about the first
+    state where it does. `late` is the bound that `pre` has instead."""
+    c = 'c ' if more_args else ''
+    params = f'({more_args}) ' if more_args else ''
+    return f"""def step {params}({state}) := {step}
+def done {params}({state}) : Bool := {done}
+def stops {params}: Nat → {before} → Bool
+  | 0, s => done {c}s
+  | n + 1, s => done {c}s || stops {c}n (step {c}s)
+def final {params}: Nat → {before} → {before}
+  | 0, s => s
+  | n + 1, s => if done {c}s then s else final {c}n (step {c}s)
 def pre (i : In) : Bool := match i.scalars, i.regions with
-  | [a], [] => week (week (week a.toNat)) < 2 ^ 40
+  | {start[0]} => {more}stops {start[1]}{late or bound} {start[2]}
   | _, _ => false
-def post (i : In) (o : Out) : Bool := match i.scalars, i.regions with
-  | [a], [] => o.ret.toNat == (if a.toNat < 2 ^ LIMIT then a.toNat else
-      if week a.toNat < 2 ^ LIMIT then week a.toNat else
-      if week (week a.toNat) < 2 ^ LIMIT then week (week a.toNat) else LAST)
-  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, i.regions{claim[0]} with
+  | {start[0]}{claim[1]} => let f := final {start[1]}{bound} {start[2]}; {claim[2]}
+  | _, _{claim[3]} => false
 """
+W, L = '2 ^ 32', '2 ^ 64'
+two, one = 'Nat × Nat', 'Nat'
+ret = lambda x: ('', '', f'o.ret.toNat == {x}', '')
+dice = rounds('s : Nat', f'(1664525 * s + 1013904223) % {W}', 's / 2 ^ 29 < 6', '', ('[x], []', '', '(x.toNat % 2 ^ 32)'), one, 4, ret('f / 2 ^ 29 + 1'))
+tile = lambda late=None: rounds('s : Nat × Nat', 'if s.1 > s.2 then (s.1 - s.2, s.2) else (s.1, s.2 - s.1)', 's.1 == s.2', '',
+    ('[x, y], []', '', '(x.toNat % 2 ^ 32, y.toNat % 2 ^ 32)'), two, 10, ret('f.1'), late)
+scarf = rounds('s : Nat', f'(2 * s % {L}) ^^^ (s / 2)', 's % 2 == 1 || s / 2 ^ 63 == 1', '', ('[x], []', '', 'x.toNat'), one, 9, ret('f'))
+pond = lambda result: rounds('s : Nat × Nat', f'((s.1 - s.1 / 8 + c) % {L}, (s.2 + 1) % {W})', 's.1 < 5000000000', 'c : Nat',
+    ('[x, r], [d]', '(r.toNat % 2 ^ 32) ', '(x.toNat, le d)'), two, 6, (', o.regions', ", [d']", result, ', _'), more='d.length == 4 && ')
+now = "o.ret.toNat == f.1 && d' == bytes 4 f.2"
+next_ = "let g := step (r.toNat % 2 ^ 32) f; o.ret.toNat == g.1 && d' == bytes 4 g.2"
+ball = rounds('s : Nat × Nat', f'((s.1 + s.2 + ({W} - 10)) % {W}, (s.2 + ({W} - 10)) % {W})', '2 ^ 31 ≤ s.1', '',
+    ('[x, y], []', '', '(x.toNat % 2 ^ 32, y.toNat % 2 ^ 32)'), two, 7, ret('f.2'))
+echo = rounds('s : Nat × Nat', f'(s.1 * c.1 % {W} / 256, s.2 + 1)', 's.1 < c.2', 'c : Nat × Nat',
+    ('[x, g, l], []', '(g.toNat % 2 ^ 32, l.toNat % 2 ^ 32) ', '(x.toNat % 2 ^ 32, 0)'), two, 5, ret('f.2'))
+peel = rounds('s : Nat', 's / 2', 's % 2 == 0', '', ('[x], []', '', '(x.toNat % 2 ^ 32)'), one, 2, ret('f'))
+coins = rounds('s : Nat', f'(s + 5) % {W}', 'c ≤ s', 'c : Nat', ('[x, p], []', '(p.toNat % 2 ^ 32) ', '(x.toNat % 2 ^ 32)'), one, 3, ret('f'))
 high = """def pre (i : In) : Bool := match i.scalars, i.regions with
   | [], [r] => r.length == COUNT
   | _, _ => false
@@ -30,17 +55,21 @@ def post (i : In) (o : Out) : Bool := match i.regions, o.regions with
   | [r], [r'] => r' == r && o.ret.toNat == r.foldl (fun m b => max m b.toNat) 0
   | _, _ => false
 """
-three = 'week (week (week a.toNat))'
-d = lambda kept=3006477107, limit=40, last=three: decay.replace('KEPT', str(kept)).replace('LIMIT', str(limit)).replace('LAST', last)
 # folder: (function, text, parameters, result)
 cases = {
-    'decay': ('decay', d(), ['u64'], 'u64'),
+    'dice_reroll': ('dice_reroll', dice, ['u32'], 'u32'),
+    'tile_square': ('tile_square', tile(), ['u32', 'u32'], 'u32'),
+    'scarf_rows': ('scarf_rows', scarf, ['u64'], 'u64'),
+    'pond_days': ('pond_days', pond(now), ['u64', 'u32', 'region'], 'u64'),
+    'ball_drop': ('ball_drop', ball, ['u32', 'u32'], 'u32'),
+    'echo_count': ('echo_count', echo, ['u32', 'u32', 'u32'], 'u32'),
+    'ctl_peel': ('ctl_peel', peel, ['u32'], 'u32'),
+    'ctl_coins': ('ctl_coins', coins, ['u32', 'u32'], 'u32'),
     'crest': ('crest', high.replace('COUNT', '4'), ['region'], 'u32'),
     'ridge': ('ridge', high.replace('COUNT', '8'), ['region'], 'u32'),
-    # another part that stays; another limit; a week too few in the last case
-    'part': ('decay', d(kept=3006477108), ['u64'], 'u64'),
-    'limit': ('decay', d(limit=39), ['u64'], 'u64'),
-    'short': ('decay', d(last='week (week a.toNat)'), ['u64'], 'u64'),
+    # a round more than `post` looks at; the state one round too late
+    'wrong_tile_bound': ('tile_square', tile(late=11), ['u32', 'u32'], 'u32'),
+    'wrong_pond_late': ('pond_days', pond(next_), ['u64', 'u32', 'region'], 'u64'),
 }
 for case, (f, text, kinds, ret) in cases.items():
     d = o / case
@@ -58,14 +87,13 @@ prove() {
 named() { python3 -c 'import json, sys; print((json.load(open(sys.argv[1])).get("run") or {}).get("named", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in decay crest ridge; do
+for case in dice_reroll tile_square scarf_rows pond_days ball_drop echo_count ctl_peel ctl_coins crest ridge; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
-  if [ $case = decay ]; then [ "$(named "$case")" -gt 0 ]; fi
   f=$(awk -v c="$case" '$1 == c {print $2}' "$o/cases")
   python3 benchmarks/contracts/judge.py "$o/$case" "$o/$f.elf" "$o/$case/out"
 done
-for case in part limit short; do
+for case in wrong_tile_bound wrong_pond_late; do
   want "$case" || continue
   if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
   # an end of a path stays open: not a limit, not an error of the tool
