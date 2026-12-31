@@ -2336,12 +2336,15 @@ def placeOf (cx : Cx) (x : Expr) : Option (Nat × Expr × Expr) := do
 
 /-- An access of `n` bytes at a place that depends on the index of a loop, or in a block that a loop has filled: the block,
 the place in it, and proofs that the address is this place and that the block is long enough. -/
-def unknownPlace (st : St) (x : Expr) (n : Nat) : M (Option (Nat × Expr × Expr × Expr)) := do
+def unknownPlace (st : St) (x : Expr) (n : Nat) (isLoad : Bool) : M (Option (Nat × Expr × Expr × Expr)) := do
   let cx ← read
   if cx.trial.isNone && cx.index.isEmpty then return none
   let some (o, base, j) := placeOf cx x | return none
   let b := cx.blocks[o]!
   unless cx.trial.isSome || !b.layers.isEmpty || cx.index.any (x.containsFVar ·.fvarId!) do return none
+  -- a store over a recorded value takes its place
+  if let some m := litOf? j then
+    if cx.trial.isNone && !isLoad && (List.range n).any fun k => (st.mem[o]!.get (m + k)).isSome then return none
   if o == 0 then modify fun s => {s with deep := max s.deep cx.target.frame}
   return some (o, j, ← must st (eqNat x (addN base j)), ← must st (leN (addN j (lit n)) b.len))
 
@@ -2983,7 +2986,7 @@ partial def step (st : St) : M Next := do
   let some (isLoad, rd, a, d, n, ext) := mem? | throwError "trap instruction at pc {st.pc}"
   let (raw, (x, hx)) ← addrOf st a d
   let rawG := v2 "add" (.app (.bvar 0) (lit a.val)) (lit (Machine.RiscV.unsigned d))
-  if let some (o, j, at', fits) ← unknownPlace st x n then
+  if let some (o, j, at', fits) ← unknownPlace st x n isLoad then
     let b := cx.blocks[o]!
     let goalAddr := match hx with
       | none => at'
