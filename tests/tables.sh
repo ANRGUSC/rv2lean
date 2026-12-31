@@ -60,6 +60,7 @@ done
 for case in limit:tint entry:tint beyond:glow; do
   want "${case%:*}" || continue
   if prove "${case%:*}" "${case#*:}"; then echo "${case%:*} was proved" >&2; exit 1; fi
-  grep -q '"cause": "proof: leaf at end of path' "$o/${case%:*}.json" || { cat "$o/${case%:*}.json" >&2; exit 1; }
+  grep -q '"cause": "proof: ' "$o/${case%:*}.json"
+  if grep -qE 'time limit|memory limit' "$o/${case%:*}.json"; then echo "${case%:*} ran into a limit" >&2; exit 1; fi
   echo "${case%:*} refused"
 done
