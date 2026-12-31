@@ -216,7 +216,10 @@ elab "contract_halves" : tactic => do
         let (some ha, some hc) := r | continue
         let mut h := mkAppN (.const both []) #[a, b, c, d, ha, hc]
         let swapped := v2 op c a
-        if (goal.find? (· == swapped)).isSome && (goal.find? (· == v2 op a c)).isNone then
+        let seen (e : Expr) : MetaM Bool := do
+          if (goal.find? (· == e)).isSome then return true
+          return (← getLCtx).any fun d => (d.type.find? (· == e)).isSome
+        if (← seen swapped) && !(← seen (v2 op a c)) then
           let (r, _) ← ((do return (← below c two32, ← below a two32) : M _).run cx).run {}
           let (some hc, some ha) := r | continue
           let comm := match op with | "xor" => ``Nat.xor_comm | "and" => ``Nat.and_comm | _ => ``Nat.or_comm
@@ -236,6 +239,65 @@ elab "contract_note" t:str : tactic => do
     for g in gs do
       let text := toString (← ppGoal g)
       noteLine fun _ => s!"goal: {text.replace "\n" " "}"
+
+/-- A proof of `goal` as a closed statement of its own, by `tac`: about the inputs and names in it, with the bounds of the names, and with
+their equations and those of the names that these are written with. A name with `plain` is a number without an equation. A statement is proved
+once, and the leaves of a function share it. -/
+def Rounds.share (g : MVarId) (goal : Expr) (plain : Expr → Bool) (tac : TacticM Unit) : TacticM (Option Expr) := g.withContext do
+  let mut small : Std.HashMap Expr FVarId := {}
+  let mut names : Array (Expr × Expr × FVarId) := #[]
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    if let some (_, x, v) := ty.app3? ``Eq then
+      if x.isFVar && !v.containsFVar x.fvarId! && (← inferType x) == nat then names := names.push (x, v, d.fvarId)
+    if ty.isAppOfArity ``LT.lt 4 && (ty.getArg! 2).isFVar && (litOf? (ty.getArg! 3)).isSome then small := small.insert (ty.getArg! 2) d.fvarId
+  let mut want := goal
+  let mut hyps : Array Expr := #[]
+  for (x, v, h) in names.reverse do
+    if want.containsFVar x.fvarId! && !plain x then
+      hyps := hyps.push (.fvar h)
+      want := mkApp want v
+  let vars := (collectFVars {} want).fvarIds.map Expr.fvar
+  for x in vars do if let some h := small[x]? then hyps := hyps.push (.fvar h)
+  let lctx ← getLCtx
+  let xs := (vars ++ hyps).qsort fun a b => (lctx.get! a.fvarId!).index < (lctx.get! b.fvarId!).index
+  let stmt ← instantiateMVars (← mkForallFVars xs goal)
+  if stmt.hasFVar || stmt.hasMVar then return none
+  match (← proved.get)[stmt]? with
+  | some none => return none
+  | some (some n) => if (← getEnv).contains n then return some (mkAppN (.const n []) xs)
+  | none => pure ()
+  let saved ← saveState
+  let side ← withLCtx {} {} (mkFreshExprSyntheticOpaqueMVar stmt)
+  let rest ← try Term.withoutErrToSorry <| Tactic.run side.mvarId! (Tactic.withoutRecover (do
+      let (_, sg) ← side.mvarId!.intros
+      replaceMainGoal [sg]
+      -- an equation of one round is quick; what is not may be a wrong guess
+      let now ← IO.getNumHeartbeats
+      withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 100000000}) tac)) catch ex => do
+    if (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2") then
+      let text := toString (← ppExpr goal)
+      noteLine fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "} {((← ex.toMessageData.toString).take 200)}"
+    pure [side.mvarId!]
+  unless rest.isEmpty do
+    saved.restore
+    proved.modify (·.insert stmt none)
+    return none
+  let thm ← withLCtx {} {} do addTheorem stmt (← instantiateMVars side)
+  proved.modify (·.insert stmt thm.getAppFn.constName?)
+  return some (mkAppN thm xs)
+
+/-- `contract_shared => tac` closes each goal that `tac` closes with the few hypotheses that `Rounds.share` keeps. The other goals stay. -/
+elab "contract_shared" "=>" tac:tacticSeq : tactic => do
+  let mut left : Array MVarId := #[]
+  for g in ← getUnsolvedGoals do
+    let goal := (← instantiateMVars (← g.getType)).consumeMData
+    match ← Rounds.share g goal (fun _ => false) (evalTactic tac) with
+    | some h => g.assign h
+    | none => left := left.push g
+  noteLine fun _ => s!"shared: {left.size} goals left"
+  setGoals left.toList
 
 /-- `contract_rounds => tac`: match the words of the contract with the names of the rounds and with the words of the run, and
 replace them, proving each match with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
@@ -313,7 +375,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   on all inputs are kept together, the largest first behind the names: a smaller one may leave out a carry that no input shows. -/
   let whole ← g.withContext do instantiateMVars (← g.getType)
   let mut words : Array (Array Expr × List Nat) := #[]
-  for x in names.map (·.1) ++ Rounds.inputWords whole ++ (Rounds.wordTerms whole).reverse do
+  for x in (names.map (·.1)).reverse ++ Rounds.inputWords whole ++ (Rounds.wordTerms whole).reverse do
     let some vs ← values x | continue
     unless vs.all (· < two32) do continue
     match words.findIdx? (·.2 == vs) with
@@ -343,44 +405,8 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       return none
     let some (t, ms) := found | break
     noteLine fun _ => s!"rounds: a match, depth {t.approxDepth}"
-    -- The match as a statement of its own: about the inputs and names in it, with the bounds of the names, and with the
-    -- equations of the names in `m` and of those that these are written with. The names in `t` are plain numbers.
-    let attempt (m : Expr) : TacticM (Option Expr) := g.withContext do
-      let goal := eqNat t m
-      let mut want := goal
-      let mut hyps : Array Expr := #[]
-      for (x, v, h) in names.reverse do
-        if want.containsFVar x.fvarId! && !t.containsFVar x.fvarId! then
-          hyps := hyps.push (.fvar h)
-          want := mkApp want v
-      let vars := (collectFVars {} want).fvarIds.map Expr.fvar
-      for x in vars do if let some h := small[x]? then hyps := hyps.push (.fvar h)
-      let lctx ← getLCtx
-      let xs := (vars ++ hyps).qsort fun a b => (lctx.get! a.fvarId!).index < (lctx.get! b.fvarId!).index
-      let stmt ← instantiateMVars (← mkForallFVars xs goal)
-      match (← Rounds.proved.get)[stmt]? with
-      | some none => return none
-      | some (some n) => if (← getEnv).contains n then return some (mkAppN (.const n []) xs)
-      | none => pure ()
-      let saved ← saveState
-      let side ← withLCtx {} {} (mkFreshExprSyntheticOpaqueMVar stmt)
-      let rest ← try Term.withoutErrToSorry <| Tactic.run side.mvarId! (Tactic.withoutRecover (do
-          let (_, sg) ← side.mvarId!.intros
-          replaceMainGoal [sg]
-          -- an equation of one round is quick; what is not may be a wrong guess
-          let now ← IO.getNumHeartbeats
-          withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 100000000}) (evalTactic tac))) catch ex => do
-        if (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2") then
-          let text := toString (← ppExpr goal)
-          noteLine fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "}"
-        pure [side.mvarId!]
-      unless rest.isEmpty do
-        saved.restore
-        Rounds.proved.modify (·.insert stmt none)
-        return none
-      let thm ← withLCtx {} {} do addTheorem stmt (← instantiateMVars side)
-      Rounds.proved.modify (·.insert stmt thm.getAppFn.constName?)
-      return some (mkAppN thm xs)
+    -- The match is a statement of its own. The names in `t` are plain numbers in it.
+    let attempt (m : Expr) : TacticM (Option Expr) := Rounds.share g (eqNat t m) (fun x => t.containsFVar x.fvarId!) (evalTactic tac)
     -- The same in the terms that an earlier call has given names (`w`): it may have proved the equation in this form.
     let plain (m : Expr) : MetaM (Expr × Option Expr) := g.withContext do
       let mut u := m
@@ -447,34 +473,49 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   let (_, g') ← g.introNP facts.size
   replaceMainGoal [g']
 
-/-- The first conditional of `e` from the outside, with a condition about no bound variable. -/
-partial def Rounds.outer? (e : Expr) : Option Expr :=
-  if e.isAppOfArity ``ite 5 && !e.hasLooseBVars then some e else
-  match e with
-  | .app f a => (outer? f).orElse fun _ => outer? a
-  | .lam _ t b _ | .forallE _ t b _ => (outer? t).orElse fun _ => outer? b
-  | .mdata _ b | .proj _ _ b => outer? b
-  | _ => none
+/-- The first conditional between cases in `e`, from the outside, with a condition about no bound variable. -/
+def Rounds.outer? (e : Expr) : Option Expr := e.find? fun t => t.isAppOfArity ``ite 5 && !t.hasLooseBVars
 
-/-- Take the branches of conditionals that the facts decide, from the outside in, up to the first one that they don't. A contract that
-looks at one round after the other has its rounds nested like this, and the inner conditions are the long ones. -/
+/-- How many conditionals are nested in `e`, one in a branch of the other. -/
+partial def Rounds.nested (e : Expr) : Nat := match outer? e with
+  | some t => 1 + max (nested (t.getArg! 3)) (nested (t.getArg! 4))
+  | none => 0
+
+/-- The premises and the conclusion of a goal. -/
+partial def Rounds.pieces (e : Expr) : Array Expr := match e with
+  | .forallE _ t b _ => #[t] ++ pieces b
+  | .mdata _ b => pieces b
+  | _ => #[e]
+
+/-- Take the branches of conditionals that the facts decide, in each premise and in the conclusion from the outside in, up to the first one
+that they don't. A contract that looks at one round after the other has its rounds nested like this, and the inner conditions are the long ones. -/
 elab "contract_decided" : tactic => do
   let mut g ← getMainGoal
   let (cx, facts) ← g.withContext leafCx
   let facts := facts.filter fun (t, _) => (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isNone
+  let mut stuck : Std.HashSet Expr := {}
   for _ in [0:256] do
-    let next ← g.withContext do
+    let (next, stuck') ← g.withContext do
+      let mut stuck := stuck
       let goal ← instantiateMVars (← g.getType)
-      let some t := Rounds.outer? goal | return none
-      let a := t.getAppArgs
-      let us := t.getAppFn.constLevels!
-      let h? ← do
-        if let some h ← settle cx facts a[1]! then pure (some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!], a[3]!))
-        else if let some h ← settle cx facts (notE a[1]!) then pure (some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!], a[4]!))
-        else pure none
-      let some (h, _) := h? | return none
-      let r ← g.rewrite goal h
-      return some (← g.replaceTargetEq r.eNew r.eqProof)
+      for p in Rounds.pieces goal do
+        let some t := Rounds.outer? p | continue
+        let a := t.getAppArgs
+        if stuck.contains a[1]! then continue
+        let us := t.getAppFn.constLevels!
+        -- what the facts decide they decide at once
+        let ask (c : Expr) : MetaM (Option Expr) := do
+          let now ← IO.getNumHeartbeats
+          tryCatchRuntimeEx (withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 20000000}) (settle cx facts c)) fun _ => return none
+        let h? ← do
+          if let some h ← ask a[1]! then pure (some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!]))
+          else if let some h ← ask (notE a[1]!) then pure (some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!]))
+          else pure none
+        let some h := h? | stuck := stuck.insert a[1]!
+        let r ← g.rewrite goal h
+        return (some (← g.replaceTargetEq r.eNew r.eqProof), stuck)
+      return (none, stuck)
+    stuck := stuck'
     let some g' := next | break
     g := g'
   replaceMainGoal [g]

@@ -1363,7 +1363,11 @@ elab "contract_refute" : tactic => do
   if ids.isEmpty then throwError "contract_refute: no premise with a conditional"
   let (_, g) ← g.revert ids (preserveOrder := true)
   replaceMainGoal [g]
-  evalTactic (← `(tactic| (contract_decided; intros)))
+  evalTactic (← `(tactic| contract_decided))
+  -- if conditionals are left, as many more rounds could decide them
+  let left := (Rounds.pieces (← instantiateMVars (← (← getMainGoal).getType))).filterMap fun p => if (Rounds.outer? p).isSome then some (Rounds.nested p) else none
+  if left.size == ids.size then roundsLeft.set (left.foldl (fun m n => if m == 0 then n else min m n) 0)
+  evalTactic (← `(tactic| intros))
   try
     evalTactic (← `(tactic| first | contradiction
                                   | (simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, reduceCtorEq, and_false, false_and] at *; done)))
@@ -1428,5 +1432,7 @@ macro_rules
       all_goals (repeat' apply And.intro)
       all_goals contract_filled
       contract_note "the rules"
+      contract_by_rounds =>
+        contract_shared => contract_end
       contract_end)))
 end RV2Lean.Contract.Auto

@@ -291,6 +291,8 @@ structure Stats where
   joined : Nat := 0
   named : Nat := 0
   cut : Nat := 0
+  /-- in the run by rounds, the round from which on the premises are asked again whether they exclude another one -/
+  askFrom : Nat := 0
   /-- tables that were read at an index without a small range: block, place and length, with the number and the proof that the block
   holds it; the largest entry for a length and a distance of entries, with its proof; and how many such reads there were -/
   tabs : Std.HashMap (Nat × Nat × Nat) (Expr × ByteArray × Expr) := {}
@@ -3295,6 +3297,10 @@ def isFold : Exception → Bool
   | .internal id _ => id == foldId
   | _ => false
 
+/-- How many nested conditionals of the premises a leaf with the goal `False` could not decide. Each round decides one, so before as many
+more rounds it is useless to ask again. A wrong number costs time, not a proof: the leaf is asked again later. -/
+initialize roundsLeft : IO.Ref Nat ← IO.mkRef 0
+
 /-- A proof that the premises and the facts of the path contradict each other, if the leaf finds one. -/
 def excluded (st : St) : M (Option Expr) := do
   try return some (← finishPath st (absurd := true)) catch ex =>
@@ -3533,17 +3539,21 @@ where
       let ask := st.ask
       let st := {st with named := true, ask := 0}
       -- the premises may exclude another round
-      if ask ≥ 2 then
+      if ask ≥ 2 && (cx.dry || ask ≥ (← get).askFrom) then
         if cx.dry then
           if ask ≥ 16 then return default
         else
           note fun _ => s!"ask the premises at the head {st.pc}"
+          roundsLeft.set 0
           match ← excluded st with
           | some pf =>
             note fun _ => "excluded"
             modify fun s => {s with cut := s.cut + 1}
             return pf
-          | none => note fun _ => "not excluded"
+          | none =>
+            let left ← roundsLeft.get
+            note fun _ => s!"not excluded, {left} conditionals left"
+            modify fun s => {s with askFrom := ask + left}
       explore st
     | r :: rs =>
       let v := st.reg r
