@@ -35,3 +35,13 @@ void cc2lean_tint(u8*p,u32 n,u8 a,u8 b){
 void cc2lean_grade(u8*p,u8 a,u8 b,u8 c){ if(a){ if(b) p[0]=c?1:2; else p[1]=3; } else p[2]=4; }
 void cc2lean_edge(u8*p,u32 n,u8 a){ if(n>4){ p[4]=a; if(n>5) p[5]=a+1; } }
 void cc2lean_tail3(u8*p,u32 n,u8 a){ p[0]=a<10?1:a<100?2:3; p[1]=(u8)n; }
+/* second batch */
+void cc2lean_rung(u8*p,u32 n,u8 a){ if(n>3){ p[3]=a; if(n>7){ p[7]=a+1; if(n>11) p[11]=a+2; } } }
+void cc2lean_door(u8*p,u32 n,u8 a,u8 b){ if(n>2){ if(a){ if(b) p[2]=1; else p[1]=2; } else p[0]=3; } }
+void cc2lean_four(u8*p,u32 a,u32 b){
+  p[0]=8;
+  for(u32 i=0;i<a;i++)p[1+i]=1;
+  p[1+a]=7;
+  for(u32 i=0;i<b;i++)p[2+a+i]=2;
+}
+void cc2lean_cut(const u8*s,u32 n,u8*p,u32 k){ u32 m=n<k?n:k; for(u32 i=0;i<m;i++)p[i]=s[i]; for(u32 i=m;i<k;i++)p[i]=0x20; }
