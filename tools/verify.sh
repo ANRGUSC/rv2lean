@@ -53,6 +53,7 @@ if python3 -c "import z3" 2>/dev/null; then tests/rescue.sh; fi
 tests/pipeline.sh
 lake env lean -DwarningAsError=true tests/Outcomes.lean
 lake env lean tests/Words.lean
+lake env lean tests/Classes.lean
 lake env lean -DwarningAsError=true tests/EveryCaller.lean
 lake env lean -DwarningAsError=true tests/EveryReturn.lean
 tools/compile.sh

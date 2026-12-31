@@ -116,6 +116,12 @@ The input is not searched for here. The cohort command passes the input that its
 3. At each return, [general rules](../RV2Lean/ContractLeaf.lean) for bytes, words, shifts, division by constants
    and linear arithmetic close `post`. A goal that depends on a few small numbers only, such as a byte or a six-bit
    digit, is checked as a finite table by the kernel. No rule names a function.
+   A goal about two or more bytes, and nothing else, can close by [classes](../RV2Lean/ContractClass.lean) as a
+   whole, before its conditionals are split. The plain rules go first, and classes come in when they leave a case open. A goal
+   with so many comparisons, wraps, sign bits and conditionals that they could make more than 4096 cases starts with classes. Often each byte matters only through a few numbers, such as a flag or two bits of a digit. Words that mix bytes by
+   shifts, OR, AND, XOR or sums without carries are taken apart into bit fields, each from one byte. The kernel checks over the
+   256 values of each byte which combinations of these numbers it gives, and then the goal once per choice, up to the 4096 cases
+   of the table rule. If it doesn't fit, the goal goes on to the other rules unchanged.
    A goal about a product of words that is spread over several words is closed by an [integer normal form](../RV2Lean/ContractFloor.lean):
    both sides become a sum of multiples of input bytes and of quotients `p / m`. The low and high word of a product are remainder and
    quotient, a carry `sltu` is a quotient, and a quotient of a quotient is one quotient. When the run split on whether a sum of words is
@@ -153,6 +159,8 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
   in practice is one byte. So a 16-bit register that takes a byte through a table closes, whether the index comes from its
   high or its low byte. The same on a 32-bit register leaves three unknown bytes and stays open, and so does an index of
   four bits. Every value of the index is a path, about half a second each.
+* The rule by classes needs a goal over whole input bytes: a halfword or word parameter in it stops the rule, and so do sums that carry
+  from one byte's field into another's, products of two bytes, shifts by an input, and more than 4096 combinations.
 * A refutation needs an input from outside, a run that returns, and a frame of at most 4096 bytes. Each byte of the input is one
   condition of the run, so inputs of a few hundred bytes are the practical size.
 * `inconclusive` means that no proof was found. It says nothing about the function. `cause` gives the first obstacle.
@@ -180,7 +188,9 @@ the proof, the search for a breaking input and the refutation share 300 seconds.
 result, a region that may be too short and a precondition without inputs aren't proved. The contract with the wrong result is
 refuted in Lean from one input, and the judge accepts that. A 16-bit shift register that takes a byte through a table of 256
 constants is proved against a contract that states it by its single moves. [tests/Words.lean](../tests/Words.lean) has the
-ends of such paths for registers that move up and down, and one with a wrong constant that must stay open. The same input doesn't refute the true contract, also not in the
+ends of such paths for registers that move up and down, and one with a wrong constant that must stay open. A function that grades
+four input bytes without a branch and packs the grades into a word is proved against a contract that states a grade by cases;
+[tests/Classes.lean](../tests/Classes.lean) has more shapes of this, and two goals that must stay open. The same input doesn't refute the true contract, also not in the
 folder where the false one was refuted before. The judge refuses that module as a refutation of the true contract, the proof
 of the true contract as a proof of the false one, a negation that uses another axiom, and one with a smaller frame.
 

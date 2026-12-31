@@ -176,6 +176,37 @@ clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestand
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_wind "$o/wind.o" -o "$o/wind.elf"
 bin/rv2lean prove-contract "$o/wind" --elf "$o/wind.elf" --out "$o/wind/out" --limit 200 > "$o/wind.json"
 python3 benchmarks/contracts/judge.py "$o/wind" "$o/wind.elf" "$o/wind/out"
+# Four levels, each graded on a scale without a branch, and the grades packed in one word. The contract states a grade by
+# cases. The levels have 2^32 values together, their grades 5^4.
+mkdir "$o/levels"
+cat > "$o/levels.c" <<'C'
+#include <stdint.h>
+static uint32_t over(uint32_t b, uint32_t t) { return (t - b) >> 31; }
+static uint32_t grade(uint32_t b) { return over(b, 11) + over(b, 59) + over(b, 132) + over(b, 200); }
+uint32_t cc2lean_levels(const uint8_t *b) {
+  return grade(b[0]) | grade(b[1]) << 5 | grade(b[2]) << 10 | grade(b[3]) << 15;
+}
+C
+cat > "$o/levels/Contract.lean" <<'LEAN'
+import CC2Lean
+open CC2Lean
+namespace levels
+def grade (b : BitVec 8) : Nat :=
+  if b.toNat < 12 then 0 else if b.toNat < 60 then 1 else if b.toNat < 133 then 2 else if b.toNat < 201 then 3 else 4
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | [], [b] => b.length == 4
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.regions with
+  | [[a, b, c, d]] => o.regions == i.regions && o.ret.toNat == grade a + 32 * grade b + 1024 * grade c + 32768 * grade d
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end levels
+LEAN
+echo '{"id": "levels", "params": [{"name": "b", "kind": "region"}], "returns": "u32"}' > "$o/levels/contract.json"
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/levels.c" -o "$o/levels.o"
+ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_levels "$o/levels.o" -o "$o/levels.elf"
+bin/rv2lean prove-contract "$o/levels" --elf "$o/levels.elf" --out "$o/levels/out" --limit 200 > "$o/levels.json"
+python3 benchmarks/contracts/judge.py "$o/levels" "$o/levels.elf" "$o/levels/out"
 # A meter of three words, with a label behind it that stays, that adds a count times a constant. The sum of 64 bits carries into the third word, and the compiler finds
 # that carry by comparing the high words, with a branch for the case that they are equal. The contract speaks about one number of 96 bits.
 # With another constant in the contract nothing is proved. `dial` depends on the low three bits of two words only.
