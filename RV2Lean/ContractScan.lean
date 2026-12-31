@@ -53,6 +53,19 @@ theorem over_sel {j x k a b : Nat} {f : Nat → Nat} (ha : V.byte x 0 = a) (hb :
   · rw [ite_eq_left c, ite_eq_left c, show k - j = 0 by omega]; exact ha
   · rw [ite_eq_right c, ite_eq_right c]; exact hb
 
+/-- A store of one byte, without the power that the general form has. -/
+theorem over_one (j x : Nat) (f : Nat → Nat) (k : Nat) : over j 1 x f k = if k = j then x % 256 else f k := by
+  unfold over
+  by_cases c : k = j
+  · subst c; simp
+  · rw [ite_eq_right (by omega), ite_eq_right c]
+
+/-- One byte of a region that is given by a function. -/
+theorem mout_at (n : Nat) (f : Nat → Nat) (j : Nat) : (mout n f)[j]?.getD 0#8 = if j < n then BitVec.ofNat 8 (f j) else 0#8 := by
+  by_cases h : j < n
+  · rw [mout_get j h, ite_eq_left h]; rfl
+  · rw [ite_eq_right h]; simp [mout, h]
+
 /-! A read at a place that is not a constant, in a block with values recorded at constant places: the value is the
 recorded one if the place is that constant, for each constant that the facts don't rule out. -/
 

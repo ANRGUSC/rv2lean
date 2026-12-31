@@ -1040,7 +1040,7 @@ theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
   rwa [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at this
 
 /-- One byte of a filled region against one byte of the list that the contract asks for. -/
-macro "contract_byte" : tactic => `(tactic| (
+macro "contract_byte_plain" : tactic => `(tactic| (
   simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_cons, List.getElem?_nil,
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
     List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
@@ -1054,6 +1054,26 @@ macro "contract_byte" : tactic => `(tactic| (
          BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
        first | contract_near | contract_table | contract_last))))
 
+/-- `contract_byte_plain` with more lemmas (`ContractScan`): a store of one byte without a power, a byte of a list that is
+itself given by a function, a list without its last element. -/
+macro "contract_byte_more" : tactic => `(tactic| (
+  simp only [↓over_one, mout_at, mout_length, fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at,
+    List.getElem?_cons, List.getElem?_nil, List.getElem?_dropLast, List.length_dropLast,
+    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
+    List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
+  contract_ite
+  all_goals (repeat' split)
+  all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  all_goals contract_index
+  all_goals (first
+    | rfl
+    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
+         BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
+       first | contract_near | contract_table | contract_last))))
+
+/-- One byte: the rules as they were, and only if they leave it open, the longer list. -/
+macro "contract_byte" : tactic => `(tactic| first | contract_byte_plain | contract_byte_more)
+
 /-- Compare a region that a loop has filled per byte. Other goals stay as they are. -/
 elab "contract_filled" : tactic => do
   let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
@@ -1065,7 +1085,8 @@ elab "contract_filled" : tactic => do
   let h :: rest := rest | return
   setGoals [g]
   evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, mout_length])))
-  unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last))
+  -- the lengths of more kinds of lists, only if the rules as they were leave the goal open
+  unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last | (simp only [List.length_cons, List.length_nil, List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_dropLast, mout_length]; first | contract_near | contract_last)))
   setGoals [h]
   let (j, h) ← h.intro `j
   let (_, h) ← h.intro `hj

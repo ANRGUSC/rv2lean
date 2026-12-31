@@ -2123,6 +2123,7 @@ def finishPath (st : St) : M Expr := do
   modify fun s => {s with leafMs := s.leafMs + 0}
   let t1 ← IO.monoMsNow
   modify fun s => {s with leafMs := s.leafMs + (t1 - t0)}
+  trace[RV2Lean.loop] "leaf {(← get).paths}: {t1 - t0} ms"
   let listlist := mkApp (.const ``List [0]) listT
   let boolT := Expr.const ``Bool []
   -- cast the contract between the two forms of the regions
@@ -2820,9 +2821,12 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) (long := false) : M
   if p?.isNone then
     modify fun s => {s with asked := s.asked.insert key (n + 1)}
     -- A store of the loop met values that an unrolled loop recorded at constant places. The run with summaries first records none there.
-    if cx.watch && !long && (← get).blocked && (← cx.saw.get) then throw (.internal restartId (KVMap.empty.setNat `wide 0))
+    if cx.watch && !long && (← get).blocked && (← cx.saw.get) then
+      trace[RV2Lean.loop] "loop at {head}: a store met recorded values: the run with summaries first is asked for"
+      throw (.internal restartId (KVMap.empty.setNat `wide 0))
   let some p := p? | return none
   if long then
+    trace[RV2Lean.loop] "loop at {head}: literal count {match p.count with | some c => toString c | none => "none"}, {if p.count.any (longCount ≤ ·) then "long" else "not long"}"
     unless p.count.any (longCount ≤ ·) do
       modify fun s => {s with asked := s.asked.insert key (n + 1)}
       return none
@@ -3428,6 +3432,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let attempt (eager watch : Bool) : MetaM (Except Exception (Expr × Stats)) :=
     tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch}).run {})) fun ex => return .error ex
   let again : MetaM (Except Exception (Expr × Stats)) := do
+    trace[RV2Lean.loop] "the run with summaries first starts"
     let r ← attempt true false
     if let .error ex := r then trace[RV2Lean.loop] "the run with summaries first: {ex.toMessageData}"
     return r
