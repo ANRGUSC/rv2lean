@@ -337,6 +337,43 @@ theorem lastOn_fill {l : List Obj} {M : List Tr} {k : Nat} {r : List (BitVec 8)}
     lastOn l M k (r :: rs) = mout r.length f :: xs := by
   unfold lastOn; rw [h, hs, hn]; rfl
 
+/-- `f` with recorded values at some places. -/
+def dress : List (Nat × Nat) → (Nat → Nat) → Nat → Nat
+  | [], f, j => f j
+  | (k, v) :: ks, f, j => if j = k then v else dress ks f j
+def Keeps (t : Tr) : List (Nat × Nat) → Prop
+  | [] => True
+  | p :: ks => t.get p.1 = some p.2 ∧ Keeps t ks
+
+theorem keeps_cons {t : Tr} {k v : Nat} {ks : List (Nat × Nat)} (h : t.get k = some v) (r : Keeps t ks) : Keeps t ((k, v) :: ks) := ⟨h, r⟩
+
+theorem cell_dress {t : Tr} {f : Nat → Nat} {all : List (Nat × Nat)} (h : (t.every fun k => all.any fun p => Nat.beq p.1 k) = true)
+    (hk : Keeps t all) : cell t f = dress all f := by
+  funext j
+  have key : ∀ ks : List (Nat × Nat), Keeps t ks → (∃ v, t.get j = some v ∧ dress ks f j = v) ∨ (dress ks f j = f j ∧ ks.any (fun p => Nat.beq p.1 j) = false) := by
+    intro ks
+    induction ks with
+    | nil => intro _; exact .inr ⟨rfl, rfl⟩
+    | cons p ks ih =>
+      intro hk
+      obtain ⟨k, v⟩ := p
+      by_cases e : j = k
+      · subst e; exact .inl ⟨v, hk.1, by simp [dress]⟩
+      · have d : dress ((k, v) :: ks) f j = dress ks f j := by simp [dress, e]
+        rcases ih hk.2 with ⟨w, h1, h2⟩ | ⟨h1, h2⟩
+        · exact .inl ⟨w, h1, by rw [d, h2]⟩
+        · refine .inr ⟨by rw [d, h1], ?_⟩
+          rw [List.any_cons, h2, Bool.or_false]
+          exact Bool.eq_false_iff.mpr fun c => e (Nat.eq_of_beq_eq_true c).symm
+  rcases key all hk with ⟨v, h1, h2⟩ | ⟨h1, h2⟩
+  · unfold cell; rw [h1, h2]
+  · rw [h1]; unfold cell; rw [Tr.every_get t _ j h h2]
+
+theorem lastOn_dress {l : List Obj} {M : List Tr} {k : Nat} {r : List (BitVec 8)} {f g : Nat → Nat} {rs xs : List (List (BitVec 8))}
+    {ks : List (Nat × Nat)} (hs : startOf l k = f) (h1 : ((nth M k).every fun k => ks.any fun p => Nat.beq p.1 k) = true) (h2 : Keeps (nth M k) ks)
+    (hg : dress ks f = g) (h : lastOn l M (k + 1) rs = xs) : lastOn l M k (r :: rs) = mout r.length g :: xs := by
+  unfold lastOn; rw [h, hs, cell_dress h1 h2, hg]
+
 /-- Data blocks that were not declared as written are as at the call. -/
 def CleanOn (l : List Obj) (M : List Tr) (s : State) : Nat → List Data → Prop
   | _, [] => True

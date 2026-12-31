@@ -15,6 +15,7 @@ def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
     if ← isProp ty then facts := facts ++ (← parts ty d.toExpr)
   let fetches ← IO.mkRef {}
   let shapes ← IO.mkRef {}
+  let saw ← IO.mkRef false
   let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
   for (t, h) in facts do
     if let some (x, n, h) := boundOf t h then
@@ -25,16 +26,16 @@ def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
   for (t, h) in facts do
     if let some (_, x, v) := t.app3? ``Eq then
       if x.isFVar && (← inferType x) == nat && !bounds.contains x then
-        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches shapes)).run {}
+        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches shapes saw)).run {}
         if let some (m, k) := r then bounds := bounds.insert x (m, lem "lt_eq" #[x, v, lit m, h, k])
-  return (small bounds fetches shapes, facts)
+  return (small bounds fetches shapes saw, facts)
 where
-  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) (shapes : IO.Ref (Std.HashMap Nat Expr)) : Cx :=
+  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) (shapes : IO.Ref (Std.HashMap Nat Expr)) (saw : IO.Ref Bool) : Cx :=
   let e := lit 0
   {
     T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
     back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
-    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing }
+    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing, saw }
 
 /-- Drop the equations that only name a value the goal doesn't speak about. They say nothing about anything else. -/
 def useful (facts : Array (Expr × Expr)) (goal : Expr) : Array (Expr × Expr) := Id.run do
@@ -998,6 +999,35 @@ elab "contract_last" : tactic => do
 
 Their length may be any number, so two lists are compared byte by byte, at an index that stands for all. -/
 
+/-- Powers of 256 with an exponent that isn't a number, as in the bytes of a word stored at an unknown place. -/
+partial def bytePowers (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``HPow.hPow 6 && !e.hasLooseBVars && numOf? (e.getArg! 4) == some 256 && (numOf? a).isNone then acc.insert e else acc
+    return bytePowers a (bytePowers f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return bytePowers b (bytePowers t acc)
+  | .mdata _ e | .proj _ _ e => return bytePowers e acc
+  | _ => return acc
+
+/-- Which byte of a word is meant, where the facts settle it. -/
+elab "contract_power" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let ts := (bytePowers (← instantiateMVars (← g.getType)) {}).toArray
+    if ts.isEmpty then return #[]
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    for t in ts do
+      for q in [0:4] do
+        if let some h ← settle cx facts (eqNat t.appArg! (numeral q)) then
+          out := out.push (← mkCongrArg t.appFn! (mkApp2 (.const ``id [0]) (eqNat t.appArg! (numeral q)) h))
+          break
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+
 /-- Write equal places of a list in one way. -/
 elab "contract_index" : tactic => do
   let g ← getMainGoal
@@ -1039,10 +1069,14 @@ theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
   rwa [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at this
 
 /-- One byte of a filled region against one byte of the list that the contract asks for. -/
-macro "contract_byte" : tactic => `(tactic| (
-  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at,
-    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.getD_eq_getElem?_getD]
-  repeat' split
+macro "contract_byte_plain" : tactic => `(tactic| (
+  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_cons, List.getElem?_nil,
+    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
+    List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
+  contract_ite
+  all_goals (repeat' split)
+  all_goals (try (simp only [N.map_at]; repeat' split))
+  all_goals contract_power
   all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
   all_goals contract_index
   all_goals (first
@@ -1051,8 +1085,33 @@ macro "contract_byte" : tactic => `(tactic| (
          BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
        first | contract_near | contract_table | contract_last))))
 
+/-- `contract_byte_plain` with more lemmas (`ContractScan`): a store of one byte without a power, a byte of a list that is
+itself given by a function, a list without its last element. -/
+macro "contract_byte_more" : tactic => `(tactic| (
+  simp only [↓over_one, mout_at, mout_length, fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at,
+    List.getElem?_cons, List.getElem?_nil, List.getElem?_dropLast, List.length_dropLast,
+    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
+    List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
+  contract_ite
+  all_goals (repeat' split)
+  all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  all_goals contract_index
+  all_goals (first
+    | rfl
+    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
+         BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
+       first | contract_near | contract_table | contract_last))))
+
+/-- One byte: the rules as they were, and only if they leave it open, the longer list. -/
+macro "contract_byte" : tactic => `(tactic| first | contract_byte_plain | contract_byte_more)
+
 /-- Compare a region that a loop has filled per byte. Other goals stay as they are. -/
 elab "contract_filled" : tactic => do
+  let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
+  -- a contract with cases leaves `c → ..` for each case
+  if t.isArrow && (t.getForallBody.app3? ``Eq).any fun (_, a, b) => a.isAppOf ``mout || b.isAppOf ``mout then
+    evalTactic (← `(tactic| intros))
+    if (← getUnsolvedGoals).isEmpty then return
   let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
   let some (_, a, b) := t.app3? ``Eq | return
   if a.isAppOf ``mout then evalTactic (← `(tactic| refine mout_ext ?_ ?_))
@@ -1061,10 +1120,31 @@ elab "contract_filled" : tactic => do
   let g :: rest ← getGoals | return
   let h :: rest := rest | return
   setGoals [g]
-  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, mout_length])))
-  unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last))
+  evalTactic (← `(tactic| (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_reverse, List.length_cons, List.length_nil, mout_length])))
+  -- the lengths of more kinds of lists, only if the rules as they were leave the goal open
+  unless (← getUnsolvedGoals).isEmpty do evalTactic (← `(tactic| first | contract_near | contract_last | (simp only [List.length_cons, List.length_nil, List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_dropLast, mout_length]; first | contract_near | contract_last)))
   setGoals [h]
-  evalTactic (← `(tactic| (intro j hj; contract_byte)))
+  let (j, h) ← h.intro `j
+  let (_, h) ← h.intro `hj
+  -- one goal for each place with a value of its own, and one for all others
+  let mut h := h
+  for _ in [0:300] do
+    let t := (← instantiateMVars (← h.getType)).headBeta
+    let own := t.find? fun e => e.isAppOfArity ``ite 5 && (match (e.getArg! 1).app3? ``Eq with
+      | some (_, a, b) => a == .fvar j && (numOf? b).isSome
+      | none => false)
+    let some own := own | break
+    let (yes, no) ← h.byCases (own.getArg! 1) `at
+    setGoals [← subst yes.mvarId yes.fvarId]
+    evalTactic (← `(tactic| (simp only [↓reduceIte]; contract_byte)))
+    unless (← getUnsolvedGoals).isEmpty do throwError "contract_filled: open"
+    let some next ← no.mvarId.withContext (do rewriteAll no.mvarId #[← mkAppM ``eq_false #[.fvar no.fvarId]]) | throwError "contract_filled: a place"
+    setGoals [next]
+    evalTactic (← `(tactic| simp only [↓reduceIte]))
+    let [next] ← getUnsolvedGoals | throwError "contract_filled: a place"
+    h := next
+  setGoals [h]
+  evalTactic (← `(tactic| contract_byte))
   setGoals ((← getUnsolvedGoals) ++ rest)
 
 /-- `contract_last`, and if that leaves an equation between lists of bytes open, one byte at an index that stands for all. A
@@ -1074,11 +1154,12 @@ elab "contract_final" : tactic => do
   try evalTactic (← `(tactic| contract_last))
   catch e =>
     s.restore
+    if (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isArrow then evalTactic (← `(tactic| intros))
     let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
     unless (t.app3? ``Eq).any fun (ty, _, _) => ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``BitVec 1 do throw e
     try
       evalTactic (← `(tactic| (refine N.bytes_ext ?_ ?_
-                               · (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map])
+                               · (try simp only [List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil])
                                  first | done | contract_near | contract_last
                                · intro j hj; contract_byte)))
       trace[RV2Lean.contract] "a leaf closed by one byte of a list"
