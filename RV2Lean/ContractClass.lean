@@ -94,16 +94,16 @@ theorem fld_add {p q a b m k lo w : Nat} (l : p < m) (hm : m = 2 ^ k) (z : q % 2
 theorem fld_add_swap {p q lo w t : Nat} (h : fld (q + p) lo w = t) : fld (p + q) lo w = t := by rwa [Nat.add_comm]
 
 /-! Low bits that are zero. -/
-theorem low_none (x : Nat) : x % 2 ^ 0 = 0 := by rw [Nat.pow_zero, Nat.mod_one]
-theorem low_mul {x m n j k : Nat} (hm : m = 2 ^ n) (hk : k = j + n) (h : x % 2 ^ j = 0) : x * m % 2 ^ k = 0 := by
+theorem zeros_none (x : Nat) : x % 2 ^ 0 = 0 := by rw [Nat.pow_zero, Nat.mod_one]
+theorem zeros_mul {x m n j k : Nat} (hm : m = 2 ^ n) (hk : k = j + n) (h : x % 2 ^ j = 0) : x * m % 2 ^ k = 0 := by
   subst hm hk
   rw [Nat.pow_add, Nat.mul_mod_mul_right, h, Nat.zero_mul]
-theorem low_factor (p : Nat) {q k : Nat} (h : q % 2 ^ k = 0) : p * q % 2 ^ k = 0 := by
+theorem zeros_factor (p : Nat) {q k : Nat} (h : q % 2 ^ k = 0) : p * q % 2 ^ k = 0 := by
   rw [Nat.mul_mod, h, Nat.mul_zero, Nat.zero_mod]
-theorem low_mul_swap {x m k : Nat} (h : x * m % 2 ^ k = 0) : m * x % 2 ^ k = 0 := by rwa [Nat.mul_comm]
-theorem low_add {p q k : Nat} (h : p % 2 ^ k = 0) (g : q % 2 ^ k = 0) : (p + q) % 2 ^ k = 0 := by
+theorem zeros_mul_swap {x m k : Nat} (h : x * m % 2 ^ k = 0) : m * x % 2 ^ k = 0 := by rwa [Nat.mul_comm]
+theorem zeros_add {p q k : Nat} (h : p % 2 ^ k = 0) (g : q % 2 ^ k = 0) : (p + q) % 2 ^ k = 0 := by
   rw [Nat.add_mod, h, g, Nat.zero_add, Nat.zero_mod]
-theorem low_mod {x m n k : Nat} (hm : m = 2 ^ n) (l : Nat.ble k n = true) (h : x % 2 ^ k = 0) : x % m % 2 ^ k = 0 := by
+theorem zeros_mod {x m n k : Nat} (hm : m = 2 ^ n) (l : Nat.ble k n = true) (h : x % 2 ^ k = 0) : x % m % 2 ^ k = 0 := by
   subst hm; rw [Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 (Nat.le_of_ble_eq_true l)), h]
 
 /-! The values of a byte. -/
@@ -224,7 +224,7 @@ partial def Classes.zeros (c : Classes) (x : Expr) : MetaM Nat := do
 
 /-- A proof of `x % 2 ^ k = 0`, for `k` up to `zeros x`. -/
 partial def Classes.low (c : Classes) (x : Expr) (k : Nat) : MetaM (Option Expr) := do
-  if k == 0 then return some (lem "low_none" #[x])
+  if k == 0 then return some (lem "zeros_none" #[x])
   if (litOf? x).isSome then return some (reflNat (lit 0))
   if (bytesIn c.ys x).size == 1 then
     let (f, y) ← c.fn x
@@ -237,21 +237,21 @@ partial def Classes.low (c : Classes) (x : Expr) (k : Nat) : MetaM (Option Expr)
       if let some n := (litOf? q).bind log2? then
         let j := k - n
         if k < n then
-          let h := lem "low_factor" #[p, q, lit k, reflNat (lit 0)]
-          return some (if swap then lem "low_mul_swap" #[p, q, lit k, h] else h)
+          let h := lem "zeros_factor" #[p, q, lit k, reflNat (lit 0)]
+          return some (if swap then lem "zeros_mul_swap" #[p, q, lit k, h] else h)
         let some h ← c.low p j | return none
-        let h := lem "low_mul" #[p, q, lit n, lit j, lit k, reflNat q, reflNat (lit k), h]
-        return some (if swap then lem "low_mul_swap" #[p, q, lit k, h] else h)
+        let h := lem "zeros_mul" #[p, q, lit n, lit j, lit k, reflNat q, reflNat (lit k), h]
+        return some (if swap then lem "zeros_mul_swap" #[p, q, lit k, h] else h)
     return none
   | some ``HAdd.hAdd =>
     let some h ← c.low a[4]! k | return none
     let some g ← c.low a[5]! k | return none
-    return some (lem "low_add" #[a[4]!, a[5]!, lit k, h, g])
+    return some (lem "zeros_add" #[a[4]!, a[5]!, lit k, h, g])
   | some ``HMod.hMod =>
     let some n := (litOf? a[5]!).bind log2? | return none
     unless k ≤ n do return none
     let some h ← c.low a[4]! k | return none
-    return some (lem "low_mod" #[a[4]!, a[5]!, lit n, lit k, reflNat a[5]!, reflTrue, h])
+    return some (lem "zeros_mod" #[a[4]!, a[5]!, lit n, lit k, reflNat a[5]!, reflTrue, h])
   | _ => return none
 
 def fldE (x : Expr) (lo w : Nat) : Expr := lem "fld" #[x, lit lo, lit w]
