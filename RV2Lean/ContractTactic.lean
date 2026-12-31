@@ -1356,6 +1356,13 @@ where
     | some (_, _, t), i + 1 => entry t i d
     | none, _ => return if l.isAppOf ``List.nil then numOf? d else none
 
+/-- DEBUG: fixed words and numbers only, with the time, in the file that RVL_MARK names. -/
+def mark (s : String) : IO Unit := do
+  if let some f ← IO.getEnv "RVL_MARK" then
+    let h ← IO.FS.Handle.mk f .append
+    h.putStrLn s!"RVMARK {← IO.monoMsNow} {s}"
+    h.flush
+
 /-- DEBUG: print at once if the trace is on. -/
 def say (m : MessageData) : MetaM Unit := do
   if (← getOptions).getBool `trace.RV2Lean.loop then
@@ -2213,11 +2220,13 @@ def finishPath (st : St) : M Expr := do
   let type ← mkForallFVars used stmt
   let t0 ← IO.monoMsNow
   let m ← withLCtx {} {} (mkFreshExprMVar type)
+  mark s!"leaf path {(← get).paths} eager {cx.eager} facts {facts.size} size {← type.numObjs}"
   let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
   -- an error that the tactic has only reported must stop the first run too, so that the second one can start
   if cx.watch && (← cx.saw.get) && (← instantiateMVars m).hasSorry then throwError "leaf at end of path {(← get).paths} open"
+  mark "leaf tactic ok"
   let thm ← tryCatchRuntimeEx (do aux type (← instantiateMVars m)) fun ex => throwError "check of a leaf: {ex.toMessageData}"
   modify fun s => {s with leafMs := s.leafMs + 0}
   let t1 ← IO.monoMsNow
@@ -3181,6 +3190,7 @@ partial def pick (st : St) (e : Expr) : M Next := do
 partial def step (st : St) : M Next := do
   let cx ← read
   modify fun s => {s with steps := s.steps + 1}
+  if (← get).steps % 100 == 0 then mark s!"steps {(← get).steps} pc {st.pc} eager {cx.eager} trial {cx.trial.isSome}"
   if (← get).steps % 500 == 0 then say m!"steps {(← get).steps} paths {(← get).paths} pc {st.pc} trial {cx.trial.isSome} index {cx.index.size} facts {st.facts.size}"
   if (← get).steps > cx.maxSteps then
     let t ← get
@@ -3630,10 +3640,14 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch}).run {})) fun ex => return .error ex
   let logged ← Core.getMessageLog
   let again : MetaM (Except Exception (Expr × Stats)) := do
+    mark "second run"
     let r ← attempt true false
+    mark s!"second run ended {match r with | .ok _ => "ok" | .error _ => "error"}"
     if let .error ex := r then say m!"the run with summaries first: {ex.toMessageData}"
     return r
+  mark "first run"
   let r ← attempt false true
+  mark s!"first run ended {match r with | .ok _ => "ok" | .error _ => "error"}"
   say m!"first run: {match r with | .ok _ => m!"ok" | .error ex => if isTooWide ex then m!"too wide" else ex.toMessageData}"
   let r ← match r with
     | .ok _ => pure r

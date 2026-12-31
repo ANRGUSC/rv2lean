@@ -1028,6 +1028,12 @@ elab "contract_power" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
+/-- DEBUG -/
+elab "contract_mark" s:str : tactic => do
+  let gs ← getUnsolvedGoals
+  let n ← gs.foldlM (init := 0) fun a g => do return a + (← (← instantiateMVars (← g.getType)).numObjs)
+  mark s!"{s.getString} goals {gs.length} size {n}"
+
 /-- The byte at the place of the first 0 is 0. -/
 elab "contract_first" : tactic => do
   let g ← getMainGoal
@@ -1100,13 +1106,18 @@ macro "contract_byte" : tactic => `(tactic| (
   simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_dropLast, List.length_dropLast, List.getElem?_cons, List.getElem?_nil,
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
     List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
+  contract_mark "byte simp"
   contract_ite
+  contract_mark "byte ite"
   all_goals (repeat' split)
   all_goals (try (simp only [N.map_at]; repeat' split))
+  contract_mark "byte split"
   all_goals contract_power
   all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  contract_mark "byte power"
   all_goals contract_index
   all_goals contract_first
+  contract_mark "byte index"
   all_goals (first
     | rfl
     | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
@@ -1162,6 +1173,7 @@ def filledOne : TacticM Unit := do
     setGoals [← subst yes.mvarId yes.fvarId]
     evalTactic (← `(tactic| (simp only [↓reduceIte]; contract_byte)))
     unless (← getUnsolvedGoals).isEmpty do throwError "contract_filled: open"
+    mark s!"place {places.size} done"
     let some next ← no.mvarId.withContext (do rewriteAll no.mvarId #[← mkAppM ``eq_false #[.fvar no.fvarId]]) | throwError "contract_filled: a place"
     setGoals [next]
     evalTactic (← `(tactic| simp only [↓reduceIte]))
@@ -1198,7 +1210,9 @@ elab "contract_filled" : tactic => do
   let mut left := []
   for g in ← getUnsolvedGoals do
     setGoals [g]
+    mark "filled one"
     filledOne
+    mark "filled one done"
     left := left ++ (← getUnsolvedGoals)
   setGoals left
 
@@ -1310,16 +1324,21 @@ macro_rules
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
       all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
         CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
+      contract_mark "leaf simp"
       all_goals contract_ite
+      contract_mark "leaf ite"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min
       all_goals contract_slices
       all_goals contract_each
+      contract_mark "leaf each"
       all_goals contract_sign
       all_goals contract_norm
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
+      contract_mark "leaf before filled"
       all_goals contract_filled
+      contract_mark "leaf after filled"
       contract_end))
 end RV2Lean.Contract.Auto
