@@ -118,6 +118,8 @@ structure St where
   opens : List Nat := []
   /-- how many of them only skip a few computing instructions -/
   dias : Nat := 0
+  /-- the path stayed in a loop at a branch that was open for this many times, and the premises were not asked yet -/
+  ask : Nat := 0
   /-- the registers have their names for this arrival at the head of a loop -/
   named : Bool := false
   deriving Inhabited
@@ -3015,13 +3017,27 @@ partial def nameAt (st : St) : M (Option Expr) := do
   let some _ ← loopAt st.pc | return none
   let rs := (List.range 32).filter fun r => r ≥ 1 && computed cx (st.reg r)
   note fun _ => s!"head of a loop at {st.pc}: names for {rs.length} registers"
-  if rs.isEmpty then return some (← explore {st with named := true})
   return some (← go rs st #[])
 where
   go (rs : List Nat) (st : St) (given : Array (Expr × Expr × Expr)) : M Expr := do
     let cx ← read
     match rs with
-    | [] => explore {st with named := true}
+    | [] =>
+      let ask := st.ask
+      let st := {st with named := true, ask := 0}
+      -- the premises may exclude another round
+      if ask ≥ 2 then
+        if cx.dry then
+          if ask ≥ 16 then return default
+        else
+          note fun _ => s!"ask the premises at the head {st.pc}"
+          match ← excluded st with
+          | some pf =>
+            note fun _ => "excluded"
+            modify fun s => {s with cut := s.cut + 1}
+            return pf
+          | none => note fun _ => "not excluded"
+      explore st
     | r :: rs =>
       let v := st.reg r
       -- two registers with one value share its name
@@ -3195,33 +3211,21 @@ partial def step (st : St) : M Next := do
       -- In the second way of running the data may let a loop go on for ever. Only the premises can end it, and a leaf can ask
       -- them: from the second time on, the side that stays in the loop is first tried as a contradiction.
       let stays (pc : Nat) : Bool := cx.fold && cx.trial.isNone && cx.loop.isNone && times ≥ 1 && inLoop.any fun (h, l, _) => h ≤ pc && pc ≤ l
-      let cutOff (s : St) : M (Option Expr) := do
-        unless stays s.pc do return none
+      -- The leaf is asked at the next head of the loop, where the values of this round have their names.
+      let mark (s : St) : M St := do
+        unless stays s.pc do return s
         if times ≥ 63 then throwError "a loop that depends on data goes on after {times} rounds at pc {st.pc}"
-        if cx.dry then return if times ≥ 15 then some default else none
-        note fun _ => s!"ask the premises at {st.pc}"
-        let some pf ← excluded s | do
-          note fun _ => "not excluded"
-          return none
-        note fun _ => "excluded"
-        modify fun s => {s with cut := s.cut + 1}
-        return some pf
+        return {s with ask := times + 1}
       let sy ← (do
-        let s1 := learn (fact {st with pc := V.add st.pc c.off} c.yes)
-        let k1 ← match ← cutOff s1 with
-          | some pf => pure pf
-          | none =>
-            let (s1, t1) ← tidy cx.E s1
-            let (s1', w1) ← refresh cx.E s1
-            pure (t1 (w1 (← explore s1')))
-        let s2 := learn (fact {st with pc := next} c.no)
-        let k2 ← match ← cutOff s2 with
-          | some pf => pure pf
-          | none =>
-            let (s2, t2) ← tidy cx.E s2
-            let (s2', w2) ← refresh cx.E s2
-            pure (t2 (w2 (← explore s2')))
-        pure (k1, k2))
+        let s1 ← mark (learn (fact {st with pc := V.add st.pc c.off} c.yes))
+        let (s1, t1) ← tidy cx.E s1
+        let (s1', w1) ← refresh cx.E s1
+        let k1 ← explore s1'
+        let s2 ← mark (learn (fact {st with pc := next} c.no))
+        let (s2, t2) ← tidy cx.E s2
+        let (s2', w2) ← refresh cx.E s2
+        let k2 ← explore s2'
+        pure (t1 (w1 k1), t2 (w2 k2)))
       return .done (mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, sy.1, sy.2]))
   match i with
   | .jal rd d =>
