@@ -1704,7 +1704,35 @@ def chosen? (e : Expr) (inputs : Array Range) : MetaM (Option (Expr × Expr)) :=
     | none => return none
   | _ => return none
 
-/-- As described above. A condition of the contract that the bounds of the inputs decide goes first: only its branch is read. -/
+/-- `expose`, where a condition that the bounds of the inputs decide goes first: only its branch is read. Gives the term and, for each
+condition, the equation of the term before and after with its proof. `reset` runs before each round. -/
+def exposeChosen (inputs : Array Range) (stop : Expr → MetaM Bool) (reset : MetaM Unit) (b : Expr) : MetaM (Option (Expr × Array (Expr × Expr))) := do
+  let mut cur := b
+  let mut steps : Array (Expr × Expr) := #[]
+  for _ in [0:16] do
+    let picked ← IO.mkRef (none : Option (Expr × Expr × Expr))
+    let stop' (e : Expr) : MetaM Bool := do
+      if (← picked.get).any (·.1 == e) then return true
+      if ← stop e then return true
+      if (← picked.get).isNone && !e.hasLooseBVars then
+        if let some r ← chosen? e inputs then
+          picked.set (some (e, r))
+          return true
+      return false
+    reset
+    let c := cur
+    let some c' ← (try some <$> expose stop' c catch _ => pure none) | return none
+    let some (e, br, h) ← picked.get | return some (c', steps)
+    let F ← withLocalDeclD `z (← inferType e) fun z => mkLambdaFVars #[z] (c'.replace fun s => if s == e then some z else none)
+    steps := steps.push (← mkEq c (mkApp F br).headBeta, ← mkCongrArg F h)
+    cur := (mkApp F br).headBeta
+  return none
+
+/-- The proof of `b = true` from that of the last term of `exposeChosen`. -/
+def beforeChoice (steps : Array (Expr × Expr)) (prf : Expr) : MetaM Expr :=
+  steps.foldrM (fun (ty, h) prf => mkEqTrans (mkExpectedPropHint h ty) prf) prf
+
+/-- As described above. -/
 def cutProve (P : Expr) (hyps : Array Expr) (inputs : Array Range) (narrow upper : Expr → MetaM (Option (Nat × Expr))) : MetaM (Option Expr) := do
   let some b := boolGoal? P | return none
   let rds := tabReads b
@@ -1728,9 +1756,7 @@ def cutProve (P : Expr) (hyps : Array Expr) (inputs : Array Range) (narrow upper
       -- numbers of the contract that have the values of `R` at these inputs
       let found ← IO.mkRef (none : Option Expr)
       let seen ← IO.mkRef ({} : Std.HashMap Expr Bool)
-      let picked ← IO.mkRef (none : Option (Expr × Expr × Expr))
       let stop (e : Expr) : MetaM Bool := do
-        if (← picked.get).any (·.1 == e) then return true
         let ok ← (do
           if let some r := (← seen.get)[e]? then return r
           unless (← whnfR (← inferType e)).isConstOf ``Nat do return false
@@ -1739,26 +1765,8 @@ def cutProve (P : Expr) (hyps : Array Expr) (inputs : Array Range) (narrow upper
           return true : MetaM Bool) <|> pure false
         seen.modify (·.insert e ok)
         if ok && (e.find? isTabRead).isNone && (← found.get).isNone then found.set (some e)
-        if !ok && (← picked.get).isNone && !e.hasLooseBVars then
-          if let some (br, h) ← chosen? e inputs then
-            picked.set (some (e, br, h))
-            return true
         return ok
-      -- the conditions one after the other, each step as `Q e` with the proof of `e = branch`
-      let mut cur := b
-      let mut steps : Array (Expr × Expr) := #[]
-      let mut done := false
-      for _ in [0:16] do
-        picked.set none
-        found.set none
-        let c := cur
-        let some c' ← (try some <$> expose stop c catch _ => pure none) | break
-        let some (e, br, h) ← picked.get | cur := c'; done := true; break
-        let F ← withLocalDeclD `z (← inferType e) fun z => mkLambdaFVars #[z] (c'.replace fun s => if s == e then some z else none)
-        steps := steps.push (← mkEq c (mkApp F br).headBeta, ← mkCongrArg F h)
-        cur := (mkApp F br).headBeta
-      unless done do continue
-      let b' := cur
+      let some (b', steps) ← exposeChosen inputs stop (found.set none) b | continue
       let some u ← found.get | continue
       -- `Q R u` with nothing else that depends on the input
       let some Q ← withLocalDeclD `r natTy fun r => withLocalDeclD `y natTy fun y => do
@@ -1790,9 +1798,7 @@ def cutProve (P : Expr) (hyps : Array Expr) (inputs : Array Range) (narrow upper
       let enc := mkLambda `y .default natTy (.bvar 0)
       let r := mkAppN (mkConst ``cut_value) #[natTy, Q, enc, R, R, u, nE, ← mkEqRefl R, hE, hS]
       note fun _ => return s!"cut: one number below {n}"
-      let mut prf := mkExpectedPropHint r (← mkEq b' (mkConst ``true))
-      for (ty, h) in steps.reverse do prf ← mkEqTrans (mkExpectedPropHint h ty) prf
-      return some (mkExpectedPropHint prf P)
+      return some (mkExpectedPropHint (← beforeChoice steps (mkExpectedPropHint r (← mkEq b' (mkConst ``true)))) P)
     throwError "cut: no value of a table equals a number of the contract"
   catch ex =>
     saved.restore
@@ -1813,7 +1819,7 @@ def boundsProve (P : Expr) (inputs : Array Range) : MetaM (Option Expr) := do
       let some (n, h) ← bNat { inputs, hyps := #[], cache := ← IO.mkRef {}, fuel := ← IO.mkRef 2000 } e | return false
       nums.modify (·.push (e, n, h))
       return true
-    let b' ← expose stop b
+    let some (b', chosen) ← exposeChosen inputs stop (nums.set #[]) b | throwError "bounds: an input outside of numbers"
     -- one number after the other
     let us ← nums.get
     let mut cur := b'
@@ -1830,7 +1836,7 @@ def boundsProve (P : Expr) (inputs : Array Range) : MetaM (Option Expr) := do
     note fun _ => return s!"bounds: numbers of the contract {us.toList.map (·.2.1)}"
     let mut prf := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true)
     for (Q, u, n, h) in steps.reverse do prf := mkAppN (mkConst ``cut_number) #[Q, u, mkNatLit n, h, prf]
-    return some (mkExpectedPropHint prf P)
+    return some (mkExpectedPropHint (← beforeChoice chosen (mkExpectedPropHint prf (← mkEq b' (mkConst ``true)))) P)
   catch ex =>
     saved.restore
     note fun _ => return s!"{← ex.toMessageData.toString}"
