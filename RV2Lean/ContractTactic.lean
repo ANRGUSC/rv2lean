@@ -116,6 +116,8 @@ structure St where
   heads : List (Nat × Nat × Nat × Nat) := []
   /-- the branches that this path has split at, one entry for each time -/
   opens : List Nat := []
+  /-- how many of them only skip a few computing instructions -/
+  dias : Nat := 0
   /-- the registers have their names for this arrival at the head of a loop -/
   named : Bool := false
   deriving Inhabited
@@ -3143,6 +3145,16 @@ partial def step (st : St) : M Next := do
     match c.decided with
     | some b => return one b c.proof
     | none =>
+      -- how often this path has stood here without an answer, and the loop it is in
+      let times := (st.opens.filter (· == st.pc)).length
+      let inLoop := st.heads.find? fun (h, l, _) => h ≤ st.pc && st.pc ≤ l
+      let dia ← if cx.noFold || cx.loop.isSome then pure false else diamondAt st c w
+      -- The second way of running starts here, before the facts are asked about terms that hold the rounds before: in a loop,
+      -- at a branch that was open the last time while a register holds a computed value, or at a second joinable branch.
+      if !cx.fold && !cx.noFold && cx.trial.isNone && cx.loop.isNone && inLoop.isSome then
+        if (dia && st.dias ≥ 1) || (times ≥ 1 && (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r)) then
+          note fun _ => s!"second way: asked at {st.pc}"
+          throw (.internal foldId {})
       let quick ← ruledOut st c.cond
       match quick with
       | .no k => return one false (st.factProof k (.bvar 0))
@@ -3156,25 +3168,12 @@ partial def step (st : St) : M Next := do
         if let some e ← few c.cond then return ← pick st e
       let ha := under st (.lam `h c.cond (.bvar 0) .default)
       let hn := under st (.lam `h (notE c.cond) (c.noPf (.bvar 0)) .default)
-      let dia ← if cx.noFold || cx.loop.isSome then pure false else diamondAt st c w
-      if dia then
-        if cx.fold then
-          if let some nx ← merge st c w fun k n =>
-              mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, k, n]) then
-            return nx
-        else if cx.trial.isNone && st.opens.contains st.pc then
-          note fun _ => s!"second way: a joinable branch again at {st.pc}"
-          throw (.internal foldId {})
-      -- how often this path has stood here without an answer, and the loop it is in
-      let times := (st.opens.filter (· == st.pc)).length
-      let inLoop := st.heads.find? fun (h, l, _) => h ≤ st.pc && st.pc ≤ l
-      if !cx.fold && !cx.noFold && cx.trial.isNone && cx.loop.isNone && times ≥ 2 && inLoop.isSome then
-        -- a loop that computes on its own results and ends on them
-        if (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r) then
-          note fun _ => s!"second way: an open branch for the third time at {st.pc}"
-          throw (.internal foldId {})
+      if dia && cx.fold then
+        if let some nx ← merge st c w fun k n =>
+            mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, k, n]) then
+          return nx
       note fun _ => s!"open branch at {st.pc}, time {times + 1}, facts {st.facts.size}{if cx.trial.isSome then ", trial" else ""}"
-      let st := if cx.noFold then st else {st with opens := st.pc :: st.opens}
+      let st := if cx.noFold then st else {st with opens := st.pc :: st.opens, dias := if dia then st.dias + 1 else st.dias}
       if let some k ← loopDue explore st then throw (restart k)
       -- In the second way of running the data may let a loop go on for ever. Only the premises can end it, and a leaf can ask
       -- them: from the second time on, the side that stays in the loop is first tried as a contradiction.
