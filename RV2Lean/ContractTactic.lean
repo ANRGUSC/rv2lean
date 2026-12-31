@@ -275,9 +275,14 @@ abbrev M := ReaderT Cx (StateRefT Stats MetaM)
 
 /-- A line on standard error while the run goes on, if the variable `RV2LEAN_NOTES` is set. Messages of Lean come only at the end,
 and a run that is stopped at the time limit shows none. Numbers and plain words only. -/
-def note (s : Unit → String) : M Unit := do
+def noteLine (s : Unit → String) : IO Unit := do
   if (← IO.getEnv "RV2LEAN_NOTES").isSome then
-    IO.eprintln s!"note {(← IO.monoMsNow) % 10000000} steps {(← get).steps} paths {(← get).paths} omega {(← get).calls}: {s ()}"
+    let line := s!"note {(← IO.monoMsNow) % 10000000} {s ()}"
+    -- from a thread of its own: the streams of the thread that elaborates are kept for the messages
+    discard <| IO.asTask (prio := .dedicated) (IO.eprintln line)
+def note (s : Unit → String) : M Unit := do
+  let t ← get
+  noteLine fun _ => s!"steps {t.steps} paths {t.paths} omega {t.calls}: {s ()}"
 
 def St.reg (st : St) (r : Nat) : Expr := (st.regs.get r).getD (lit 0)
 def projs (n : Nat) (e : Expr) : Expr := n.fold (fun _ _ e => .proj ``And 0 e) e

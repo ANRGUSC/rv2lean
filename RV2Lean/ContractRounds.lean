@@ -128,6 +128,11 @@ def madeUp (k i : Nat) : Nat := ((i + 1) * 2654435761 + (k + 1) * 40503 * (i + 7
 
 end Rounds
 
+/-- A line on standard error, with the number of goals, if `RV2LEAN_NOTES` is set. -/
+elab "contract_note" t:str : tactic => do
+  let gs ← getUnsolvedGoals
+  noteLine fun _ => s!"leaf: {t.getString}, {gs.length} goals"
+
 /-- `contract_rounds => tac`: match the words of the contract with the names of the rounds and replace them, proving each match
 with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
 elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
@@ -146,6 +151,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       if ty.isAppOfArity ``LT.lt 4 && (ty.getArg! 2).isFVar && litOf? (ty.getArg! 3) == some two32 then small := small.insert (ty.getArg! 2)
     return (eqs.filter fun (x, _) => small.contains x, bytes)
   if names.isEmpty then return
+  noteLine fun _ => s!"rounds: {names.size} names, {bytes.size} bytes"
   -- two made-up inputs, and the value of every name on them
   let mut inputs : Array (Std.HashMap Expr Nat) := #[]
   for k in [0:2] do
@@ -169,6 +175,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       if x != y && big c && big d then
         let key := (a + two32 * c, b + two32 * d)
         unless table.contains key do table := table.insert key (addN x (mulN (numeral two32) y))
+  noteLine fun _ => s!"rounds: {known.size} names with values, table of {table.size}"
   let mut caches : Array (Std.HashMap Expr (Option Nat)) := #[{}, {}]
   let mut failed : Std.HashSet Expr := {}
   let mut count : Nat := 0
@@ -182,6 +189,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
         if d.isImplementationDetail || skip.contains d.fvarId then continue
         let ty ← instantiateMVars d.type
         if ← isProp ty then ts := ts ++ Rounds.plainTerms ty
+      noteLine fun _ => s!"rounds: {ts.size} terms to look at"
       ts := ts.qsort fun a b => a.approxDepth < b.approxDepth
       let mut found : Option (Expr × Expr) := none
       for t in ts do
@@ -200,6 +208,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       return (found, caches)
     caches := caches'
     let some (t, m) := found | break
+    noteLine fun _ => s!"rounds: a match, depth {t.approxDepth}"
     -- prove the match with the equations of its own names only
     let saved ← saveState
     let h? ← g.withContext do
@@ -217,6 +226,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       saved.restore
       failed := failed.insert t
       trace[RV2Lean.contract] "rounds: a match by value was not proved"
+      noteLine fun _ => "rounds: not proved"
       continue
     -- replace the term in the goal and in the facts
     g ← g.withContext do
@@ -236,6 +246,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
         if let some g' := step? then g := g'
       return g
     count := count + 1
+    noteLine fun _ => "rounds: proved and replaced"
   trace[RV2Lean.contract] "rounds: {count} terms of the contract replaced by names"
   -- the names are plain numbers from here on
   if count > 0 then

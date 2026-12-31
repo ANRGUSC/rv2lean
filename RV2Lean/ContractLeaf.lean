@@ -1168,6 +1168,7 @@ syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| contract_leaf [$xs,*]) => `(tactic| (
       intros
+      contract_note "start"
       contract_pin
       try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
       try contract_strings
@@ -1175,8 +1176,11 @@ macro_rules
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
       all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
         CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
+      contract_note "unfolded"
       all_goals (contract_rounds => first | (contract_floor; done) | contract_near)
+      contract_note "rounds done"
       all_goals contract_ite
+      contract_note "conditionals asked"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min
       all_goals contract_slices
@@ -1187,5 +1191,6 @@ macro_rules
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
       all_goals contract_filled
+      contract_note "the rules"
       contract_end))
 end RV2Lean.Contract.Auto
