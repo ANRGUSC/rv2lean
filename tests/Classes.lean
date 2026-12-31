@@ -55,4 +55,10 @@ example (hx : x = V.add p.toNat q.toNat) : True := by
 example (hx : x = V.byte (V.or (V.sltu 59 p.toNat) (V.shl (V.sltu 132 q.toNat) 2)) 0) :
     x = (BitVec.ofNat 8 ((if p.toNat < 60 then 0 else 1) + 4 * ((if q.toNat < 133 then 0 else 1) + 64 * r.toNat))).toNat := by
   contract_classes
+
+-- values that code without branches selects by a mask, at the end of a leaf as a whole
+example (hx : x = V.or (V.and (V.shr p.toNat 5) (V.sra (V.sub p.toNat 100) 31))
+      (V.shl (V.and (V.shr q.toNat 5) (V.sra (V.sub q.toNat 100) 31)) 4)) :
+    x = (if p.toNat < 100 then p.toNat / 32 else 0) + 16 * (if q.toNat < 100 then q.toNat / 32 else 0) := by
+  contract_end
 end
