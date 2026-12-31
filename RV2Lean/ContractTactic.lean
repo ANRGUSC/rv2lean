@@ -3526,6 +3526,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     if logOn then note "second run starts"
     let r ← attempt true false
     if let .error ex := r then say m!"the run with summaries first: {ex.toMessageData}"
+    if let .error ex := r then if logOn then note s!"second run failed: {((← ex.toMessageData.toString).replace "\n" " ").take 300}"
     return r
   let r ← attempt false true
   say m!"first run: {match r with | .ok _ => m!"ok" | .error ex => if isTooWide ex then m!"too wide" else ex.toMessageData}"

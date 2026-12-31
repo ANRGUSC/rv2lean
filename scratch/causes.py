@@ -78,6 +78,8 @@ for line in sys.stdin:
         out.append('axioms: ' + m[1])
     elif re.search(r'excessive memory consumption|dumped core|Killed', line):
         out.append('the Lean process ended at its memory limit')
+    elif m := re.fullmatch(r'RVLOG (\d+) second run failed: (.*)', line):
+        log.append((int(m[1]), 'second run failed: ' + reason(m[2], LEAF)))
     elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|split before the loop at|path|step|second run starts)[A-Za-z0-9 :]*)', line):
         log.append((int(m[1]), m[2]))
     elif line.strip():
@@ -92,7 +94,7 @@ print(f'{other} other lines not shown')
 # the log of a run that may have ended at a limit: all but the calls to omega, then the last lines, and the slowest calls
 if log:
     t0 = log[0][0]
-    calls, slow, start = 0, [], None
+    calls, slow, start, steps = 0, [], None, 0
     for t, text in log:
         if text.startswith('omega?'):
             start, calls = (t, text), calls + 1
@@ -100,7 +102,9 @@ if log:
             if start and t - start[0] >= 1000:
                 slow.append(f'{(start[0] - t0) / 1000:.1f} s: {start[1]} took {t - start[0]} ms')
             start = None
+        elif text.startswith(('step', 'path')):
+            steps += 1
         else:
             print(f'log {(t - t0) / 1000:.1f} s: {text}')
-    print(f'log: {calls} calls to omega; slow ones: {slow[-20:]}')
+    print(f'log: {calls} calls to omega; slow ones: {slow[-8:]}; {steps} lines about steps and paths')
     print('log, last lines:', [f'{(t - t0) / 1000:.1f} s: {x}' for t, x in log[-6:]])
