@@ -374,3 +374,4 @@ grep -q 'must use the frame' "$o/small.judge"
 tests/loops.sh
 tests/tables.sh
 tests/rounds.sh
+tests/runs.sh

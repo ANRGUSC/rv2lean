@@ -1366,7 +1366,19 @@ elab "contract_refute" : tactic => do
     return ids
   -- a premise without conditionals is about the last round itself
   if ids.isEmpty then
-    evalTactic (← `(tactic| contract_near))
+    let pf? ← g.withContext do
+      let asks ← roundTool.questions
+      let some ask := asks[0]? | return none
+      for d in (← getLCtx).foldl (fun ds d => d :: ds) [] do
+        if d.isImplementationDetail then continue
+        let t := (← instantiateMVars d.type).consumeMData
+        unless t.isAppOfArity ``LT.lt 4 || t.isAppOfArity ``LE.le 4 do continue
+        if (t.getArg! 2).isFVar || (RoundMatch.spoken roundTool t).isEmpty then continue
+        if let some h ← ask (notE t) then return some (Expr.app h d.toExpr)
+      return none
+    let some pf := pf? | throwError "contract_refute: no premise against the tests of the path"
+    g.assign pf
+    replaceMainGoal []
     return
   let (_, g) ← g.revert ids (preserveOrder := true)
   replaceMainGoal [g]

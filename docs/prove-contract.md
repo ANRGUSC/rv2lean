@@ -239,11 +239,24 @@ method is the one of ARM2Lean.
    entries, and one stretch per block.
 4. An input beyond every number that the contract compares it with needs no truth table: bounds decide each comparison, one element of a list after the other.
 
-The kernel keeps all numbers of one check until its end. So each check is small and a theorem of its own: 512 entries, 128 blocks, 1024 entries for a
+5. [Sorted runs](../RV2Lean/ContractRuns.lean). A contract may give a number by a list of runs, `L.foldl (fun k p => if start p ≤ c then value p else k) k0`, also with
+   the comparison the other way round, and over a list of lists. With increasing starts that is a step function of `c`. From 256 runs on it is read as one: on the inputs of a run
+   each bit of its value is constant, so one shift and one mask of each bit plane check it, and no comparison needs a truth table (`TV.runs`). `c` must be the input itself and
+   the starts must be increasing and within the inputs. Any other list is read a comparison at a time.
+   For inputs that no start separates, the value is one number (`RunsBetw`).
+6. The cut (`cut_value`), tried when the truth tables leave the goal open. If the code makes its result from one value of a table and the contract makes it from one number of
+   the input, the search looks for that number by its values at 24 inputs, proves by truth tables that the two are equal for every input, and the kernel then tries the rest of the goal
+   for each number below a bound of at most 4096. So output bytes, texts and signed entries need no truth table. Conditions of the contract that bounds decide are replaced by their branch.
+
+The kernel keeps all numbers of one check until its end. So each check is small and a theorem of its own: 512 entries, 128 blocks, 128 runs, 1024 entries for a
 bound, and each comparison when there are more than 20 input bits. The first run counts such loads (`tables` in the line `contract-run`). If there are none, the
 generated module is the same as without this rule. `set_option trace.RV2Lean.contract true` shows the steps. [tests/tables.sh](../tests/tables.sh) has a lookup
 through two tables, one that the contract gives by a list of limits, one of signed bytes at a signed argument, and contracts that differ
-from the code, two of them at one argument, which must stay open.
+from the code, two of them at one argument, which must stay open. [tests/runs.sh](../tests/runs.sh) has contracts
+with 300 to 1500 runs: a field of a table entry, a table in two stages, output bytes computed from the number, and a list of lists. It also has seven contracts that differ from the code
+in one run or outside the range, two contracts whose list is no step function
+of the input, and a correct function that stays open. Another way to search the list, such as from its end, is read by the older rules, one comparison at a time: that closes for some
+hundred runs and gets slow for thousands. A wrong contract with more than a thousand runs can end at the time limit for the same reason.
 
 A two-stage table with a small first stage still takes the old route of one path per entry and can hit the memory limit: with 512 first-stage entries a correct function ended at 6 GB, with 2048 it proves in seconds.
 
@@ -265,8 +278,9 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
 * A table at a long index needs one input word with at most 22 open bits, an index that is linear in the low bits of the input and in the entry of at most one
   earlier table, and constant data that the path hasn't written. The contract must use comparisons, sums, products with constants, bit operations, and division and
-  remainder by powers of two. A table inside a loop with a summary isn't covered, nor are three stages with input bits at each stage. A contract with several
-  thousand ranges costs one truth table for each comparison.
+  remainder by powers of two. A table inside a loop with a summary isn't covered, nor are three stages with input bits at each stage. A list of ranges in another
+  shape than the sorted runs above costs one truth table for each comparison. The cut needs one table value and one number of the contract that are equal, and nothing else in the
+  goal may depend on the input. A table entry for a group of consecutive inputs, such as one byte for eight of them, is outside the block rule.
 * Equations that need reasoning about products of unknown words often stay open. For bit operations the byte-wise rule covers
   this much: the word is at most 32 bits, shifts in it are by 8, 16 or 24 bits, a path fact fixes whole bytes of it (the fact
   may be about a word or about one byte of a word), and the bytes left unknown have at most 4096 combinations together, which
