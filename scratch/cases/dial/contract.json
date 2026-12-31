@@ -1,0 +1,1 @@
+{"id": "dial", "params": [{"name": "x", "kind": "u32"}, {"name": "y", "kind": "u32"}], "returns": "u32"}
