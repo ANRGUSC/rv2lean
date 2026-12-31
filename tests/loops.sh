@@ -44,6 +44,11 @@ cases = {
              "s' == s && strip' == s.dropLast.map (· ^^^ 0x40) ++ List.replicate (91 - s.length) 0x2e"),
     'badge': ('badge', [R, R], '[]', '[s, out]', "[s', out']", 's.idxOf 0 + 1 == s.length && s.length ≤ 200 && out.length == 210',
               "s' == s && o.ret == (if 8 ≤ s.length then 1 else 0) && out' == splice out 0 (if 8 ≤ s.length then s.dropLast.map (· ^^^ 0x15) ++ [0x21] else List.replicate 10 0x3f)"),
+    # controls with nested conditionals at the end of a path
+    'pennant': ('pennant', [R, W, W, W, B], '[t, m, l, d]', '[p]', "[p']", 't.toNat ≤ m.toNat && m.toNat ≤ l.toNat && l.toNat ≤ p.length',
+                "p' == List.replicate t.toNat 0x52 ++ List.replicate (m.toNat - t.toNat) (if d == 0 then 0x24 else 0x61) ++ List.replicate (l.toNat - m.toNat) 0x47 ++ p.drop l.toNat"),
+    'blind': ('blind', [R, R, W, W], '[n, d]', '[v, p]', "[v', p']", 'v.length == n.toNat && n.toNat ≤ p.length && d.toNat ≤ n.toNat',
+              "v' == v && p' == List.replicate d.toNat 0x77 ++ (v.map (· ^^^ 0x0c)).drop d.toNat ++ p.drop n.toNat"),
     'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
              "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
     # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
@@ -95,7 +100,7 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts join clip trail either relay slots knit gate even tape badge; do
+for case in tail raise veil parts join clip trail either relay slots knit gate even tape badge pennant blind; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]
