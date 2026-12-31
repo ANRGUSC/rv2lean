@@ -125,6 +125,7 @@ Contract SHA-256 {hashlib.sha256(text.encode()).hexdigest()} -/
 open RV2Lean.Contract
 set_option maxRecDepth 100000
 set_option linter.all false
+set_option trace.RV2Lean.contract true
 namespace RV2Lean.{space}{name}
 
 /-- The bytes of the executable segment. -/

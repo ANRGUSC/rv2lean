@@ -786,7 +786,7 @@ elab "contract_words" : tactic => do
     for a in ← wordTerms goal #[] do
       let some (t, ha) ← wordOf a | continue
       let (r, _) ← ((do
-        let some (bs, hb) ← bytesOf t | do trace[RV2Lean.contract] "no bytes for {t}"; return none
+        let some (bs, hb) ← bytesOf t | do trace[RV2Lean.contract] "no bytes"; return none
         -- bytes that a fact fixes, modulo 256, which is all that a byte of a word shows
         let mut fixed : Array (Expr × Nat × Expr) := #[]
         for (ft, fh) in facts do
@@ -807,7 +807,7 @@ elab "contract_words" : tactic => do
           | some (_, v, h) => out := out.push (lit v); hs := hs.push h; used := true
           | none => out := out.push bs[j]!; hs := hs.push (reflNat (modN bs[j]! (lit 256)))
         unless used do
-          trace[RV2Lean.contract] "no fact fixes a byte of {bs}; facts fix {fixed.map (·.1)}"
+          trace[RV2Lean.contract] "no fact fixes a byte"
           return none
         let (n, hn) ← normCat out[0]! out[1]! out[2]! out[3]!
         let e := chain (cat bs) (cat out) (some (lem "cat_fix" (bs ++ out ++ hs))) (n, hn)
@@ -817,7 +817,7 @@ elab "contract_words" : tactic => do
       let toNat := mkApp2 (.const ``BitVec.toNat []) wE a
       let pf := lem "bv_named" #[wE, a, n, trans toNat t n ha hn]
       -- a mistake in the terms above must show here, not in the kernel at the end
-      try Meta.check pf catch ex => trace[RV2Lean.contract] "a rewrite of {a} doesn't check: {ex.toMessageData}"; continue
+      try Meta.check pf catch ex => trace[RV2Lean.contract] "a rewrite doesn't check"; continue
       eqs := eqs.push pf
     if eqs.isEmpty then throwError "contract_words: no short word that a fact fixes a byte of"
     let some g' ← rewriteAll g eqs | throwError "contract_words: closed"
