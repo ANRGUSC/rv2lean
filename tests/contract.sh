@@ -176,11 +176,11 @@ clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestand
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_wind "$o/wind.o" -o "$o/wind.elf"
 bin/rv2lean prove-contract "$o/wind" --elf "$o/wind.elf" --out "$o/wind/out" --limit 200 > "$o/wind.json"
 python3 benchmarks/contracts/judge.py "$o/wind" "$o/wind.elf" "$o/wind/out"
-# A meter of three words that adds a count times a constant. The sum of 64 bits carries into the third word, and the compiler finds
+# A meter of three words, with a label behind it that stays, that adds a count times a constant. The sum of 64 bits carries into the third word, and the compiler finds
 # that carry by comparing the high words, with a branch for the case that they are equal. The contract speaks about one number of 96 bits.
 # With another constant in the contract nothing is proved. `dial` depends on the low three bits of two words only.
 cat > "$o/meter.c" <<'C'
-void cc2lean_meter(unsigned total[3], unsigned frames) {
+void cc2lean_meter(unsigned total[4], unsigned frames) {
   unsigned long long low = (unsigned long long)total[1] << 32 | total[0];
   unsigned long long sum = low + frames * 48000ull;
   total[0] = sum;
@@ -200,10 +200,10 @@ import CC2Lean
 open CC2Lean
 namespace meter
 def pre (i : In) : Bool := match i.scalars, i.regions with
-  | [n], [total] => n.toNat < 2^32 && total.length == 12
+  | [n], [total] => n.toNat < 2^32 && total.length == 16
   | _, _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
-  | [n], [total], [total'] => total' == bytes 12 (le total + n.toNat * $rate)
+  | [n], [total], [total'] => total' == splice total 0 (bytes 12 (le (slice total 0 12) + n.toNat * $rate))
   | _, _, _ => false
 def contract : Contract := ⟨pre, post⟩
 end meter
