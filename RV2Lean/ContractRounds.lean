@@ -327,6 +327,8 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
         let key := (vs.zip us).map fun (a, c) => a + two32 * c
         unless table.contains key do table := table.insert key ((ys.flatMap fun y => xs.map fun x => addN x (mulN (numeral two32) y)).extract 0 4)
   noteLine fun _ => s!"rounds: {words.size} words with values"
+  -- a number that is cut into bytes: the rules for bytes read the shorter quotients
+  let cut (t : Expr) : Bool := t.isAppOfArity ``HDiv.hDiv 6 && (litOf? (t.getArg! 5)).any (fun n => n < two32 && n ≥ 256)
   let mut failed : Std.HashSet Expr := {}
   let mut found' : Array Expr := #[]
   let mut count : Nat := 0
@@ -334,7 +336,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
     -- the smallest term of the contract with the value of a word or of a pair of words
     let found ← g.withContext do
       for t in Rounds.plainTerms (← instantiateMVars (← g.getType)) do
-        if failed.contains t then continue
+        if failed.contains t || cut t then continue
         let some vs ← values t | continue
         if let some ms := table[vs]? then
           if !ms.contains t then return some (t, ms)
@@ -478,6 +480,44 @@ elab "contract_decided" : tactic => do
   replaceMainGoal [g]
 
 theorem N.mulhu_open (a b : Nat) : V.mulhu a b = a * b / 4294967296 := rfl
+
+/-- Write small quotients that are equal as linear terms in one way, in the goal and in the facts: the index of a table as the run computes
+it, and as the contract does. A condition on the one is then a condition on the other. -/
+elab "contract_same" : tactic => do
+  let mut g ← getMainGoal
+  let ids ← g.withContext do
+    let mut ids : Array FVarId := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      let ty ← instantiateMVars d.type
+      if (← isProp ty) && (Rounds.plainTerms ty).any (·.isAppOfArity ``HDiv.hDiv 6) then ids := ids.push d.fvarId
+    return ids
+  let (all, g') ← g.revert ids (preserveOrder := true)
+  g := g'
+  let eqs ← g.withContext do
+    let (cx, _) ← leafCx
+    let mut kept : Array Expr := #[]
+    let mut eqs : Array (Expr × Expr) := #[]
+    for t in Rounds.plainTerms (← instantiateMVars (← g.getType)) do
+      unless t.isAppOfArity ``HDiv.hDiv 6 && t.hasFVar && kept.size < 12 do continue
+      let (r, _) ← ((do try pure (some (← ub t).1) catch _ => pure none : M _).run cx).run {}
+      unless r.any (· ≤ 65536) do continue
+      let mut same := false
+      for u in kept do
+        if let some h := (← ((linear #[] (eqNat t u)).run cx).run {}).1 then
+          eqs := eqs.push (t, hinted (eqNat t u) h)
+          same := true
+          break
+      unless same do kept := kept.push t
+    return eqs
+  for (t, h) in eqs do
+    g ← g.withContext do
+      let ty ← instantiateMVars (← g.getType)
+      unless (ty.find? (· == t)).isSome do return g
+      let r ← g.rewrite ty h
+      g.replaceTargetEq r.eNew r.eqProof
+  let (_, g') ← g.introNP all.size
+  replaceMainGoal [g']
 
 /-- The names that stand in `e` as numbers of the contract: as a summand, a factor, or a side of a comparison. -/
 partial def Rounds.spoken (e : Expr) : Std.HashSet Expr := Id.run do
