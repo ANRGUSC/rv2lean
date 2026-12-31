@@ -1172,8 +1172,8 @@ theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
   have := e j h1
   rwa [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2] at this
 
-/-- One byte of a filled region against one byte of the list that the contract asks for. -/
-macro "contract_byte" : tactic => `(tactic| (
+/-- One byte of a filled region against one byte of the list that the contract asks for: conditionals from the outside, one at a time. -/
+macro "contract_byte_outer" : tactic => `(tactic| (
   simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_dropLast, List.length_dropLast, List.getElem?_cons, List.getElem?_nil,
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
     List.cons_append, List.nil_append, List.getD_eq_getElem?_getD, Nat.sub_sub, Nat.reduceAdd]
@@ -1189,6 +1189,35 @@ macro "contract_byte" : tactic => `(tactic| (
     | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
          BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
        first | contract_near | contract_table | contract_last))))
+
+/-- The same with all conditionals split at once, each condition being decided first where the facts do. -/
+macro "contract_byte_split" : tactic => `(tactic| (
+  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_cons, List.getElem?_nil,
+    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
+    List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
+  contract_ite
+  all_goals (repeat' split)
+  all_goals (try (simp only [N.map_at]; repeat' split))
+  all_goals contract_power
+  all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
+  all_goals contract_index
+  all_goals (first
+    | rfl
+    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
+         BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
+       first | contract_near | contract_table | contract_last))))
+
+/-- `contract_byte_outer`, and `contract_byte_split` on the goal as it was if that fails or leaves a goal open. Limits of depth and
+heartbeats count as a failure too. The error is the one of the second way. -/
+elab "contract_byte" : tactic => do
+  let s ← saveState
+  let done ← tryCatchRuntimeEx
+    (do Tactic.withoutRecover (evalTactic (← `(tactic| (contract_byte_outer; done)))); return true)
+    (fun _ => return false)
+  unless done do
+    s.restore
+    trace[RV2Lean.contract] "one byte of a list: all conditionals at once"
+    evalTactic (← `(tactic| contract_byte_split))
 
 /-- Drop hypotheses that say nothing new: `True`, copies, and conjunctions whose parts are there one by one. -/
 def dropCopies (g : MVarId) : MetaM MVarId := g.withContext do
