@@ -156,6 +156,22 @@ follow, or the run can't go on at an address inside the loop, the run looks for 
 3. What a loop has stored is a filled part of the block: `n` bytes from some place on, given by a function of the index, and the old bytes elsewhere.
    The length may be any number, so at the return the region is compared with the contract at one index that stands for all.
 
+#### The second run
+
+If the run fails and there was a loop, a second run starts from the beginning. It starts early if the splits on inputs along one path
+multiply to more than 2000, which is about as many paths as fit in five minutes. The second run
+
+* doesn't split on an input with more than 8 values, and takes a summary whatever the count,
+* lets an address have an unknown part anywhere, such as a block behind another one of unknown length in a buffer of the program,
+* splits on a truth value that masks a word, as in `x ? p : 0` without a branch,
+* takes the start value of a byte as unknown if the code writes to the data around it. So a counter that goes up before it is set to 0
+  doesn't make the theorem conditional.
+
+If the second run fails too, the error of the first one is reported. If that one was only stopped early, it goes on to its own end.
+Rows that end `inconclusive` can therefore take longer than before.
+
+#### What is tried and in which order
+
 A wrong guess ends as a failed proof, never as an accepted one. Unrolling comes first where a loop may run at most 64 times, and it is the
 only way for a loop without a plan. A loop that may run longer and has a plan gets a summary at once, and the run doesn't go back to unrolling
 if the proof then fails. The number 64 is that of the sibling tools: about as many paths as a run can afford for one
@@ -177,7 +193,7 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
   that doesn't depend on earlier iterations, the exit is linear in the index, and an iteration stores at most once into a
   block, next to the store before it and going up. So sums and checksums, loops that end on the data (such as the search for the end of a string),
   and fills from the end have none. The lemmas cover stores of 2 and 4 bytes, but no example here shows that a contract about them closes.
-  A region that the code writes both at constant places and in such a loop stays open.
+  A region may be written both at constant places and by such a loop.
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
 * Equations that need reasoning about products of unknown words often stay open. For bit operations the byte-wise rule covers
