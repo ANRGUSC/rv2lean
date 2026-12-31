@@ -1,5 +1,6 @@
 import Lean
 import RV2Lean.ContractLoop
+import RV2Lean.ContractTable
 
 /-! The tactic that runs a function symbolically. It is a search program: it chooses lemmas
 from `ContractRun`, `ContractMeets` and `ContractNorm` and the kernel checks the proof that
@@ -271,6 +272,11 @@ structure Stats where
   plans : Std.HashMap Nat Plan := {}
   /-- trial runs so far for a branch -/
   asked : Std.HashMap Nat Nat := {}
+  /-- tables that were read at an index without a small range: block, place and length, with the number and the proof that the block
+  holds it; the largest entry for a length and a distance of entries, with its proof; and how many such reads there were -/
+  tabs : Std.HashMap (Nat × Nat × Nat) (Expr × ByteArray × Expr) := {}
+  tops : Std.HashMap ((Nat × Nat × Nat) × (Nat × Nat × Nat)) (Nat × Expr) := {}
+  tables : Nat := 0
 
 abbrev M := ReaderT Cx (StateRefT Stats MetaM)
 
@@ -332,6 +338,10 @@ where
     let w (s : String) (xs : Array Expr) : Nat × Expr := (two32, lem s xs)
     match f.constName? with
     | some ``V.byte => return (256, lem "lt_byte" a)
+    | some ``V.tab =>
+      let some n := litOf? a[1]! | throwError "no bound for {x}"
+      let m := 2 ^ (8 * n)
+      return (m, mkAppN (.const ``lt_tab []) (a ++ #[lit m, reflNat (lit m)]))
     | some ``V.sltu => return (2, lem "lt_sltu" a)
     | some ``V.slt => return (2, lem "lt_slt" a)
     | some ``V.slti => return (2, lem "lt_slti" a)
@@ -2449,6 +2459,181 @@ def placeOf (cx : Cx) (x : Expr) : Option (Nat × Expr × Expr) := do
   let b := cx.blocks[o]!
   return (o, lit b.base, sumE ts (c - b.base))
 
+/-! ### Constant tables at an index with many values
+
+A load from constant data at an index with a small range is one path per value. Otherwise the value is `V.tab T n i`: the word of `n` bytes at
+place `i` of the table `T`. The path condition gets the largest entry that the index can reach, so that this value can be the index of another table. -/
+
+def hasTab (e : Expr) : Bool := (e.find? (·.isAppOfArity ``V.tab 3)).isSome
+
+/-- Masks that only clear low bits, as quotients: `V.and (V.shr x k) (2 ^ 32 - 2 ^ m) = x / 2 ^ (k + m) * 2 ^ m`. Gives the new term and the equations used. -/
+def openMasks (e : Expr) : M (Expr × Array (Expr × Expr)) := do
+  let mut eqs : Array (Expr × Expr) := #[]
+  let mut news : Array (Expr × Expr) := #[]
+  let mut todo := #[e]
+  while !todo.isEmpty do
+    let t := todo.back!
+    todo := todo.pop
+    if let some (a, me) := isV "and" t then
+      if let some mask := litOf? me then
+        let r := two32 - mask
+        if 1 < r && mask < two32 && r == 2 ^ r.log2 then
+          let m := r.log2
+          let (x, k) := match isV "shr" a with
+            | some (x, ke) => match litOf? ke with
+              | some k => (x, k % 32)
+              | none => (a, 0)
+            | none => (a, 0)
+          if let some hx ← below x two32 then
+            let shr := x != a || k != 0
+            let q := 2 ^ (k + m)
+            let new := mulN (divN x (lit q)) (lit r)
+            let h := if shr then mkAppN (.const ``and_shr []) #[x, (isV "shr" a).get!.2, me, lit m, lit q, lit r, hx, reflTrue, reflNat (lit q), reflNat (lit r)]
+              else mkAppN (.const ``and_high []) #[x, me, lit m, hx, reflTrue]
+            eqs := eqs.push (eqNat t new, hinted (eqNat t new) h)
+            news := news.push (t, new)
+            continue
+    for a in t.getAppArgs do todo := todo.push a
+  return (e.replace fun t => (news.find? (·.1 == t)).map (·.2), eqs)
+
+/-- A number that divides `e`, as a guess. 0 divides only 0. -/
+partial def factorOf (e : Expr) : Nat :=
+  if let some n := litOf? e then n else
+  let a := e.getAppArgs
+  match e.getAppFn.constName? with
+  | some ``V.add => Nat.gcd (factorOf a[0]!) (factorOf a[1]!)
+  | some ``V.mul => factorOf a[0]! * factorOf a[1]!
+  | some ``V.shl => match litOf? a[1]! with
+    | some k => factorOf a[0]! * 2 ^ (k % 32)
+    | none => 1
+  | some ``HAdd.hAdd => if a.size == 6 then Nat.gcd (factorOf a[4]!) (factorOf a[5]!) else 1
+  | some ``HMul.hMul => if a.size == 6 then factorOf a[4]! * factorOf a[5]! else 1
+  | _ => 1
+
+/-- The low `n` bytes of a number, by halves. -/
+partial def bytesOfNum (x n : Nat) (out : ByteArray := .empty) : ByteArray :=
+  if n ≤ 8 then (List.range n).foldl (fun o k => o.push (x >>> (8 * k)).toUInt8) out else
+  let h := n / 2
+  bytesOfNum (x >>> (8 * h)) (n - h) (bytesOfNum (x % 2 ^ (8 * h)) h out)
+
+/-- `prove?` with equations that hold on every path. -/
+def proveWith (st : St) (more : Array (Expr × Expr)) (goal : Expr) : M (Option Expr) :=
+  withReader (fun cx => {cx with facts := cx.facts ++ more}) (prove? st goal)
+
+/-- The table of `len` bytes from place `lo` of data block `o` on: the number, its bytes, and the proof that the block holds it. The number
+is a definition, so that terms stay small. -/
+def tableAt (o lo len : Nat) : M (Expr × ByteArray × Expr) := do
+  let cx ← read
+  if let some r := (← get).tabs[(o, lo, len)]? then return r
+  let b := cx.blocks[o]!
+  let .data d := b.kind | throwError "no table"
+  let g := cx.target.data[d]!.seg
+  let T := (g.bits >>> (8 * lo)) % 2 ^ (8 * len)
+  let name ← mkAuxDeclName `table
+  addDecl (.defnDecl { name, levelParams := [], type := nat, value := lit T, hints := .abbrev, safety := .safe })
+  let TE := Expr.const name []
+  let start := mkApp (.const ``Obj.start []) b.orig
+  let type := mkAppN (.const ``Tab []) #[start, lit lo, lit len, TE]
+  let seg := mkApp3 (.const ``Seg.mk []) (lit g.base) (lit g.size) (lit g.bits)
+  let pf ← if cx.dry then pure default else addTheorem type (mkAppN (.const ``tab_of []) #[start, seg, lit lo, lit len, TE,
+    mkApp2 (.const ``Eq.refl [1]) (.forallE `a nat nat .default) start, reflTrue])
+  let r := (TE, bytesOfNum T len, pf)
+  modify fun s => {s with tabs := s.tabs.insert (o, lo, len) r}
+  return r
+
+/-- The largest of the `N` entries of `n` bytes at distance `S` of a table, and a proof for each of them. The kernel keeps the numbers of a
+check until its end, and each is as long as the table: so no check has more than 1024 entries. -/
+def largestEntry (key : Nat × Nat × Nat) (n S N : Nat) : M (Nat × Expr) := do
+  if let some r := (← get).tops[(key, n, S, N)]? then return r
+  let (T, bytes, _) ← tableAt key.1 key.2.1 key.2.2
+  let mut top := 0
+  for e in [0:N] do
+    let mut v := 0
+    for k in [0:n] do v := v + (bytes.get! (e * S + k)).toNat * 256 ^ k
+    top := max top v
+  let mut pf := default
+  unless (← read).dry do
+    let bool := Expr.const ``Bool []
+    let ok (e : Expr) : Expr := mkApp2 (.const ``Nat.ble []) (mkApp3 (.const ``Truth.rdP []) T (mulN e (lit S)) (lit n)) (lit top)
+    let p := Expr.lam `e nat (ok (.bvar 0)) .default
+    let Q := Expr.lam `e nat (mkApp3 (.const ``Eq [1]) bool (ok (.bvar 0)) (.const ``Bool.true [])) .default
+    pf := mkApp (.const ``Truth.upto_zero []) Q
+    let mut j := 0
+    while j < N do
+      let m := min 1024 (N - j)
+      let one := mkApp2 (.const ``Truth.allB []) (lit m) (.lam `i nat (ok (addN (lit j) (.bvar 0))) .default)
+      let h ← addTheorem (mkApp3 (.const ``Eq [1]) bool one (.const ``Bool.true [])) reflTrue
+      pf := mkAppN (.const ``Truth.upto_more []) #[Q, lit j, lit m, pf, mkAppN (.const ``Truth.part_of []) #[p, lit j, lit m, h]]
+      j := j + m
+  let r := (top, pf)
+  modify fun s => {s with tops := s.tops.insert (key, n, S, N) r}
+  return r
+
+/-- A load of `n` bytes at the address `x` from constant data. -/
+structure TabLoad where
+  block : Nat
+  /-- place in the block, and the value -/
+  j : Expr
+  value : Expr
+  /-- the address is this place; the load fits the block; the word there is the value -/
+  at' : Expr
+  fits : Expr
+  word : Expr
+  /-- a bound of the value -/
+  top : Option (Expr × Expr)
+
+def tabLoad (st : St) (x : Expr) (n : Nat) : M (Option TabLoad) := do
+  let cx ← read
+  if cx.trial.isSome then return none
+  let (ts, c) := addends x
+  if ts.isEmpty || ts.any fun t => cx.ptrs.contains t || t == cx.sp then return none
+  let some o := cx.blocks.findIdx? fun b => (b.kind matches .data _) && b.base ≤ c && c < b.base + b.size.getD 0 | return none
+  let b := cx.blocks[o]!
+  let .data d := b.kind | return none
+  unless cx.target.data[d]!.loaded && b.layers.isEmpty && st.mem[o]!.top == 0 do return none
+  let lo := c - b.base
+  let z := b.size.getD 0
+  if z < lo + n then return none
+  let (i, eqs) ← openMasks (sumE ts 0)
+  let hint := eqs
+  -- how far the index can go
+  let cap := z - lo - n + 1
+  let ask (k : Nat) := proveWith st hint (ltN i (lit k))
+  let some h0 ← ask cap | return none
+  let mut low := 0
+  let mut m := cap
+  let mut hm := h0
+  while low + 1 < m do
+    let k := (low + m) / 2
+    match ← ask k with
+    | some h => m := k; hm := h
+    | none => low := k
+  let len := m - 1 + n
+  let j := addN i (lit lo)
+  let some hx ← proveWith st hint (eqNat x (addN (lit b.base) j)) | return none
+  let key := (o, lo, len)
+  let (T, _, hT) ← tableAt key.1 key.2.1 key.2.2
+  modify fun s => {s with fresh := s.fresh.insert d, tables := s.tables + 1}
+  let v := mkApp3 (.const ``V.tab []) T (lit n) i
+  let word := mkAppN (.const ``tab_word []) #[mkApp (.const ``Obj.start []) b.orig, lit lo, lit len, T, lit n, i, j, hT, reflTrue, reflNat j,
+    mkAppN (.const ``tab_in []) #[i, lit n, lit m, lit len, hm, reflNat (lit len)]]
+  let fits := mkAppN (.const ``tab_fits []) #[i, lit lo, lit n, lit m, lit z, hm, reflTrue]
+  -- the entries are apart by a number that divides the index
+  let mut S := factorOf i
+  let mut hs := mkApp (.const ``Nat.mod_one []) i
+  if S > 1 then
+    match ← proveWith st hint (eqNat (modN i (lit S)) (lit 0)) with
+    | some h => hs := h
+    | none => S := 1
+  if S == 0 then S := 1
+  let N := (m - 1) / S + 1
+  let (top, hB) ← largestEntry key n S N
+  let top ← if top + 1 < 2 ^ (8 * n) then
+      let hi := mkAppN (.const ``Nat.lt_of_lt_of_le []) #[i, lit m, mulN (lit N) (lit S), hm, leProof m (N * S)]
+      pure (some (ltN v (lit (top + 1)), mkAppN (.const ``tab_le []) #[T, lit n, lit S, lit N, lit top, i, hi, hs, hB]))
+    else pure none
+  return some { block := o, j, value := v, at' := hx, fits, word, top }
+
 /-- An access of `n` bytes at a place that depends on the index of a loop, or in a block that a loop has filled, or in the second run at any place that is not constant: the block,
 the place in it, and proofs that the address is this place and that the block is long enough. -/
 def unknownPlace (st : St) (x : Expr) (n : Nat) (isLoad : Bool) : M (Option (Nat × Expr × Expr × Expr)) := do
@@ -3114,13 +3299,14 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
     | _, _ => same := mkAppN (.const ``alike_keep []) #[b.expr, ls, ls', same]
   return mkAppN (.const ``Goal.rebase []) #[cx.E0, st0.P, listE cx.blocks, listE blocks0, symE st0, under st0 same, names inner]
 
-partial def pick (st : St) (e : Expr) : M Next := do
+partial def pick (st : St) (e : Expr) (other : M (Option Next) := return none) : M Next := do
   let cx ← read
   if cx.trial.isSome then throwError "one path for each value of {e} at pc {st.pc}"
   let some (e, lo, n, hlo, h) ← interval st e
     | do
       -- inside a loop, a summary doesn't need the value
       if let some k ← loopDue explore st (stuck := true) then throw (restart k)
+      if let some r ← other then return r
       throwError "no small range for {e} at pc {st.pc}"
   let fan := st.fan * n
   if cx.watch && fan > fanLimit && n > 8 && (← cx.saw.get) then throw (.internal restartId (KVMap.empty.setNat `wide fan))
@@ -3296,6 +3482,32 @@ partial def step (st : St) : M Next := do
       let cx' ← cx.withBlocks (cx.blocks.set! o (b.push (.over j n y (mkAppN (.const ``over []) #[j, lit n, y, b.start]))))
       let k ← withReader (fun _ => cx') (explore {st with pc := next})
       return .done (mkAppN (.const ``Goal.storeOn []) (args.push k))
+  -- constant data at an index with many values
+  let table : M (Option Next) := do
+    unless isLoad do return none
+    let some t ← tabLoad st x n | return none
+    let b := cx.blocks[t.block]!
+    let goalAddr := match hx with
+      | none => t.at'
+      | some h => mkApp6 (.const ``Eq.trans [1]) nat raw x (addN (mkApp (.const ``Obj.base []) b.expr) t.j) h t.at'
+    let (extE, u', r) ← if ext == "" then pure (.lam `x nat (.bvar 0) .default, t.value, (t.value, none)) else do
+      let f := Expr.const (vn ext) []
+      pure (f, .app f t.value, ← normExt ext t.value)
+    let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+    let fT := Expr.forallE `a nat nat .default
+    let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
+      (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
+    let args := base ++ #[lit rd.val, raw, lit n, t.value, v, extE, lit t.block, b.expr, t.j, hf, hl, b.here,
+      under st goalAddr, under st t.fits, under st t.word, under st (h.getD (reflNat v))]
+    let st' := {st with pc := next, regs := if rd.val == 0 then st.regs else st.regs.put rd.val v}
+    match t.top with
+    | none => return some (.go st' fun k => mkAppN (.const ``Goal.loadAt []) (args.push k))
+    | some (c, hc) =>
+      let st'' := fact st' c
+      let both := mkApp4 (.const ``And.intro []) st.P c (.bvar 0) hc
+      return some (.go st'' fun k => mkAppN (.const ``Goal.loadAt []) (args.push
+        (mkAppN (.const ``Goal.weaken []) #[cx.E, st.P, st''.P, symE st', under st both, k])))
+  if hasTab x then if let some r ← table then return r
   let (pl, st) ← locate st x n
   match pl with
   | .split e =>
@@ -3321,7 +3533,7 @@ partial def step (st : St) : M Next := do
           under st goalAddr, under st fits, reflNat u, under st (h.getD (reflNat v))]
         return .go {st with pc := next, regs := if rd.val == 0 then st.regs else st.regs.put rd.val v} fun k =>
           mkAppN (.const ``Goal.load []) (args.push k)
-    pick st e
+    pick st e table
   | .known o j pf fits =>
     let b := cx.blocks[o]!
     let goalAddr := match hx with
@@ -3640,7 +3852,8 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let t1 ← IO.monoMsNow
   let js := Json.mkObj [("frame", toJson stats.deep), ("loaded", toJson stats.fresh.toList), ("written", toJson stats.dirty.toList),
     ("steps", toJson stats.steps), ("paths", toJson stats.paths), ("omega", toJson stats.calls), ("omega_ms", toJson stats.omegaMs),
-    ("leaf_ms", toJson stats.leafMs), ("loops", toJson stats.loops), ("loop_trials", toJson stats.trials), ("ms", toJson (t1 - t0))]
+    ("leaf_ms", toJson stats.leafMs), ("loops", toJson stats.loops), ("loop_trials", toJson stats.trials),
+    ("tables", toJson stats.tables), ("ms", toJson (t1 - t0))]
   logInfo m!"contract-run {js.compress}"
   if dry then goal.admit else goal.assign pf
 
