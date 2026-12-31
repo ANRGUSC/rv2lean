@@ -331,6 +331,9 @@ def closeShared (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
     | none => left := left.push g
     let t1 ← IO.monoMsNow
     if t1 - t0 > 300 then tool.note fun _ => s!"shared: a goal took {t1 - t0} ms"
+    if t1 - t0 > 2000 && (← tool.loud) then
+      let text := toString (← g.withContext (ppExpr goal))
+      tool.note fun _ => s!"shared: slow {text.replace "\n" " "}"
   tool.note fun _ => s!"shared: {left.size} goals left"
   setGoals left.toList
 
@@ -339,7 +342,7 @@ replace them, proving each match with `tac`. Without names that a run by rounds 
 def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   let mut g ← getMainGoal
   -- the names: a number with a bound of `2 ^ 32` and an equation, both as hypotheses
-  let (names, small, inputs) ← g.withContext do
+  let (names, inputs) ← g.withContext do
     let mut eqs : Array (Expr × Expr × FVarId) := #[]
     let mut small : Std.HashMap Expr FVarId := {}
     let mut inputs : Array (Expr × Nat) := #[]
@@ -351,7 +354,7 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
         if x.isFVar && (← inferType x) == nat && !v.containsFVar x.fvarId! then eqs := eqs.push (x, v, d.fvarId)
       if ty.isAppOfArity ``LT.lt 4 && (ty.getArg! 2).isFVar && litOf? (ty.getArg! 3) == some W then
         small := small.insert (ty.getArg! 2) d.fvarId
-    return (eqs.filter fun (x, _) => small.contains x, small, inputs)
+    return (eqs.filter fun (x, _) => small.contains x, inputs)
   tool.note fun _ => s!"rounds: {names.size} names, {inputs.size} inputs"
   -- The facts move into the goal, so that replacing a term there gives no hypothesis a new name. The equations and bounds of
   -- the names stay where they are.
