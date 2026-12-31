@@ -79,12 +79,15 @@ theorem mul_near (W Q : Int) (hW : 0 < W) : W * Q ≤ -W ∨ Q = 0 ∧ W * Q = 0
   · subst h; simp
   · subst h; simp
   · have := Int.mul_le_mul_of_nonneg_left h (Int.le_of_lt hW); right; right; right; omega
-theorem carry_eq {a b : Nat} {x y s c W Q E : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) (h : a = b) (e : x - y = s + c - W * Q)
-    (s0 : 0 ≤ s) (s1 : s < W) (c0 : 0 ≤ c) (c1 : c ≤ 1) (hE : Q - c = E) : E = 0 := by
+/-- `a` is the sum of `b`, a word `u` and a carry `v`, less `Q` times `W`. If `a = b`, the carry out is the carry in. -/
+theorem carry_eq {a b u v n1 n2 n : Nat} {x y s c W Q E : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) (hu : (u : Int) = s) (hv : (v : Int) = c)
+    (h : a = b) (_ : a ≤ n1) (_ : b ≤ n2) (lu : u ≤ n) (lv : v ≤ 1) (_ : (n1 : Int) < W) (_ : (n2 : Int) < W) (hn : (n : Int) < W)
+    (e : x - y = s + c - W * Q) (hE : Q - c = E) : E = 0 := by
   have := mul_near W Q (by omega); omega
-theorem carry_ne {a b : Nat} {x y s c W Q E : Int} {n k : Nat} (ha : (a : Int) = x) (hb : (b : Int) = y) (h : a ≠ b) (la : a ≤ n) (lb : b ≤ k)
-    (hn : (n : Int) < W) (hk : (k : Int) < W) (e : x - y = s + c - W * Q)
-    (s0 : 0 ≤ s) (s1 : s < W) (c0 : 0 ≤ c) (c1 : c ≤ 1) (hE : (s + c) / W = E) : E = 0 := by
+/-- If `a ≠ b`, the word and the carry have no carry of their own. -/
+theorem carry_ne {a b u v n1 n2 n : Nat} {x y s c W Q E : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) (hu : (u : Int) = s) (hv : (v : Int) = c)
+    (h : a ≠ b) (la : a ≤ n1) (lb : b ≤ n2) (lu : u ≤ n) (lv : v ≤ 1) (h1 : (n1 : Int) < W) (h2 : (n2 : Int) < W) (hn : (n : Int) < W)
+    (e : x - y = s + c - W * Q) (hE : (s + c) / W = E) : E = 0 := by
   have := mul_near W Q (by omega)
   rw [← hE]; exact Int.ediv_eq_zero_of_lt (by omega) (by omega)
 
@@ -599,56 +602,57 @@ open Auto in
 partial def wide (names : Std.HashMap Expr (Expr × Expr)) (e : Expr) : Bool :=
   (e.find? fun t => t.isAppOf ``V.mulhu || t.isAppOf ``V.mul).isSome || (names.toList.any fun (x, v, _) => e.containsFVar x.fvarId! && wide (names.erase x) v)
 
-/-- A fact of the path about a sum of words and one of its summands: `x - y = s + c - W * Q` with a word `s`, a carry `c` and quotients `Q`. -/
-structure Carry where
-  s : Poly
-  c : Poly
-  W : Nat
-  Q : Poly
-
-def carryOf (d : Poly) : FM (Option Carry) := do
-  let atoms := (← get).atoms
-  let floor (m : Mon) := m.size == 1 && atoms[m[0]!]!.floor.isSome
-  let W := d.foldl (fun (g : Nat) (c, m) => if floor m && c.natAbs > 1 then Nat.gcd g c.natAbs else g) 0
-  if W < 2 then return none
-  let Q : Poly := (d.filter fun (c, m) => floor m && c.natAbs > 1).map fun (c, m) => (-(c / (W : Int)), m)
-  let c := d.filter fun (c, m) => floor m && c.natAbs == 1
-  let s := d.filter fun (_, m) => !floor m
-  let some (lc, hc) ← interval c | return none
-  let some (ls, hs) ← interval s | return none
-  if 0 ≤ lc && hc ≤ 1 && 0 ≤ ls && hs < W then return some ⟨s, c, W, Q⟩
+/-- The other summands of a sum of words that has `y` as one of its summands. -/
+partial def others (e : Expr) (y : Poly) : FM (Option (List Expr)) := do
+  let .app (.app (.const ``V.add _) a) b := e.consumeMData | return none
+  for (u, v) in [(a, b), (b, a)] do
+    if (← fnf u).1 == y then return some [v]
+  for (u, v) in [(a, b), (b, a)] do
+    if let some r ← others u y then return some (v :: r)
   return none
 
-/-- What a fact `a = b` or `a ≠ b` says about the quotients in the normal forms of `a` and `b`: one of them is a sum of the others. If a
-sum of words is equal to one of its summands, the carry out is the carry in, and the quotient with the smallest divisor is replaced, since a
-quotient of the others is one quotient again. If they differ, the rest has no carry of its own. -/
+/-- What a fact `a = b` or `a ≠ b` says about the quotients in the normal forms of `a` and `b`, if `a` is a sum of `b`, a word and perhaps
+a carry. If they are equal, the carry out is the carry in, and the quotient with the smallest divisor is replaced, since a quotient of the
+others is one quotient again. If they differ, the word and the carry have no carry of their own. -/
 def pinOf (a b : Expr) (eq : Bool) (h : Expr) : FM Unit := do
-  let (x, ha) ← fnf a
-  let (y, hb) ← fnf b
-  for (a, b, x, y, ha, hb, h) in [(a, b, x, y, ha, hb, h), (b, a, y, x, hb, ha, ← mkAppM (if eq then ``Eq.symm else ``Ne.symm) #[h])] do
-    let some ⟨s, c, W, Q⟩ ← carryOf (x.pAdd (y.pSmul (-1))) | continue
+  for (a, b, h) in [(a, b, h), (b, a, ← mkAppM (if eq then ``Eq.symm else ``Ne.symm) #[h])] do
+    let (y, hb) ← fnf b
+    let some rest ← others a y | continue
+    let bounded (e : Expr) : FM (Expr × Nat × Expr) := do
+      let some (n, h) ← (← get).upper e | throwError "no bound"
+      return (e, n, h)
+    let rest ← rest.mapM bounded
+    -- the word first, then what is at most one
+    let zero := mkNatLit 0
+    let ((u, n, hu), (v, _, hv)) ← match rest with
+      | [x] => pure (x, (zero, 1, mkExpectedPropHint (mkApp (mkConst ``Nat.zero_le) (mkNatLit 1)) (mkNatLE zero (mkNatLit 1))))
+      | [x, y] => if y.2.1 == 1 then pure (x, y) else if x.2.1 == 1 then pure (y, x) else continue
+      | _ => continue
+    let some (n1, ha1) ← (← get).upper a | continue
+    let some (n2, hb1) ← (← get).upper b | continue
+    let (x, ha) ← fnf a
+    let (s, hs) ← fnf u
+    let (c, hc) ← fnf v
+    -- the word size of the run
+    let W : Nat := 4294967296
+    unless n < W && n1 < W && n2 < W do continue
+    let D := (s.pAdd c).pAdd (y.pAdd (x.pSmul (-1)))
+    unless D.all fun (k, _) => k % (W : Int) == 0 do continue
+    let Q : Poly := D.map fun (k, m) => (k / (W : Int), m)
     let WE := iLit W
     let xE ← polyE x; let yE ← polyE y; let sE ← polyE s; let cE ← polyE c; let QE ← polyE Q
     let e ← identity (← mkEq (iSub xE yE) (iSub (iAdd sE cE) (iMul WE QE)))
-    let s0 ← linear (mons [s]) (fun mk => iLe (iLit 0) (s.pExprWith mk)) (some ⟨s, true, 0⟩)
-    let s1 ← linear (mons [s]) (fun mk => mkAppM ``LT.lt #[s.pExprWith mk, WE]) (some ⟨s, false, W - 1⟩)
-    let c0 ← linear (mons [c]) (fun mk => iLe (iLit 0) (c.pExprWith mk)) (some ⟨c, true, 0⟩)
-    let c1 ← linear (mons [c]) (fun mk => iLe (c.pExprWith mk) (iLit 1)) (some ⟨c, false, 1⟩)
-    let sides := #[a, b, xE, yE, sE, cE, WE, QE]
-    let (E, hE) ← if eq then do
-        let E := Q.pAdd (c.pSmul (-1))
-        let hE ← identity (← mkEq (iSub QE cE) (← polyE E))
-        pure (E, mkAppN (mkConst ``carry_eq) (sides ++ #[← polyE E, ha, hb, h, e, s0, s1, c0, c1, hE]))
+    let less (n : Nat) : MetaM Expr := do mkDecideProof (← mkAppM ``LT.lt #[castE (mkNatLit n), WE])
+    let E ← if eq then pure (Q.pAdd (c.pSmul (-1))) else pure (← divP (s.pAdd c) W).1
+    let EE ← polyE E
+    let sides := #[a, b, u, v, mkNatLit n1, mkNatLit n2, mkNatLit n, xE, yE, sE, cE, WE, QE, EE, ha, hb, hs, hc, h, ha1, hb1, hu, hv,
+      ← less n1, ← less n2, ← less n, e]
+    let hE ← if eq then pure (mkAppN (mkConst ``carry_eq) (sides.push (← identity (← mkEq (iSub QE cE) EE))))
       else do
-        let some (n, hn) ← (← get).upper a | continue
-        let some (k, hk) ← (← get).upper b | continue
-        unless n < W && k < W do continue
-        let less (n : Nat) : MetaM Expr := do mkDecideProof (← mkAppM ``LT.lt #[castE (mkNatLit n), WE])
         let r := s.pAdd c
-        let (E, h1) ← divP r W
+        let (_, h1) ← divP r W
         let h0 ← identity (← mkEq (iAdd sE cE) (← polyE r))
-        let hE := mkAppN (mkConst ``fl_cong) #[iAdd sE cE, ← polyE r, WE, ← polyE E, h0, h1]
-        pure (E, mkAppN (mkConst ``carry_ne) (sides ++ #[← polyE E, mkNatLit n, mkNatLit k, ha, hb, h, hn, hk, ← less n, ← less k, e, s0, s1, c0, c1, hE]))
+        pure (mkAppN (mkConst ``carry_ne) (sides.push (mkAppN (mkConst ``fl_cong) #[iAdd sE cE, ← polyE r, WE, EE, h0, h1])))
     let atoms := (← get).atoms
     let mut best : Option (Nat × Nat × Int) := none
     for (k, m) in E do
@@ -659,8 +663,8 @@ def pinOf (a b : Expr) (eq : Bool) (h : Expr) : FM Unit := do
     let some (i, _, k) := best | continue
     let v := (E.filter (·.2 != #[i])).pSmul (-k)
     let ae := atoms[i]!.e
-    let hv ← identity (← mkEq ae (iAdd (← polyE v) (iMul (iLit k) (← polyE E))))
-    let hv := mkAppN (mkConst ``pin_of) #[ae, ← polyE v, ← polyE E, iLit k, hE, hv]
+    let hv ← identity (← mkEq ae (iAdd (← polyE v) (iMul (iLit k) EE)))
+    let hv := mkAppN (mkConst ``pin_of) #[ae, ← polyE v, EE, iLit k, hE, hv]
     modify fun s => { s with pins := s.pins.insert i (v, hv) }
     return
 

@@ -405,8 +405,15 @@ partial def lowOf (k : Nat) (e : Expr) : M (Expr × Expr) := do
     -- one order of the operands, so that the same bits are the same term
     if s.lt r then return (v2 op s r, lem "low_swap" #[e, v2 op r s, v2 op s r, mE, h, lem s!"{op}_swap" #[r, s]])
     return (v2 op r s, h)
-  for op in ["xor", "and", "or"] do
+  -- the contract's own operations on numbers are these by definition
+  for (op, h) in [("xor", ``HXor.hXor), ("and", ``HAnd.hAnd), ("or", ``HOr.hOr)] do
     if let some (a, b) := isV op e then return ← two op a b
+    if e.isAppOfArity h 6 && e.getArg! 0 == nat then return ← two op (e.getArg! 4) (e.getArg! 5)
+  if let some (a, b) := isV "shl" e then
+    if let some n := litOf? b then
+      let c := numeral (2 ^ (n % 32) % m)
+      let (r, ha) ← lowOf k a
+      return (mulN r c, lem "low_shl" #[a, b, r, c, mE, cut, ha, reflNat (modN c mE)])
   if let some (a, b, c, d) := isCat e then
     let (r, ha) ← lowOf k a
     return (r, lem "low_cat" #[a, b, c, d, r, mE, cut, ha])

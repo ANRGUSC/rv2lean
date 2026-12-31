@@ -384,6 +384,8 @@ theorem low_add {a b r s m : Nat} (hm : 4294967296 % m = 0) (ha : a % m = r % m)
   unfold V.add; rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm)]; exact low_plus ha hb
 theorem low_mul {a b r s m : Nat} (hm : 4294967296 % m = 0) (ha : a % m = r % m) (hb : b % m = s % m) : V.mul a b % m = r * s % m := by
   unfold V.mul; rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm)]; exact low_times ha hb
+theorem low_shl {a b r c m : Nat} (hm : 4294967296 % m = 0) (ha : a % m = r % m) (hc : 2 ^ (b % 32) % m = c % m) : V.shl a b % m = r * c % m := by
+  unfold V.shl; rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm)]; exact low_times ha hc
 theorem low_sub {a b r s m : Nat} (hm : 4294967296 % m = 0) (h0 : 0 < m) (hl : b < 4294967296) (ha : a % m = r % m) (hb : b % m = s % m) :
     V.sub a b % m = (r + (m - 1) * s) % m := by
   unfold V.sub
