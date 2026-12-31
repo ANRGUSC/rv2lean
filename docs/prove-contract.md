@@ -209,8 +209,8 @@ The kernel keeps all numbers of one check until its end. So each check is small 
 bound, and each comparison when there are more than 20 input bits. The first run counts such loads (`tables` in the line `contract-run`). If there are none, the
 generated module is the same as without this rule. `set_option trace.RV2Lean.contract true` shows the steps. [tests/tables.sh](../tests/tables.sh) has a lookup
 through two tables, one that the contract gives by a list of limits, one of signed bytes at a signed argument, and contracts that differ
-from the code, two of them at one argument, which must stay open. [tests/runs.sh](../tests/runs.sh) has two contracts
-with some hundred runs, one of them about output bytes, and three that differ from the code.
+from the code, two of them at one argument, which must stay open. [tests/runs.sh](../tests/runs.sh) has contracts
+with 300 to 3000 runs: a field of a table entry, a table in two stages, a text picked by the number, and a list of lists. It also has nine contracts that differ from the code in one run or outside the range.
 
 A two-stage table with a small first stage still takes the old route of one path per entry and can hit the memory limit: with 512 first-stage entries a correct function ended at 6 GB, with 2048 it proves in seconds.
 
