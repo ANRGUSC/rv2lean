@@ -1,5 +1,6 @@
 import Lean
 import RV2Lean.ContractLoop
+import RV2Lean.ContractScan
 
 /-! The tactic that runs a function symbolically. It is a search program: it chooses lemmas
 from `ContractRun`, `ContractMeets` and `ContractNorm` and the kernel checks the proof that
@@ -238,6 +239,8 @@ structure Cx where
   watch : Bool := false
   /-- set when a path is at the head of a loop that a summary could be about -/
   saw : IO.Ref Bool
+  /-- first occurrences of a byte that the precondition puts inside a region (`ContractScan`) -/
+  firsts : Array Scan.First := #[]
 
 structure Stats where
   steps : Nat := 0
@@ -1337,7 +1340,7 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
   withLocalDeclD `p st.P fun p => do
     let mut all := cx.facts
     for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
-    let fs ← relevant (all ++ (← lookups st all goal p)) goal
+    let fs ← relevant (all ++ (← lookups st all goal p) ++ Scan.facts cx.firsts all) goal
     match ← linear fs goal with
     | none => return none
     | some h => return some (h.abstract #[p])
@@ -2069,6 +2072,7 @@ def finishPath (st : St) : M Expr := do
       some (eqNat (mkApp2 (.const ``List.length [0]) bv8 (mkApp3 (.const ``List.drop [0]) bv8 (lit m) cx.regions[k]!)) (subN len (lit m)),
         mkApp3 (.const ``List.length_drop [0]) bv8 (lit m) cx.regions[k]!)
   let facts := facts ++ lens ++ pins
+  let facts := facts ++ Scan.facts cx.firsts facts
   let abs := getds ++ drops
   -- Values get names, so that no step of the leaf evaluates them inside the contract.
   let mut vals : Array Expr := #[]
@@ -2713,7 +2717,12 @@ where
             unless c.containsFVar i.fvarId! do
               unless outer vs c do throwError "a condition on data: {c}"
               continue
-            for b in ← boundsFrom c i (outer (vs.push i)) do unless cs.contains b do cs := cs.push b
+            -- a condition on a byte that the loop reads gives a bound only after the linear rule has refused it (`ContractScan`)
+            let bs ← try boundsFrom c i (outer (vs.push i)) catch ex =>
+              match Scan.bound (← read).firsts c i (outer vs) with
+              | some b => pure #[b]
+              | none => throw ex
+            for b in bs do unless cs.contains b do cs := cs.push b
         return some (now, cs)) | return none
       cands := cs
       if next == p.grow then break
@@ -3059,7 +3068,10 @@ partial def step (st : St) : M Next := do
       let cx' ← cx.withBlocks (cx.blocks.set! o (b.push (.over j n y (mkAppN (.const ``over []) #[j, lit n, y, b.start]))))
       let k ← withReader (fun _ => cx') (explore {st with pc := next})
       return .done (mkAppN (.const ``Goal.storeAt []) (args.push k))
-  let (pl, st) ← locate st x n
+  let (pl, st) ← try locate st x n catch ex =>
+    -- inside a loop, a summary may show that the access stays in its region
+    if let some k ← loopDue explore st (stuck := true) then throw (restart k)
+    throw ex
   match pl with
   | .split e =>
     if isLoad && n == 1 then
@@ -3337,6 +3349,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     memLen := memLen, ptrs := ptrs, roomR := roomR, regions := regions, scalars := scalars, blocks := blocks
     hpre := hpre, facts := facts, bounds := bounds, fetches := fetches, shapes := shapes, leaf := leaf, dry := dry, maxSteps := steps
     E0 := E, ok0 := ok, saw := ← IO.mkRef false }
+  let cx := {cx with firsts := ← Scan.firsts facts fun goal => do return (← ((linear facts goal).run cx).run' {})}
   -- arguments in their shortest form first
   let go : M Expr := do
     let mut st := st
