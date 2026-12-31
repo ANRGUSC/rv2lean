@@ -87,3 +87,15 @@ void cc2lean_label(const uint8_t *s, uint8_t *card) {
   __asm__ volatile("" : : "r"(t) : "memory");
   for (uint32_t i = 0; i < 96; i++) card[i] = t[i];
 }
+/* A text in brackets if it is short, else its first 12 characters. */
+uint32_t cc2lean_quote(const uint8_t *s, uint8_t *out) {
+  uint32_t n = length(s);
+  if (n < 20) {
+    out[0] = '<';
+    for (uint32_t i = 0; i < n; i++) out[1 + i] = s[i];
+    out[1 + n] = '>';
+    return n + 2;
+  }
+  for (uint32_t i = 0; i < 12; i++) out[i] = s[i];
+  return 12;
+}

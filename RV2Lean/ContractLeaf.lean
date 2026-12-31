@@ -1028,12 +1028,6 @@ elab "contract_power" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
-/-- DEBUG -/
-elab "contract_mark" s:str : tactic => do
-  let gs ← getUnsolvedGoals
-  let n ← gs.foldlM (init := 0) fun a g => do return a + (← (← instantiateMVars (← g.getType)).numObjs)
-  mark s!"{s.getString} goals {gs.length} size {n}"
-
 /-- The byte at the place of the first 0 is 0. -/
 elab "contract_first" : tactic => do
   let g ← getMainGoal
@@ -1112,6 +1106,26 @@ partial def outerIte (g : MVarId) (n : Nat) : MetaM (List MVarId) := g.withConte
       else if opened.isNone then opened := some c
     if let some c := opened then
       if n == 0 then return [g]
+      -- "the index is `k`", in the forms `j = k` and `j - k = 0`: a list of single bytes asks this for one `k` after the other.
+      -- One bound takes the place of all the answers "no", as each of them would double the work of `omega`.
+      if let some (j, k) := place? c then
+        let (yes, no) ← g.byCases (eqNat j (numeral k)) `at
+        let mut out := []
+        let (_, y) ← substCore yes.mvarId yes.fvarId (symm := false) (tryToSkip := true)
+        if let some y ← tidy y #[] (arith := true) then out ← outerIte y (n - 1)
+        let next ← no.mvarId.withContext do
+          let (cx, facts) ← leafCx
+          let some h ← settle cx facts (ltN (numeral k) j) | return no.mvarId
+          let mut old := #[no.fvarId]
+          for d in ← getLCtx do
+            if let some (_, _, a, b) := (← instantiateMVars d.type).app4? ``LT.lt then
+              if b == j && (numOf? a).any (· < k) then old := old.push d.fvarId
+          let (_, next) ← (← no.mvarId.assert `low (ltN (numeral k) j) h).intro1P
+          next.tryClearMany old
+        if next == no.mvarId then
+          let some next ← no.mvarId.withContext (do tidy no.mvarId #[← mkAppM ``eq_false #[.fvar no.fvarId]]) | return out
+          return out ++ (← outerIte next (n - 1))
+        return out ++ (← outerIte next (n - 1))
       let (yes, no) ← g.byCases c `at
       let mut out := []
       for (s, l) in [(yes, ``eq_true), (no, ``eq_false)] do
@@ -1126,13 +1140,21 @@ partial def outerIte (g : MVarId) (n : Nat) : MetaM (List MVarId) := g.withConte
   | some g => go g
   | none => return []
 where
-  tidy (g : MVarId) (hs : Array Expr) : MetaM (Option MVarId) := do
+  place? (c : Expr) : Option (Expr × Nat) := do
+    let (ty, a, b) ← c.app3? ``Eq
+    guard (ty == nat)
+    let k ← numOf? b
+    if a.isFVar then return (a, k)
+    guard (k == 0 && a.isAppOfArity ``HSub.hSub 6 && (a.getArg! 4).isFVar)
+    return (a.getArg! 4, ← numOf? (a.getArg! 5))
+  tidy (g : MVarId) (hs : Array Expr) (arith := false) : MetaM (Option MVarId) := do
     let mut thms : SimpTheorems := {}
     for h in hs, i in [0:hs.size] do thms ← thms.add (.other (.mkSimple s!"eq{i}")) #[] h
     for l in [``not_true_eq_false, ``not_false_eq_true, ``true_and, ``and_true, ``false_and, ``and_false, ``if_true, ``if_false] do
       thms ← thms.addConst l
     let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
-    return (← simpTarget g ctx).1
+    let arithmetic ← if arith then pure #[← Simp.getSimprocs] else pure #[]
+    return (← simpTarget g ctx (simprocs := arithmetic)).1
 
 elab "contract_outer" : tactic => do
   let g ← getMainGoal
@@ -1154,19 +1176,14 @@ theorem N.bytes_ext {a b : List (BitVec 8)} (h : a.length = b.length)
 macro "contract_byte" : tactic => `(tactic| (
   simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at, List.getElem?_dropLast, List.length_dropLast, List.getElem?_cons, List.getElem?_nil,
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.length_cons, List.length_nil,
-    List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
-  contract_mark "byte simp"
+    List.cons_append, List.nil_append, List.getD_eq_getElem?_getD, Nat.sub_sub, Nat.reduceAdd]
   contract_outer
-  contract_mark "byte outer"
   all_goals (repeat' split)
   all_goals (try (simp only [N.map_at]; repeat' split))
-  contract_mark "byte split"
   all_goals contract_power
   all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
-  contract_mark "byte power"
   all_goals contract_index
   all_goals contract_first
-  contract_mark "byte index"
   all_goals (first
     | rfl
     | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
@@ -1222,7 +1239,6 @@ def filledOne : TacticM Unit := do
     setGoals [← subst yes.mvarId yes.fvarId]
     evalTactic (← `(tactic| (simp only [↓reduceIte]; contract_byte)))
     unless (← getUnsolvedGoals).isEmpty do throwError "contract_filled: open"
-    mark s!"place {places.size} done"
     let some next ← no.mvarId.withContext (do rewriteAll no.mvarId #[← mkAppM ``eq_false #[.fvar no.fvarId]]) | throwError "contract_filled: a place"
     setGoals [next]
     evalTactic (← `(tactic| simp only [↓reduceIte]))
@@ -1259,9 +1275,7 @@ elab "contract_filled" : tactic => do
   let mut left := []
   for g in ← getUnsolvedGoals do
     setGoals [g]
-    mark "filled one"
     filledOne
-    mark "filled one done"
     left := left ++ (← getUnsolvedGoals)
   setGoals left
 
@@ -1373,21 +1387,16 @@ macro_rules
         Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
       all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
         CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
-      contract_mark "leaf simp"
       all_goals contract_ite
-      contract_mark "leaf ite"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min
       all_goals contract_slices
       all_goals contract_each
-      contract_mark "leaf each"
       all_goals contract_sign
       all_goals contract_norm
       all_goals (try simp only [N.as_xor, N.as_and, N.as_or, N.xor8, N.xor16, N.xor32, N.or32, N.and32] at *)
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
-      contract_mark "leaf before filled"
       all_goals contract_filled
-      contract_mark "leaf after filled"
       contract_end))
 end RV2Lean.Contract.Auto

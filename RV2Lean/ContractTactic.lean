@@ -1356,21 +1356,6 @@ where
     | some (_, _, t), i + 1 => entry t i d
     | none, _ => return if l.isAppOf ``List.nil then numOf? d else none
 
-/-- DEBUG: fixed words and numbers only, with the time, in the file that RVL_MARK names. -/
-def mark (s : String) : IO Unit := do
-  if let some f ← IO.getEnv "RVL_MARK" then
-    let h ← IO.FS.Handle.mk f .append
-    h.putStrLn s!"RVMARK {← IO.monoMsNow} {s}"
-    h.flush
-
-/-- DEBUG: print at once if the trace is on. -/
-def say (m : MessageData) : MetaM Unit := do
-  if (← getOptions).getBool `trace.RV2Lean.loop then
-    let h ← IO.FS.Handle.mk "/tmp/rvl2.say" .append
-    let rss := ((← IO.FS.readFile "/proc/self/statm").splitOn " ")[1]!.toNat! / 256
-    h.putStrLn s!"{← IO.monoMsNow} {rss}MB {← m.toString}"
-    h.flush
-
 /-- What a fact that compares a byte of a region with 0 says about the first 0 there. -/
 def firstFact (firsts : Array (Expr × Expr)) (t h : Expr) : Option (Expr × Expr) := do
   let (neg, e) := match t.not? with
@@ -1391,7 +1376,6 @@ def firstFact (firsts : Array (Expr × Expr)) (t h : Expr) : Option (Expr × Exp
 share inputs with the goal, directly or through other facts, are used. -/
 def prove? (st : St) (goal : Expr) : M (Option Expr) := do
   let cx ← read
-  say m!"ask {goal}"
   withLocalDeclD `p st.P fun p => do
     let mut all := cx.facts
     for k in [0:st.facts.size] do all := all.push (st.facts[k]!, st.factProof k p)
@@ -1403,23 +1387,17 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
     let fs ← relevant (all ++ (← lookups st all goal p)) goal
     -- with summaries there are many facts about loops: those about the goal's own inputs settle most questions
     let near ← if cx.eager then close fs goal else pure #[]
-    let t0 ← IO.monoMsNow
     let shifts := cx.eager && (goal.find? fun e => e.isAppOf ``V.shl || e.isAppOf ``V.shr).isSome
     -- bounds alone are often enough, and give the shortest proofs
     let r ← if cx.eager then linear #[] goal (whole := shifts) else pure none
     let r ← if r.isNone && shifts then linear near goal (whole := true) else pure r
     let r ← if r.isNone && cx.eager && near.size < fs.size then linear near goal else pure r
-    let t1 ← IO.monoMsNow
     let r ← if r.isSome then pure r else linear fs goal
     -- a dry run needs the answer only
     if cx.dry && cx.eager then return r.map fun _ => default
     match r with
     | none => return none
-    | some h =>
-      if (← getOptions).getBool `trace.RV2Lean.loop then
-        let n ← h.numObjs
-        if n > 6000 then say m!"PROOF {n} near {near.size} of {fs.size} {t1 - t0} ms goal {goal.getAppFn} size {← goal.numObjs}: {((toString (← ppExpr goal)).take 300).toString}"
-      return some (h.abstract #[p])
+    | some h => return some (h.abstract #[p])
 
 
 /-! ## Steps -/
@@ -1448,17 +1426,7 @@ def addTheorem (type pf : Expr) (now := false) : MetaM Expr := do
   let xs := (vars.fvarIds.filterMap lctx.find?).qsort (·.index < ·.index) |>.map (·.toExpr)
   let name ← mkAuxDeclName `part
   let decl := .thmDecl { name, levelParams := [], type := ← mkForallFVars xs type, value := ← mkLambdaFVars xs pf }
-  if (← getOptions).getBool `trace.RV2Lean.loop then
-    let t0 ← IO.monoMsNow
-    say m!"add {type.getForallBody.getAppFn} by {pf.getAppFn} type {← type.numObjs} proof {← pf.numObjs}"
-    unless pf.isAppOf ``Goal.rebase do withOptions (Elab.async.set · false) (addDecl decl)
-    if pf.isAppOf ``Goal.rebase then addDecl (.axiomDecl { name, levelParams := [], type := ← mkForallFVars xs type, isUnsafe := false })
-    let dt := (← IO.monoMsNow) - t0
-    if dt > 1500 then
-      let size (e : Expr) : MetaM Nat := do return (← e.numObjs)
-      say m!"KERNEL {dt} ms type {← size type} proof {← size pf} head {type.getForallBody.getAppFn} pf {pf.getAppFn} : {((toString type).take 1500).toString}"
-  else if now then withOptions (Elab.async.set · false) (addDecl decl)
-  else addDecl decl
+  if now then withOptions (Elab.async.set · false) (addDecl decl) else addDecl decl
   return mkAppN (.const name []) xs
 
 def aux (type pf : Expr) : M Expr := do
@@ -2221,13 +2189,11 @@ def finishPath (st : St) : M Expr := do
   let type ← mkForallFVars used stmt
   let t0 ← IO.monoMsNow
   let m ← withLCtx {} {} (mkFreshExprMVar type)
-  mark s!"leaf path {(← get).paths} eager {cx.eager} facts {facts.size} size {← type.numObjs}"
   let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
   -- an error that the tactic has only reported must stop the first run too, so that the second one can start
   if cx.watch && (← cx.saw.get) && (← instantiateMVars m).hasSorry then throwError "leaf at end of path {(← get).paths} open"
-  mark "leaf tactic ok"
   let thm ← tryCatchRuntimeEx (do aux type (← instantiateMVars m)) fun ex => throwError "check of a leaf: {ex.toMessageData}"
   modify fun s => {s with leafMs := s.leafMs + 0}
   let t1 ← IO.monoMsNow
@@ -2883,8 +2849,8 @@ def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option 
   let r ← tryCatchRuntimeEx (do return Except.ok (← withReader (fun cx => {cx with dry := true}) act)) fun ex => return .error ex
   modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt}
   match r with
-  | .ok p => say m!"loop at {head}: {if p.isSome then "a plan" else "nothing to summarise"}"; return p
-  | .error ex => say m!"loop at {head}: no plan: {ex.toMessageData}"; return none
+  | .ok p => trace[RV2Lean.loop] "loop at {head}: {if p.isSome then "a plan" else "nothing to summarise"}"; return p
+  | .error ex => trace[RV2Lean.loop] "loop at {head}: no plan: {ex.toMessageData}"; return none
 where
   new (b b' : Block) : List Layer := b'.layers.take (b'.layers.length - b.layers.length)
   grows (st st' : St) (r : Nat) : M (Option Nat) := do
@@ -3191,8 +3157,6 @@ partial def pick (st : St) (e : Expr) : M Next := do
 partial def step (st : St) : M Next := do
   let cx ← read
   modify fun s => {s with steps := s.steps + 1}
-  if (← get).steps % 100 == 0 then mark s!"steps {(← get).steps} pc {st.pc} eager {cx.eager} trial {cx.trial.isSome}"
-  if (← get).steps % 500 == 0 then say m!"steps {(← get).steps} paths {(← get).paths} pc {st.pc} trial {cx.trial.isSome} index {cx.index.size} facts {st.facts.size}"
   if (← get).steps > cx.maxSteps then
     let t ← get
     throwError "more than {cx.maxSteps} symbolic steps ({t.paths} paths done, {t.calls} calls to omega in {t.omegaMs} ms)"
@@ -3641,12 +3605,9 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch, dry}).run {})) fun ex => return .error ex
   let logged ← Core.getMessageLog
   let again : MetaM (Except Exception (Expr × Stats)) := do
-    mark "second run"
     let r ← attempt true false
-    mark s!"second run ended {match r with | .ok _ => "ok" | .error _ => "error"}"
-    if let .error ex := r then say m!"the run with summaries first: {ex.toMessageData}"
+    if let .error ex := r then trace[RV2Lean.loop] "the run with summaries first: {ex.toMessageData}"
     return r
-  mark "first run"
   -- A loop that ends on the first 0 is rarely covered by the first run, and an end that it can't prove may take minutes: it
   -- shows without proofs that it gets to the end.
   let r ← if dry || firsts.isEmpty then attempt false true else
@@ -3659,8 +3620,6 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
       cx.saw.set false
       attempt false true
     | .error ex => pure (.error ex)
-  mark s!"first run ended {match r with | .ok _ => "ok" | .error _ => "error"}"
-  say m!"first run: {match r with | .ok _ => m!"ok" | .error ex => if isTooWide ex then m!"too wide" else ex.toMessageData}"
   let r ← match r with
     | .ok _ => pure r
     | .error ex =>
