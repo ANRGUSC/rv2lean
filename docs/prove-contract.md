@@ -168,6 +168,13 @@ multiply to more than 2000, which is about as many paths as fit in five minutes.
 * takes the start value of a byte as unknown if the code writes to the data around it. So a counter that goes up before it is set to 0
   doesn't make the theorem conditional.
 
+A loop that ends on a 0 it reads, such as the search for the end of a string, has a summary only in the second run, and only if `pre`
+speaks of the first 0 of the region (`l.idxOf 0`). The place of the first 0 then bounds the index. For such a contract the first run is made
+without proofs first, because an end that it can't prove may take minutes. Here, also a loop with a count that is a number above 64 has a summary.
+
+At the end of a path, one byte of a region that a loop filled is compared with one byte of the list in `post`, in both runs. The conditionals
+of that goal are resolved from the outside, one at a time. If that fails or leaves something open, all of them are split at once.
+
 If the second run fails too, the error of the first one is reported. If that one was only stopped early, it goes on to its own end.
 Rows that end `inconclusive` can therefore take longer than before.
 
@@ -216,10 +223,10 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
   contract speaks about long regions. `--steps` stops a run earlier.
 * A loop has a summary only if its body has no call, no loop inside and at most four branches, each register grows by a constant or gets a value
   that doesn't depend on earlier iterations, the exit is linear in the index, and an iteration stores at most once into a
-  block, next to the store before it and going up. So sums and checksums, loops that end on the data (such as the search for the end of a string),
+  block, next to the store before it and going up. So sums and checksums, loops that end on other data than the first 0 of a region that `pre` speaks of,
   and fills from the end have none. The lemmas cover stores of 2 and 4 bytes, but no example here shows that a contract about them closes.
   A region may be written both at constant places and by such a loop.
-* `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
+* `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt: the first run, the second one if there is one, and every other way that is tried at the end of a path.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
 * A table at a long index needs one input word with at most 22 open bits, an index that is linear in the low bits of the input and in the entry of at most one
   earlier table, and constant data that the path hasn't written. The contract must use comparisons, sums, products with constants, bit operations, and division and
