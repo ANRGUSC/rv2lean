@@ -1119,9 +1119,12 @@ partial def outerIte (g : MVarId) (n : Nat) : MetaM (List MVarId) := g.withConte
         if let some next := next then out := out ++ (← outerIte next (n - 1))
       return out
     match ← tidy g hs with
-    | some g => go g
+    | some g => if (← instantiateMVars (← g.getType)) == t then return [g] else go g
     | none => return []
-  go g
+  -- conditions that are `True` or `False` as they stand
+  match ← tidy g #[] with
+  | some g => go g
+  | none => return []
 where
   tidy (g : MVarId) (hs : Array Expr) : MetaM (Option MVarId) := do
     let mut thms : SimpTheorems := {}
