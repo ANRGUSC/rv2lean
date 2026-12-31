@@ -33,22 +33,20 @@ theorem nat_div {a m : Nat} {x k z : Int} (ha : (a : Int) = x) (hm : (m : Int) =
   rw [Int.natCast_ediv, ha, hm, h]
 theorem nat_mod {a m : Nat} {x k q z : Int} (ha : (a : Int) = x) (hm : (m : Int) = k) (h : x / k = q) (h' : x - k * q = z) : ((a % m : Nat) : Int) = z := by
   rw [Int.natCast_emod, ha, hm, Int.emod_def, h, h']
-/-- A comparison as a number. -/
-theorem le_num {p : Prop} [Decidable p] {a b : Nat} {x y A B k D q z : Int} (ha : (a : Int) = A) (hb : (b : Int) = B) (hp : p = (x ≤ y)) (hk : 0 < k)
-    {E Q : Int} (h1 : -k ≤ y - x) (h2 : y - x < k) (hD : y - x = D) (hq : D / k = q) (hE : A - B = E) (hQ : q + 1 = Q) (h : B + E * Q = z) :
-    ((if p then a else b : Nat) : Int) = z := by
-  subst hD hq h hE hQ ha hb hp
-  by_cases h : x ≤ y
-  · rw [ite_eq_left h, show (y - x) / k = 0 from Int.ediv_eq_zero_of_lt (by omega) h2]; omega
-  · rw [ite_eq_right h, show (y - x) / k = -1 from by
-      have : (y - x) / k < 0 := Int.ediv_lt_of_lt_mul hk (by omega)
-      have : -1 ≤ (y - x) / k := (Int.le_ediv_iff_mul_le hk).2 (by omega)
-      omega]; simp
+/-- A comparison of two numbers below `K`, as a number: one more than the quotient of the difference by `K`. -/
+theorem sltu_int {a b n m : Nat} {A B D K q z : Int} (ha : (a : Int) = A) (hb : (b : Int) = B) (la : a ≤ n) (lb : b ≤ m)
+    (hn : (n : Int) < K) (hm : (m : Int) < K) (hD : B - A - 1 = D) (hq : D / K = q) (hz : q + 1 = z) : ((V.sltu a b : Nat) : Int) = z := by
+  subst hz hq hD ha hb
+  unfold V.sltu V.ltu
+  by_cases h : a < b
+  · rw [Int.ediv_eq_zero_of_lt (by omega) (by omega)]; simp [h]
+  · have hK : 0 < K := by omega
+    have h1 : ((b : Int) - a - 1) / K < 0 := Int.ediv_lt_of_lt_mul hK (by omega)
+    have h2 : -1 ≤ ((b : Int) - a - 1) / K := (Int.le_ediv_iff_mul_le hK).2 (by omega)
+    simp [h]; omega
 theorem mul_rng {a b A B : Int} (h1 : 0 ≤ a) (h2 : a ≤ A) (h3 : 0 ≤ b) (h4 : b ≤ B) : 0 ≤ a * b ∧ a * b ≤ A * B :=
   ⟨Int.mul_nonneg h1 h3, Int.le_trans (Int.mul_le_mul_of_nonneg_left h4 h1) (Int.mul_le_mul_of_nonneg_right h2 (Int.le_trans h3 h4))⟩
-theorem nat_le_int {a b : Nat} {x y : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) : (a ≤ b) = (x ≤ y) := by subst ha hb; simp
-theorem nat_lt_int {a b : Nat} {x y : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) : (a < b) = (x < y) := by subst ha hb; simp
-theorem nat_eq_int {a b : Nat} {x y : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) : (a = b) = (x = y) := by subst ha hb; apply propext; omega
+
 theorem fl_lo (e m k : Int) (hm : 0 < m) (h : k * m ≤ e) : k ≤ e / m := (Int.le_ediv_iff_mul_le hm).2 h
 theorem fl_hi (e m k : Int) (hm : 0 < m) (h : e < (k + 1) * m) : e / m ≤ k := by
   have := Int.ediv_lt_of_lt_mul hm h; omega
@@ -69,11 +67,26 @@ theorem nat_xor_ones {a m k : Nat} {x z K : Int} (ha : (a : Int) = x) (hm : Nat.
   rw [Nat.eq_of_beq_eq_true hm, xor_ones (by omega)]
   have := Nat.two_pow_pos k; omega
 theorem cast_le {a b : Nat} (h : a ≤ b) : (a : Int) ≤ (b : Int) := by omega
-theorem sltu_num (a b : Nat) : V.sltu a b = if a < b then 1 else 0 := by unfold V.sltu V.ltu; rfl
+
 theorem lt_hi {x m n : Nat} (h : x < m) (e : Nat.beq (n + 1) m = true) : x ≤ n := by
   have := Nat.eq_of_beq_eq_true e; omega
 theorem eq_num {a b : Nat} {x : Int} (ha : (a : Int) = x) (hb : (b : Int) = x) : a = b := by omega
-theorem not_le' (x y : Int) : (¬ (x ≤ y)) = (y + 1 ≤ x) := by apply propext; omega
+theorem pin_of {a v E k : Int} (h : E = 0) (e : a = v + k * E) : a = v := by subst h; simpa using e
+/-- Which multiples of `W` lie near a number. -/
+theorem mul_near (W Q : Int) (hW : 0 < W) : W * Q ≤ -W ∨ Q = 0 ∧ W * Q = 0 ∨ Q = 1 ∧ W * Q = W ∨ 2 * W ≤ W * Q := by
+  rcases (by omega : Q ≤ -1 ∨ Q = 0 ∨ Q = 1 ∨ 2 ≤ Q) with h | h | h | h
+  · have := Int.mul_le_mul_of_nonneg_left h (Int.le_of_lt hW); left; omega
+  · subst h; simp
+  · subst h; simp
+  · have := Int.mul_le_mul_of_nonneg_left h (Int.le_of_lt hW); right; right; right; omega
+theorem carry_eq {a b : Nat} {x y s c W Q E : Int} (ha : (a : Int) = x) (hb : (b : Int) = y) (h : a = b) (e : x - y = s + c - W * Q)
+    (s0 : 0 ≤ s) (s1 : s < W) (c0 : 0 ≤ c) (c1 : c ≤ 1) (hE : Q - c = E) : E = 0 := by
+  have := mul_near W Q (by omega); omega
+theorem carry_ne {a b : Nat} {x y s c W Q E : Int} {n k : Nat} (ha : (a : Int) = x) (hb : (b : Int) = y) (h : a ≠ b) (la : a ≤ n) (lb : b ≤ k)
+    (hn : (n : Int) < W) (hk : (k : Int) < W) (e : x - y = s + c - W * Q)
+    (s0 : 0 ≤ s) (s1 : s < W) (c0 : 0 ≤ c) (c1 : c ≤ 1) (hE : (s + c) / W = E) : E = 0 := by
+  have := mul_near W Q (by omega)
+  rw [← hE]; exact Int.ediv_eq_zero_of_lt (by omega) (by omega)
 
 /-- Coefficient and product of unknowns, sorted. -/
 abbrev Mon := Array Nat
@@ -240,30 +253,16 @@ def identity (goal : Expr) : MetaM Expr := do
   return mkExpectedPropHint (mkApp4 (mkConst ``lin_eq) ctx a b eagerReflBoolTrue) goal
 
 /-- Linear arithmetic where each product in `mons` is an unknown of its own. `f` states the goal from their values. The ranges of the
-unknowns are used for a `bound`, or if `facts` is set. -/
-def linear (mons : Array Mon) (f : (Mon → Expr) → MetaM Expr) (bound : Option Bound := none) (facts : Bool := false)
-    (only : Option (Array Mon) := none) : FM Expr := do
+unknowns are used for a `bound`; without one the goal is an identity. -/
+def linear (mons : Array Mon) (f : (Mon → Expr) → MetaM Expr) (bound : Option Bound := none) : FM Expr := do
   let s ← get
-  if bound.isNone && !facts then return ← identity (← f (monE fun i => s.atoms[i]!.e))
-  let sides? := bound.bind (·.sides s)
-  if bound.isSome && sides?.isNone then throwError "no short proof of a bound"
-  let facts := facts || bound.isSome
+  let some bound := bound | return ← identity (← f (monE fun i => s.atoms[i]!.e))
+  let some sides := bound.sides s | throwError "no short proof of a bound"
   let mut floors := #[]
   let mut picked : Array Mon := #[]
-  if let some sides := sides? then
-    for (m, up) in sides do
-      if let some (r, d) := s.atoms[m[0]!]!.floor then
-        floors := floors.push (m, r, d, some up); picked := picked.push m
-  else if facts then
-    let mut seen : Std.HashSet Mon := {}
-    let mut todo := mons
-    while !todo.isEmpty do
-      let m := todo.back!; todo := todo.pop
-      if m.size != 1 || seen.contains m then continue
-      seen := seen.insert m
-      if only.any (!·.contains m) then continue
-      if let some (r, d) := s.atoms[m[0]!]!.floor then
-        floors := floors.push (m, r, d, none); todo := todo ++ r.map (·.2)
+  for (m, up) in sides do
+    if let some (r, d) := s.atoms[m[0]!]!.floor then
+      floors := floors.push (m, r, d, up); picked := picked.push m
   let mons := mons ++ floors.flatMap fun (_, r, _) => r.map (·.2)
   let mons := mons.foldl (fun (a : Array Mon) m => if m.isEmpty || a.contains m then a else a.push m) #[]
   let act (m : Mon) := monE (fun i => s.atoms[i]!.e) m
@@ -273,23 +272,20 @@ def linear (mons : Array Mon) (f : (Mon → Expr) → MetaM Expr) (bound : Optio
     let goal ← f mk
     let mut hs := #[]
     let mut hargs := #[]
-    if facts then
-      for m in mons do
-        if picked.contains m then continue
-        let (lo, hi, h1, h2) ← rng m
-        let x := mk m
-        hs := hs.push (← iLe (iLit lo) x); hargs := hargs.push h1
-        if let some hi := hi then hs := hs.push (← iLe x (iLit hi)); hargs := hargs.push h2
+    for m in mons do
+      if picked.contains m then continue
+      let (lo, hi, h1, h2) ← rng m
+      let x := mk m
+      hs := hs.push (← iLe (iLit lo) x); hargs := hargs.push h1
+      if let some hi := hi then hs := hs.push (← iLe x (iLit hi)); hargs := hargs.push h2
     for (m, r, d, side) in floors do
       let x := mk m; let re := r.pExprWith mk; let dE := iLit d
       let above ← iLe (iMul dE x) re
       let below ← mkAppM ``LT.lt #[re, iAdd (iMul dE x) dE]
       let fe := act m
       let h := mkAppN (mkConst ``fl_fact) #[r.pExprWith act, dE, fe, ← mkDecideProof (← mkAppM ``LT.lt #[iLit 0, dE]), ← mkEqRefl fe]
-      match side with
-      | some true => hs := hs.push above; hargs := hargs.push (.proj ``And 0 h)
-      | some false => hs := hs.push below; hargs := hargs.push (.proj ``And 1 h)
-      | none => hs := hs.push (mkAnd above below); hargs := hargs.push h
+      if side then hs := hs.push above; hargs := hargs.push (.proj ``And 0 h)
+      else hs := hs.push below; hargs := hargs.push (.proj ``And 1 h)
     let goal' := hs.foldr (fun h g => mkForall `h .default h g) goal
     let m ← mkFreshExprMVar goal'
     let (_, g) ← m.mvarId!.introN hs.size
@@ -514,9 +510,19 @@ where
       let some k ← lit? k | return ← atom e
       as (Auto.divN a (mkNatLit (2 ^ (k % 32))))
     | (``V.sltu, #[a, b]) =>
-      let e' ← mkAppM ``ite #[Auto.ltN a b, mkNatLit 1, mkNatLit 0]
-      let (p, h) ← fnf e'
-      return (p, ← mkEqTrans (← mkCongrArg (mkApp2 (mkConst ``Nat.cast [0]) intTy (mkConst ``instNatCastInt)) (mkApp2 (mkConst ``sltu_num) a b)) h)
+      let some (n, la) ← (← get).upper a | return ← atom e
+      let some (m, lb) ← (← get).upper b | return ← atom e
+      let K := 2 ^ ((max n m).log2 + 1)
+      let KE := iLit K
+      let (p, ha) ← fnf a; let (q, hb) ← fnf b
+      let D := q.pAdd ((p.pAdd (Poly.const 1)).pSmul (-1))
+      let (r, hq) ← divP D K
+      let z := r.pAdd (Poly.const 1)
+      let pE ← polyE p; let qE ← polyE q; let DE ← polyE D; let rE ← polyE r; let zE ← polyE z
+      let hD ← identity (← mkEq (iSub (iSub qE pE) (iLit 1)) DE)
+      let hz ← identity (← mkEq (iAdd rE (iLit 1)) zE)
+      let less (n : Nat) : MetaM Expr := do mkDecideProof (← mkAppM ``LT.lt #[castE (mkNatLit n), KE])
+      return (z, mkAppN (mkConst ``sltu_int) #[a, b, mkNatLit n, mkNatLit m, pE, qE, DE, KE, rE, zE, ha, hb, la, lb, ← less n, ← less m, hD, hq, hz])
     | (``HAdd.hAdd, #[_, _, _, _, a, b]) =>
       let (p, h1) ← fnf a; let (q, h2) ← fnf b
       let r := p.pAdd q
@@ -581,57 +587,12 @@ where
       let hl ← linear (mons [p]) (fun mk => mkAppM ``LT.lt #[p.pExprWith mk, K]) (some ⟨p, false, m⟩)
       let hz ← linear (mons [p]) fun mk => do mkEq (iSub (iSub K (iLit 1)) (p.pExprWith mk)) (r.pExprWith mk)
       return (r, mkAppN (mkConst ``nat_xor_ones) #[a, b, mkNatLit k, ← polyE p, ← polyE r, K, h1, tR, hK, hl, hz])
-    | (``ite, #[_, c, inst, a, b]) =>
-      let some (x, y, hc) ← (try cmp? c catch _ => pure none) | return ← atom e
-      let (p, h1) ← fnf a; let (q, h2) ← fnf b
-      let D := y.pAdd (x.pSmul (-1))
-      let some (lo, hi) ← interval D | return ← atom e
-      let some k := [16, 32, 64, 128].find? fun k => -(2 ^ k : Int) ≤ lo && hi < 2 ^ k | return ← atom e
-      let kE := iLit (2 ^ k)
-      let (d, hq) ← divP D (2 ^ k)
-      let diff := p.pAdd (q.pSmul (-1))
-      if diff.pConst?.isNone && d.pConst?.isNone then return ← atom e
-      let up := d.pAdd (Poly.const 1)
-      let r := q.pAdd (diff.pMul up)
-      let l1 ← linear (mons [x, y]) (fun mk => do iLe (iLit (-(2 ^ k))) (iSub (y.pExprWith mk) (x.pExprWith mk))) (some ⟨D, true, -(2 ^ k)⟩)
-      let l2 ← linear (mons [x, y]) (fun mk => do mkAppM ``LT.lt #[iSub (y.pExprWith mk) (x.pExprWith mk), kE]) (some ⟨D, false, 2 ^ k - 1⟩)
-      let hD ← linear (mons [x, y]) fun mk => do mkEq (iSub (y.pExprWith mk) (x.pExprWith mk)) (D.pExprWith mk)
-      let hE ← linear (mons [p, q]) fun mk => mkEq (iSub (p.pExprWith mk) (q.pExprWith mk)) (diff.pExprWith mk)
-      let hQ ← linear (mons [d]) fun mk => mkEq (iAdd (d.pExprWith mk) (iLit 1)) (up.pExprWith mk)
-      let h ← linear (mons [q, diff, d]) fun mk => mkEq (iAdd (q.pExprWith mk) (iMul (diff.pExprWith mk) (up.pExprWith mk))) (r.pExprWith mk)
-      return (r, mkAppN (mkConst ``le_num) #[c, inst, a, b, ← polyE x, ← polyE y, ← polyE p, ← polyE q, kE, ← polyE D, ← polyE d, ← polyE r, h1, h2, hc,
-        ← mkDecideProof (← mkAppM ``LT.lt #[iLit 0, kE]), ← polyE diff, ← polyE up, l1, l2, hD, hq, hE, hQ, h])
     | _ => atom e
   ring (ty : Expr) : MetaM Expr := do
     let m ← mkFreshExprMVar ty
     let (gs, _) ← Lean.Elab.runTactic m.mvarId! (← `(tactic| grind))
     unless gs.isEmpty do throwError "ring"
     instantiateMVars m
-  /-- `c = (x ≤ y)` in normal form. -/
-  cmp? (c : Expr) : FM (Option (Poly × Poly × Expr)) := do
-    let c := c.consumeMData
-    match c.getAppFnArgs with
-    | (``LE.le, #[.const ``Nat _, _, a, b]) =>
-      let (x, h1) ← fnf a; let (y, h2) ← fnf b
-      return some (x, y, ← mkAppM ``nat_le_int #[h1, h2])
-    | (``LT.lt, #[.const ``Nat _, _, a, b]) =>
-      let (x, h1) ← fnf a; let (y, h2) ← fnf b
-      let x' := x.pAdd (Poly.const 1)
-      let h ← mkAppM ``nat_lt_int #[h1, h2]
-      let hl ← linear (mons [x]) fun mk => do mkEq (iAdd (x.pExprWith mk) (iLit 1)) (x'.pExprWith mk)
-      let f ← withLocalDeclD `x intTy fun z => do mkLambdaFVars #[z] (← iLe z (← polyE y))
-      let h' := mkExpectedPropHint (← mkCongrArg f hl) (← mkEq (← mkAppM ``LT.lt #[← polyE x, ← polyE y]) (← iLe (← polyE x') (← polyE y)))
-      return some (x', y, ← mkEqTrans h h')
-    | (``Not, #[p]) =>
-      let some (x, y, h) ← cmp? p | return none
-      let y' := y.pAdd (Poly.const 1)
-      let h1 ← mkCongrArg (mkConst ``Not) h
-      let h2 := mkApp2 (mkConst ``not_le') (← polyE x) (← polyE y)
-      let hl ← linear (mons [y]) fun mk => do mkEq (iAdd (y.pExprWith mk) (iLit 1)) (y'.pExprWith mk)
-      let f ← withLocalDeclD `x intTy fun z => do mkLambdaFVars #[z] (← iLe z (← polyE x))
-      let h3 := mkExpectedPropHint (← mkCongrArg f hl) (← mkEq (← iLe (iAdd (← polyE y) (iLit 1)) (← polyE x)) (← iLe (← polyE y') (← polyE x)))
-      return some (y', x, ← mkEqTrans h1 (← mkEqTrans h2 h3))
-    | _ => return none
 
 /-! ## The leaf rule -/
 open Auto in
@@ -639,94 +600,83 @@ open Auto in
 partial def wide (names : Std.HashMap Expr (Expr × Expr)) (e : Expr) : Bool :=
   (e.find? fun t => t.isAppOf ``V.mulhu).isSome || (names.toList.any fun (x, v, _) => e.containsFVar x.fvarId! && wide (names.erase x) v)
 
-/-- A comparison of numbers in normal form, stated from the values of the unknowns, with its proof from one of the comparison. -/
-structure Fact where
-  state : (Mon → Expr) → MetaM Expr
-  ps : List Poly
-  /-- the normal form is equal to the statement -/
-  pf : Expr
+/-- A fact of the path about a sum of words and one of its summands: `x - y = s + c - W * Q` with a word `s`, a carry `c` and quotients `Q`. -/
+structure Carry where
+  s : Poly
+  c : Poly
+  W : Nat
+  Q : Poly
 
-partial def factOf (t : Expr) : FM (Option Fact) := do
-  match t.consumeMData.getAppFnArgs with
-  | (``Eq, #[.const ``Nat _, a, b]) =>
-    let (x, h1) ← fnf a; let (y, h2) ← fnf b
-    return some ⟨fun mk => mkEq (x.pExprWith mk) (y.pExprWith mk), [x, y], ← mkAppM ``nat_eq_int #[h1, h2]⟩
-  | (``Ne, #[.const ``Nat _, a, b]) =>
-    let (x, h1) ← fnf a; let (y, h2) ← fnf b
-    let h ← mkCongrArg (mkConst ``Not) (← mkAppM ``nat_eq_int #[h1, h2])
-    return some ⟨fun mk => return mkNot (← mkEq (x.pExprWith mk) (y.pExprWith mk)), [x, y], h⟩
-  | (``Not, #[p]) =>
-    let some f ← factOf p | return none
-    return some ⟨fun mk => return mkNot (← f.state mk), f.ps, ← mkCongrArg (mkConst ``Not) f.pf⟩
-  | (``LE.le, #[.const ``Nat _, _, a, b]) =>
-    let (x, h1) ← fnf a; let (y, h2) ← fnf b
-    return some ⟨fun mk => iLe (x.pExprWith mk) (y.pExprWith mk), [x, y], ← mkAppM ``nat_le_int #[h1, h2]⟩
-  | (``LT.lt, #[.const ``Nat _, _, a, b]) =>
-    let (x, h1) ← fnf a; let (y, h2) ← fnf b
-    return some ⟨fun mk => mkAppM ``LT.lt #[x.pExprWith mk, y.pExprWith mk], [x, y], ← mkAppM ``nat_lt_int #[h1, h2]⟩
-  | _ => return none
-
-/-- The range of a number, for its normal form. -/
-def rangeOf (e : Expr) : FM (Array (Fact × Expr)) := do
-  let (x, h) ← fnf e
-  let zero := mkExpectedPropHint (mkApp (mkConst ``Int.natCast_nonneg) e) (← iLe (iLit 0) (castE e))
-  let sub (f : Expr → Expr) : MetaM Expr := do
-    mkCongrArg (← withLocalDeclD `x intTy fun x => do mkLambdaFVars #[x] (f x)) h
-  let z := iLit 0
-  let le (a b : Expr) := mkApp4 (.const ``LE.le [0]) intTy (.const ``Int.instLEInt []) a b
-  let low : Fact × Expr := (⟨fun mk => return le z (x.pExprWith mk), [x], ← sub (le z)⟩, zero)
-  let some (n, hn) ← (← get).upper e | return #[low]
-  let high ← mkAppM ``cast_le #[hn]
-  return #[low, (⟨fun mk => return le (x.pExprWith mk) (iLit n), [x], ← sub (le · (iLit n))⟩, mkExpectedPropHint high (le (castE e) (iLit n)))]
-
-/-- The sides of a comparison. -/
-partial def sidesOf (t : Expr) : List Expr :=
-  match t.getAppFnArgs with
-  | (``Not, #[p]) => sidesOf p
-  | (``Eq, #[.const ``Nat _, a, b]) | (``Ne, #[.const ``Nat _, a, b])
-  | (``LE.le, #[.const ``Nat _, _, a, b]) | (``LT.lt, #[.const ``Nat _, _, a, b]) => [a, b]
-  | _ => []
-
-/-- Prove a statement about unknowns from comparisons in normal form. -/
-def fromFacts (ps : List Poly) (goal : (Mon → Expr) → MetaM Expr) (fs : Array (Fact × Expr)) (only : Array Mon) : FM Expr := do
-  let h ← linear (mons (ps ++ (fs.toList.flatMap (·.1.ps)))) (facts := true) (only := some only) fun mk => do
-    fs.foldrM (init := ← goal mk) fun (f, _) g => return .forallE `h (← f.state mk) g .default
-  return mkAppN h (← fs.mapM fun (f, h) => mkEqMP f.pf h)
-
-/-- A carry is an unknown with two values. The facts of the path may fix it: to one of the two, or, where a fact says that a sum of
-words is equal to a word, to the multiple of the word size in that equation. -/
-def findPins (fs : Array (Fact × Expr)) : FM Unit := do
+def carryOf (d : Poly) : FM (Option Carry) := do
   let atoms := (← get).atoms
-  let two (m : Mon) := m.size == 1 && atoms[m[0]!]!.floor.isSome && atoms[m[0]!]!.hi == some (atoms[m[0]!]!.lo + 1)
-  let others := (mons (fs.toList.flatMap (·.1.ps))).foldl (fun (a : Array Mon) m => if two m && !a.contains m then a.push m else a) #[]
-  let mut whole : List Poly := []
-  for (f, _) in fs do
-    if let [x, y] := f.ps then
-      let d := x.pAdd (y.pSmul (-1))
-      let big := d.filterMap fun (c, m) => if m.size == 1 then (atoms[m[0]!]!.floor).bind fun (_, k) => if c.natAbs ≥ 65536 then some k else none else none
-      let some _ := big[0]? | continue
-      let g := d.foldl (fun (g : Nat) (c, m) => if m.size == 1 && atoms[m[0]!]!.floor.isSome && c.natAbs ≥ 65536 then Nat.gcd g c.natAbs else g) 0
-      if g < 65536 then continue
-      let q : Poly := (d.filter fun (c, m) => m.size == 1 && atoms[m[0]!]!.floor.isSome && c % g == 0).map fun (c, m) => (c / g, m)
-      whole := q :: q.pSmul (-1) :: whole
-  for i in [0:atoms.size] do
-    let a := atoms[i]!
-    let some (_, _) := a.floor | continue
-    let some hi := a.hi | continue
-    if hi != a.lo + 1 then continue
-    let me : Mon := #[i]
-    for v in [Poly.const a.lo, Poly.const hi] ++ whole do
-      if v.any (·.2 == me) then continue
-      let ask (only : Array Mon) : FM (Option Expr) := do
-        try some <$> fromFacts [#[(1, me)], v] (fun mk => mkEq (mk me) (v.pExprWith mk)) fs only catch _ => pure none
-      let mut r ← ask #[me]
-      -- the other carries that the facts speak about, one at a time
-      for m in others do
-        if r.isNone && m != me then r ← ask #[me, m]
-      if let some h := r then
-        let h := mkExpectedPropHint h (← mkEq a.e (← polyE v))
-        modify fun s => { s with pins := s.pins.insert i (v, h) }
-        break
+  let floor (m : Mon) := m.size == 1 && atoms[m[0]!]!.floor.isSome
+  let W := d.foldl (fun (g : Nat) (c, m) => if floor m && c.natAbs > 1 then Nat.gcd g c.natAbs else g) 0
+  if W < 2 then return none
+  let Q : Poly := (d.filter fun (c, m) => floor m && c.natAbs > 1).map fun (c, m) => (-(c / (W : Int)), m)
+  let c := d.filter fun (c, m) => floor m && c.natAbs == 1
+  let s := d.filter fun (_, m) => !floor m
+  let some (lc, hc) ← interval c | return none
+  let some (ls, hs) ← interval s | return none
+  if 0 ≤ lc && hc ≤ 1 && 0 ≤ ls && hs < W then return some ⟨s, c, W, Q⟩
+  return none
+
+/-- What a fact `a = b` or `a ≠ b` says about the quotients in the normal forms of `a` and `b`: one of them is a sum of the others. If a
+sum of words is equal to one of its summands, the carry out is the carry in, and the quotient with the smallest divisor is replaced, since a
+quotient of the others is one quotient again. If they differ, the rest has no carry of its own. -/
+def pinOf (a b : Expr) (eq : Bool) (h : Expr) : FM Unit := do
+  let (x, ha) ← fnf a
+  let (y, hb) ← fnf b
+  for (a, b, x, y, ha, hb, h) in [(a, b, x, y, ha, hb, h), (b, a, y, x, hb, ha, ← mkAppM (if eq then ``Eq.symm else ``Ne.symm) #[h])] do
+    let some ⟨s, c, W, Q⟩ ← carryOf (x.pAdd (y.pSmul (-1))) | continue
+    let WE := iLit W
+    let xE ← polyE x; let yE ← polyE y; let sE ← polyE s; let cE ← polyE c; let QE ← polyE Q
+    let e ← identity (← mkEq (iSub xE yE) (iSub (iAdd sE cE) (iMul WE QE)))
+    let s0 ← linear (mons [s]) (fun mk => iLe (iLit 0) (s.pExprWith mk)) (some ⟨s, true, 0⟩)
+    let s1 ← linear (mons [s]) (fun mk => mkAppM ``LT.lt #[s.pExprWith mk, WE]) (some ⟨s, false, W - 1⟩)
+    let c0 ← linear (mons [c]) (fun mk => iLe (iLit 0) (c.pExprWith mk)) (some ⟨c, true, 0⟩)
+    let c1 ← linear (mons [c]) (fun mk => iLe (c.pExprWith mk) (iLit 1)) (some ⟨c, false, 1⟩)
+    let sides := #[a, b, xE, yE, sE, cE, WE, QE]
+    let (E, hE) ← if eq then do
+        let E := Q.pAdd (c.pSmul (-1))
+        let hE ← identity (← mkEq (iSub QE cE) (← polyE E))
+        pure (E, mkAppN (mkConst ``carry_eq) (sides ++ #[← polyE E, ha, hb, h, e, s0, s1, c0, c1, hE]))
+      else do
+        let some (n, hn) ← (← get).upper a | continue
+        let some (k, hk) ← (← get).upper b | continue
+        unless n < W && k < W do continue
+        let less (n : Nat) : MetaM Expr := do mkDecideProof (← mkAppM ``LT.lt #[castE (mkNatLit n), WE])
+        let r := s.pAdd c
+        let (E, h1) ← divP r W
+        let h0 ← identity (← mkEq (iAdd sE cE) (← polyE r))
+        let hE := mkAppN (mkConst ``fl_cong) #[iAdd sE cE, ← polyE r, WE, ← polyE E, h0, h1]
+        pure (E, mkAppN (mkConst ``carry_ne) (sides ++ #[← polyE E, mkNatLit n, mkNatLit k, ha, hb, h, hn, hk, ← less n, ← less k, e, s0, s1, c0, c1, hE]))
+    let atoms := (← get).atoms
+    let mut best : Option (Nat × Nat × Int) := none
+    for (k, m) in E do
+      let some (_, d) := (if m.size == 1 then atoms[m[0]!]!.floor else none) | continue
+      if k.natAbs != 1 then continue
+      let i := m[0]!
+      if best.all fun (j, d', _) => if eq then d < d' || (d == d' && i > j) else i > j then best := some (i, d, k)
+    let some (i, _, k) := best | continue
+    let v := (E.filter (·.2 != #[i])).pSmul (-k)
+    let ae := atoms[i]!.e
+    let hv ← identity (← mkEq ae (iAdd (← polyE v) (iMul (iLit k) (← polyE E))))
+    let hv := mkAppN (mkConst ``pin_of) #[ae, ← polyE v, ← polyE E, iLit k, hE, hv]
+    modify fun s => { s with pins := s.pins.insert i (v, hv) }
+    return
+
+/-- Look for facts of the path that relate quotients. -/
+def findPins (facts : Array (Expr × Expr)) : FM Unit := do
+  for (t, h) in facts do
+    try
+      match t.consumeMData.getAppFnArgs with
+      | (``Eq, #[.const ``Nat _, a, b]) => pinOf a b true h
+      | (``Ne, #[.const ``Nat _, a, b]) => pinOf a b false h
+      | (``Not, #[p]) =>
+        let some (.const ``Nat _, a, b) := p.consumeMData.app3? ``Eq | continue
+        pinOf a b false h
+      | _ => continue
+    catch ex => trace[RV2Lean.floor] "contract_floor: no relation: {ex.toMessageData}"
 
 /-- The unknowns that are quotients, for the trace. -/
 def unknowns : FM MessageData := do
@@ -738,8 +688,7 @@ def unknowns : FM MessageData := do
     | none => out := out ++ m!"\n{i} in [{a.lo}, {a.hi}] = {a.e}"
   return out
 
-/-- Prove an equation between numbers: both sides have one normal form, perhaps after the facts of the path have fixed a carry, or the
-equation follows from these facts and the ranges of the unknowns. -/
+/-- Prove an equation between numbers: both sides have one normal form, perhaps after the facts of the path have related some quotients. -/
 def close (goal : Expr) (facts : Array (Expr × Expr)) : FM (Option Expr) := do
   let some (_, a, b) := goal.app3? ``Eq | return none
   let same : FM (Option Expr) := do
@@ -747,34 +696,12 @@ def close (goal : Expr) (facts : Array (Expr × Expr)) : FM (Option Expr) := do
     if x == y then return some (← mkAppM ``eq_num #[h1, h2])
     trace[RV2Lean.floor] "contract_floor: two normal forms\n{repr x}\n{repr y}\n{← unknowns}"
     return none
-  /- The normal form without `pins`. -/
-  let plain (act : FM (Option Expr)) : FM (Option Expr) := do
-    let s ← get
-    set { s with pins := {}, cache := {} }
-    let r ← act
-    modify fun s' => { s' with pins := s.pins, cache := s.cache }
-    return r
   if let some h ← same then return some h
-  if (← get).looked then
-    unless (← get).pins.isEmpty do if let some h ← plain same then return some h
-  let read (t h : Expr) : FM (Array (Fact × Expr)) := do
-    let some f ← factOf t | return #[]
-    return #[(f, h)] ++ (← (sidesOf t).toArray.flatMapM rangeOf)
-  let all : FM (Array (Fact × Expr)) := do
-    let mut fs := #[]
-    for (t, h) in facts do fs := fs ++ (← read t h)
-    return fs
-  unless (← get).looked do
-    let fs ← all
-    findPins fs
-    trace[RV2Lean.floor] "contract_floor: fixed by the facts: {repr ((← get).pins.toList.map fun (i, p, _) => (i, p))}\nfacts: {repr (fs.toList.map (·.1.ps))}"
-    modify fun s => { s with looked := true }
-    unless (← get).pins.isEmpty do
-      modify fun s => { s with cache := {} }
-      if let some h ← same then return some h
-  plain do
-    let (x, h1) ← fnf a; let (y, h2) ← fnf b
-    let h ← fromFacts [x, y] (fun mk => mkEq (x.pExprWith mk) (y.pExprWith mk)) (← all) ((x ++ y).map (·.2))
-    return some (← mkEqMPR (← mkAppM ``nat_eq_int #[h1, h2]) h)
+  if (← get).looked then return none
+  findPins facts
+  modify fun s => { s with looked := true, cache := {} }
+  trace[RV2Lean.floor] "contract_floor: quotients fixed by the facts: {repr ((← get).pins.toList.map fun (i, p, _) => (i, p))}"
+  if (← get).pins.isEmpty then return none
+  same
 
 end RV2Lean.Contract.Floor
