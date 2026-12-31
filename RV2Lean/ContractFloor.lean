@@ -65,6 +65,13 @@ theorem nat_xor_ones {a m k : Nat} {x z K : Int} (ha : (a : Int) = x) (hm : Nat.
   have := Nat.two_pow_pos k; omega
 theorem cast_le {a b : Nat} (h : a ≤ b) : (a : Int) ≤ (b : Int) := by omega
 
+/-- The carry of a sum of two words, read off the comparison of the sum word with one of the two. -/
+theorem carry_left {x y n m : Nat} (lx : x ≤ n) (ly : y ≤ m) (hn : n < 4294967296) (hm : m < 4294967296) :
+    V.sltu (V.add x y) x = (x + y) / 4294967296 := by
+  unfold V.sltu V.ltu V.add; split <;> omega
+theorem carry_right {x y n m : Nat} (lx : x ≤ n) (ly : y ≤ m) (hn : n < 4294967296) (hm : m < 4294967296) :
+    V.sltu (V.add x y) y = (x + y) / 4294967296 := by
+  unfold V.sltu V.ltu V.add; split <;> omega
 theorem lt_hi {x m n : Nat} (h : x < m) (e : Nat.beq (n + 1) m = true) : x ≤ n := by
   have := Nat.eq_of_beq_eq_true e; omega
 theorem eq_num {a b : Nat} {x : Int} (ha : (a : Int) = x) (hb : (b : Int) = x) : a = b := by omega
@@ -114,6 +121,8 @@ structure FSt where
   names : Std.HashMap Expr (Expr × Expr) := {}
   /-- bounds of a number that is not known otherwise -/
   upper : Expr → MetaM (Option (Nat × Expr)) := fun _ => return none
+  /-- read a sum word compared with one of its summands as the quotient of the sum. This is the second try of a goal. -/
+  carry : Bool := false
 
 abbrev FM := StateRefT FSt MetaM
 
@@ -495,6 +504,15 @@ where
       let some k ← lit? k | return ← atom e
       as (Auto.divN a (mkNatLit (2 ^ (k % 32))))
     | (``V.sltu, #[a, b]) =>
+      if (← get).carry then
+        if let some (x, y) := Auto.isV "add" a then
+          if b == x || b == y then
+            if let (some (n, lx), some (m, ly)) := (← (← get).upper x, ← (← get).upper y) then
+              if n < 4294967296 && m < 4294967296 then
+                let (p, h') ← fnf (Auto.divN (Auto.addN x y) two32)
+                let small (n : Nat) : MetaM Expr := do mkDecideProof (← mkAppM ``LT.lt #[mkNatLit n, two32])
+                let h := mkAppN (mkConst (if b == x then ``carry_left else ``carry_right)) #[x, y, mkNatLit n, mkNatLit m, lx, ly, ← small n, ← small m]
+                return (p, ← mkEqTrans (← mkCongrArg (mkApp2 (mkConst ``Nat.cast [0]) intTy (mkConst ``instNatCastInt)) h) h')
       let some (n, la) ← (← get).upper a | return ← atom e
       let some (m, lb) ← (← get).upper b | return ← atom e
       let K : Nat := 2 ^ ((max n m).log2 + 1)

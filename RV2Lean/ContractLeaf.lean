@@ -776,14 +776,23 @@ elab "contract_floor" : tactic => do
           return some (m - 1, mkAppN (.const ``Floor.lt_hi []) #[e, lit m, lit (m - 1), h, reflTrue]) }
       let goal ← instantiateMVars (← g.getType)
       unless goal.isAppOfArity ``Eq 3 && goal.getArg! 0 == nat && Floor.wide st.names goal do return (false, st, facts)
+      let again : MetaM Bool := do
+        -- the second try: the carry of a sum as a quotient, which the first reading leaves as a comparison
+        try
+          let (r, _) ← (Floor.close goal facts).run { names := st.names, upper := st.upper, carry := true }
+          let some h := r | return false
+          g.assign (← addTheorem goal h)
+          trace[RV2Lean.contract] "a leaf closed with carries as quotients"
+          return true
+        catch _ => return false
       try
         let (r, st') ← (Floor.close goal facts).run st
-        let some h := r | return (false, st', facts)
+        let some h := r | return (← again, st', facts)
         g.assign (← addTheorem goal h)
         return (true, st', facts)
       catch ex =>
         trace[RV2Lean.floor] "contract_floor: {ex.toMessageData}"
-        return (false, st, facts)
+        return (← again, st, facts)
     seen := some (← g.withContext do return (← getLCtx).getFVarIds)
     st := st'
     facts := facts'
