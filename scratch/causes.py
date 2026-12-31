@@ -80,7 +80,7 @@ for line in sys.stdin:
         out.append('the Lean process ended at its memory limit')
     elif m := re.fullmatch(r'RVLOG (\d+) second run failed: (.*)', line):
         log.append((int(m[1]), 'second run failed: ' + reason(m[2], LEAF)))
-    elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|split before the loop at|path|step|leaf|second run starts)[A-Za-z0-9 :]*)', line):
+    elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|split before the loop at|path|step|leaf|first run without proofs|second run starts)[A-Za-z0-9 :]*)', line):
         log.append((int(m[1]), m[2]))
     elif line.strip():
         other += 1

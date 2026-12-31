@@ -3531,7 +3531,16 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     if let .error ex := r then say m!"the run with summaries first: {ex.toMessageData}"
     if let .error ex := r then if logOn then note s!"second run failed: {((← ex.toMessageData.toString).replace "\n" " ").take 300}"
     return r
-  let r ← attempt false true
+  /- A contract with a first occurrence: the first run is made without proofs and leaves before it is made in earnest, as in
+  the probe. If that run doesn't end, the leaves of its paths are not worth proving, and the second run comes at once. -/
+  let early : Option Exception ← if dry || cx.firsts.isEmpty then pure none else do
+    match ← tryCatchRuntimeEx (do return Except.ok (← (go.run {cx with dry := true, watch := true}).run {})) (fun ex => return .error ex) with
+    | .ok _ => pure none
+    | .error ex => pure (some ex)
+  if logOn then note s!"first run without proofs: {if early.isSome then "does not end" else "ends or not tried"}"
+  let r ← match early with
+    | some ex => pure (.error ex)
+    | none => attempt false true
   say m!"first run: {match r with | .ok _ => m!"ok" | .error ex => if isTooWide ex then m!"too wide" else ex.toMessageData}"
   let r ← match r with
     | .ok _ => pure r
