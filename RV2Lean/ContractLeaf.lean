@@ -1256,6 +1256,7 @@ macro_rules
         contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor; done) | contract_near)
         contract_note "rounds done"
       contract_when_false =>
+        contract_opaque
         contract_refute
         done
       contract_unless_false => (
@@ -1272,6 +1273,9 @@ macro_rules
       contract_by_rounds =>
         try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, ↓beq_iff_eq, BitVec.toNat_eq, BitVec.toNat_ofNat, List.cons.injEq,
           Option.isSome_some, true_and, and_true]
+        -- what the `match` has brought to light
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor; done) | contract_near)
+        contract_opaque
       contract_note "conditionals asked"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min

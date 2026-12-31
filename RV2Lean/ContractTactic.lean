@@ -2197,10 +2197,10 @@ def finishPath (st : St) (absurd := false) : M Expr := do
     if all then some (eqNat len (lit m), h) else if m = 0 then none else
       some (eqNat (mkApp2 (.const ``List.length [0]) bv8 (mkApp3 (.const ``List.drop [0]) bv8 (lit m) cx.regions[k]!)) (subN len (lit m)),
         mkApp3 (.const ``List.length_drop [0]) bv8 (lit m) cx.regions[k]!)
-  -- With names, a premise of the contract that chooses between cases stands in the leaf only as the contract writes it. A
+  -- In the run by rounds, a premise of the contract that chooses between cases stands in the leaf only as the contract writes it. A
   -- second copy in the form of the run's facts would have to be matched with the names a second time.
   let cases (t : Expr) : Bool := (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isSome
-  let facts := if cx.names.isEmpty then facts else facts.filter fun (t, _) => !cases t
+  let facts := if !cx.fold then facts else facts.filter fun (t, _) => !cases t
   let facts := facts ++ lens ++ pins ++ cx.names
   let facts := if cx.fold then facts.push (.const ``ByRounds [], .const ``True.intro []) else facts
   let abs := getds ++ drops
