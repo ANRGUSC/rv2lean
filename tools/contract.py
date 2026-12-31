@@ -181,8 +181,18 @@ theorem meets : Meets target {name}.contract := by
 {cases}  exact run {' '.join(vs + rs + ps)} s hpre e
 '''
     if not probe:
-        out += witness(image, name, inputs, frame) + '\n#print axioms meets\n#print axioms inhabited\n'
+        out += witness(image, name, inputs, frame)
+        if not way:         # a run by rounds has them listed from the compiled module, see `axioms`
+            out += '\n#print axioms meets\n#print axioms inhabited\n'
     return out + f'\nend RV2Lean.Meets{name}\n'
+
+
+def axioms(name, out, env, limit, memory, cpus):
+    """The axioms of the compiled proof, listed by a process of its own. In the process that made the proof the listing can take a minute
+    for a run by rounds, because terms that are equal are not yet shared; from the compiled file it takes a second."""
+    f = out / f'Axioms{name}.lean'
+    f.write_text(f'import Meets{name}\n' + ''.join(f'#print axioms RV2Lean.Meets{name}.{x}\n' for x in ('meets', 'inhabited')))
+    return lean([f], out, env, out / f'{name}.axioms.log', limit, memory, cpus)
 
 
 def compile_contract(contract_dir, out, limit=300, memory=6, cpus=None):
@@ -295,6 +305,9 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, way))
         r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', left(), memory, cpus)
         row['run'] = stats(log)
+        if way and r == 0:
+            r, more = axioms(name, out, env, left(), memory, cpus)
+            log += more
         return r, log, data
 
     m = out / f'Meets{name}.lean'

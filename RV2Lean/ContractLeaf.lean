@@ -1437,6 +1437,7 @@ macro_rules
       all_goals contract_filled
       contract_note "the rules"
       contract_by_rounds =>
+        all_goals (try simp only [N.cat_pair, N.cat_four, N.byte_rest, N.byte_first, N.byte_only, Nat.reducePow])
         contract_shared => contract_end
       contract_end)))
 end RV2Lean.Contract.Auto
