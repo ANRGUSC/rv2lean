@@ -58,7 +58,7 @@ def reason(text, more=()):
     return f'another cause ({len(text)} characters, not shown)'
 
 
-other, out = 0, []
+other, out, log = 0, [], []
 for line in sys.stdin:
     line = line.rstrip('\n')
     m = re.search(r'contract-run (\{[^{}]*\})', line)
@@ -78,6 +78,8 @@ for line in sys.stdin:
         out.append('axioms: ' + m[1])
     elif re.search(r'excessive memory consumption|dumped core|Killed', line):
         out.append('the Lean process ended at its memory limit')
+    elif m := re.fullmatch(r'RVLOG (\d+) ((omega[?!]|plan at|blocked at|literal count at|summary at|path|step|second run starts)[A-Za-z0-9 :]*)', line):
+        log.append((int(m[1]), m[2]))
     elif line.strip():
         other += 1
 # repeated lines once, with their number
@@ -87,3 +89,18 @@ for l in out:
 for l, n in seen.items():
     print(l if n == 1 else f'{l}  (x{n})')
 print(f'{other} other lines not shown')
+# the log of a run that may have ended at a limit: all but the calls to omega, then the last lines, and the slowest calls
+if log:
+    t0 = log[0][0]
+    calls, slow, start = 0, [], None
+    for t, text in log:
+        if text.startswith('omega?'):
+            start, calls = (t, text), calls + 1
+        elif text.startswith('omega!'):
+            if start and t - start[0] >= 1000:
+                slow.append(f'{(start[0] - t0) / 1000:.1f} s: {start[1]} took {t - start[0]} ms')
+            start = None
+        else:
+            print(f'log {(t - t0) / 1000:.1f} s: {text}')
+    print(f'log: {calls} calls to omega; slow ones: {slow[-20:]}')
+    print('log, last lines:', [f'{(t - t0) / 1000:.1f} s: {x}' for t, x in log[-6:]])

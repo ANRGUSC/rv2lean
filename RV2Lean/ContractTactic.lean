@@ -271,6 +271,11 @@ structure Stats where
 
 abbrev M := ReaderT Cx (StateRefT Stats MetaM)
 
+/-- Debugging: with `RV2LEAN_LOG` set, where a run is, on standard error at once. A run that ends at a limit leaves no messages.
+Only fixed words and numbers are written, never a term. -/
+initialize logOn : Bool ← do return (← IO.getEnv "RV2LEAN_LOG").isSome
+def note (msg : String) : IO Unit := do IO.eprintln s!"RVLOG {(← IO.monoMsNow)} {msg}"
+
 def St.reg (st : St) (r : Nat) : Expr := (st.regs.get r).getD (lit 0)
 def projs (n : Nat) (e : Expr) : Expr := n.fold (fun _ _ e => .proj ``And 0 e) e
 /-- The proof of path fact `k` from the proof of the whole condition. -/
@@ -1181,7 +1186,9 @@ def linear (facts : Array (Expr × Expr)) (goal : Expr) (noisy := false) (split 
       for (t, h) in facts do
         if let some t' ← prop t then addFact t' h
       let o ← get
+      if logOn then note s!"omega? {o.hyps.size} facts"
       let (pf?, t) ← callOmega o.lctx o.hyps g
+      if logOn then note s!"omega! {pf?.isSome}"
       if o.noisy then modifyThe Stats fun s => {s with note := t}
       let some pf := pf? | return none
       if pf.hasMVar then return none
@@ -1915,6 +1922,7 @@ def dressed (t : TN) (f : Expr) : Expr :=
 def finishPath (st : St) : M Expr := do
   let cx ← read
   modify fun s => {s with paths := s.paths + 1}
+  if logOn then note s!"path {(← get).paths} ends"
   for r in saved do
     let want := mkApp2 (.const ``look []) cx.s (toExpr r)
     unless st.reg r.val == want do throwError "register x{r.val} is not restored: {st.reg r.val}"
@@ -2686,6 +2694,10 @@ def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option 
   let before ← get
   let r ← tryCatchRuntimeEx (do return Except.ok (← withReader (fun cx => {cx with dry := true}) act)) fun ex => return .error ex
   modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt, blocked := s.blocked}
+  let how := match r with
+    | .ok p => if p.isSome then "yes" else "nothing"
+    | .error _ => "no"
+  if logOn then note s!"plan at {head}: {how}"
   match r with
   | .ok p => trace[RV2Lean.loop] "loop at {head}: {if p.isSome then "a plan" else "nothing to summarise"}"; return p
   | .error ex => trace[RV2Lean.loop] "loop at {head}: no plan: {ex.toMessageData}"; return none
@@ -2823,10 +2835,12 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) (long := false) : M
     -- A store of the loop met values that an unrolled loop recorded at constant places. The run with summaries first records none there.
     if cx.watch && !long && (← get).blocked && (← cx.saw.get) then
       trace[RV2Lean.loop] "loop at {head}: a store met recorded values: the run with summaries first is asked for"
+      if logOn then note s!"blocked at {head}"
       throw (.internal restartId (KVMap.empty.setNat `wide 0))
   let some p := p? | return none
   if long then
     trace[RV2Lean.loop] "loop at {head}: literal count {match p.count with | some c => toString c | none => "none"}, {if p.count.any (longCount ≤ ·) then "long" else "not long"}"
+    if logOn then note s!"literal count at {head}: {p.count.getD 0}"
     unless p.count.any (longCount ≤ ·) do
       modify fun s => {s with asked := s.asked.insert key (n + 1)}
       return none
@@ -2904,6 +2918,7 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
   let some (_, last) := (st0.heads.find? (·.2.2.2 == k)).map fun h => (h.1, h.2.1) | throwError "loop"
   let cx ← read
   modify fun s => {s with loops := s.loops + 1}
+  if logOn then note s!"summary at {st0.pc}"
   let S ← p.inside st0 true fun i vs st => do
     mkLambdaFVars #[i] (← mkForallFVars vs (goalE (← read).E st))
   let one ← p.inside st0 true fun i vs st => do
@@ -2980,6 +2995,7 @@ partial def pick (st : St) (e : Expr) : M Next := do
 partial def step (st : St) : M Next := do
   let cx ← read
   modify fun s => {s with steps := s.steps + 1}
+  if logOn && (← get).steps % 500 == 0 then note s!"step {(← get).steps} paths {(← get).paths} pc {st.pc} facts {st.facts.size}"
   if (← get).steps > cx.maxSteps then
     let t ← get
     throwError "more than {cx.maxSteps} symbolic steps ({t.paths} paths done, {t.calls} calls to omega in {t.omegaMs} ms)"
@@ -3433,6 +3449,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch}).run {})) fun ex => return .error ex
   let again : MetaM (Except Exception (Expr × Stats)) := do
     trace[RV2Lean.loop] "the run with summaries first starts"
+    if logOn then note "second run starts"
     let r ← attempt true false
     if let .error ex := r then trace[RV2Lean.loop] "the run with summaries first: {ex.toMessageData}"
     return r
