@@ -999,6 +999,35 @@ elab "contract_last" : tactic => do
 
 Their length may be any number, so two lists are compared byte by byte, at an index that stands for all. -/
 
+/-- Powers of 256 with an exponent that isn't a number, as in the bytes of a word stored at an unknown place. -/
+partial def bytePowers (e : Expr) (acc : Std.HashSet Expr) : Std.HashSet Expr := Id.run do
+  match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``HPow.hPow 6 && !e.hasLooseBVars && numOf? (e.getArg! 4) == some 256 && (numOf? a).isNone then acc.insert e else acc
+    return bytePowers a (bytePowers f acc)
+  | .lam _ t b _ | .forallE _ t b _ => return bytePowers b (bytePowers t acc)
+  | .mdata _ e | .proj _ _ e => return bytePowers e acc
+  | _ => return acc
+
+/-- Which byte of a word is meant, where the facts settle it. -/
+elab "contract_power" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let ts := (bytePowers (← instantiateMVars (← g.getType)) {}).toArray
+    if ts.isEmpty then return #[]
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    for t in ts do
+      for q in [0:4] do
+        if let some h ← settle cx facts (eqNat t.appArg! (numeral q)) then
+          out := out.push (← mkCongrArg t.appFn! (mkApp2 (.const ``id [0]) (eqNat t.appArg! (numeral q)) h))
+          break
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+
 /-- Write equal places of a list in one way. -/
 elab "contract_index" : tactic => do
   let g ← getMainGoal
@@ -1046,6 +1075,8 @@ macro "contract_byte" : tactic => `(tactic| (
     List.cons_append, List.nil_append, List.getD_eq_getElem?_getD]
   contract_ite
   all_goals (repeat' split)
+  all_goals (try (simp only [N.map_at]; repeat' split))
+  all_goals contract_power
   all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
   all_goals contract_index
   all_goals (first
