@@ -1299,6 +1299,27 @@
       "status": "open",
       "title": "Independent review of PR 9 (binary32 test gate)"
     },
+    "surge-rv-loop": {
+      "acceptance": "A fill or copy loop whose count is an input proves for every count by one induction; no proof that closed before changes; statement, judge and model unchanged; own examples and refusals.",
+      "base": "multi-agent",
+      "decision": null,
+      "depends_on": [],
+      "kind": "development",
+      "lease": null,
+      "notes": [
+        {
+          "at": 1798696117,
+          "author": "rv-loop-surge",
+          "text": "Port of a rule merged in the sibling repository for Cortex-M."
+        }
+      ],
+      "scopes": [
+        "path/RV2Lean/ContractLoop.lean",
+        "path/RV2Lean/ContractTactic.lean"
+      ],
+      "status": "open",
+      "title": "Loop summaries with a symbolic count in prove-contract"
+    },
     "surge-rv-refute": {
       "acceptance": "A theorem refuted : not Meets target contract is proved from one input by the symbolic run, the separate judge checks its exact statement and axioms, a regression test refutes a false contract and shows the judge refusing a refutation of a true one, and no previously proved development function is lost.",
       "base": "multi-agent",
@@ -1689,5 +1710,5 @@
       "title": "One joined, wider certificate per function (issues 19, 21, 22)"
     }
   },
-  "updated": 1798653200
+  "updated": 1798696117
 }
