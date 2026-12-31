@@ -2640,7 +2640,7 @@ def nameRegs (E : Expr) (st : St) (to : TN) : M (St × (Expr → Expr)) := do
   return (st, fun k => ws.foldr (fun w k => w k) k)
 
 /-- The last store joins the filled part, if it is next to it. The wrapper goes back to the blocks before. -/
-def foldBlocks (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr)) := do
+def foldBlocks (st : St) (bs : Array Block) (only : Nat → Bool := fun _ => true) : M (Array Block × (Expr → Expr)) := do
   let cx ← read
   let mut out := bs
   let mut pfs : Array (Option Expr) := #[]
@@ -2648,7 +2648,7 @@ def foldBlocks (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr))
     let b := bs[o]
     let r ← (match b.layers with
       | .over j n x _ :: .fill off s i v fn :: ls => do
-        unless n == s do return none
+        unless n == s && only o do return none
         let some ho ← prove? st (eqNat j (addN off (size s i))) | return none
         let vi := (mkApp v i).headBeta
         let some hv ← (if x == vi then pure (some (reflNat x)) else prove? st (eqNat x vi)) | return none
@@ -2680,7 +2680,8 @@ def foldBlocks (st : St) (bs : Array Block) : M (Array Block × (Expr → Expr))
 def closeLoop (L : LoopIn) (st : St) : M Expr := do
   let cx ← read
   let next := addN L.i (lit 1)
-  let (bs, w) ← foldBlocks st cx.blocks
+  -- only the blocks that this loop stores into: a store before the loop may also sit next to an older filled part
+  let (bs, w) ← foldBlocks st cx.blocks fun o => L.plan.stores[o]!.isSome
   let want := L.blocks.map (·.at' L.i next)
   for b in bs, b' in want do
     unless b.expr == b'.expr do throwError "a block is not as expected after an iteration: {b.expr}, not {b'.expr}"
