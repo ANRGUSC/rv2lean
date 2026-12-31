@@ -34,15 +34,16 @@ cases = {
               "a' == a && out' == splice out 0 (a.map (· ^^^ 1))"),
     'slots': ('slots', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 64 && m.toNat ≤ 64 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
               "a' == a && b' == b && out' == splice out 0 (b ++ a)"),
-    'ask': ('ask', [B, R, W, W, R], '[w, n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 64 && k.toNat ≤ 64 && a.length == n.toNat && out.length == 68',
-            "a' == a && out' == splice out 0 (bytes 4 k.toNat ++ (if w == 0 then [] else a.take k.toNat))"),
+    'knit': ('knit', [R, R, W, W, B], '[w, h, r]', '[row, chart]', "[row', chart']", 'w.toNat ≤ 56 && h.toNat ≤ 40 && chart.length == w.toNat && row.length == 100',
+             "chart' == List.replicate w.toNat 0 && row' == splice row 0 (0x7e :: ((if r == 0 then List.replicate w.toNat 0x11 else chart.map (· ||| 0x80)) ++ List.replicate h.toNat 0x33))"),
     'gate': ('gate', [B, R, W, R], '[on, n]', '[a, out]', "[a', out']", 'a.length == n.toNat && n.toNat ≤ out.length',
              "a' == a && o.ret == (if on == 0 then 0 else 1) && out' == if on == 0 then out else splice out 0 a"),
     'even': ('even', [R, R], '[]', '[s, out]', "[s', out']", 's.idxOf 0 + 1 == s.length && s.length ≤ out.length && s.length ≤ 1000',
              "s' == s && o.ret.toNat + 1 == s.length && out' == splice out 0 (s.dropLast.map (· &&& 0xfe))"),
-    'label': ('label', [R, R], '[]', '[s, card]', "[s', card']", 's.idxOf 0 + 1 == s.length && s.length ≤ 40 && card.length == 96', "s' == s && card' == splice card 8 s"),
-    'quote': ('quote', [R, R], '[]', '[s, out]', "[s', out']", 's.idxOf 0 + 1 == s.length && s.length ≤ 200 && out.length == 24',
-              "s' == s && o.ret.toNat == (if s.length ≤ 20 then s.length + 1 else 12) && out' == splice out 0 (if s.length ≤ 20 then 60 :: (s.dropLast ++ [62]) else s.take 12)"),
+    'tape': ('tape', [R, R], '[]', '[s, strip]', "[s', strip']", 's.idxOf 0 + 1 == s.length && s.length ≤ 40 && strip.length == 90',
+             "s' == s && strip' == s.dropLast.map (· ^^^ 0x40) ++ List.replicate (91 - s.length) 0x2e"),
+    'badge': ('badge', [R, R], '[]', '[s, out]', "[s', out']", 's.idxOf 0 + 1 == s.length && s.length ≤ 200 && out.length == 210',
+              "s' == s && o.ret == (if 8 ≤ s.length then 1 else 0) && out' == splice out 0 (if 8 ≤ s.length then s.dropLast.map (· ^^^ 0x15) ++ [0x21] else List.replicate 10 0x3f)"),
     'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
              "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
     # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
@@ -51,9 +52,10 @@ cases = {
     'early': ('tail', [R, W, W, B], '[n, k, v]', '[p]', "[p']", 'p.length == n.toNat && k.toNat ≤ n.toNat',
               "p' == p.take (k.toNat - 1) ++ List.replicate (n.toNat - (k.toNat - 1)) (v.setWidth 8)"),
     'over': ('raise', [R, W], '[n]', '[p]', "[p']", 'n.toNat ≤ p.length + 1', "p' == p.map (· + 3)"),
-    # no 0 is promised in the text; the copy starts one byte later than the contract says
+    # no 0 is promised in the text; the text starts one byte earlier than the contract says
     'endless': ('even', [R, R], '[]', '[s, out]', "[s', out']", 's.length ≤ out.length && s.length ≤ 1000', "s' == s"),
-    'shift': ('label', [R, R], '[]', '[s, card]', "[s', card']", 's.idxOf 0 + 1 == s.length && s.length ≤ 40 && card.length == 96', "s' == s && card' == splice card 7 s"),
+    'shift': ('tape', [R, R], '[]', '[s, strip]', "[s', strip']", 's.idxOf 0 + 1 == s.length && s.length ≤ 40 && strip.length == 90',
+              "s' == s && strip' == 0x2e :: (s.dropLast.map (· ^^^ 0x40) ++ List.replicate (90 - s.length) 0x2e)"),
     # the store skips every second byte; the index passes an odd count
     'comb': ('comb', [R, W], '[n]', '[p]', "[p']", 'p.length == n.toNat && n.toNat < 2^20', "p' == List.replicate n.toNat 9"),
     'leap': ('leap', [R, W], '[n]', '[p]', "[p']", 'n.toNat ≤ p.length', "p'.length == p.length"),
@@ -64,7 +66,7 @@ cases = {
 for case, (f, kinds, sc, rg, rg2, pre, post) in cases.items():
     d = o / case
     d.mkdir()
-    (d / 'contract.json').write_text(json.dumps({'id': f, 'params': [{'name': f'a{i}', 'kind': k} for i, k in enumerate(kinds)], 'returns': 'u32' if f in ('gate', 'even', 'quote') else 'void'}))
+    (d / 'contract.json').write_text(json.dumps({'id': f, 'params': [{'name': f'a{i}', 'kind': k} for i, k in enumerate(kinds)], 'returns': 'u32' if f in ('gate', 'even', 'badge') else 'void'}))
     (d / 'Contract.lean').write_text(f'''import CC2Lean
 open CC2Lean
 namespace {f}
@@ -80,7 +82,7 @@ end {f}
 # an input for the witness, where the plain guesses of the tool don't have `pre`
 for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)]),
                               ('trail', [3], [b'abc', bytes(102)]), ('either', [1, 2, 1], [b'ab', b'c', bytes(128)]), ('relay', [2], [b'ab', bytes(64)]),
-                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('ask', [1, 2, 1], [b'ab', bytes(68)]), ('gate', [1, 2], [b'ab', bytes(100)]), ('even', [], [b'ab\0', bytes(5)]), ('label', [], [b'ab\0', bytes(96)]), ('quote', [], [b'ab\0', bytes(24)])):
+                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('knit', [2, 1, 1], [bytes(100), b'ab']), ('gate', [1, 2], [b'ab', bytes(100)]), ('even', [], [b'ab\0', bytes(5)]), ('tape', [], [b'ab\0', bytes(90)]), ('shift', [], [b'ab\0', bytes(90)]), ('badge', [], [b'ab\0', bytes(210)])):
     (o / f'{case}.bin').write_bytes(b''.join(v.to_bytes(8, 'little') for v in scalars) + b''.join(len(r).to_bytes(4, 'little') + r for r in regions))
 (o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
 PY
@@ -93,7 +95,7 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts join clip trail either relay slots ask gate even label quote; do
+for case in tail raise veil parts join clip trail either relay slots knit gate even tape badge; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]

@@ -48,13 +48,13 @@ void cc2lean_slots(const uint8_t *a, uint32_t n, const uint8_t *b, uint32_t m, u
   for (uint32_t i = 0; i < m; i++) out[i] = pool[at + i];
   for (uint32_t i = 0; i < n; i++) out[m + i] = pool[i];
 }
-/* The shorter part of a text if it is wanted, and what was asked for in front, low byte first. */
-void cc2lean_ask(uint8_t want, const uint8_t *a, uint32_t n, uint32_t k, uint8_t *out) {
-  static uint32_t asked; static uint8_t yes;
-  asked = k; yes = want != 0;
-  __asm__ volatile("" ::: "memory");
-  for (int i = 0; i < 4; i++) out[i] = (uint8_t)(asked >> 8 * i);
-  if (yes) for (uint32_t i = 0; i < (k < n ? k : n); i++) out[4 + i] = a[i];
+/* One row of knitting: an edge stitch, the chart in relief or a plain ground, a hem behind it. Then the chart is wiped. */
+void cc2lean_knit(uint8_t *row, uint8_t *chart, uint32_t width, uint32_t hem, uint8_t relief) {
+  if (relief) for (uint32_t i = 0; i < width; i++) row[1 + i] = chart[i] | 0x80;
+  else for (uint32_t i = 0; i < width; i++) row[1 + i] = 0x11;
+  row[0] = 0x7e;
+  for (uint32_t i = 0; i < hem; i++) row[1 + width + i] = 0x33;
+  for (uint32_t i = 0; i < width; i++) chart[i] = 0;
 }
 /* Nothing without permission: the pointer is masked. */
 uint32_t cc2lean_gate(uint8_t on, const uint8_t *a, uint32_t n, uint8_t *out) {
@@ -77,25 +77,18 @@ uint32_t cc2lean_even(const uint8_t *s, uint8_t *out) {
   for (uint32_t i = 0; i < n; i++) out[i] = s[i] & 0xfe;
   return n;
 }
-/* A text of any length into a card of 96 bytes, by way of a copy on the stack. */
-void cc2lean_label(const uint8_t *s, uint8_t *card) {
-  uint8_t t[96];
-  for (uint32_t i = 0; i < 96; i++) t[i] = card[i];
+/* A strip of 90 dots, then the characters of a text punched over the first of them. */
+void cc2lean_tape(const uint8_t *s, uint8_t *strip) {
+  for (uint32_t i = 0; i < 90; i++) strip[i] = '.';
   uint32_t n = length(s);
-  for (uint32_t i = 0; i < n; i++) t[8 + i] = s[i];
-  t[8 + n] = 0;
-  __asm__ volatile("" : : "r"(t) : "memory");
-  for (uint32_t i = 0; i < 96; i++) card[i] = t[i];
+  for (uint32_t i = 0; i < n; i++) strip[i] = s[i] ^ 0x40;
 }
-/* A text in brackets if it is short, else its first 12 characters. */
-uint32_t cc2lean_quote(const uint8_t *s, uint8_t *out) {
-  uint32_t n = length(s);
-  if (n < 20) {
-    out[0] = '<';
-    for (uint32_t i = 0; i < n; i++) out[1 + i] = s[i];
-    out[1 + n] = '>';
-    return n + 2;
-  }
-  for (uint32_t i = 0; i < 12; i++) out[i] = s[i];
-  return 12;
+/* A code of at least 7 characters is scrambled and sealed, any other gives ten question marks. */
+uint32_t cc2lean_badge(const uint8_t *s, uint8_t *out) {
+  uint32_t n = length(s), good = n >= 7;
+  if (good) {
+    for (uint32_t i = 0; i < n; i++) out[i] = s[i] ^ 0x15;
+    out[n] = '!';
+  } else for (uint32_t i = 0; i < 10; i++) out[i] = '?';
+  return good;
 }
