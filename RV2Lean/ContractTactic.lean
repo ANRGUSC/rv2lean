@@ -1967,7 +1967,7 @@ theorem may need it as a premise. -/
 def atCall (b : Block) (j : Nat) : M Expr := do
   let cx ← read
   let .data d := b.kind | return b.byte j
-  if cx.dry && cx.eager && (← get).dirty.contains d then
+  if cx.dry && cx.eager && (← get).dirty.contains d && (← IO.getEnv "RVDATA").isNone then
     return mkApp2 (.const ``byteAt []) (mkApp (.const ``Machine.RiscV.State.memory []) cx.s) (addN (lit b.base) (lit j))
   modify fun s => {s with fresh := s.fresh.insert d}
   return b.byte j
