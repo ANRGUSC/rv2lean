@@ -2,6 +2,12 @@ import RV2Lean.ContractMeets
 
 /-! Rewrites for the symbolic run. Each keeps a value short: constants outermost, words
 that are made of bytes in the form `V.cat`. -/
+namespace RV2Lean.Contract
+/-- The bit length of a number: the position of its highest set bit, counted from 1, and 0 for 0. -/
+def V.len (x : Nat) : Nat := if x = 0 then 0 else Nat.log2 x + 1
+/-- The low `k` bits set. -/
+def V.ones (k : Nat) : Nat := 2 ^ k - 1
+end RV2Lean.Contract
 namespace RV2Lean.Contract.N
 
 theorem trans3 {a b c : Nat} (h : a = b) (k : b = c) : a = c := h.trans k
@@ -846,6 +852,170 @@ theorem kept {R : Tr} {s : Machine.RiscV.State} (h : reg R 2 = look s 2 ∧ reg 
   obtain ⟨h2, h3, h4, h8, h9, a, b, c, d, e, f, g, i, j, k⟩ := h
   rcases hr with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
 
+<<<<<<< ours
+=======
+/-! ## Bit operations byte by byte
+
+A word below `2 ^ 32` is four bytes, and XOR, AND and OR act on each byte alone. A fact about a whole word then says
+what each of its bytes is, modulo 256. `BitVec` terms of a contract of at most 32 bits are read in the same words. -/
+
+theorem cat_parts (n : Nat) (h : n < 4294967296) :
+    n = V.cat (n % 256) (n / 256 % 256) (n / 65536 % 256) (n / 16777216 % 256) := by unfold V.cat; omega
+
+theorem bytes_of_cat (a b c d : Nat) : V.cat a b c d % 256 = a % 256 ∧ V.cat a b c d / 256 % 256 = b % 256 ∧
+    V.cat a b c d / 65536 % 256 = c % 256 ∧ V.cat a b c d / 16777216 % 256 = d % 256 := by unfold V.cat; omega
+
+theorem cat_fix {a b c d a' b' c' d' : Nat} (ha : a % 256 = a' % 256) (hb : b % 256 = b' % 256) (hc : c % 256 = c' % 256)
+    (hd : d % 256 = d' % 256) : V.cat a b c d = V.cat a' b' c' d' := by unfold V.cat; omega
+
+/-- A bit operation that goes through shifts and cuts goes through the four bytes of a word. -/
+theorem bits_cat (f : Nat → Nat → Nat) (lt : ∀ x y, x < 4294967296 → y < 4294967296 → f x y < 4294967296)
+    (sh : ∀ x y k, f x y >>> k = f (x >>> k) (y >>> k)) (md : ∀ x y, f x y % 256 = f (x % 256) (y % 256))
+    (a b c d e f' g h : Nat) :
+    f (V.cat a b c d) (V.cat e f' g h) = V.cat (f a e) (f b f') (f c g) (f d h) := by
+  have p := bytes_of_cat a b c d
+  have q := bytes_of_cat e f' g h
+  have k (n : Nat) : f (V.cat a b c d) (V.cat e f' g h) / 2 ^ n % 256 =
+      f (V.cat a b c d / 2 ^ n % 256) (V.cat e f' g h / 2 ^ n % 256) := by
+    rw [← Nat.shiftRight_eq_div_pow, sh, md, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow]
+  have k0 := k 0
+  have k1 := k 8
+  have k2 := k 16
+  have k3 := k 24
+  simp only [Nat.pow_zero, Nat.div_one, Nat.reducePow] at k0 k1 k2 k3
+  rw [p.1, q.1, ← md] at k0
+  rw [p.2.1, q.2.1, ← md] at k1
+  rw [p.2.2.1, q.2.2.1, ← md] at k2
+  rw [p.2.2.2, q.2.2.2, ← md] at k3
+  rw [cat_parts _ (lt _ _ (V.cat_lt ..) (V.cat_lt ..)), k0, k1, k2, k3]
+  unfold V.cat; omega
+
+theorem xor_cat (a b c d e f g h : Nat) :
+    V.xor (V.cat a b c d) (V.cat e f g h) = V.cat (V.xor a e) (V.xor b f) (V.xor c g) (V.xor d h) :=
+  bits_cat V.xor (fun _ _ => V.xor_lt) (fun _ _ _ => Nat.shiftRight_xor_distrib) (fun _ _ => Nat.xor_mod_two_pow (n := 8)) ..
+theorem and_cat (a b c d e f g h : Nat) :
+    V.and (V.cat a b c d) (V.cat e f g h) = V.cat (V.and a e) (V.and b f) (V.and c g) (V.and d h) :=
+  bits_cat V.and (fun _ y hx _ => V.and_lt y hx) (fun _ _ _ => Nat.shiftRight_and_distrib) (fun _ _ => Nat.and_mod_two_pow (n := 8)) ..
+theorem or_cat (a b c d e f g h : Nat) :
+    V.or (V.cat a b c d) (V.cat e f g h) = V.cat (V.or a e) (V.or b f) (V.or c g) (V.or d h) :=
+  bits_cat V.or (fun _ _ => V.or_lt) (fun _ _ _ => Nat.shiftRight_or_distrib) (fun _ _ => Nat.or_mod_two_pow (n := 8)) ..
+
+theorem cat_mod8 (a b c d : Nat) : V.cat a b c d % 256 = V.cat a 0 0 0 := by unfold V.cat; omega
+theorem cat_mod16 (a b c d : Nat) : V.cat a b c d % 65536 = V.cat a b 0 0 := by unfold V.cat; omega
+theorem cat_mod24 (a b c d : Nat) : V.cat a b c d % 16777216 = V.cat a b c 0 := by unfold V.cat; omega
+theorem cat_mod32 (a b c d : Nat) : V.cat a b c d % 4294967296 = V.cat a b c d := by unfold V.cat; omega
+theorem mod_congr {a b : Nat} (m : Nat) (h : a = b) : a % m = b % m := by rw [h]
+
+/-- What a fact about a whole word says about each of its bytes. -/
+theorem fact_byte0 {a b c d k v : Nat} (h : V.cat a b c d = k) (hv : k % 256 = v) : a % 256 = v % 256 := by
+  have := bytes_of_cat a b c d; rw [h] at this; omega
+theorem fact_byte1 {a b c d k v : Nat} (h : V.cat a b c d = k) (hv : k / 256 % 256 = v) : b % 256 = v % 256 := by
+  have := bytes_of_cat a b c d; rw [h] at this; omega
+theorem fact_byte2 {a b c d k v : Nat} (h : V.cat a b c d = k) (hv : k / 65536 % 256 = v) : c % 256 = v % 256 := by
+  have := bytes_of_cat a b c d; rw [h] at this; omega
+theorem fact_byte3 {a b c d k v : Nat} (h : V.cat a b c d = k) (hv : k / 16777216 % 256 = v) : d % 256 = v % 256 := by
+  have := bytes_of_cat a b c d; rw [h] at this; omega
+
+/-! `BitVec` terms of at most 32 bits in the words of the run. -/
+theorem bv_xor {w : Nat} (a b : BitVec w) (x y : Nat) (ha : a.toNat = x) (hb : b.toNat = y) : (a ^^^ b).toNat = V.xor x y := by
+  subst ha hb; exact BitVec.toNat_xor a b
+theorem bv_and {w : Nat} (a b : BitVec w) (x y : Nat) (ha : a.toNat = x) (hb : b.toNat = y) : (a &&& b).toNat = V.and x y := by
+  subst ha hb; exact BitVec.toNat_and a b
+theorem bv_or {w : Nat} (a b : BitVec w) (x y : Nat) (ha : a.toNat = x) (hb : b.toNat = y) : (a ||| b).toNat = V.or x y := by
+  subst ha hb; exact BitVec.toNat_or a b
+theorem bv_shl {w : Nat} (a : BitVec w) (n x m : Nat) (ha : a.toNat = x)
+    (h : (decide (n < 32) && decide (w ≤ 32) && decide (2 ^ w = m)) = true) : (a <<< n).toNat = V.shl x n % m := by
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hn, hw⟩, rfl⟩ := h
+  subst ha
+  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+  unfold V.shl
+  rw [Nat.mod_eq_of_lt hn, show (4294967296 : Nat) = 2 ^ 32 from rfl, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 hw)]
+theorem bv_shr {w : Nat} (a : BitVec w) (n x : Nat) (ha : a.toNat = x) (h : decide (n < 32) = true) : (a >>> n).toNat = V.shr x n := by
+  subst ha
+  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  unfold V.shr
+  rw [Nat.mod_eq_of_lt (of_decide_eq_true h)]
+theorem bv_width {w : Nat} (v : Nat) (a : BitVec w) (x m : Nat) (ha : a.toNat = x) (h : 2 ^ v = m) : (a.setWidth v).toNat = x % m := by
+  subst ha h; exact BitVec.toNat_setWidth ..
+theorem bv_lit (w n m : Nat) (h : n % 2 ^ w = m) : (BitVec.ofNat w n).toNat = m := by
+  subst h; exact BitVec.toNat_ofNat ..
+theorem bv_named {w : Nat} (a : BitVec w) (y : Nat) (h : a.toNat = y) : a = BitVec.ofNat w y := by
+  subst h; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
+
+/-! ### The highest set bit
+
+Without an instruction for it, compilers count leading zeros from `x | x >> 1`, `y | y >> 2`, `z | z >> 4` and so on: the word
+with all bits set below the highest set bit of `x`. That word has as few values as `x` has bit lengths. -/
+theorem lt_len_self (x : Nat) : x < 2 ^ V.len x := by
+  unfold V.len; split
+  · omega
+  · exact Nat.lt_log2_self
+theorem len_top {x : Nat} (h : x ≠ 0) : 2 ^ (V.len x - 1) ≤ x := by
+  unfold V.len; rw [ite_eq_right h]; exact Nat.log2_self_le h
+theorem len_le {x h m : Nat} (hx : x < m) (e : 2 ^ h = m) : V.len x < h + 1 := by
+  by_cases z : x = 0
+  · subst z; unfold V.len; simp
+  · have a := len_top z
+    have b : 2 ^ (V.len x - 1) < 2 ^ h := by omega
+    have := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).1 b
+    omega
+theorem len_gt {x h m : Nat} (hx : m ≤ x) (e : 2 ^ h = m) : h < V.len x := by
+  have a := lt_len_self x
+  exact (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).1 (by omega)
+theorem lt_ones {k h m : Nat} (hk : k < h + 1) (e : 2 ^ h = m) : V.ones k < m := by
+  unfold V.ones
+  have a := Nat.pow_le_pow_right (by decide : 0 < 2) (Nat.le_of_lt_succ hk)
+  have b := Nat.two_pow_pos k
+  omega
+/-- `y` has the bits of `x` and of `x` shifted by up to `k - 1`. -/
+def Smear (k x y : Nat) : Prop := ∀ i, y.testBit i = true ↔ ∃ j, j < k ∧ x.testBit (i + j) = true
+theorem smear_one (x : Nat) : Smear 1 x x := by
+  intro i
+  constructor
+  · intro h; exact ⟨0, by decide, h⟩
+  · rintro ⟨j, hj, h⟩
+    obtain rfl : j = 0 := by omega
+    exact h
+theorem smear_or {k x y n : Nat} (h : Smear k x y) (hk : Nat.blt k 32 = true) (e : k + k = n) : Smear n x (V.or y (V.shr y k)) := by
+  have hk := Nat.le_of_ble_eq_true hk
+  intro i
+  unfold V.or V.shr
+  rw [Nat.mod_eq_of_lt hk, ← Nat.shiftRight_eq_div_pow, Nat.testBit_or, Nat.testBit_shiftRight, Bool.or_eq_true, h i, h (k + i)]
+  constructor
+  · rintro (⟨j, hj, t⟩ | ⟨j, hj, t⟩)
+    · exact ⟨j, by omega, t⟩
+    · exact ⟨k + j, by omega, by rw [show i + (k + j) = k + i + j by omega]; exact t⟩
+  · rintro ⟨j, hj, t⟩
+    by_cases c : j < k
+    · exact .inl ⟨j, c, t⟩
+    · exact .inr ⟨j - k, by omega, by rw [show k + i + (j - k) = i + j by omega]; exact t⟩
+theorem smear_or' {k x y n : Nat} (h : Smear k x y) (hk : Nat.blt k 32 = true) (e : k + k = n) : Smear n x (V.or (V.shr y k) y) := by
+  rw [show V.or (V.shr y k) y = V.or y (V.shr y k) from Nat.or_comm _ _]; exact smear_or h hk e
+theorem smear_ones {k x y m : Nat} (h : Smear k x y) (hx : x < m) (e : 2 ^ k = m) : y = V.ones (V.len x) := by
+  apply Nat.eq_of_testBit_eq; intro i
+  have l := len_le hx e
+  apply Bool.eq_iff_iff.2
+  unfold V.ones
+  rw [h i, Nat.testBit_two_pow_sub_one, decide_eq_true_eq]
+  constructor
+  · rintro ⟨j, _, t⟩
+    refine Nat.lt_of_not_le fun c => ?_
+    have : x < 2 ^ (i + j) := Nat.lt_of_lt_of_le (lt_len_self x) (Nat.pow_le_pow_right (by decide) (by omega))
+    rw [Nat.testBit_lt_two_pow this] at t
+    exact absurd t (by decide)
+  · intro c
+    refine ⟨V.len x - 1 - i, by omega, ?_⟩
+    have z : x ≠ 0 := fun z => by subst z; simp [V.len] at c
+    rw [show i + (V.len x - 1 - i) = V.len x - 1 by omega, Nat.testBit_eq_decide_div_mod_eq]
+    have a := len_top z
+    have b := lt_len_self x
+    rw [show V.len x = V.len x - 1 + 1 by omega, Nat.pow_succ] at b
+    have q : x / 2 ^ (V.len x - 1) = 1 := by
+      apply Nat.div_eq_of_lt_le <;> omega
+    rw [q]; decide
+
+>>>>>>> theirs
 end RV2Lean.Contract.N
 
 namespace RV2Lean.Contract
