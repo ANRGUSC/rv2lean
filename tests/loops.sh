@@ -57,12 +57,15 @@ def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
 def contract : Contract := ⟨pre, post⟩
 end {f}
 ''')
+# an input for the witness, where the plain guesses of the tool don't have `pre`
+for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)])):
+    (o / f'{case}.bin').write_bytes(b''.join(v.to_bytes(8, 'little') for v in scalars) + b''.join(len(r).to_bytes(4, 'little') + r for r in regions))
 (o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
 PY
 prove() {
   f=$(awk -v c="$1" '$1 == c {print $2}' "$o/cases")
   [ -f "$o/$f.elf" ] || ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e "cc2lean_$f" "$o/loops.o" -o "$o/$f.elf"
-  bin/rv2lean prove-contract "$o/$1" --elf "$o/$f.elf" --out "$o/$1/out" --limit 200 --steps "${2:-3000}" > "$o/$1.json"
+  bin/rv2lean prove-contract "$o/$1" --elf "$o/$f.elf" --out "$o/$1/out" --limit 200 --steps "${2:-3000}" $([ ! -f "$o/$1.bin" ] || echo "--samples $o/$1.bin") > "$o/$1.json"
 }
 # `loops` counts the summaries that a run used.
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
