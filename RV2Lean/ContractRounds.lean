@@ -478,8 +478,9 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
   let (_, g') ← g.introNP facts.size
   replaceMainGoal [g']
 
-/-- The first conditional between cases in `e`, from the outside, with a condition about no bound variable. -/
-def Rounds.outer? (e : Expr) : Option Expr := e.find? fun t => t.isAppOfArity ``ite 5 && !t.hasLooseBVars
+/-- The first conditional between cases in `e`, from the outside, with a condition about no bound variable. A number that is chosen by a
+condition is no case. -/
+def Rounds.outer? (e : Expr) : Option Expr := e.find? fun t => t.isAppOfArity ``ite 5 && t.getArg! 0 != nat && !t.hasLooseBVars
 
 /-- How many conditionals are nested in `e`, one in a branch of the other. -/
 partial def Rounds.nested (e : Expr) : Nat := match outer? e with
@@ -498,6 +499,9 @@ elab "contract_decided" : tactic => do
   let mut g ← getMainGoal
   let (cx, facts) ← g.withContext leafCx
   let facts := facts.filter fun (t, _) => (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isNone
+  -- The tests of the path speak of the same words by name, so they decide without the equations of the names. With them a question about
+  -- one word drags in what it was computed from, round after round.
+  let near := facts.filter fun (t, _) => !(t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar
   let mut stuck : Std.HashSet Expr := {}
   for _ in [0:256] do
     let (next, stuck') ← g.withContext do
@@ -513,7 +517,9 @@ elab "contract_decided" : tactic => do
           let now ← IO.getNumHeartbeats
           tryCatchRuntimeEx (withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 20000000}) (settle cx facts c)) fun _ => return none
         let h? ← do
-          if let some h ← ask a[1]! then pure (some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!]))
+          if let some h ← settle cx near a[1]! then pure (some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!]))
+          else if let some h ← settle cx near (notE a[1]!) then pure (some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!]))
+          else if let some h ← ask a[1]! then pure (some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!]))
           else if let some h ← ask (notE a[1]!) then pure (some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!]))
           else pure none
         let some h := h? | stuck := stuck.insert a[1]!
