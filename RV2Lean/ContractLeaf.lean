@@ -835,17 +835,25 @@ elab "contract_index" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
+theorem N.map_at (l : List (BitVec 8)) (f : BitVec 8 → BitVec 8) (j : Nat) :
+    (l.map f)[j]?.getD 0 = if j < l.length then f (l[j]?.getD 0) else 0 := by
+  rw [List.getElem?_map]
+  by_cases h : j < l.length
+  · simp [h]
+  · simp [h, List.getElem?_eq_none (Nat.not_lt.1 h)]
+
 /-- One byte of a filled region against one byte of the list that the contract asks for. -/
 macro "contract_byte" : tactic => `(tactic| (
-  simp only [fill, over, gen, V.sel, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, List.getElem?_map,
-    List.getElem?_reverse, List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.getD_eq_getElem?_getD]
+  simp only [fill, over, gen, V.sel, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at,
+    List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.getD_eq_getElem?_getD]
   repeat' split
   all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
   all_goals contract_index
   all_goals (first
     | rfl
-    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add]
-       first | contract_near | contract_last))))
+    | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,
+         BitVec.toNat_xor, BitVec.toNat_and, BitVec.toNat_or, BitVec.toNat_not]
+       first | contract_near | contract_table | contract_last))))
 
 /-- Compare a region that a loop has filled per byte. Other goals stay as they are. -/
 elab "contract_filled" : tactic => do

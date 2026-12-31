@@ -1,0 +1,80 @@
+#!/bin/bash
+# prove-contract closes loops whose number of iterations is an argument, for every count, by an induction over the iterations.
+# It closes none of the cases where the induction must fail: a store that skips a byte, a count that can pass the buffer,
+# an index that can wrap, an exit that isn't linear in the index, a call in the body, and wrong contracts.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+lake build RV2Lean.ContractLeaf RV2Lean.ContractWitness RV2Lean.ContractRefute CC2Lean contract-judge
+o=build/loops
+rm -rf "$o"
+mkdir -p "$o"
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c tests/loops.c -o "$o/loops.o"
+python3 - "$o" <<'PY'
+import json, pathlib, sys
+o = pathlib.Path(sys.argv[1])
+R, W, B = 'region', 'u32', 'u8'
+# folder: (function, parameters, patterns for scalars and regions before, regions after, pre, post)
+cases = {
+    'tail': ('tail', [R, W, W, B], '[n, k, v]', '[p]', "[p']", 'p.length == n.toNat && k.toNat ≤ n.toNat',
+             "p' == p.take k.toNat ++ List.replicate (n.toNat - k.toNat) (v.setWidth 8)"),
+    'raise': ('raise', [R, W], '[n]', '[p]', "[p']", 'p.length == n.toNat', "p' == p.map (· + 3)"),
+    'veil': ('veil', [R, R, W], '[n]', '[a, b]', "[a', b']", 'a.length == n.toNat && b.length == n.toNat', "a' == a && b' == a.map (· ^^^ 0x5a)"),
+    'parts': ('parts', [R, W, W], '[n, m]', '[p]', "[p']", 'n.toNat ≤ p.length && m.toNat ≤ n.toNat',
+              "p' == List.replicate m.toNat 1 ++ List.replicate (n.toNat - m.toNat) 2 ++ p.drop n.toNat"),
+    # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
+    'value': ('tail', [R, W, W, B], '[n, k, v]', '[p]', "[p']", 'p.length == n.toNat && k.toNat ≤ n.toNat',
+              "p' == p.take k.toNat ++ List.replicate (n.toNat - k.toNat) (v.setWidth 8 + 1)"),
+    'early': ('tail', [R, W, W, B], '[n, k, v]', '[p]', "[p']", 'p.length == n.toNat && k.toNat ≤ n.toNat',
+              "p' == p.take (k.toNat - 1) ++ List.replicate (n.toNat - (k.toNat - 1)) (v.setWidth 8)"),
+    'over': ('raise', [R, W], '[n]', '[p]', "[p']", 'n.toNat ≤ p.length + 1', "p' == p.map (· + 3)"),
+    # the store skips every second byte; the index passes an odd count
+    'comb': ('comb', [R, W], '[n]', '[p]', "[p']", 'p.length == n.toNat && n.toNat < 2^20', "p' == List.replicate n.toNat 9"),
+    'leap': ('leap', [R, W], '[n]', '[p]', "[p']", 'n.toNat ≤ p.length', "p'.length == p.length"),
+    # true contracts that no summary covers, and far too many iterations to unroll
+    'root': ('root', [R, W], '[n]', '[p]', "[p']", 'p.length == 65536', "p'.length == p.length"),
+    'each': ('each', [R, W], '[n]', '[p]', "[p']", 'p.length == n.toNat', "p' == p.map (2 * ·)"),
+}
+for case, (f, kinds, sc, rg, rg2, pre, post) in cases.items():
+    d = o / case
+    d.mkdir()
+    (d / 'contract.json').write_text(json.dumps({'id': f, 'params': [{'name': f'a{i}', 'kind': k} for i, k in enumerate(kinds)], 'returns': 'void'}))
+    (d / 'Contract.lean').write_text(f'''import CC2Lean
+open CC2Lean
+namespace {f}
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | {sc}, {rg} => {pre}
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
+  | {sc}, {rg}, {rg2} => {post}
+  | _, _, _ => false
+def contract : Contract := ⟨pre, post⟩
+end {f}
+''')
+(o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
+PY
+prove() {
+  f=$(awk -v c="$1" '$1 == c {print $2}' "$o/cases")
+  [ -f "$o/$f.elf" ] || ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e "cc2lean_$f" "$o/loops.o" -o "$o/$f.elf"
+  bin/rv2lean prove-contract "$o/$1" --elf "$o/$f.elf" --out "$o/$1/out" --limit 200 --steps "${2:-20000}" > "$o/$1.json"
+}
+# `loops` counts the summaries that a run used.
+used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
+only="$*"
+want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
+for case in tail raise veil parts; do
+  want "$case" || continue
+  prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
+  [ "$(used "$case")" -gt 0 ]
+  f=$(awk -v c="$case" '$1 == c {print $2}' "$o/cases")
+  python3 benchmarks/contracts/judge.py "$o/$case" "$o/$f.elf" "$o/$case/out"
+done
+for case in value early over comb leap root each; do
+  want "$case" || continue
+  if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
+  grep -q '"label": "inconclusive"' "$o/$case.json"
+  python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print(sys.argv[2], "refused:", r["cause"][:200])' "$o/$case.json" "$case"
+done
+for case in root each; do
+  want "$case" || continue
+  [ "$(used "$case")" -eq 0 ]
+done
