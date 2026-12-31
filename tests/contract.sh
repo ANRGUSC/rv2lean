@@ -141,6 +141,67 @@ clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestand
 ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -Tdata=0x30000 -e cc2lean_fold "$o/fold.o" -o "$o/fold.elf"
 bin/rv2lean prove-contract "$o/fold" --elf "$o/fold.elf" --out "$o/fold/out" --limit 200 > "$o/fold.json"
 python3 benchmarks/contracts/judge.py "$o/fold" "$o/fold.elf" "$o/fold/out"
+# All 128 bits of x * a + c on 64-bit x and c, from 32-bit products whose carries are comparisons. No solver for linear
+# facts closes it as it stands: the machine words and the contract get one normal form as sums of products and quotients.
+# And a branch that compares with a count of leading zeros, which RV32IMC computes without a branch from shifts, ORs and a
+# population count: `pre` bounds the number, so the branch goes one way.
+cat > "$o/words.c" <<'C'
+#include <stdint.h>
+void cc2lean_wide(uint64_t x, uint64_t c, uint32_t *out) {
+  uint64_t lo = (uint32_t)x, hi = x >> 32;
+  uint64_t p = lo * 0x4c957f2du, q = lo * 0x5851f42du, r = hi * 0x4c957f2du, s = hi * 0x5851f42du;
+  uint64_t t = (p >> 32) + (uint32_t)q + (uint32_t)r;
+  uint64_t l = (t << 32) | (uint32_t)p, h = s + (q >> 32) + (r >> 32) + (t >> 32);
+  uint64_t z = l + c;
+  h += z < l;
+  out[0] = z; out[1] = z >> 32; out[2] = h; out[3] = h >> 32;
+}
+uint32_t cc2lean_width(uint32_t x, uint32_t k) {
+  if ((39u - __builtin_clz(x | 1)) >> 3 > k) __builtin_trap();
+  return x;
+}
+C
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/words.c" -o "$o/words.o"
+mkdir "$o/wide" "$o/width"
+cat > "$o/wide/Contract.lean" <<'LEAN'
+import CC2Lean
+open CC2Lean
+namespace wide
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | [_, _], [out] => out.length == 16
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, o.regions with
+  | [x, c], [out] => out == bytes 16 (0x5851f42d4c957f2d * x.toNat + c.toNat)
+  | _, _ => false
+def contract : Contract := ⟨pre, post⟩
+end wide
+LEAN
+echo '{"id": "wide", "params": [{"name": "x", "kind": "u64"}, {"name": "c", "kind": "u64"}, {"name": "out", "kind": "region"}], "returns": "void"}' > "$o/wide/contract.json"
+cat > "$o/width/Contract.lean" <<'LEAN'
+import CC2Lean
+open CC2Lean
+namespace width
+def pre (i : In) : Bool := match i.scalars with
+  | [x, k] => i.regions.isEmpty && 1 ≤ k.toNat && k.toNat ≤ 4 && x.toNat < 256 ^ k.toNat
+  | _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars with
+  | [x, _] => o.regions.isEmpty && o.ret.toNat == x.toNat
+  | _ => false
+def contract : Contract := ⟨pre, post⟩
+end width
+LEAN
+echo '{"id": "width", "params": [{"name": "x", "kind": "u32"}, {"name": "k", "kind": "u32"}], "returns": "u32"}' > "$o/width/contract.json"
+for case in wide width; do
+  ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_$case "$o/words.o" -o "$o/$case.elf"
+  prove $case $case
+  python3 benchmarks/contracts/judge.py "$o/$case" "$o/$case.elf" "$o/$case/out"
+done
+# With one byte less, the number may be too long and the function traps. That isn't proved.
+mkdir "$o/long"
+sed 's/256 ^ k.toNat/256 ^ (k.toNat + 1)/' "$o/width/Contract.lean" > "$o/long/Contract.lean"
+cp "$o/width/contract.json" "$o/long/"
+if prove long width; then echo "a function that may trap was proved" >&2; exit 1; fi
+grep -q '"label": "inconclusive"' "$o/long.json"
 # The statement is the general one, over the bytes of this file, and uses the three standard axioms.
 cat > "$o/Check.lean" <<'LEAN'
 import Meetssplit

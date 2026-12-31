@@ -2102,6 +2102,11 @@ partial def explore (st : St) : M Expr := do
 partial def pick (st : St) (e : Expr) : M Next := do
   let cx ← read
   let some (e, lo, n, hlo, h) ← interval st e | throwError "no small range for {e} at pc {st.pc}"
+  let v := if lo = 0 then .bvar 0 else addN (lit lo) (.bvar 0)
+  let grow (j : Nat) (gj k pf : Expr) : Expr :=
+    let sofar := mkApp2 (.const ``Below []) (lit j) (.lam `j nat (mkApp3 (.const ``Goal []) cx.E
+      (mkApp2 (.const ``And []) st.P (eqNat e v)) (symE st)) .default)
+    mkApp4 (.const ``And.intro []) sofar gj k pf
   let mut k := .const ``True.intro []
   for j in [0:n] do
     let c := eqNat e (lit (lo + j))
@@ -2112,13 +2117,17 @@ partial def pick (st : St) (e : Expr) : M Next := do
         let bad := .lam `q st'.P (.app (no.instantiate1 (.proj ``And 0 (.bvar 0))) (.proj ``And 1 (.bvar 0))) .default
         pure (mkApp4 (.const ``Goal.absurd []) cx.E st'.P (symE st') bad)
       | none =>
+        -- a power of `e` has a value now, and the facts about it may exclude this path
+        let power (f : Expr) := (f.find? fun x => x.isAppOfArity ``HPow.hPow 6 && x.getArg! 5 == e).isSome
+        if cx.facts.any (power ·.1) || st.facts.any power then
+          if let some no ← prove? st' (notE c) then
+            let bad := .lam `q st'.P (.app no (.proj ``And 1 (.bvar 0))) .default
+            k := grow j gj k (mkApp4 (.const ``Goal.absurd []) cx.E st'.P (symE st') bad)
+            continue
         let (st', w0) ← tidy cx.E st'
         let (st'', w) ← refresh cx.E st'
         pure (w0 (w (← explore st'')))
-    let v := if lo = 0 then .bvar 0 else addN (lit lo) (.bvar 0)
-    let sofar := mkApp2 (.const ``Below []) (lit j) (.lam `j nat (mkApp3 (.const ``Goal []) cx.E
-      (mkApp2 (.const ``And []) st.P (eqNat e v)) (symE st)) .default)
-    k := mkApp4 (.const ``And.intro []) sofar gj k pf
+    k := grow j gj k pf
   if lo = 0 then return .done (mkAppN (.const ``Goal.pick []) #[cx.E, st.P, symE st, e, lit n, under st h, k])
   return .done (mkAppN (.const ``Goal.pickFrom []) #[cx.E, st.P, symE st, e, lit lo, lit n, under st hlo, under st h, k])
 
