@@ -1369,7 +1369,7 @@ elab "contract_refute" : tactic => do
   replaceMainGoal [g]
   evalTactic (← `(tactic| contract_decided))
   -- if conditionals are left, as many more rounds could decide them
-  let left := (Rounds.pieces (← instantiateMVars (← (← getMainGoal).getType))).filterMap fun p => if (Rounds.outer? p).isSome then some (Rounds.nested p) else none
+  let left := (RoundMatch.pieces (← instantiateMVars (← (← getMainGoal).getType))).filterMap fun p => if (RoundMatch.outer? p).isSome then some (RoundMatch.nested p) else none
   if left.size == ids.size then roundsLeft.set (left.foldl (fun m n => if m == 0 then n else min m n) 0)
   evalTactic (← `(tactic| intros))
   try
