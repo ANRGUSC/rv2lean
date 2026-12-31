@@ -14,3 +14,7 @@ void toll(uint32_t metre, uint8_t *ticket) {
 }
 /* The number on a sample: the site above the reading of the gauge on that day. */
 uint32_t label(uint32_t day, uint32_t site) { return site << 8 | (day < 6000 ? gauge[day] : 0); }
+/* The kind of a bottle: two bottles lie on each place of the shelf. */
+uint32_t shelf(uint32_t bottle) { return bottle < 7000 ? shelf_vintage[bottle] : 15; }
+/* The kerb at a metre of a street. The plan goes on beyond what was built. */
+uint32_t street(uint32_t metre) { return metre < 7000 ? street_kerb[metre] : 15; }

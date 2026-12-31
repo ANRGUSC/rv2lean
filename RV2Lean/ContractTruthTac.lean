@@ -387,7 +387,8 @@ where
     | (``cond, #[_, b, x, y]) => viaEq e (← mkAppM ``cond_ite #[b, x, y])
     | (``List.foldl, _) =>
       if (← get).runs then
-        if let some (c, r) ← runsFold? e 256 then
+        -- a list that can't be read as runs is unfolded, as any other term
+        if let some (c, r) ← (try runsFold? e 256 catch _ => pure none : MetaM _) then
           let x ← rNat c
           return ← TM.push { k := .runs r, args := #[x], e, prop := false }
       unfold e
@@ -1283,34 +1284,39 @@ partial def bNat (cx : BCx) (e : Expr) : MetaM (Option (Nat × Expr)) := do
       let some (v, h) ← bNat cx e' | return none
       return some (v, mkExpectedPropHint h (← mkEq e (mkNatLit v)))
     -- a fold over many runs: its value at the lower bound of the argument, if no run starts between the bounds
-    let some (c, f) ← runsFold? e 256 | one e
-    let (lo, hi) ← termBounds c cx.inputs cx.hyps
-    let some (B, hB) := hi | return none
-    let (A, hA) := lo.getD (0, mkApp (mkConst ``Nat.zero_le) c)
-    let some k0 ← closedNat? f.k0 | return none
-    let boolT := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true)
-    -- the value after each stretch
-    let mut ks := #[k0]
-    for (C, _, _) in f.parts do
-      let step := mkAppN (mkConst ``runStep) #[f.α, f.lo, f.v, mkRawNatLit A]
-      match ← quickWhnf (mkApp4 (mkConst ``apart) f.α f.lo (mkRawNatLit A) (mkRawNatLit B) |> (mkApp · C)) with
-      | .ok r => unless r.isConstOf ``Bool.true do
-        note fun _ => return s!"bounds: runs start between {A} and {B}"
-        return none
-      | .error _ => return none
-      ks := ks.push (← kernelNat (mkAppN (mkConst ``List.foldl [Level.zero, Level.zero]) #[mkConst ``Nat, f.α, step, mkRawNatLit ks.back!, C]))
-    let n := ks.back!
-    let ty (k : Nat) (L : Expr) : Expr := mkAppN (mkConst ``RunsBetw) #[f.α, f.lo, f.v, mkRawNatLit A, mkRawNatLit B, mkRawNatLit k, mkRawNatLit n, L]
-    let nil := mkApp (mkConst ``List.nil [Level.zero]) f.α
-    let mut h := mkExpectedPropHint (mkAppN (mkConst ``RunsBetw.nil) #[f.α, f.lo, f.v, mkRawNatLit A, mkRawNatLit B, mkRawNatLit n]) (ty n nil)
-    for i in (List.range f.parts.size).reverse do
-      let (C, R, W) := f.parts[i]!
-      let R := if i + 1 < f.parts.size then R else nil
-      let r := mkAppN (mkConst ``RunsBetw.more) #[f.α, f.lo, f.v, mkRawNatLit A, mkRawNatLit B, mkRawNatLit ks[i]!, mkRawNatLit ks[i + 1]!, mkRawNatLit n, C, R, boolT, h]
-      let r ← auxThm (ty ks[i]! W) r
-      h := r
-    let hAll := mkExpectedPropHint h (ty k0 f.L)
-    return some (n, mkExpectedPropHint (← mkEqTrans f.prf (mkApp3 hAll c hA hB)) (← mkEq e (mkNatLit n)))
+    let fast : MetaM (Option (Nat × Expr)) := do
+      let some (c, f) ← runsFold? e 256 | return none
+      let (lo, hi) ← termBounds c cx.inputs cx.hyps
+      let some (B, hB) := hi | return none
+      let (A, hA) := lo.getD (0, mkApp (mkConst ``Nat.zero_le) c)
+      let some k0 ← closedNat? f.k0 | return none
+      let boolT := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``true)
+      -- the value after each stretch
+      let mut ks := #[k0]
+      for (C, _, _) in f.parts do
+        let step := mkAppN (mkConst ``runStep) #[f.α, f.lo, f.v, mkRawNatLit A]
+        match ← quickWhnf (mkApp4 (mkConst ``apart) f.α f.lo (mkRawNatLit A) (mkRawNatLit B) |> (mkApp · C)) with
+        | .ok r => unless r.isConstOf ``Bool.true do
+          note fun _ => return s!"bounds: runs start between {A} and {B}"
+          return none
+        | .error _ => return none
+        ks := ks.push (← kernelNat (mkAppN (mkConst ``List.foldl [Level.zero, Level.zero]) #[mkConst ``Nat, f.α, step, mkRawNatLit ks.back!, C]))
+      let n := ks.back!
+      let ty (k : Nat) (L : Expr) : Expr := mkAppN (mkConst ``RunsBetw) #[f.α, f.lo, f.v, mkRawNatLit A, mkRawNatLit B, mkRawNatLit k, mkRawNatLit n, L]
+      let nil := mkApp (mkConst ``List.nil [Level.zero]) f.α
+      let mut h := mkExpectedPropHint (mkAppN (mkConst ``RunsBetw.nil) #[f.α, f.lo, f.v, mkRawNatLit A, mkRawNatLit B, mkRawNatLit n]) (ty n nil)
+      for i in (List.range f.parts.size).reverse do
+        let (C, R, W) := f.parts[i]!
+        let R := if i + 1 < f.parts.size then R else nil
+        let r := mkAppN (mkConst ``RunsBetw.more) #[f.α, f.lo, f.v, mkRawNatLit A, mkRawNatLit B, mkRawNatLit ks[i]!, mkRawNatLit ks[i + 1]!, mkRawNatLit n, C, R, boolT, h]
+        let r ← auxThm (ty ks[i]! W) r
+        h := r
+      let hAll := mkExpectedPropHint h (ty k0 f.L)
+      return some (n, mkExpectedPropHint (← mkEqTrans f.prf (mkApp3 hAll c hA hB)) (← mkEq e (mkNatLit n)))
+    match ← (try fast catch _ => pure none) with
+    | some r => return some r
+    -- a run at a time
+    | none => one e
   | _ =>
     let some e' ← tStep? e | return none
     let some (v, h) ← bNat cx e' | return none
@@ -1324,12 +1330,14 @@ def boundsDecide (c : Expr) (inputs : Array Range) : MetaM (Option (Bool × Expr
 /-- Proof of `P` from its truth table over at most `maxBits` input bits. `hyps` are proofs of facts that may be used.
 `narrow e` gives a bound `e < 2 ^ k` that is better than the width, `upper e` the bound `e ≤ U`. With `blk` the block rule must apply. -/
 partial def truthProve (P : Expr) (hyps : Array Expr) (narrow : Expr → MetaM (Option (Nat × Expr)) := fun _ => return none) (maxBits : Nat := 20)
-    (upper : Expr → MetaM (Option (Nat × Expr)) := fun _ => return none) (blk : Bool := false) : MetaM (Option Expr) := do
-  try core P hyps narrow maxBits upper blk catch ex => do
-    note fun _ => return s!"tt: {← ex.toMessageData.toString}"
-    return none
+    (upper : Expr → MetaM (Option (Nat × Expr)) := fun _ => return none) (blk : Bool := false) (runs : Bool := true) : MetaM (Option Expr) := do
+  try core P hyps narrow maxBits upper blk (blk && runs) catch ex => do
+    let why ← ex.toMessageData.toString
+    note fun _ => return s!"tt: {why}"
+    -- a list of runs that is no step function of the input itself: read once more, a comparison at a time
+    if blk && runs && why.startsWith "runs:" then truthProve P hyps narrow maxBits upper blk (runs := false) else return none
 where
- core (P : Expr) (hyps : Array Expr) (narrow : Expr → MetaM (Option (Nat × Expr))) (maxBits : Nat) (upper : Expr → MetaM (Option (Nat × Expr))) (blk : Bool) : MetaM (Option Expr) := do
+ core (P : Expr) (hyps : Array Expr) (narrow : Expr → MetaM (Option (Nat × Expr))) (maxBits : Nat) (upper : Expr → MetaM (Option (Nat × Expr))) (blk runs : Bool) : MetaM (Option Expr) := do
   let act : TM (Nat × Array (Nat × Expr)) := do
     let g ← rProp P
     modify fun s => { s with fixed := true }
@@ -1341,7 +1349,7 @@ where
       if blk && Auto.hasTab ty then continue
       try hs := hs.push (← rProp ty, h) catch _ => set saved
     return (g, hs)
-  let r ← try some <$> act.run { narrow, limit := maxBits, runs := blk, prove := fun p => do
+  let r ← try some <$> act.run { narrow, limit := maxBits, runs, prove := fun p => do
     if maxBits ≤ 16 then return none
     if let some h ← truthProve p #[] narrow 16 then return some h
     let vs := (collectFVars {} (← instantiateMVars p)).fvarSet

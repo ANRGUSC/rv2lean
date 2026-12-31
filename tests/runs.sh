@@ -1,7 +1,7 @@
 #!/bin/bash
 # prove-contract closes contracts that give a number by a long list of sorted runs, where the function reads it from constant tables.
-# It closes none of the contracts that differ from the tables in one run or outside the range. Two functions with small tables, and
-# one whose second input rules out a truth table, keep their old route. tests/runs/gen.py makes the functions and lists, except for toll, sieve and label (own.c).
+# It closes none of the contracts that differ from the tables in one run or outside the range. Two functions with small tables, one
+# whose second input rules out a truth table, and two whose list is no step function of the input keep their old route. tests/runs/gen.py makes the functions and lists, except for those in own.c.
 # Usage: runs.sh [CASE...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -102,6 +102,17 @@ def post (i : In) (o : Out) : Bool := match i.scalars, o.regions with
   | _, _ => false
 """)
 
+# lists that are no step function of the input itself: the reading of one comparison at a time has to go on
+# two bottles to a place on the shelf; a plan for a longer street than was built
+shelf = zones(3500, 0, lambda k: 4 + k * 3 % 13, lambda k: (k * 5 + k // 9) % 11)
+street = zones(21000, 0, lambda k: 11 + k * k % 37, lambda k: (k * 3 + k // 7) % 14)
+(o / 'own.h').write_text((o / 'own.h').read_text() + rows('uint8_t', 'shelf_vintage', [z for z in spread(shelf, 0, 0, 3500) for _ in range(2)]) +
+    rows('uint8_t', 'street_kerb', spread(street, 0, 0, 21000)[:7000]))
+for f, runs, at in (('shelf', shelf, 'x.toNat / 2'), ('street', street, 'x.toNat')):
+    write(f, *scalar(f, 'u32', f'o.ret.toNat == (if x.toNat < 7000 then kind ({at}) else 15)', 'u32', f"""def plan : List (Nat × Nat) := {pairs(runs)}
+def kind (n : Nat) : Nat := plan.foldl (fun k r => if n < r.1 then k else r.2) 0
+"""))
+
 # outside the rule: one table entry for eight inputs, and the low bits of the input in the output
 j = ex['valve_frame']
 write('valve_frame', 'valve_frame', [{'name': 'valve', 'kind': 'u32'}, {'name': 'cmd', 'kind': 'region', 'mode': 'inout'}], 'u32', f"""set_option maxRecDepth 100000 in
@@ -133,7 +144,7 @@ write('toll', *toll_contract(toll, '[0, 0]'))
 write('toll-start_moved', *toll_contract([(a + (k == 170), z) for k, (a, z) in enumerate(toll)], '[0, 0]'))
 write('toll-outside_changed', *toll_contract(toll, '[0, 1]'))
 PY
-for f in tier_small tier_staged ctl_small ctl_mask sieve toll label valve_frame; do
+for f in tier_small tier_staged ctl_small ctl_mask sieve toll label shelf street valve_frame; do
   src=$o/$f.c
   [ -f "$src" ] || src=tests/runs/own.c
   clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding "-D$f=cc2lean_$f" -I "$o" -c "$src" -o "$o/$f.o"
@@ -142,7 +153,7 @@ done
 prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/$2.elf" --out "$o/$1/out" --limit "${3:-300}" > "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tier_small tier_staged toll sieve label ctl_small ctl_mask; do
+for case in tier_small tier_staged toll sieve label shelf street ctl_small ctl_mask; do
   want "$case" || continue
   prove "$case" "$case" || { cat "$o/$case.json" >&2; exit 1; }
   # the controls read no table at an index with many values
@@ -157,9 +168,14 @@ for case in tier_small-{value_changed,start_moved,outside_changed} toll-{start_m
   if grep -qE 'time limit|memory limit' "$o/$case.json"; then echo "$case ran into a limit" >&2; exit 1; fi
   echo "$case refused"
 done
-# A correct function that the rule does not cover yet. If this changes, docs/prove-contract.md has to change too.
+# A correct function that the rule does not cover yet: the rule itself leaves its goal open, also without the rules that come after it.
+# If this changes, docs/prove-contract.md has to change too.
 if want valve_frame; then
-  if prove valve_frame valve_frame 90; then echo "valve_frame is proved now: say so in the docs" >&2; exit 1; fi
-  grep -q '"label": "inconclusive"' "$o/valve_frame.json"
+  if prove valve_frame valve_frame 60; then echo "valve_frame is proved now: say so in the docs" >&2; exit 1; fi
+  d=$o/valve_frame/out
+  sed 's/first | (intros; contract_truth) | contract_leaf \[.*\]/(intros; contract_truth)/' "$d/Meetsvalve_frame.lean" > "$d/Rule.lean"
+  if grep -q contract_leaf "$d/Rule.lean"; then echo "valve_frame: the module has another shape" >&2; exit 1; fi
+  if LEAN_PATH="$PWD/.lake/build/lib/lean:$d" lean "$d/Rule.lean" > "$d/rule.log" 2>&1; then echo "valve_frame: the rule closed it" >&2; exit 1; fi
+  grep -q 'contract_truth: open' "$d/rule.log" || { cat "$d/rule.log" >&2; exit 1; }
   echo "valve_frame open, as documented"
 fi
