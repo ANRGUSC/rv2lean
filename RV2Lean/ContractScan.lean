@@ -174,16 +174,26 @@ def About.excludes (a : About) (v : Nat) : Bool :=
   | .ge m => v < m
   | .lt m => m ≤ v
 
+/-- The number of bytes at constant places that an unrolled search may use for `facts`: enough for the bytes that code looks at
+before its loop, and few enough to end a search that has no summary. -/
+def unrolled : Nat := 16
+
 /-- What facts about single bytes say about first occurrences: `j ≠ l.idxOf c` for a byte at `j` that is not `c`, and
 `l.idxOf c ≤ j` for one that is. Each comes with its proof from the proof of the fact. -/
 def facts (fs : Array First) (all : Array (Expr × Expr)) : Array (Expr × Expr) := Id.run do
   if fs.isEmpty then return #[]
   let mut out := #[]
+  -- An unrolled search gets these facts for its first bytes only. With them each further byte can be read, so a search
+  -- without a summary would go on to the end of its region, one path for each place.
+  let mut fixed := 0
   let lit (n : Nat) : Expr := .lit (.natVal n)
   let rfl' := mkApp2 (.const ``Eq.refl [1]) (.const ``Bool []) (.const ``Bool.true [])
   for (t, h) in all do
     let some (x, a) := about t | continue
     let some (l, j, d) := byteOf? x | continue
+    if (natLit? j).isSome then
+      fixed := fixed + 1
+      if fixed > unrolled then continue
     for f in fs do
       unless f.list == l do continue
       let base := #[l, f.byte, d, j, lit f.val, mkApp2 (.const ``Eq.refl [1]) natT (lit f.val), f.inside]

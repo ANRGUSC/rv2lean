@@ -2944,13 +2944,14 @@ partial def explore (st : St) : M Expr := do
       let pf ← match (← get).pending with
         | none => startLoop st0 k
         | some e => do
-          -- the split that a trial run asked for, at the head; if it can't be made here, the run goes on as it did
+          -- the split that a trial run asked for, at the head; if the value has no small range here, the run goes on as it did
           modify fun s => {s with pending := none}
           let again := {st0 with heads := st0.heads.filter (·.2.2.2 != k), atHead := false}
-          let r ← try (do return some (← pick again e)) catch ex => if ex.isInterrupt || ex matches .internal .. then throw ex else pure none
-          match r with
-          | some (.done pf) => pure pf
-          | _ => explore {st0 with atHead := false}
+          if (← interval again e).isSome then
+            match ← pick again e with
+            | .done pf => pure pf
+            | .go .. => throwError "loop"
+          else explore {st0 with atHead := false}
       last ← if cx.dry then pure pf else aux (goalE cx.E st0) pf
       break
   let mut pf := last
