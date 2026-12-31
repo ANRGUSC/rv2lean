@@ -391,7 +391,7 @@ def byClasses (cx : Cx) (ys : Array Expr) (P : Expr) (limit : Nat) : MetaM Expr 
         rows := rows.push row
     size := size * rows.size
     if size > limit then
-      trace[RV2Lean.contract] "more than {limit} classes: byte {ys[i]!} has {rows.size}, by {ps}"
+      trace[RV2Lean.contract] "more than {limit} classes: byte {i} has {rows.size}, by {ps.size} parts"
       throwError "contract_classes: too many combinations"
     let value (t : Expr) (n : Nat) : Expr := if t.isConstOf ``Bool then .const (if n == 1 then ``Bool.true else ``Bool.false) []
       else if t == nat then lit n else mkApp2 (.const ``BitVec.ofNat []) t.appArg! (lit n)
@@ -428,7 +428,6 @@ def byClasses (cx : Cx) (ys : Array Expr) (P : Expr) (limit : Nat) : MetaM Expr 
       return mkApp2 (.const ``Decidable.decide []) R (← synthInstance (.app (.const ``Decidable []) R))
   let all ← nest 0 Q
   if all.hasFVar then throwError "contract_classes: more than the bytes matter"
-  let bool := Expr.const ``Bool []
   let mut pf ← addTheorem (← mkEq all (.const ``Bool.true [])) reflTrue (now := true)
   let mut body := all
   for j in [0:idx.size] do
@@ -441,9 +440,8 @@ def byClasses (cx : Cx) (ys : Array Expr) (P : Expr) (limit : Nat) : MetaM Expr 
     let x := fs[j]!.beta #[y]
     pf := mkAppN (.const (nm "all_at_mem") []) #[tys[j]!, p, Ds[j]!, pf, x, mkApp2 cover h y]
     body := p.beta #[x]
-  let _ := bool
   let done := mkApp3 (.const ``of_decide_eq_true []) Q (← synthInstance (.app (.const ``Decidable []) Q)) pf
-  trace[RV2Lean.contract] "{size} classes of {idx.size} bytes"
+  trace[RV2Lean.contract] "a leaf closed by {size} classes of {idx.size} bytes"
   match r.proof? with
   | some h => return mkApp4 (.const ``Eq.mpr [0]) P Q h done
   | none => return done
