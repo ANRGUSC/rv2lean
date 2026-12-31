@@ -70,3 +70,39 @@ void cc2lean_leap(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i != n; i += 2)
 void cc2lean_root(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i * i < n; i++) p[i] = 9; }
 static uint8_t __attribute__((noinline)) twice(uint8_t x) { __asm__ volatile(""); return 2 * x; }
 void cc2lean_each(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i < n; i++) p[i] = twice(p[i]); }
+/* The length of a text, looked for byte by byte, and then the text without the lowest bit of each byte. */
+static uint32_t __attribute__((noinline)) length(const uint8_t *s) { uint32_t n = 0; while (s[n++]); return n - 1; }
+uint32_t cc2lean_even(const uint8_t *s, uint8_t *out) {
+  uint32_t n = length(s);
+  for (uint32_t i = 0; i < n; i++) out[i] = s[i] & 0xfe;
+  return n;
+}
+/* A strip of 90 dots, then the characters of a text punched over the first of them. */
+void cc2lean_tape(const uint8_t *s, uint8_t *strip) {
+  for (uint32_t i = 0; i < 90; i++) strip[i] = '.';
+  uint32_t n = length(s);
+  for (uint32_t i = 0; i < n; i++) strip[i] = s[i] ^ 0x40;
+}
+/* A code of at least 7 characters is scrambled and sealed, any other gives ten question marks. */
+uint32_t cc2lean_badge(const uint8_t *s, uint8_t *out) {
+  uint32_t n = length(s), good = n >= 7;
+  if (good) {
+    for (uint32_t i = 0; i < n; i++) out[i] = s[i] ^ 0x15;
+    out[n] = '!';
+  } else for (uint32_t i = 0; i < 10; i++) out[i] = '?';
+  return good;
+}
+/* Controls: conditionals within conditionals at the end of a path, closed also by splitting all of them at once. */
+/* A pennant of three bands, the middle one in another colour at night. What is behind it stays. */
+void cc2lean_pennant(uint8_t *cloth, uint32_t top, uint32_t mid, uint32_t low, uint8_t night) {
+  uint8_t dye = night ? 0x61 : 0x24;
+  uint32_t i = 0;
+  for (; i < top; i++) cloth[i] = 0x52;
+  for (; i < mid; i++) cloth[i] = dye;
+  for (; i < low; i++) cloth[i] = 0x47;
+}
+/* A window of n panes seen through tinted glass, with a blind over the first of them. */
+void cc2lean_blind(const uint8_t *view, uint8_t *pane, uint32_t n, uint32_t down) {
+  for (uint32_t i = 0; i < n; i++) pane[i] = view[i] ^ 0x0c;
+  for (uint32_t i = 0; i < down; i++) pane[i] = 0x77;
+}
