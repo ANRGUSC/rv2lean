@@ -337,6 +337,14 @@ def closeShared (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   tool.note fun _ => s!"shared: {left.size} goals left"
   setGoals left.toList
 
+/-- Write `m` for `t` in the goal, from `h : t = m`. Only terms that are `t` as they stand count: `rewrite` would ask whether other rounds are
+equal to `t` by computing, and that recursion can be too deep. -/
+def swapTerm (g : MVarId) (t m h : Expr) : MetaM MVarId := g.withContext do
+  let ty ← instantiateMVars (← g.getType)
+  unless (ty.find? (· == t)).isSome do return g
+  let f ← withLocalDeclD `x nat fun x => mkLambdaFVars #[x] (ty.replace fun e => if e == t then some x else none)
+  g.replaceTargetEq (f.beta #[m]) (mkApp6 (.const ``congrArg [1, 1]) nat (.sort .zero) t m f h)
+
 /-- Match the words of the contract with the names of the rounds and with the words of the run, and
 replace them, proving each match with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
 def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
@@ -370,16 +378,12 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
     return ids
   let (_, g') ← g.revert facts (preserveOrder := true)
   g := g'
-  let replace (g : MVarId) (t h : Expr) (symm : Bool) : MetaM MVarId := g.withContext do
-    let ty ← instantiateMVars (← g.getType)
-    unless (ty.find? (· == t)).isSome do return g
-    let r ← g.rewrite ty h (symm := symm)
-    g.replaceTargetEq r.eNew r.eqProof
+  let replace (g : MVarId) (t m h : Expr) : MetaM MVarId := swapTerm g t m h
   -- A fact of the path may still hold the term that got a name later. Write the names there, in the order in which the run
   -- gave them: the equation of a name is written with the names before it.
-  for (_, v, h) in names do
+  for (x, v, h) in names do
     if v.isFVar || (litOf? v).isSome then continue
-    g ← (do try replace g v (.fvar h) true catch _ => pure g)
+    g ← replace g v x (symNat x v (.fvar h))
   -- Made-up inputs, and the value of every name on them. Two words of the run may differ in one carry only, so two inputs are not enough.
   let mut samples : Array (Std.HashMap Expr Nat) := #[]
   for k in [0:8] do
@@ -478,7 +482,7 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
       -- a few wrong guesses are cheap, many mean that the leaf is not of this kind
       if failed.size > 8 then break
       continue
-    g ← replace g t h false
+    g ← replace g t m h
     count := count + 1
     let halves := if m.isAppOfArity ``HAdd.hAdd 6 then #[m.getArg! 4, (m.getArg! 5).getArg! 5] else #[m]
     for x in halves do
