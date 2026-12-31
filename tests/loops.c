@@ -7,6 +7,18 @@ void cc2lean_parts(uint8_t *p, uint32_t n, uint32_t m) {
   for (uint32_t i = 0; i < m; i++) p[i] = 1;
   for (uint32_t i = m; i < n; i++) p[i] = 2;
 }
+/* Two short counts, a mark at a constant place, and the parts after it. */
+void cc2lean_join(const uint8_t *a, uint32_t n, const uint8_t *b, uint32_t m, uint8_t *out) {
+  *out++ = 42;
+  for (uint32_t i = 0; i < n; i++) *out++ = a[i];
+  for (uint32_t i = 0; i < m; i++) *out++ = b[i];
+}
+/* The first k bytes, or all if there are fewer, between two marks. */
+void cc2lean_clip(const uint8_t *a, uint32_t n, uint32_t k, uint8_t *out) {
+  if (k > n) k = n;
+  out[0] = 1; out[1] = (uint8_t)k;
+  for (uint32_t i = 0; i < k; i++) out[2 + i] = a[i];
+}
 /* No summary fits these. */
 void cc2lean_comb(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i < n; i += 2) p[i] = 9; }
 void cc2lean_leap(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i != n; i += 2) p[i] = p[i + 1] = 9; }

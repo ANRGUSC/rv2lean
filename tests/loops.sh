@@ -21,6 +21,13 @@ cases = {
     'veil': ('veil', [R, R, W], '[n]', '[a, b]', "[a', b']", 'a.length == n.toNat && b.length == n.toNat', "a' == a && b' == a.map (· ^^^ 0x5a)"),
     'parts': ('parts', [R, W, W], '[n, m]', '[p]', "[p']", 'n.toNat ≤ p.length && m.toNat ≤ n.toNat',
               "p' == List.replicate m.toNat 1 ++ List.replicate (n.toNat - m.toNat) 2 ++ p.drop n.toNat"),
+    # counts of at most 60 each: too many paths together, so the run starts again with summaries
+    'join': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
+             "a' == a && b' == b && out' == splice out 0 (42 :: (a ++ b))"),
+    'clip': ('clip', [R, W, W, R], '[n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 60 && k.toNat ≤ 60 && a.length == n.toNat && out.length == 62',
+             "a' == a && out' == splice out 0 ([1, BitVec.ofNat 8 (min k.toNat n.toNat)] ++ a.take k.toNat)"),
+    'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
+             "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
     # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
     'value': ('tail', [R, W, W, B], '[n, k, v]', '[p]', "[p']", 'p.length == n.toNat && k.toNat ≤ n.toNat',
               "p' == p.take k.toNat ++ List.replicate (n.toNat - k.toNat) (v.setWidth 8 + 1)"),
@@ -61,25 +68,25 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts; do
+for case in tail raise veil parts join clip; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]
   f=$(awk -v c="$case" '$1 == c {print $2}' "$o/cases")
   python3 benchmarks/contracts/judge.py "$o/$case" "$o/$f.elf" "$o/$case/out"
 done
-for case in value early over comb leap root each; do
+for case in value early over comb leap root each cross; do
   want "$case" || continue
   if prove "$case"; then echo "$case was proved" >&2; exit 1; fi
   grep -q '"label": "inconclusive"' "$o/$case.json"
   python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print(sys.argv[2], "refused:", r["cause"][:200])' "$o/$case.json" "$case"
 done
 # These fail because no proof was found, not at a limit of time or memory. The wrong contracts fail with a summary in use.
-for case in value early over leap; do
+for case in value early over leap cross; do
   want "$case" || continue
   if grep -qE 'time limit|memory limit' "$o/$case.json"; then echo "$case ran into a limit" >&2; exit 1; fi
 done
-for case in value early; do
+for case in value early cross; do
   want "$case" || continue
   [ "$(used "$case")" -gt 0 ]
   grep -q '"cause": "proof: ' "$o/$case.json"
