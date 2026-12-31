@@ -1462,30 +1462,6 @@ def pairT (a b : Expr) : Expr := mkApp2 (.const ``Prod [0, 0]) a b
 def pairE (ta tb a b : Expr) : Expr := mkApp4 (.const ``Prod.mk [0, 0]) ta tb a b
 def reflSome (ty x : Expr) : Expr := mkApp2 (.const ``Eq.refl [1]) (.app (.const ``Option [0]) ty) (someE ty x)
 
--- DEBUG
-def say4 (l : String) : IO Unit := discard <| IO.asTask (prio := .dedicated) (IO.eprintln l)
-partial def hunt (e : Expr) (seen : IO.Ref (Std.HashSet Expr)) (n : IO.Ref Nat) : MetaM Unit := do
-  if (← seen.get).contains e then return
-  seen.modify (·.insert e)
-  match e with
-  | .lam .. | .letE .. => lambdaLetTelescope e fun xs b => do
-      for x in xs do if let some v ← x.fvarId!.getValue? then hunt v seen n
-      hunt b seen n
-  | .mdata _ b | .proj _ _ b => hunt b seen n
-  | .app .. =>
-    for a in e.getAppArgs do hunt a seen n
-    hunt e.getAppFn seen n
-    if !(← isProp (← inferType e)) then
-      if !(← Meta.isProof e) then return
-    let k ← n.modifyGet fun k => (k, k + 1)
-    let t0 ← IO.monoMsNow
-    let shown := (toString (e.getAppFn.constName?)) ++ " " ++ ((toString (← ppExpr (← instantiateMVars (← inferType e)))).take 1200).replace "\n" " "
-    say4 s!"hunt {k} {shown}"
-    discard <| ofExceptKernelException (Kernel.check (← getEnv) (← getLCtx) e)
-    let t1 ← IO.monoMsNow
-    if t1 - t0 > 200 then say4 s!"hunted {k} {t1 - t0} ms"
-  | _ => return
-
 /-- A theorem of its own for `pf : type`, over the free variables in it. `mkAuxTheorem` would check the
 term twice, first with the slower checker of `MetaM`. The kernel may work in the background, unless `now` is set. -/
 def addTheorem (type pf : Expr) (now := false) : MetaM Expr := do
@@ -1498,17 +1474,6 @@ def addTheorem (type pf : Expr) (now := false) : MetaM Expr := do
   let xs := (vars.fvarIds.filterMap lctx.find?).qsort (·.index < ·.index) |>.map (·.toExpr)
   let name ← mkAuxDeclName `part
   let decl := .thmDecl { name, levelParams := [], type := ← mkForallFVars xs type, value := ← mkLambdaFVars xs pf }
-  -- DEBUG
-  if (← IO.getEnv "RV2LEAN_NOTES") == some "4" then
-    let line := s!"check of {name}: {((toString (← ppExpr type)).take 700).replace "\n" " "}"
-    discard <| IO.asTask (prio := .dedicated) (IO.eprintln line)
-    let t0 ← IO.monoMsNow
-    if type.getForallBinderNames.length > 10 && (toString type).length > 0 && (type.find? (·.isConstOf ``ByRounds)).isSome && !type.getForallBody.isConstOf ``False then
-      hunt pf (← IO.mkRef {}) (← IO.mkRef 0)
-    withOptions (Elab.async.set · false) (addDecl decl)
-    let t1 ← IO.monoMsNow
-    discard <| IO.asTask (prio := .dedicated) (IO.eprintln s!"done {name} {t1 - t0} ms")
-    return mkAppN (.const name []) xs
   if now then withOptions (Elab.async.set · false) (addDecl decl) else addDecl decl
   return mkAppN (.const name []) xs
 
