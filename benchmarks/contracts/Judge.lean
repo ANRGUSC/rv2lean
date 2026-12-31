@@ -39,6 +39,11 @@ partial def axiomsOf (env : Kernel.Environment) (c : Name) : IO (List Name) := d
 
 def fail {α} (why : String) : IO α := throw <| .userError why
 
+/-- `c` rests on the three standard axioms at most. -/
+def standard (env : Kernel.Environment) (c : Name) : IO Unit := do
+  for a in ← axiomsOf env c do
+    unless [`propext, `Classical.choice, `Quot.sound].contains a do fail s!"{c} uses the axiom {a}"
+
 def judge (id : String) (refuted : Bool) : IO String := do
   let meets := .mkSimple s!"{if refuted then "Refutes" else "Meets"}{id}"; let contract := .mkSimple s!"Contract{id}"; let expected := .mkSimple s!"Expected{id}"
   initSearchPath (← findSysroot)
@@ -74,8 +79,7 @@ def judge (id : String) (refuted : Bool) : IO String := do
     let some (.thmInfo i) := env.find? name | fail s!"{name} is no theorem"
     let claim := (own (← value expected (theirs ++ t))).beta #[mkConst con]
     unless i.levelParams.isEmpty && i.type == claim do fail s!"{name} claims something else"
-    for a in ← axiomsOf env name do
-      unless [`propext, `Classical.choice, `Quot.sound].contains a do fail s!"{name} uses the axiom {a}"
+    standard env name
   if refuted then return "accepted"
   let k := theirs ++ `klass
   discard <| value expected (theirs ++ `writable)
@@ -85,7 +89,8 @@ def judge (id : String) (refuted : Bool) : IO String := do
   let claim (c : Name) := mkApp3 (mkConst ``Eq [1]) (mkConst cls)
     (mkApp2 (mkConst `RV2Lean.Contract.classOf) (mkConst (theirs ++ `writable)) (mkConst (theirs ++ `target))) (mkConst (cls ++ c))
   let some c := [`unconditional, `startData, `conditional].find? (i.type == claim ·) | fail s!"{k} claims something else"
-  unless i.levelParams.isEmpty && (← axiomsOf env k).isEmpty do fail s!"{k} rests on an axiom"
+  unless i.levelParams.isEmpty do fail s!"{k} claims something else"
+  standard env k
   return s!"accepted {c}"
 
 def main : List String → IO UInt32

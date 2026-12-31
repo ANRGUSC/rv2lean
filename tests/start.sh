@@ -13,18 +13,20 @@ cat > "$o/lamp.c" <<'C'
 __attribute__((section(".steps"))) unsigned step = 7;      /* the only data that lamp reads */
 __attribute__((section(".other"))) unsigned spare = 9;     /* writable, in a segment of its own, and never read */
 unsigned seen;
+const unsigned char grain[5000] = {[4321] = 3};            /* a constant part of more than 4096 bytes, which the target writes in two pieces */
 unsigned cc2lean_lamp(unsigned char who) { return step * who + 1; }
-unsigned cc2lean_door(unsigned char who) { seen += who; return 2u * who + 5; }     /* reads a start value, but the result doesn't need it */
+unsigned cc2lean_door(unsigned char who) { seen += who; return 2u * who + 2 + ((const volatile unsigned char *)grain)[4321]; }     /* reads a start value, but the result doesn't need it */
 C
 cat > "$o/three.ld" <<'LD'
 SECTIONS {
   . = 0x8000; .steps : { *(.steps) } :a
   . = 0x9000; .other : { *(.other) } :b
   . = 0xa000; .bss : { *(.bss .sbss .bss.* .sbss.*) } :c
+  . = 0xb000; .rodata : { *(.rodata .rodata.*) } :d
   . = 0x20000; .text : { *(.text .text.*) } :t
   /DISCARD/ : { *(.eh_frame .comment .riscv.attributes .llvm_addrsig .note.*) }
 }
-PHDRS { a PT_LOAD FLAGS(6); b PT_LOAD FLAGS(6); c PT_LOAD FLAGS(6); t PT_LOAD FLAGS(5); }
+PHDRS { a PT_LOAD FLAGS(6); b PT_LOAD FLAGS(6); c PT_LOAD FLAGS(6); d PT_LOAD FLAGS(4); t PT_LOAD FLAGS(5); }
 LD
 clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/lamp.c" -o "$o/lamp.o"
 ld.lld-19 --no-relax -m elf32lriscv -T "$o/three.ld" -e cc2lean_lamp "$o/lamp.o" -o "$o/lamp.elf"
