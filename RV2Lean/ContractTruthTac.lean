@@ -1,4 +1,5 @@
 import RV2Lean.ContractFacts
+import RV2Lean.ContractRuns
 /-! Reads a goal about few input bits as truth tables, see `ContractTruth.lean` and `ContractTable.lean`. From ARM2Lean
 (`Arm64/Prove/TruthTac.lean`). It is a search program: the kernel checks the proof that comes out.
 
