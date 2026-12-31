@@ -105,7 +105,8 @@ The input is not searched for here. The cohort command passes the input that its
 
 1. A [symbolic run](../RV2Lean/ContractTactic.lean) follows the bytes from the entry. It asks which branches are
    possible under the facts so far, and splits where both are. A pointer or table entry must have finitely many
-   possible values, so calls through tables need no separate import. A first dry run finds the frame size and the data segments in use.
+   possible values, so calls through tables need no separate import. A load from constant data at an index with many values
+   has [a rule of its own](#constant-tables-at-a-long-index). A first dry run finds the frame size and the data segments in use.
 2. A second run builds the proof. Each instruction is one use of a [step lemma](../RV2Lean/ContractRun.lean) that Lean checks against the machine model.
    The run follows every RV32IMC instruction that computes, branches, jumps, loads or stores. A system instruction ends the path.
    The kernel checks parts of up to 48 steps in the background.
@@ -215,6 +216,30 @@ time limit to under four seconds (17 paths). The leaf side is not: no function i
 for the example in work. Not covered at all: names for values in memory, a loop whose rounds differ in their code, and a premise that
 bounds the rounds in another form than nested conditionals.
 
+### Constant tables at a long index
+
+A table lookup is one path per index as long as the index has at most about a thousand values. For more, such as a table with an entry for each of
+100,000 codes or a table in two stages, the loaded value stays a term, and the end of the path compares the whole table with the contract. The
+method is the one of ARM2Lean.
+
+1. [The load](../RV2Lean/ContractTable.lean). A data segment is one number, and so is each table in it. The value is `V.tab T n i`, the word of `n` bytes at
+   place `i` of the table `T`: a shift and a mask. The kernel checks once per table that the memory block holds it (`tab_of`). The path
+   condition gets the largest entry that the index can reach (`tab_le`), which bounds the index of the next table.
+2. [The end of the path](../RV2Lean/ContractTruth.lean). For `N` open input bits, a truth table is one number with `2 ^ N` bits, and a comparison or a sum in the contract is
+   a few operations on such numbers, for all inputs at once. [The tactic](../RV2Lean/ContractTruthTac.lean) reads the contract as it stands.
+3. The block rule (`TV.blk`). Inside a block of `2 ^ o` inputs the index of the last table runs through consecutive entries, whatever the first table says. So the
+   truth table of the loaded value, and of everything computed from it alone (further tables, shifts, masks), is a stretch of the table's bits there. The kernel checks these bits against the
+   entries, and one stretch per block.
+4. An input beyond every number that the contract compares it with needs no truth table: bounds decide each comparison, one element of a list after the other.
+
+The kernel keeps all numbers of one check until its end. So each check is small and a theorem of its own: 512 entries, 128 blocks, 1024 entries for a
+bound, and each comparison when there are more than 20 input bits. The first run counts such loads (`tables` in the line `contract-run`). If there are none, the
+generated module is the same as without this rule. `set_option trace.RV2Lean.contract true` shows the steps. [tests/tables.sh](../tests/tables.sh) has a lookup
+through two tables, one that the contract gives by a list of limits, one of signed bytes at a signed argument, and contracts that differ
+from the code, two of them at one argument, which must stay open.
+
+A two-stage table with a small first stage still takes the old route of one path per entry and can hit the memory limit: with 512 first-stage entries a correct function ended at 6 GB, with 2048 it proves in seconds.
+
 The search itself is untrusted. If it makes a mistake, Lean rejects the module. The Python code that copies the
 bytes, the entry address and the parameter kinds of the ELF into `target` is trusted. The function is the one named
 `cc2lean_<id>`, and an ELF without that symbol is refused.
@@ -231,6 +256,10 @@ bytes, the entry address and the parameter kinds of the ELF into `target` is tru
   A region may be written both at constant places and by such a loop.
 * `--limit` (300 seconds) and `--memory` (6 GB) apply to the whole attempt. Nothing is retried.
 * An address must stay within one region, the frame or one data segment, at an offset that the facts bound.
+* A table at a long index needs one input word with at most 22 open bits, an index that is linear in the low bits of the input and in the entry of at most one
+  earlier table, and constant data that the path hasn't written. The contract must use comparisons, sums, products with constants, bit operations, and division and
+  remainder by powers of two. A table inside a loop with a summary isn't covered, nor are three stages with input bits at each stage. A contract with several
+  thousand ranges costs one truth table for each comparison.
 * Equations that need reasoning about products of unknown words often stay open. For bit operations the byte-wise rule covers
   this much: the word is at most 32 bits, shifts in it are by 8, 16 or 24 bits, a path fact fixes whole bytes of it (the fact
   may be about a word or about one byte of a word), and the bytes left unknown have at most 4096 combinations together, which

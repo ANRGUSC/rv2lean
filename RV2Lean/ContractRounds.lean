@@ -438,6 +438,9 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       let (ids, g'') ← g'.introNP 3
       g := g''
       given := given.push (t, .fvar ids[0]!)
+      if (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2") then
+        let text := toString (← g.withContext (ppExpr t))
+        noteLine fun _ => s!"rounds: named {text.replace "\n" " "}"
   noteLine fun _ => s!"rounds: {count} replaced, {given.size} words named"
   let (_, g') ← g.introNP facts.size
   replaceMainGoal [g']
@@ -483,9 +486,11 @@ elab "contract_opaque" : tactic => do
     if (t.find? (·.isAppOfArity ``ite 5)).isSome && (t.app3? ``Eq).all (·.1 != nat) then
       spoken := (Rounds.spoken t).fold (·.insert ·) spoken
   let mut g := g
+  -- a value of the result or of a byte that the function leaves is no such name: it has no bound among the hypotheses
+  let bounded (x : Expr) : Bool := all.any fun (_, t) => t.isAppOfArity ``LT.lt 4 && t.getArg! 2 == x
   for (h, t) in all do
     if let some (_, x, v) := t.app3? ``Eq then
-      if x.isFVar && spoken.contains x && !v.containsFVar x.fvarId! then g ← (do try g.clear h catch _ => pure g)
+      if x.isFVar && spoken.contains x && bounded x && !v.containsFVar x.fvarId! then g ← (do try g.clear h catch _ => pure g)
   replaceMainGoal [g]
 
 end RV2Lean.Contract.Auto

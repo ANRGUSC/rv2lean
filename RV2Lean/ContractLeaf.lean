@@ -1,6 +1,7 @@
 import RV2Lean.ContractClass
 import RV2Lean.ContractFloor
 import RV2Lean.ContractRounds
+import RV2Lean.ContractTruthTac
 
 /-! What remains at the end of a path is a statement about numbers and byte lists. These
 tactics unfold the contract and close it. Nothing here names a function. -/
