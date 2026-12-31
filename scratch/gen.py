@@ -78,7 +78,7 @@ if tool == 'rv':
             got = uc.reg_read(UC_RISCV_REG_A0) % M
             assert got == want, (n, a, got, want)
 else:
-    js = '''const fs=require('fs');const [d,p]=process.argv.slice(2);for(const [n,t] of Object.entries(JSON.parse(fs.readFileSync(p)))){
+    js = '''const fs=require('fs');const [d,p]=process.argv.slice(1);for(const [n,t] of Object.entries(JSON.parse(fs.readFileSync(p)))){
 const e=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(d+'/'+n+'/x.wasm'))).exports;
 for(const [a,w] of t){const g=e['cc2lean_'+n](...a.map(x=>x|0))>>>0;if(g!==w){console.log('DIFFERS',n,a,g,w);process.exit(1)}}}'''
     pathlib.Path('/tmp/lc2.json').write_text(json.dumps(tests)); sp.run(['node', '-e', js, str(EX), '/tmp/lc2.json'], check=True)
