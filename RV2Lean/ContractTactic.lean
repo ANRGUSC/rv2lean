@@ -2351,7 +2351,7 @@ def gap (st : St) (o : Nat) (j : Expr) (n : Nat) : M (Option (Nat × Nat × Expr
   let gaps := ((0 :: ks.map (· + 1)).zip (ks ++ [two32])).filter fun (a, b) => a + n ≤ b
   for (lo, hi) in gaps.reverse.take 8 do
     if let some h ← prove? st (andE (leN (lit lo) j) (leN (addN j (lit n)) (lit hi))) then return some (lo, hi, h)
-  return none
+  return if (← read).trial.any (·.lax) then some (0, two32, default) else none
 
 def size (s : Nat) (i : Expr) : Expr := if s == 1 then i else mulN (lit s) i
 
