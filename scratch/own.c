@@ -17,7 +17,7 @@ void cc2lean_tick(u8*p,u32 n,u8*q,u32 m,u8*r){
   for(u32 i=0;i<m;i++)q[i]=2;
   r[0]=(u8)t.hits;
 }
-void cc2lean_seal(u8*p,u32 n,u8*q,u32 m){
+void cc2lean_stamp(u8*p,u32 n,u8*q,u32 m){
   for(u32 i=0;i<n;i++)p[i]=4;
   for(u32 i=0;i<m;i++)q[i]=6;
   __asm__ volatile("":::"memory");

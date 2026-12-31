@@ -4,7 +4,7 @@ T='n.toNat ≤ 50 && m.toNat ≤ 50 && a.length == n.toNat && b.length == m.toNa
 tw=lambda post,x='':('twin',[R,W,R,W,R,R],'[n, m]','[a, b, p, q]',"[a', b', p', q']",T+x,"a' == a && b' == b && p' == a.map (· + 1) && "+post,[2,3],[b'ab',b'cde',b'xx',b'yyy'])
 K='n.toNat ≤ 50 && m.toNat ≤ 50 && p.length == n.toNat && q.length == m.toNat'
 F="p' == List.replicate n.toNat 1 && q' == List.replicate m.toNat 2 && "
-se=lambda post:('seal',[R,W,R,W],'[n, m]','[p, q]',"[p', q']",K+' && 3 ≤ n.toNat',"q' == List.replicate m.toNat 6 && "+post,[4,1],[b'abcd',b'x'])
+se=lambda post:('stamp',[R,W,R,W],'[n, m]','[p, q]',"[p', q']",K+' && 3 ≤ n.toNat',"q' == List.replicate m.toNat 6 && "+post,[4,1],[b'abcd',b'x'])
 c={
 'ok-dye':('dye',[R,W],'[n]','[p]',"[p']",'p.length == n.toNat',"p' == List.replicate n.toNat 0x21",[2],[b'ab']),
 'bad-last':('dye',[R,W],'[n]','[p]',"[p']",'p.length == n.toNat && 1 ≤ n.toNat',"p' == List.replicate (n.toNat - 1) 0x21 ++ [0x22]",[2],[b'ab']),
