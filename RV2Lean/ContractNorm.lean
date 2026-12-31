@@ -365,6 +365,39 @@ theorem cat_bytes3 {x : Nat} (h : x < 16777216) : V.cat (V.byte x 0) (V.byte x 1
 theorem mod_xor {a b m : Nat} (k : Nat) (h : 2 ^ k = m) : V.xor a b % m = V.xor (a % m) (b % m) := by
   subst h; exact Nat.xor_mod_two_pow
 
+/-! The low `k` bits, `m = 2 ^ k`, of an operation are those of the operation on the low bits of its operands. -/
+theorem low_self (a m : Nat) : a % m = a % m % m := (Nat.mod_mod a m).symm
+theorem low_low {a r n m : Nat} (hn : n % m = 0) (ha : a % m = r % m) : a % n % m = r % m := by
+  rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hn), ha]
+theorem low_xor {a b r s m : Nat} (k : Nat) (h : 2 ^ k = m) (ha : a % m = r % m) (hb : b % m = s % m) : V.xor a b % m = V.xor r s % m := by
+  subst h; unfold V.xor; rw [Nat.xor_mod_two_pow, ha, hb, ← Nat.xor_mod_two_pow]
+theorem low_and {a b r s m : Nat} (k : Nat) (h : 2 ^ k = m) (ha : a % m = r % m) (hb : b % m = s % m) : V.and a b % m = V.and r s % m := by
+  subst h; unfold V.and; rw [Nat.and_mod_two_pow, ha, hb, ← Nat.and_mod_two_pow]
+theorem low_or {a b r s m : Nat} (k : Nat) (h : 2 ^ k = m) (ha : a % m = r % m) (hb : b % m = s % m) : V.or a b % m = V.or r s % m := by
+  subst h; unfold V.or; rw [Nat.or_mod_two_pow, ha, hb, ← Nat.or_mod_two_pow]
+theorem low_swap {x a b m : Nat} (h : x % m = a % m) (e : a = b) : x % m = b % m := e ▸ h
+theorem low_plus {a b r s m : Nat} (ha : a % m = r % m) (hb : b % m = s % m) : (a + b) % m = (r + s) % m := by
+  rw [Nat.add_mod, ha, hb, ← Nat.add_mod]
+theorem low_times {a b r s m : Nat} (ha : a % m = r % m) (hb : b % m = s % m) : a * b % m = r * s % m := by
+  rw [Nat.mul_mod, ha, hb, ← Nat.mul_mod]
+theorem low_zero {a b m : Nat} (ha : a % m = 0) : a * b % m = 0 % m := by
+  rw [Nat.mul_mod, ha, Nat.zero_mul]
+theorem low_add {a b r s m : Nat} (hm : 4294967296 % m = 0) (ha : a % m = r % m) (hb : b % m = s % m) : V.add a b % m = (r + s) % m := by
+  unfold V.add; rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm)]; exact low_plus ha hb
+theorem low_mul {a b r s m : Nat} (hm : 4294967296 % m = 0) (ha : a % m = r % m) (hb : b % m = s % m) : V.mul a b % m = r * s % m := by
+  unfold V.mul; rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm)]; exact low_times ha hb
+theorem low_shl {a b r c m : Nat} (hm : 4294967296 % m = 0) (ha : a % m = r % m) (hc : 2 ^ (b % 32) % m = c % m) : V.shl a b % m = r * c % m := by
+  unfold V.shl; rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm)]; exact low_times ha hc
+theorem low_sub {a b r s m : Nat} (hm : 4294967296 % m = 0) (h0 : 0 < m) (hl : b < 4294967296) (ha : a % m = r % m) (hb : b % m = s % m) :
+    V.sub a b % m = (r + (m - 1) * s) % m := by
+  unfold V.sub
+  rw [Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm), ← low_plus ha (low_times (Eq.refl ((m - 1) % m)) hb), ← Nat.add_mul_mod_self_right _ b m,
+    show 4294967296 + a - b + b * m = 4294967296 + (a + (m - 1) * b) by rw [Nat.sub_mul, Nat.one_mul, Nat.mul_comm b m]; have := Nat.le_mul_of_pos_left b h0; omega,
+    Nat.add_mod, hm, Nat.zero_add, Nat.mod_mod]
+theorem low_cat {a b c d r m : Nat} (hm : 256 % m = 0) (ha : a % m = r % m) : V.cat a b c d % m = r % m := by
+  have h : V.cat a b c d % 256 = a % 256 := by unfold V.cat; omega
+  rw [← Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm), h, Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero hm), ha]
+
 theorem shr_high {x k m q c : Nat} (hx : x < q) (hq : 2 ^ (k % 32) = q) (hc : c * q = m) (hm : m + q ≤ 4294967296) :
     V.shr (V.add x m) k = c := by
   unfold V.shr V.add
