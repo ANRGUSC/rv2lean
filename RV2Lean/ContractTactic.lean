@@ -2725,8 +2725,8 @@ where
     throwError "nothing holds at the head"
 
 /-- At an open branch: the number of the saved state at the head of its loop, if the loop has a plan and more than a few
-iterations may follow. Once a path has a summary, short loops get one too: what it filled has no constant places. -/
-def loopDue (run : St → M Expr) (st : St) : M (Option Nat) := do
+iterations may follow. With `stuck` the run can't go on without a summary, so their number doesn't matter. Once a path has a summary, short loops get one too: what it filled has no constant places. -/
+def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) := do
   let cx ← read
   if cx.trial.isSome || cx.loop.isSome then return none
   let some (head, last, len, k) := st.heads.find? (fun (h, l, _) => h ≤ st.pc && st.pc ≤ l) | return none
@@ -2736,7 +2736,7 @@ def loopDue (run : St → M Expr) (st : St) : M (Option Nat) := do
   let p? ← withReader (fun _ => cx0) (planLoop run st0 head last len)
   if p?.isNone then modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
   let some p := p? | return none
-  if p.short && cx0.index.isEmpty then
+  if p.short && !stuck && cx0.index.isEmpty then
     modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
     return none
   modify fun s => {s with plans := s.plans.insert k p}
@@ -2846,7 +2846,11 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
 partial def pick (st : St) (e : Expr) : M Next := do
   let cx ← read
   if cx.trial.isSome then throwError "one path for each value of {e}"
-  let some (e, lo, n, hlo, h) ← interval st e | throwError "no small range for {e} at pc {st.pc}"
+  let some (e, lo, n, hlo, h) ← interval st e
+    | do
+      -- inside a loop, a summary doesn't need the value
+      if let some k ← loopDue explore st (stuck := true) then throw (restart k)
+      throwError "no small range for {e} at pc {st.pc}"
   let v := if lo = 0 then .bvar 0 else addN (lit lo) (.bvar 0)
   let grow (j : Nat) (gj k pf : Expr) : Expr :=
     let sofar := mkApp2 (.const ``Below []) (lit j) (.lam `j nat (mkApp3 (.const ``Goal []) cx.E

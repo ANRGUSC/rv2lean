@@ -838,13 +838,11 @@ elab "contract_index" : tactic => do
 theorem N.map_at (l : List (BitVec 8)) (f : BitVec 8 → BitVec 8) (j : Nat) :
     (l.map f)[j]?.getD 0 = if j < l.length then f (l[j]?.getD 0) else 0 := by
   rw [List.getElem?_map]
-  by_cases h : j < l.length
-  · simp [h]
-  · simp [h, List.getElem?_eq_none (Nat.not_lt.1 h)]
+  by_cases h : j < l.length <;> simp [h]
 
 /-- One byte of a filled region against one byte of the list that the contract asks for. -/
 macro "contract_byte" : tactic => `(tactic| (
-  simp only [fill, over, gen, V.sel, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at,
+  simp only [fill, over, gen, V.sel, BitVec.ofNat_eq_ofNat, List.getElem?_append, List.getElem?_replicate, List.getElem?_drop, List.getElem?_take, N.map_at,
     List.length_append, List.length_replicate, List.length_drop, List.length_take, List.length_map, List.getD_eq_getElem?_getD]
   repeat' split
   all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
