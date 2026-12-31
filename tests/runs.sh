@@ -1,7 +1,7 @@
 #!/bin/bash
 # prove-contract closes contracts that give a number by a long list of sorted runs, where the function reads it from constant tables.
-# It closes none of the contracts that differ from the tables in one run or outside the range. Two functions with small tables keep
-# their old route. tests/runs/gen.py makes the functions and lists, except for toll and sieve (own.c).
+# It closes none of the contracts that differ from the tables in one run or outside the range. Two functions with small tables, and
+# one whose second input rules out a truth table, keep their old route. tests/runs/gen.py makes the functions and lists, except for toll, sieve and label (own.c).
 # Usage: runs.sh [CASE...]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -71,16 +71,31 @@ def spread(runs, first, before, end):
     return [before] * first + [z for (a, z), b in zip(runs, [a for a, _ in runs[1:]] + [end]) for _ in range(b - a)]
 
 rows = lambda t, n, v: f'static const {t} {n}[{len(v)}] = {{' + ', '.join(map(str, v)) + '};\n'
-sieve = zones(9100, 0, lambda k: 12 + k * 5 % 29, lambda k: (k ^ k // 4) % 13)
+# the drum begins with 40 mm of part 3, which no plate lists
+sieve = zones(9100, 40, lambda k: 12 + k * 5 % 29, lambda k: (k ^ k // 4) % 13)
 # the first 150 metres belong to zone 6, which the list of gates leaves out
 toll = zones(7300, 150, lambda k: 9 + k * k % 31, lambda k: k * 7 % 23)
-(o / 'own.h').write_text('#define SIEVE_END 9100\n#define TOLL_END 7300\n' + rows('uint8_t', 'sieve_part', spread(sieve, 0, 0, 9100)) +
+(o / 'own.h').write_text('#define SIEVE_END 9100\n#define TOLL_END 7300\n' + rows('uint8_t', 'sieve_part', spread(sieve, 40, 3, 9100)) +
     rows('uint16_t', 'sieve_mesh', [100 + 61 * k for k in range(13)]) + rows('uint8_t', 'toll_zone', spread(toll, 150, 6, 7300)))
-# a list of lists: one for each plate of the drum
-plates = '[' + ',\n  '.join(pairs(sieve[k:k + 50]) for k in range(0, len(sieve), 50)) + ']'
-write('sieve', *scalar('sieve', 'u32', 'o.ret.toNat == (if x.toNat < 9100 then 100 + 61 * part x.toNat else 900)', 'u32', f"""def parts : List (List (Nat × Nat)) := {plates}
-def part (mm : Nat) : Nat := parts.foldl (fun p plate => plate.foldl (fun p r => if mm < r.1 then p else r.2) p) 0
+# a list of lists: the plates of the drum, each with its own number of parts, as (number of the rivet, (part, where it begins))
+plates, k = [], 0
+while k < len(sieve):
+    n = 17 + 11 * len(plates) % 38
+    plates.append('[' + ', '.join(f'({k + i}, ({v}, {a}))' for i, (a, v) in enumerate(sieve[k:k + n])) + ']')
+    k += n
+write('sieve', *scalar('sieve', 'u32', 'o.ret.toNat == (if x.toNat < 9100 then 100 + 61 * part x.toNat else 900)', 'u32', f"""def drum : List (List (Nat × Nat × Nat)) := [{(',' + chr(10) + '  ').join(plates)}]
+def part (mm : Nat) : Nat := drum.foldl (fun p plate => plate.foldl (fun p rivet => if mm < rivet.2.2 then p else rivet.2.1) p) 3
 """))
+# two inputs of 32 bits: too many for a truth table, so the older rules at the end of a path have to go on
+(o / 'own.h').write_text((o / 'own.h').read_text() + rows('uint8_t', 'gauge', [k * k // 7 % 201 for k in range(6000)]))
+write('label', 'label', [{'name': 'day', 'kind': 'u32'}, {'name': 'site', 'kind': 'u32'}], 'u32', """/-- The site stands above the reading of the day. Nothing is said about the reading. -/
+def pre (i : In) : Bool := match i.scalars, i.regions with
+  | [d, s], [] => d.toNat < 2^32 && s.toNat < 2^32
+  | _, _ => false
+def post (i : In) (o : Out) : Bool := match i.scalars, o.regions with
+  | [_, s], [] => o.ret.toNat / 256 == s.toNat % 2^24
+  | _, _ => false
+""")
 
 def toll_contract(runs, none):
     return 'toll', [{'name': 'metre', 'kind': 'u32'}, {'name': 'ticket', 'kind': 'region', 'mode': 'inout'}], 'void', f"""/-- Each gate as (zone behind it, its metre). -/
@@ -98,7 +113,7 @@ write('toll', *toll_contract(toll, '[0, 0]'))
 write('toll-start_moved', *toll_contract([(a + (k == 170), z) for k, (a, z) in enumerate(toll)], '[0, 0]'))
 write('toll-outside_changed', *toll_contract(toll, '[0, 1]'))
 PY
-for f in tier_small tier_staged ctl_small ctl_mask sieve toll; do
+for f in tier_small tier_staged ctl_small ctl_mask sieve toll label; do
   src=$o/$f.c
   [ -f "$src" ] || src=tests/runs/own.c
   clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding "-D$f=cc2lean_$f" -I "$o" -c "$src" -o "$o/$f.o"
@@ -107,7 +122,7 @@ done
 prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/$2.elf" --out "$o/$1/out" --limit 300 > "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tier_small tier_staged toll sieve ctl_small ctl_mask; do
+for case in tier_small tier_staged toll sieve label ctl_small ctl_mask; do
   want "$case" || continue
   prove "$case" "$case" || { cat "$o/$case.json" >&2; exit 1; }
   # the controls read no table at an index with many values

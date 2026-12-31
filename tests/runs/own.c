@@ -12,3 +12,5 @@ void toll(uint32_t metre, uint8_t *ticket) {
   ticket[0] = (uint8_t)charge;
   ticket[1] = (uint8_t)(charge >> 8);
 }
+/* The number on a sample: the site above the reading of the gauge on that day. */
+uint32_t label(uint32_t day, uint32_t site) { return site << 8 | (day < 6000 ? gauge[day] : 0); }
