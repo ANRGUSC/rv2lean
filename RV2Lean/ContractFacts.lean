@@ -13,6 +13,7 @@ def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
     if ← isProp ty then facts := facts ++ (← parts ty d.toExpr)
   let fetches ← IO.mkRef {}
   let shapes ← IO.mkRef {}
+  let saw ← IO.mkRef false
   let mut bounds : Std.HashMap Expr (Nat × Expr) := {}
   for (t, h) in facts do
     if let some (x, n, h) := boundOf t h then
@@ -23,16 +24,16 @@ def leafCx : MetaM (Cx × Array (Expr × Expr)) := do
   for (t, h) in facts do
     if let some (_, x, v) := t.app3? ``Eq then
       if x.isFVar && (← inferType x) == nat && !bounds.contains x then
-        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches shapes)).run {}
+        let (r, _) ← ((do try pure (some (← ub v)) catch _ => pure none : M _).run (small bounds fetches shapes saw)).run {}
         if let some (m, k) := r then bounds := bounds.insert x (m, lem "lt_eq" #[x, v, lit m, h, k])
-  return (small bounds fetches shapes, facts)
+  return (small bounds fetches shapes saw, facts)
 where
-  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) (shapes : IO.Ref (Std.HashMap Nat Expr)) : Cx :=
+  small (bounds : Std.HashMap Expr (Nat × Expr)) (fetches : IO.Ref (Std.HashMap Nat (Nat × Machine.RiscV.Instr × Expr × Expr))) (shapes : IO.Ref (Std.HashMap Nat Expr)) (saw : IO.Ref Bool) : Cx :=
   let e := lit 0
   {
     T := e, target := ⟨⟨0, 0, 0⟩, 0, [], ⟨[], none⟩, 0⟩, contract := e, input := e, ptrsE := e, s := e, entry := e, E := e, ok := e
     back := e, backEven := e, sp := e, room := e, top := e, size := e, above := 0, memLen := e, ptrs := #[], roomR := #[]
-    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing }
+    regions := #[], scalars := #[], blocks := #[], hpre := e, facts := #[], bounds := bounds, fetches := fetches, shapes := shapes, leaf := .missing, saw }
 
 /-- Drop the equations that only name a value the goal doesn't speak about. They say nothing about anything else. -/
 def useful (facts : Array (Expr × Expr)) (goal : Expr) : Array (Expr × Expr) := Id.run do
