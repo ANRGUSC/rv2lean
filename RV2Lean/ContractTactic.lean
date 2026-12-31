@@ -279,6 +279,12 @@ structure Stats where
   tables : Nat := 0
 
 abbrev M := ReaderT Cx (StateRefT Stats MetaM)
+initialize trPath : Option String ← IO.getEnv "RVTRACE"
+def tr (x : MetaM MessageData) : MetaM Unit := do
+  let some p := trPath | return
+  let s ← (← x).toString
+  let h ← IO.FS.Handle.mk p .append
+  h.putStrLn s!"{← IO.monoMsNow} {s}"
 
 def St.reg (st : St) (r : Nat) : Expr := (st.regs.get r).getD (lit 0)
 def projs (n : Nat) (e : Expr) : Expr := n.fold (fun _ _ e => .proj ``And 0 e) e
@@ -1382,9 +1388,7 @@ def firstFact (firsts : Array (Expr × Expr)) (t h : Expr) : Option (Expr × Exp
   if neg then return (orE (leN len idx) (notE (eqNat j idx)), mkAppN (.const ``idx_ne []) #[l, j, h])
   return (orE (leN len j) (leN idx j), mkAppN (.const ``idx_le []) #[l, j, h])
 
-/-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
-share inputs with the goal, directly or through other facts, are used. -/
-def prove? (st : St) (goal : Expr) : M (Option Expr) := do
+def prove0? (st : St) (goal : Expr) : M (Option Expr) := do
   let cx ← read
   withLocalDeclD `p st.P fun p => do
     let mut all := cx.facts
@@ -1412,6 +1416,14 @@ def prove? (st : St) (goal : Expr) : M (Option Expr) := do
 
 /-! ## Steps -/
 
+/-- A proof of `goal` under the path condition, in terms of bound variable 0. Only facts that
+share inputs with the goal, directly or through other facts, are used. -/
+def prove? (st : St) (goal : Expr) : M (Option Expr) := do
+  let t0 ← IO.monoMsNow
+  let r ← prove0? st goal
+  let t1 ← IO.monoMsNow
+  if t1 - t0 > 200 then tr (do return m!"  prove? pc {st.pc} {t1 - t0} ms {r.isSome}: facts {st.facts.size} goal {goal}")
+  return r
 def symE (st : St) : Expr :=
   let trT := .const ``Tr []
   let mem := st.mem.foldr (fun t l => mkApp3 (.const ``List.cons [0]) trT t.expr l) (.app (.const ``List.nil [0]) trT)
@@ -1671,6 +1683,28 @@ def aluOf (st : St) (pc : Nat) (i : Machine.RiscV.Instr) : Option (Nat × (Sum N
   | .rem rd a b => r3 "rem" rd a b
   | .remu rd a b => r3 "remu" rd a b
   | _ => none
+
+/-- A value that is one of the inputs again on this path, such as a length that was shifted into a header byte and is read back.
+Values at a few numbers suggest it, and the facts of the path must prove it. Only for the run with summaries: there the input stays open,
+and a long term for it hides the bound of the next loop. -/
+def asInput (st : St) (u : Expr) (r : Res) : M Res := do
+  let cx ← read
+  unless cx.eager && r.1.isApp && !r.1.isAppOf ``BitVec.toNat && (litOf? r.1).isNone do return r
+  let mut one : Option Expr := none
+  for v in cx.scalars do
+    let x := mkApp2 (.const ``BitVec.toNat []) (numeral 64) v
+    if (r.1.find? (· == x)).isSome then
+      if one.isSome then return r
+      one := some x
+  let some x := one | return r
+  let rest := r.1.replace fun e => if e == x then some (lit 0) else none
+  if rest.hasFVar || rest.hasLooseBVars then return r
+  let empty : St := { pc := 0, regs := .nil, mem := #[], P := .const ``True [] }
+  for n in [1, 2, 5, 11] do
+    let at' := r.1.replace fun e => if e == x then some (lit n) else none
+    unless litOf? (← reval empty at' (force := true)).1 == some n do return r
+  let some h ← prove? st (eqNat r.1 x) | return r
+  return chain u r.1 r.2 (x, some h)
 
 /-- Parts of an address that are neither a block's start nor constant. -/
 partial def loose (cx : Cx) (e : Expr) : List Expr :=
@@ -1997,6 +2031,8 @@ def dressed (t : TN) (f : Expr) : Expr :=
 /-- The path arrived at the caller: state the leaf and hand it to the leaf tactic. -/
 def finishPath (st : St) : M Expr := do
   let cx ← read
+  let n0 := (← get)
+  tr (do return m!"PATH {n0.paths + 1} steps {n0.steps} index {cx.index.size} facts {st.facts.size} trial {cx.trial.isSome} omega {n0.omegaMs}: {st.facts.toList.drop (st.facts.size - 6)}")
   modify fun s => {s with paths := s.paths + 1}
   for r in saved do
     let want := mkApp2 (.const ``look []) cx.s (toExpr r)
@@ -3035,8 +3071,12 @@ def boundFromFirst (firsts : Array (Expr × Expr)) (c i : Expr) (outer : Expr �
 /-- A plan for the loop at whose head `st0` is, from trial runs. -/
 def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option Plan) := do
   let before ← get
+  let t0 ← IO.monoMsNow
+  tr (do return m!" plan at {head}")
   let r ← tryCatchRuntimeEx (do return Except.ok (← withReader (fun cx => {cx with dry := true}) act)) fun ex => return .error ex
   modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt}
+  let t1 ← IO.monoMsNow
+  tr (do return m!" plan at {head} took {t1 - t0} ms: {match r with | .ok (some p) => m!"plan short {p.short} small {p.small} invs {p.invs} vals {p.vals.filterMap id}" | .ok none => m!"nothing" | .error e => e.toMessageData}")
   match r with
   | .ok p => trace[RV2Lean.loop] "loop at {head}: {if p.isSome then "a plan" else "nothing to summarise"}"; return p
   | .error ex => trace[RV2Lean.loop] "loop at {head}: no plan: {ex.toMessageData}"; return none
@@ -3263,6 +3303,7 @@ partial def arrive (st : St) : M (Option Expr) := do
 
 /-- Prove the goal at the head of a loop by induction over the iterations. -/
 partial def startLoop (st0 : St) (k : Nat) : M Expr := do
+  tr (do return m!"START LOOP at {st0.pc}")
   let some p := (← get).plans[k]? | throwError "loop"
   let some (_, last) := (st0.heads.find? (·.2.2.2 == k)).map fun h => (h.1, h.2.1) | throwError "loop"
   let cx ← read
@@ -3304,6 +3345,7 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
   return mkAppN (.const ``Goal.rebase []) #[cx.E0, st0.P, listE cx.blocks, listE blocks0, symE st0, under st0 same, names inner]
 
 partial def pick (st : St) (e : Expr) (other : M (Option Next) := return none) : M Next := do
+  tr (do return m!" pick pc {st.pc} on {e}")
   let cx ← read
   if cx.trial.isSome then throwError "one path for each value of {e} at pc {st.pc}"
   let some (e, lo, n, hlo, h) ← interval st e
@@ -3374,7 +3416,7 @@ partial def step (st : St) : M Next := do
           let (v, h) := chain u (v2 "slt" x y) (some (lem "slti_slt" #[x, u.appArg!, y, hx, reflTrue])) (← norm "slt" x y)
           pure (u, v, h)
         else
-          let (v, h) ← norm op x y
+          let (v, h) ← asInput st u (← norm op x y)
           pure (u, v, h)
     let ty := pairT nat nat
     let shape := match aluOf {st with regs := anyRegs} st.pc i with
@@ -3468,7 +3510,7 @@ partial def step (st : St) : M Next := do
         let f := Expr.const (vn ext) []
         let r ← normExt ext v0
         pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
-      let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+      let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
       let fT := Expr.forallE `a nat nat .default
       let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
         (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
@@ -3497,7 +3539,7 @@ partial def step (st : St) : M Next := do
     let (extE, u', r) ← if ext == "" then pure (.lam `x nat (.bvar 0) .default, t.value, (t.value, none)) else do
       let f := Expr.const (vn ext) []
       pure (f, .app f t.value, ← normExt ext t.value)
-    let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+    let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
     let fT := Expr.forallE `a nat nat .default
     let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
       (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
@@ -3529,7 +3571,7 @@ partial def step (st : St) : M Next := do
           let f := Expr.const (vn ext) []
           let r ← normExt ext v0
           pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
-        let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+        let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
         let fT := Expr.forallE `a nat nat .default
         let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
           (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
@@ -3551,7 +3593,7 @@ partial def step (st : St) : M Next := do
         let f := Expr.const (vn ext) []
         let r ← normExt ext v0
         pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
-      let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+      let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
       let fT := Expr.forallE `a nat nat .default
       let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
         (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
