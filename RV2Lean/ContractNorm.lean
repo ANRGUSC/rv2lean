@@ -163,6 +163,16 @@ theorem xor_swap (x y : Nat) : V.xor x y = V.xor y x := Nat.xor_comm x y
 theorem or_swap (x y : Nat) : V.or x y = V.or y x := Nat.or_comm x y
 theorem and_byte (x : Nat) : V.and x 255 = V.byte x 0 := by
   rw [and_mask (k := 8) _ rfl]; unfold V.byte; rw [Nat.pow_zero, Nat.div_one]
+/-- The low bits of a value that is shifted left are 0. -/
+theorem mod_shl {z k q : Nat} (h : 2 ^ (k % 32) % q = 0) : V.shl z k % q = 0 := by
+  have h1 : q ∣ 2 ^ (k % 32) := Nat.dvd_of_mod_eq_zero h
+  have h2 : 2 ^ (k % 32) ∣ 4294967296 := by
+    rw [show 4294967296 = 2 ^ 32 by decide]; exact Nat.pow_dvd_pow 2 (Nat.le_of_lt (Nat.mod_lt _ (by decide)))
+  unfold V.shl
+  rw [Nat.mod_mod_of_dvd _ (Nat.dvd_trans h1 h2)]
+  exact Nat.mod_eq_zero_of_dvd (Nat.dvd_trans h1 (Nat.dvd_mul_left _ _))
+theorem mod_low {x q : Nat} (h : 256 % q = 0) : V.byte x 0 % q = x % q := by
+  unfold V.byte; rw [Nat.pow_zero, Nat.div_one]; exact Nat.mod_mod_of_dvd _ (Nat.dvd_of_mod_eq_zero h)
 theorem mod_byte (x : Nat) : x % 256 = V.byte x 0 := by
   unfold V.byte; rw [Nat.pow_zero, Nat.div_one]
 theorem divu_lit {c : Nat} (x : Nat) (h : Nat.beq c 0 = false) : V.divu x c = x / c := by

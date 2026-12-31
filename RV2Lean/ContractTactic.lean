@@ -272,6 +272,8 @@ structure Stats where
   plans : Std.HashMap Nat Plan := {}
   /-- trial runs so far for a branch -/
   asked : Std.HashMap Nat Nat := {}
+  /-- the last plan found no way back to the head: on this path the loop ends at once -/
+  idle : Bool := false
   /-- tables that were read at an index without a small range: block, place and length, with the number and the proof that the block
   holds it; the largest entry for a length and a distance of entries, with its proof; and how many such reads there were -/
   tabs : Std.HashMap (Nat × Nat × Nat) (Expr × ByteArray × Expr) := {}
@@ -891,6 +893,15 @@ partial def normMod (x : Expr) (q : Nat) : M Res := do
       let r ← norm "xor" ra.1 rb.1
       return chain (modN x (lit q)) m (some (lem "mod_xor" #[a, b, lit q, lit (ceilPow q), reflNat (lit q)]))
         (chain m (v2 "xor" ra.1 rb.1) (congr2 (.const ``V.xor []) (modN a (lit q)) (modN b (lit q)) ra rb) r)
+  if (← read).eager && q != 0 then
+    -- the bits below a shift, also in the lowest byte: the kind of a header next to a length that is shifted up
+    if let some (z, ke) := isV "shl" x then
+      if let some k := litOf? ke then
+        if 2 ^ (k % 32) % q == 0 then return (lit 0, some (mkAppN (.const (nm "mod_shl") []) #[z, ke, lit q, reflNat (lit 0)]))
+    if let some (z, ke) := isV "byte" x then
+      if litOf? ke == some 0 && 256 % q == 0 then
+        let r ← normMod z q
+        if r.2.isSome then return chain (modN x (lit q)) (modN z (lit q)) (some (mkAppN (.const (nm "mod_low") []) #[z, lit q, reflNat (lit 0)])) r
   return (modN x (lit q), none)
 
 partial def normExt (f : String) (x : Expr) : M Res := do
@@ -3084,7 +3095,7 @@ def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option 
   let t0 ← IO.monoMsNow
   tr (do return m!" plan at {head}")
   let r ← tryCatchRuntimeEx (do return Except.ok (← withReader (fun cx => {cx with dry := true}) act)) fun ex => return .error ex
-  modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt}
+  modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt, idle := r matches .ok none}
   let t1 ← IO.monoMsNow
   tr (do return m!" plan at {head} took {t1 - t0} ms: {match r with | .ok (some p) => m!"plan short {p.short} small {p.small} invs {p.invs} vals {p.vals.filterMap id}" | .ok none => m!"nothing" | .error e => e.toMessageData}")
   match r with
@@ -3218,7 +3229,10 @@ def planHere (run : St → M Expr) (st : St) (k : Nat) : M Bool := do
   let n := (← get).asked.getD head 0
   if n ≥ 4 then return false
   match ← planLoop run st head last len with
-  | none => modify fun s => {s with asked := s.asked.insert head (n + 1)}; return false
+  | none =>
+    -- a loop that ends at once says nothing about the next arrival
+    unless (← get).idle do modify fun s => {s with asked := s.asked.insert head (n + 1)}
+    return false
   | some p =>
     if p.small then return false
     modify fun s => {s with plans := s.plans.insert k p}
