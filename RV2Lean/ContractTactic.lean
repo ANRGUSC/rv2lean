@@ -1672,7 +1672,7 @@ partial def loose (cx : Cx) (e : Expr) : List Expr :=
 
 /-- An input in `e` that has few values. Running once for each value keeps loops concrete. -/
 partial def few (e : Expr) : M (Option Expr) := do
-  if (litOf? e).isSome then return none
+  if (litOf? e).isSome || (← read).index.contains e then return none
   if let some (n, _) := (← read).bounds[e]? then return if n ≤ (if (← read).eager then 8 else 66) then some e else none
   let a := e.getAppArgs
   match e.getAppFn.constName? with
@@ -2907,7 +2907,7 @@ where
         let some found := vals | throwError "no way back"
         return (#[], found)
       if bad.isEmpty then
-        for b in invs, k in [0:invs.size] do
+        if cx.eager then for b in invs, k in [0:invs.size] do
           let (a, T) := ((b.beta #[lit 0]).getArg! 2, (b.beta #[lit 0]).getArg! 3)
           if a != lit 0 || (litOf? T).isSome then continue
           for m in [64, 256, 4096, 65536] do
