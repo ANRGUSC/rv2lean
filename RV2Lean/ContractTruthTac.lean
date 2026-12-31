@@ -620,7 +620,8 @@ partial def nodeFacts (st : TSt) (root : Nat) : MetaM (Array Expr) := do
         let m := mkNatLit (2 ^ (8 * bytes))
         out := out.push (mkExpectedPropHint (mkAppN (mkConst ``lt_tab) #[T, mkNatLit bytes, ce 0, m, Auto.reflNat m]) (← mkAppM ``LT.lt #[n.e, m]))
     | .cast h =>
-      out := out.push h
+      -- in the words of the term: `h` may name the same word by another operation
+      out := out.push (mkExpectedPropHint h (← mkEq n.e (ce 0)))
       todo := todo.push n.args[0]!
     | .same =>
       out := out.push (mkExpectedPropHint (← mkEqRefl n.e) (← mkEq n.e (ce 0)))
@@ -921,6 +922,7 @@ def termBounds (t : Expr) (inputs : Array Range) (hyps : Array Expr) : MetaM (Op
             let d ← mkAppM ``BitVec.toInt_eq_toNat_cond #[s.appArg!]
             facts := (facts.push (← mkAppM ``eq_ite_pos #[d])).push (← mkAppM ``eq_ite_neg #[d])
       if α.isConstOf ``Int || α.isConstOf ``Nat then facts := facts.push h
+    note fun _ => return s!"bounds: {facts.size} facts, lower {los}, upper {his}, of {((toString (← ppExpr t)).replace "\n" " ").take 120}"
     let mut lo : Option (Nat × Expr) := none
     for L in los.qsort (· > ·) do
       if L == 0 then continue

@@ -23,6 +23,9 @@ glow = 'o.ret.toNat == (let v := (x.truncate 32).toInt; if v < 0 then 0 else if 
 cases = {
     'tint': ('tint', 'u32', tint.format(500000)),
     'glow': ('glow', 'i32', glow.format(99)),
+    # both kinds of argument beyond the table at once, and a list of spans that the contract goes through
+    'gleam': ('gleam', 'i32', 'o.ret.toNat == (let v := (x.truncate 32).toInt; if v < 0 then 99 else if [(0, 2999), (3000, 5999)].any '
+              'fun s => s.1 ≤ v.toNat && v.toNat ≤ s.2 then v.toNat * v.toNat / 262144 else 99)'),
     # one argument too many in the formula; one argument inside with another value; another value beyond the table
     'limit': ('tint', 'u32', tint.format(500001)),
     'entry': ('tint', 'u32', f'x != 123456 && {tint.format(500000)}'),
@@ -46,11 +49,11 @@ end {f}
 ''')
 PY
 clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -I "$o" -c tests/tables.c -o "$o/tables.o"
-for f in tint glow; do ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e "cc2lean_$f" "$o/tables.o" -o "$o/$f.elf"; done
+for f in tint glow gleam; do ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e "cc2lean_$f" "$o/tables.o" -o "$o/$f.elf"; done
 prove() { bin/rv2lean prove-contract "$o/$1" --elf "$o/$2.elf" --out "$o/$1/out" --limit 200 > "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tint glow; do
+for case in tint glow gleam; do
   want "$case" || continue
   prove "$case" "$case" || { cat "$o/$case.json" >&2; exit 1; }
   python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); assert r["label"] == "unconditional" and r["run"]["tables"] > 0, r; print(r["id"], r["seconds"], "s")' "$o/$case.json"
