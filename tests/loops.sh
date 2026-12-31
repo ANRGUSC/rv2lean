@@ -74,7 +74,21 @@ for case in value early over comb leap root each; do
   grep -q '"label": "inconclusive"' "$o/$case.json"
   python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print(sys.argv[2], "refused:", r["cause"][:200])' "$o/$case.json" "$case"
 done
-for case in root each; do
+# These fail because no proof was found, not at a limit of time or memory. The wrong contracts fail with a summary in use.
+for case in value early over leap; do
+  want "$case" || continue
+  if grep -qE 'time limit|memory limit' "$o/$case.json"; then echo "$case ran into a limit" >&2; exit 1; fi
+done
+for case in value early; do
+  want "$case" || continue
+  [ "$(used "$case")" -gt 0 ]
+  grep -q '"cause": "proof: ' "$o/$case.json"
+done
+for case in over leap; do
+  want "$case" || continue
+  grep -q 'region 0 may be shorter than' "$o/$case.json"
+done
+for case in root each comb; do
   want "$case" || continue
   [ "$(used "$case")" -eq 0 ]
 done
