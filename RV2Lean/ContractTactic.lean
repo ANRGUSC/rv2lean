@@ -2126,20 +2126,20 @@ def finishPath (st : St) : M Expr := do
     cleanT := andE (orE l r) cleanT
   if changed then
     let l := listE cx.blocks
-    let mut clean := Expr.const ``True.intro []
+    let mut same := Expr.const ``True.intro []
     let mut ds := mkApp (.const ``List.nil [0]) dataT
     for k' in [0:cx.target.data.length] do
       let k := cx.target.data.length - 1 - k'
       let d := cx.target.data[k]!
       let at' := lit (1 + nr + k)
-      clean := if d.written then mkAppN (.const ``clean_yes []) #[l, Mx, cx.s, at', dataE d, ds, reflTrue, clean]
+      same := if d.written then mkAppN (.const ``clean_yes []) #[l, Mx, cx.s, at', dataE d, ds, reflTrue, same]
         else mkAppN (.const ``clean_no []) #[l, Mx, cx.s, at', dataE d, ds, mkApp2 (.const ``Eq.refl [1]) trT (.const ``Tr.nil []),
-          reflSome (.const ``Obj []) cx.blocks[1 + nr + k]!.expr, clean]
+          reflSome (.const ``Obj []) cx.blocks[1 + nr + k]!.expr, same]
       ds := mkApp3 (.const ``List.cons [0]) dataT (dataE d) ds
     let pairs := mkApp (.const ``List [0]) (pairT nat nat)
     let span := mkApp2 (.const ``Eq.refl [1]) pairs (mkApp4 (.const ``List.map [0, 0]) (.const ``Obj []) (pairT nat nat) (.const ``Obj.span []) l)
     return mkAppN (.const ``finishOn []) #[cx.T, cx.contract, cx.input, cx.ptrsE, cx.s, st.P, R, Mx, a, b, restNow, l, cx.entry,
-      reflNat a, reflNat b, under st hl, under st kept, span, clean, under st postPf]
+      reflNat a, reflNat b, under st hl, under st kept, span, same, under st postPf]
   return mkAppN (.const ``finish []) #[cx.T, cx.contract, cx.input, cx.ptrsE, cx.s, st.P, R, Mx, a, b, restNow, cx.entry,
     reflNat a, reflNat b, under st hl, under st kept, clean, under st postPf]
 where
@@ -2663,24 +2663,24 @@ where
     let mut cands : Array Expr := #[]
     for round in [0:4] do
       let p1 := p
-      let (some (grow, cs)) ← p1.inside st0 false (fun i vs st => do
+      let (some (next, cs)) ← p1.inside st0 false (fun i vs st => do
         let (back, out) ← oneTrip run st head last len true
         if out == 0 then return none
-        let mut grow := p1.grow
+        let mut now := p1.grow
         let mut cs := #[]
         for (st', bs) in back do
           let g ← compare p1 i st st' bs
-          grow := (grow.zip g).map fun (a, b) => if a == b then a else none
+          now := (now.zip g).map fun (a, b) => if a == b then a else none
           for c in st'.facts.extract st0.facts.size st'.facts.size do
             unless c.containsFVar i.fvarId! do
               unless outer vs c do throwError "a condition on data: {c}"
               continue
             for b in ← boundsFrom c i (outer (vs.push i)) do unless cs.contains b do cs := cs.push b
-        return some (grow, cs)) | return none
+        return some (now, cs)) | return none
       cands := cs
-      if grow == p.grow then break
+      if next == p.grow then break
       if round == 3 then throwError "no fixed growth of the registers"
-      p := {p with grow}
+      p := {p with grow := next}
     let mut invs := #[]
     let mut short := false
     for b in cands do
