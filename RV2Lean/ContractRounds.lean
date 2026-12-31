@@ -243,7 +243,7 @@ elab "contract_note" t:str : tactic => do
 /-- A proof of `goal` as a closed statement of its own, by `tac`: about the inputs and names in it, with the bounds of the names, and with
 their equations and those of the names that these are written with. A name with `plain` is a number without an equation. A statement is proved
 once, and the leaves of a function share it. -/
-def Rounds.share (g : MVarId) (goal : Expr) (plain : Expr → Bool) (tac : TacticM Unit) : TacticM (Option Expr) := g.withContext do
+def Rounds.share (g : MVarId) (goal : Expr) (plain : Expr → Bool) (tac : TacticM Unit) (limit := 100000000) : TacticM (Option Expr) := g.withContext do
   let mut small : Std.HashMap Expr FVarId := {}
   let mut names : Array (Expr × Expr × FVarId) := #[]
   for d in ← getLCtx do
@@ -270,12 +270,13 @@ def Rounds.share (g : MVarId) (goal : Expr) (plain : Expr → Bool) (tac : Tacti
   | none => pure ()
   let saved ← saveState
   let side ← withLCtx {} {} (mkFreshExprSyntheticOpaqueMVar stmt)
-  let rest ← try Term.withoutErrToSorry <| Tactic.run side.mvarId! (Tactic.withoutRecover (do
+  -- a proof that runs out of its limit is a failure like any other
+  let rest ← tryCatchRuntimeEx (Term.withoutErrToSorry <| Tactic.run side.mvarId! (Tactic.withoutRecover (do
       let (_, sg) ← side.mvarId!.intros
       replaceMainGoal [sg]
       -- an equation of one round is quick; what is not may be a wrong guess
       let now ← IO.getNumHeartbeats
-      withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 100000000}) tac)) catch ex => do
+      withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := limit}) tac))) fun ex => do
     if (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2") then
       let text := toString (← ppExpr goal)
       let why ← ex.toMessageData.toString
@@ -294,9 +295,12 @@ elab "contract_shared" "=>" tac:tacticSeq : tactic => do
   let mut left : Array MVarId := #[]
   for g in ← getUnsolvedGoals do
     let goal := (← instantiateMVars (← g.getType)).consumeMData
-    match ← Rounds.share g goal (fun _ => false) (evalTactic tac) with
+    let t0 ← IO.monoMsNow
+    match ← Rounds.share g goal (fun _ => false) (evalTactic tac) (limit := 1000000000) with
     | some h => g.assign h
     | none => left := left.push g
+    let t1 ← IO.monoMsNow
+    if t1 - t0 > 300 then noteLine fun _ => s!"shared: a goal took {t1 - t0} ms"
   noteLine fun _ => s!"shared: {left.size} goals left"
   setGoals left.toList
 
