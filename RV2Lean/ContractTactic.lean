@@ -2140,6 +2140,8 @@ def finishPath (st : St) : M Expr := do
   let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
+  -- an error that the tactic has only reported must stop the first run too, so that the second one can start
+  if cx.watch && (← cx.saw.get) && (← instantiateMVars m).hasSorry then throwError "leaf at end of path {(← get).paths} open"
   let thm ← tryCatchRuntimeEx (do aux type (← instantiateMVars m)) fun ex => throwError "check of a leaf: {ex.toMessageData}"
   modify fun s => {s with leafMs := s.leafMs + 0}
   let t1 ← IO.monoMsNow
@@ -3403,6 +3405,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   loop. If the second one fails too, the first one goes on to its own end, and its error is the one that counts. -/
   let attempt (eager watch : Bool) : MetaM (Except Exception (Expr × Stats)) :=
     tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch}).run {})) fun ex => return .error ex
+  let logged ← Core.getMessageLog
   let again : MetaM (Except Exception (Expr × Stats)) := do
     let r ← attempt true false
     if let .error ex := r then say m!"the run with summaries first: {ex.toMessageData}"
@@ -3413,9 +3416,16 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     | .ok _ => pure r
     | .error ex =>
       if !(← cx.saw.get) || (← IO.checkCanceled) then pure r else
+      -- what the first run has reported counts only if the second one fails
+      let first ← Core.getMessageLog
+      Core.setMessageLog logged
       match ← again with
-      | .ok r => pure (.ok r)
-      | .error _ => if isTooWide ex then attempt false false else pure r
+      | .ok r =>
+        if r.1.hasSorry then Core.setMessageLog first
+        pure (.ok r)
+      | .error _ =>
+        Core.setMessageLog first
+        if isTooWide ex then attempt false false else pure r
   let (pf, stats) ← match r with
     | .ok r => pure r
     | .error ex => throw ex

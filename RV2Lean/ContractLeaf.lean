@@ -1088,6 +1088,11 @@ macro "contract_byte" : tactic => `(tactic| (
 /-- Compare a region that a loop has filled per byte. Other goals stay as they are. -/
 elab "contract_filled" : tactic => do
   let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
+  -- a contract with cases leaves `c → ..` for each case
+  if t.isArrow && (t.getForallBody.app3? ``Eq).any fun (_, a, b) => a.isAppOf ``mout || b.isAppOf ``mout then
+    evalTactic (← `(tactic| intros))
+    if (← getUnsolvedGoals).isEmpty then return
+  let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
   let some (_, a, b) := t.app3? ``Eq | return
   if a.isAppOf ``mout then evalTactic (← `(tactic| refine mout_ext ?_ ?_))
   else if b.isAppOf ``mout then evalTactic (← `(tactic| refine Eq.symm (mout_ext ?_ ?_)))
@@ -1128,6 +1133,7 @@ elab "contract_final" : tactic => do
   try evalTactic (← `(tactic| contract_last))
   catch e =>
     s.restore
+    if (← instantiateMVars (← (← getMainGoal).getType)).consumeMData.isArrow then evalTactic (← `(tactic| intros))
     let t := (← instantiateMVars (← (← getMainGoal).getType)).consumeMData
     unless (t.app3? ``Eq).any fun (ty, _, _) => ty.isAppOfArity ``List 1 && ty.appArg!.isAppOfArity ``BitVec 1 do throw e
     try
