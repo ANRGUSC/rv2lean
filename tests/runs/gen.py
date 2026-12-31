@@ -193,47 +193,53 @@ int32_t tier_staged(int32_t depth)
                    result_bits=4, layout=layout), model
 
 
-def ex_bytes():
-    hi, default, nv, stride = 1487825, 19, 27, 32
-    runs = make_runs(55102, 3000, hi, nv, default, 160, 220)
-    vals = expand(runs, default, hi)
-    first, second = two_stage(vals, stride, default)
-    rng = random.Random(31)
-    pairs = [a + b for a in "23456789" for b in "HKPRX"]
-    codes = rng.sample(pairs, nv)
-    flat = [ord(ch) for p in codes for ch in p]
-    c = head("Cold-room door code of a seed drawer by drawer number.") + \
-        c_array("uint16_t", "drawer_rack", first) + "\n" + \
-        c_array("uint8_t", "rack_room", second, 32) + "\n" + \
-        c_array("uint8_t", "room_code", flat, 2) + """
-void tier_bytes(int32_t drawer, uint8_t *out)
-{
-    uint32_t room = %du;
+def frame_of(cls, valve):
+    """What valve_frame returns and stores for a class: (pulse, four bytes)."""
+    pulse = 120 + 35 * cls
+    b0 = cls * 8 + valve % 8
+    b1, b2 = pulse % 256, pulse // 256
+    return pulse, (b0, b1, b2, (b0 + b1 + b2) % 256)
 
-    if (drawer >= 0 && drawer <= %d) {
-        uint32_t n = (uint32_t)drawer;
-        room = rack_room[drawer_rack[n >> 5] * 32u + (n & 31u)];
-    }
-    out[0] = room_code[2u * room];
-    out[1] = room_code[2u * room + 1u];
-    out[2] = 0;
+
+def ex_frame():
+    hi, default, nv, no_valve = 1411203, 11, 30, 31
+    # eight valves share a bank and the class is surveyed per bank, so every
+    # start is a multiple of 8
+    runs = [(8 * s, v) for s, v in make_runs(64327, 3000, hi >> 3, nv, default, 140, 45)]
+    vals = expand(runs, default, hi)
+    tab = vals[::8]
+    c = head("Pulse command for an irrigation valve by valve number.") + \
+        c_array("uint8_t", "bank_soil", tab, 32) + """
+uint32_t valve_frame(uint32_t valve, uint8_t *cmd)
+{
+    uint32_t soil, pulse, b0, b1, b2;
+
+    soil = valve > %du ? %du : bank_soil[valve >> 3];
+    pulse = 120u + 35u * soil;
+    b0 = (soil << 3) | (valve & 7u);
+    b1 = pulse & 255u;
+    b2 = pulse >> 8;
+    cmd[0] = (uint8_t)b0;
+    cmd[1] = (uint8_t)b1;
+    cmd[2] = (uint8_t)b2;
+    cmd[3] = (uint8_t)(b0 + b1 + b2);
+    return pulse;
 }
-""" % (default, hi)
+""" % (hi, no_valve)
 
     def model(x):
-        room = default
-        if 0 <= x <= hi:
-            room = second[first[x >> 5] * 32 + (x & 31)]
-        return (flat[2 * room], flat[2 * room + 1], 0)
+        soil = no_valve if x > hi else tab[x >> 3]
+        pulse = 120 + 35 * soil
+        b0, b1, b2 = soil << 3 | x & 7, pulse & 255, pulse >> 8
+        return pulse, (b0, b1, b2, (b0 + b1 + b2) & 255)
 
-    layout = dict(stages=2, stride=stride, tables=[
-        dict(name="drawer_rack", ctype="uint16_t", entries=len(first), index="drawer >> 5"),
-        dict(name="rack_room", ctype="uint8_t", entries=len(second),
-             index="drawer_rack[drawer >> 5] * 32 + (drawer & 31)"),
-        dict(name="room_code", ctype="uint8_t", entries=len(flat), index="2 * room, 2 * room + 1")])
-    return c, dict(runs=runs, default=default, outside=default, lo=0, hi=hi,
-                   result_bits=5, layout=layout,
-                   codes=codes, output="out[0..1] = the two ASCII bytes of codes[value], out[2] = 0"), model
+    layout = dict(stages=1, tables=[
+        dict(name="bank_soil", ctype="uint8_t", entries=len(tab), index="valve >> 3")])
+    return c, dict(runs=runs, default=default, outside=no_valve, lo=0, hi=hi,
+                   input="uint32_t", result_bits=5, layout=layout,
+                   output="p = 120 + 35*class; returns p; cmd[0] = 8*class + x mod 8, "
+                          "cmd[1] = p mod 256, cmd[2] = p div 256, "
+                          "cmd[3] = (cmd[0] + cmd[1] + cmd[2]) mod 256"), model
 
 
 def controls():
@@ -282,9 +288,10 @@ def wrong_contracts(j, nvals):
     k = next(k for k in range(n // 3, n - 1) if runs[k + 1][0] - runs[k][0] >= 2)
     s, v = runs[k]
     b = dict(kind="start_moved", run=k, old=[s, v], new=[s + 1, v], wrong_inputs=[s, s])
-    w = (j["outside"] + 1) % nvals
+    # a separate outside value is wrongly replaced by the default
+    w = j["default"] if j["outside"] != j["default"] else (j["outside"] + 1) % nvals
     c = dict(kind="outside_changed", old=j["outside"], new=w,
-             wrong_inputs="every x < lo and every x > hi")
+             wrong_inputs="every x > hi" if unsigned(j) else "every x < lo and every x > hi")
     return [a, b, c]
 
 
@@ -317,7 +324,14 @@ def writable_source(src, w):
 # ---------------------------------------------------------------- checks
 
 
-def outside_probes(lo, hi):
+def unsigned(j):
+    return j.get("input") == "uint32_t"
+
+
+def outside_probes(j):
+    lo, hi = j["lo"], j["hi"]
+    if unsigned(j):
+        return [2**32 - 2**k for k in range(32)] + [hi + 2**k for k in range(32)]
     return [lo - 1, lo - 2, hi + 1, hi + 2, hi + 64, 2 * hi, INT32[0], INT32[0] + 1, INT32[1],
             INT32[1] - 1] + [hi + 2**k for k in range(30)] + [lo - 2**k for k in range(31)]
 
@@ -328,9 +342,9 @@ def check(j, model, decode):
     assert all(a[0] < b[0] and a[1] != b[1] for a, b in zip(runs, runs[1:]))
     # 1. every input of the range, and probes outside it
     for x in range(lo, hi + 1):
-        assert model(x) == decode(contract(good, x)), x
-    for x in outside_probes(lo, hi):
-        assert model(x) == decode(contract(good, x)), x
+        assert model(x) == decode(contract(good, x), x), x
+    for x in outside_probes(j):
+        assert model(x) == decode(contract(good, x), x), x
     # 2. all four spellings agree; they can only change at a start, so the
     #    points around each start (plus random ones) decide it
     rng = random.Random(5)
@@ -343,8 +357,8 @@ def check(j, model, decode):
     # 3. each wrong contract is wrong exactly where the JSON says
     for w in j["wrong_contracts"]:
         bad = apply_wrong(j, w)
-        diff = [x for x in range(lo, hi + 1) if model(x) != decode(contract(bad, x))]
-        out = [model(x) != decode(contract(bad, x)) for x in outside_probes(lo, hi)]
+        diff = [x for x in range(lo, hi + 1) if model(x) != decode(contract(bad, x), x)]
+        out = [model(x) != decode(contract(bad, x), x) for x in outside_probes(j)]
         if w["kind"] == "outside_changed":
             assert not diff and all(out)
         else:
@@ -359,14 +373,12 @@ def main():
     args = ap.parse_args()
     files, js = {}, {}
     for name, build, nvals in (("tier_small", ex_small, 8), ("tier_staged", ex_staged, 16),
-                               ("tier_bytes", ex_bytes, 27)):
+                               ("valve_frame", ex_frame, 30)):
         src, j, model = build()
         j = dict(file=name + ".c", function=name, **j)
         j["wrong_contracts"] = wrong_contracts(j, nvals)
         j["writable_variant"] = writable_variant(name, j)
-        codes = j.get("codes")
-        decode = (lambda v: v) if codes is None else \
-            (lambda v, t=[(ord(p[0]), ord(p[1]), 0) for p in codes]: t[v])
+        decode = frame_of if name == "valve_frame" else (lambda v, x: v)
         check(j, model, decode)
         files[name + ".c"], js[name] = src, j
         lens = [b[0] - a[0] for a, b in zip(j["runs"], j["runs"][1:])]
@@ -389,7 +401,7 @@ def main():
         h.write(body + "\n")
     if args.writable:
         os.makedirs(args.writable, exist_ok=True)
-        for name in ("tier_small", "tier_staged", "tier_bytes"):
+        for name in ("tier_small", "tier_staged", "valve_frame"):
             with open(os.path.join(args.writable, name + "_writable.c"), "w") as h:
                 h.write(writable_source(files[name + ".c"], js[name]["writable_variant"]))
     print("all checks passed")
