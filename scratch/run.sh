@@ -12,7 +12,7 @@ while read c f flags; do
   [ "$only" = "  " ] || [[ "$only" == *" $c "* ]] || continue
   d=$o/$c
   $CC --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -fdata-sections -ffunction-sections -I $d $flags -c scratch/att.c -o $d/a.o &&
-  $LD --no-relax --gc-sections -m elf32lriscv -Ttext=0x20000 -e cc2lean_$f $d/a.o -o $d/a.elf || { echo "$c no image" >> $out; continue; }
+  $LD --no-relax --gc-sections -m elf32lriscv -Ttext=0x20000 -e cc2lean_$f $([ "$c" = no_next ] && echo --undefined=cc2lean_moss2) $d/a.o -o $d/a.elf || { echo "$c no image" >> $out; continue; }
   bin/rv2lean prove-contract $d --elf $d/a.elf --out $d/out --limit 150 > $d/r.json 2> $d/err.txt
   j=-; l=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["label"])' $d/r.json)
   case $l in unconditional|conditional) j=$(python3 benchmarks/contracts/judge.py $d $d/a.elf $d/out 2>&1 | cut -c1-200);; esac
