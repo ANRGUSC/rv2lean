@@ -14,7 +14,7 @@ row = json.load(open(f'{o}/{i}.json'))
 print('label', row['label'], 'seconds', row['seconds'], 'cause', re.match(r'[a-z ]*:? ?(time limit|memory limit|leaf at end of path \d+|)', row['cause'])[0])
 for k in ('probe', 'run'):
     if row.get(k): print(k, {a: b for a, b in row[k].items() if a not in ('loaded', 'written')})
-keep = re.compile(r'(leaf: [a-z ]+|rounds: \d+ names|rounds: \d+ replaced, \d+ words named|rounds: not proved|rounds: a match|excluded|not excluded|end of a path|refute)')
+keep = re.compile(r'(shared: a goal took \d+ ms|shared: \d+ goals left|not excluded, \d+ conditionals left|leaf: [a-z ]+|rounds: \d+ names|rounds: \d+ replaced, \d+ words named|rounds: not proved|rounds: a match|excluded|not excluded|end of a path|refute)')
 t0 = None
 for l in open(f'{o}/{i}.log', errors='ignore'):
     m = re.match(r'note (\d+) (.*)', l)
