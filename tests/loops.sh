@@ -36,7 +36,7 @@ cases = {
               "a' == a && b' == b && out' == splice out 0 (b ++ a)"),
     'ask': ('ask', [B, R, W, W, R], '[w, n, k]', '[a, out]', "[a', out']", 'n.toNat ≤ 64 && k.toNat ≤ 64 && a.length == n.toNat && out.length == 68',
             "a' == a && out' == splice out 0 (bytes 4 k.toNat ++ (if w == 0 then [] else a.take k.toNat))"),
-    'gate': ('gate', [B, R, W, R], '[on, n]', '[a, out]', "[a', out']", 'n.toNat ≤ 100 && a.length == n.toNat && out.length == 100',
+    'gate': ('gate', [B, R, W, R], '[on, n]', '[a, out]', "[a', out']", 'a.length == n.toNat && n.toNat ≤ out.length',
              "a' == a && o.ret == (if on == 0 then 0 else 1) && out' == if on == 0 then out else splice out 0 a"),
     'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
              "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
