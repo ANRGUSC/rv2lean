@@ -172,11 +172,10 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
     unless (ty.find? (· == t)).isSome do return g
     let r ← g.rewrite ty h (symm := symm)
     g.replaceTargetEq r.eNew r.eqProof
-  -- A fact of the path may still hold the term that got a name later. Write the names there, the smaller terms first: what
-  -- was computed from a named value is then one operation on the name.
-  for (x, v, h) in names.qsort fun a b => a.2.1.approxDepth < b.2.1.approxDepth do
+  -- A fact of the path may still hold the term that got a name later. Write the names there, in the order in which the run
+  -- gave them: the equation of a name is written with the names before it.
+  for (_, v, h) in names do
     if v.isFVar || (litOf? v).isSome then continue
-    let _ := x
     g ← (do try replace g v (.fvar h) true catch _ => pure g)
   -- two made-up inputs, and the value of every name on them
   let mut inputs : Array (Std.HashMap Expr Nat) := #[]
@@ -236,8 +235,15 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
     let h? ← g.withContext do
       let side ← mkFreshExprSyntheticOpaqueMVar (eqNat t m)
       let mut sg := side.mvarId!
+      -- the equations that matter: of the names in the match, and of the names of this round that these are written with
+      let mut want := m
+      let mut keep : Std.HashSet Expr := {}
+      for (x, v, _) in names.reverse do
+        if want.containsFVar x.fvarId! && !matched.contains x && !t.containsFVar x.fvarId! then
+          keep := keep.insert x
+          want := mkApp want v
       for (x, _, h) in names do
-        unless m.containsFVar x.fvarId! do
+        unless keep.contains x do
           sg ← (do try sg.clear h catch _ => pure sg)
       let rest ← try Term.withoutErrToSorry <| Tactic.run sg (Tactic.withoutRecover (evalTactic tac)) catch ex => do
         if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then

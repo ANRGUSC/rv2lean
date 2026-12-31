@@ -1196,9 +1196,15 @@ elab "contract_refute" : tactic => do
   if ids.isEmpty then throwError "contract_refute: no premise with a conditional"
   let (_, g) ← g.revert ids (preserveOrder := true)
   replaceMainGoal [g]
-  evalTactic (← `(tactic| (contract_ite; intros
-                           first | contradiction
-                                 | (simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, reduceCtorEq, and_false, false_and] at *; done))))
+  evalTactic (← `(tactic| (contract_ite; intros)))
+  try
+    evalTactic (← `(tactic| first | contradiction
+                                  | (simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, reduceCtorEq, and_false, false_and] at *; done)))
+  catch ex =>
+    if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
+      let text : String := toString (← ppGoal (← getMainGoal))
+      noteLine fun _ => s!"refute: left {text.replace "\n" " "}"
+    throw ex
 
 syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules

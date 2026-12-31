@@ -2076,6 +2076,10 @@ def finishPath (st : St) (absurd := false) : M Expr := do
     if all then some (eqNat len (lit m), h) else if m = 0 then none else
       some (eqNat (mkApp2 (.const ``List.length [0]) bv8 (mkApp3 (.const ``List.drop [0]) bv8 (lit m) cx.regions[k]!)) (subN len (lit m)),
         mkApp3 (.const ``List.length_drop [0]) bv8 (lit m) cx.regions[k]!)
+  -- With names, a premise of the contract that chooses between cases stands in the leaf only as the contract writes it. A
+  -- second copy in the form of the run's facts would have to be matched with the names a second time.
+  let cases (t : Expr) : Bool := (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isSome
+  let facts := if cx.names.isEmpty then facts else facts.filter fun (t, _) => !cases t
   let facts := facts ++ lens ++ pins ++ cx.names
   let abs := getds ++ drops
   -- Values get names, so that no step of the leaf evaluates them inside the contract.
@@ -3015,11 +3019,28 @@ under the names. -/
 partial def nameAt (st : St) : M (Option Expr) := do
   let cx ← read
   let some _ ← loopAt st.pc | return none
-  let rs := (List.range 32).filter fun r => r ≥ 1 && computed cx (st.reg r)
+  -- the smaller values first: a later one is written with the names of the values inside it
+  let rs := ((List.range 32).filter fun r => r ≥ 1 && computed cx (st.reg r)).toArray.qsort (fun a b =>
+    let (x, y) := ((st.reg a).approxDepth, (st.reg b).approxDepth)
+    x < y || (x == y && a < b)) |>.toList
   note fun _ => s!"head of a loop at {st.pc}: names for {rs.length} registers"
   return some (← go rs st #[])
 where
-  go (rs : List Nat) (st : St) (given : Array (Expr × Expr × Expr)) : M Expr := do
+  /-- `v` with the names given so far in the place of their values, and a proof of the equation. -/
+  written (given : Array (Expr × Expr × Expr × Expr)) (raw : Expr) : Expr × Option Expr := Id.run do
+    let mut v := raw
+    let mut pf : Option Expr := none
+    for (_, u, x, hx) in given do
+      if v == u || (v.find? (· == u)).isNone then continue
+      let body := v.replace fun e => if e == u then some (.bvar 0) else none
+      let v' := body.instantiate1 x
+      let h := mkApp6 (.const ``congrArg [1, 1]) nat nat u x (.lam `y nat body .default) (symNat x u hx)
+      pf := some (match pf with
+        | none => h
+        | some k => mkApp6 (.const ``Eq.trans [1]) nat raw v v' k h)
+      v := v'
+    return (v, pf)
+  go (rs : List Nat) (st : St) (given : Array (Expr × Expr × Expr × Expr)) : M Expr := do
     let cx ← read
     match rs with
     | [] =>
@@ -3041,22 +3062,27 @@ where
     | r :: rs =>
       let v := st.reg r
       -- two registers with one value share its name
-      if let some (_, x, hx) := given.find? (·.1 == v) then
+      if let some (_, u, x, hx) := given.find? (·.1 == v) then
+        -- `hx` is about the value as it is written with names
+        let same := match (written (given.filter (·.2.2.1 != x)) v).2 with
+          | none => symNat x v hx
+          | some h => mkApp6 (.const ``Eq.trans [1]) nat v u x h (symNat x u hx)
         let st' := {st with regs := st.regs.put r x}
         let k ← go rs st' given
         if cx.dry then return k
         return mkAppN (.const ``Goal.name []) #[cx.E, st.P, lit st.pc, st.regs.expr, memE st, lit r, x, leProof (r + 1) 32,
-          under st (symNat x v hx), k]
+          under st same, k]
+      let (u, eq?) := written given v
       modify fun s => {s with named := s.named + 1}
       withLocalDeclD (.mkSimple s!"n{(← get).named}") nat fun x => withLocalDeclD `hb (ltN x (lit two32)) fun hb =>
-        withLocalDeclD `hx (eqNat x v) fun hx => do
+        withLocalDeclD `hx (eqNat x u) fun hx => do
           let st' := {st with regs := st.regs.put r x}
-          let cx' := {cx with bounds := cx.bounds.insert x (two32, hb), names := cx.names ++ #[(ltN x (lit two32), hb), (eqNat x v, hx)]}
-          let k ← withReader (fun _ => cx') (go rs st' (given.push (v, x, hx)))
+          let cx' := {cx with bounds := cx.bounds.insert x (two32, hb), names := cx.names ++ #[(ltN x (lit two32), hb), (eqNat x u, hx)]}
+          let k ← withReader (fun _ => cx') (go rs st' (given.push (v, u, x, hx)))
           if cx.dry then return k
           let body ← mkLambdaFVars #[x, hb, hx] k
-          return mkAppN (.const ``Goal.fresh []) #[cx.E, st.P, lit st.pc, st.regs.expr, memE st, lit r, v, leProof (r + 1) 32,
-            under st (reflNat v), body]
+          return mkAppN (.const ``Goal.fresh []) #[cx.E, st.P, lit st.pc, st.regs.expr, memE st, lit r, u, leProof (r + 1) 32,
+            under st (eq?.getD (reflNat v)), body]
 
 /-- Join the two ways of a branch over a few computing instructions: run them, give each register that differs one value, and
 go on once from the place where they meet. -/
