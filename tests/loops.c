@@ -38,6 +38,24 @@ void cc2lean_relay(const uint8_t *a, uint32_t n, uint8_t *out) {
   __asm__ volatile("" ::: "memory");
   for (uint32_t i = 0; i < n; i++) out[i] = hold[i];
 }
+/* Two texts in one buffer, the second at a multiple of 8, and back in the other order. */
+void cc2lean_slots(const uint8_t *a, uint32_t n, const uint8_t *b, uint32_t m, uint8_t *out) {
+  static uint8_t pool[160];
+  uint32_t at = (n + 7) & ~7u;
+  for (uint32_t i = 0; i < n; i++) pool[i] = a[i];
+  for (uint32_t i = 0; i < m; i++) pool[at + i] = b[i];
+  __asm__ volatile("" ::: "memory");
+  for (uint32_t i = 0; i < m; i++) out[i] = pool[at + i];
+  for (uint32_t i = 0; i < n; i++) out[m + i] = pool[i];
+}
+/* The shorter part of a text if it is wanted, and what was asked for in front, low byte first. */
+void cc2lean_ask(uint8_t want, const uint8_t *a, uint32_t n, uint32_t k, uint8_t *out) {
+  static uint32_t asked; static uint8_t yes;
+  asked = k; yes = want != 0;
+  __asm__ volatile("" ::: "memory");
+  for (int i = 0; i < 4; i++) out[i] = (uint8_t)(asked >> 8 * i);
+  if (yes) for (uint32_t i = 0; i < (k < n ? k : n); i++) out[4 + i] = a[i];
+}
 /* No summary fits these. */
 void cc2lean_comb(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i < n; i += 2) p[i] = 9; }
 void cc2lean_leap(uint8_t *p, uint32_t n) { for (uint32_t i = 0; i != n; i += 2) p[i] = p[i + 1] = 9; }
