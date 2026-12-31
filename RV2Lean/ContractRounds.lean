@@ -175,19 +175,36 @@ theorem N.both_xor {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
   rw [N.low_xor ha hc, N.high_xor ha hc] at h
   exact h.symm
 
+/-- `x < 2 ^ 32` for a word of the run. -/
+elab "contract_small" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let ty ← instantiateMVars (← g.getType)
+    unless ty.isAppOfArity ``LT.lt 4 && litOf? (ty.getArg! 3) == some two32 do throwError "contract_small: not such a bound"
+    let (cx, _) ← leafCx
+    let (r, _) ← ((below (ty.getArg! 2) two32 : M _).run cx).run {}
+    let some h := r | throwError "contract_small: open"
+    g.assign h
+  replaceMainGoal []
+
 /-- Half of the XOR of two numbers that are given by their halves, or both halves. -/
-macro "contract_halves" : tactic => `(tactic| (
-  first
-  | refine Eq.trans (N.low_xor ?_ ?_) ?_
-  | refine Eq.trans (N.high_xor ?_ ?_) ?_
-  | refine Eq.trans (N.both_xor ?_ ?_) ?_
-  case' _ => skip
-  all_goals first | assumption | rfl | exact Nat.xor_comm _ _ | exact congrArg₂ _ (Nat.xor_comm _ _) (congrArg _ (Nat.xor_comm _ _))))
+elab "contract_halves" : tactic => do
+  let goal ← instantiateMVars (← (← getMainGoal).getType)
+  let some (_, t, _) := goal.app3? ``Eq | throwError "contract_halves: not an equation"
+  let whole := t.isAppOfArity ``HXor.hXor 6
+  unless whole || ((t.isAppOfArity ``HMod.hMod 6 || t.isAppOfArity ``HDiv.hDiv 6) && (t.getArg! 4).isAppOfArity ``HXor.hXor 6) do
+    throwError "contract_halves: not such a word"
+  evalTactic (← `(tactic| with_reducible (first | refine Eq.trans (N.low_xor ?_ ?_) ?_ | refine Eq.trans (N.high_xor ?_ ?_) ?_ | refine Eq.trans (N.both_xor ?_ ?_) ?_)))
+  evalTactic (← `(tactic| all_goals (first | with_reducible assumption | with_reducible rfl | contract_small | exact Nat.xor_comm _ _ | exact congr (congrArg _ (Nat.xor_comm _ _)) (congrArg _ (Nat.xor_comm _ _)))))
 
 /-- A line on standard error, with the number of goals, if `RV2LEAN_NOTES` is set. -/
 elab "contract_note" t:str : tactic => do
   let gs ← getUnsolvedGoals
   noteLine fun _ => s!"leaf: {t.getString}, {gs.length} goals"
+  if (← IO.getEnv "RV2LEAN_NOTES") == some "3" then
+    for g in gs do
+      let text := toString (← ppGoal g)
+      noteLine fun _ => s!"goal: {text.replace "\n" " "}"
 
 /-- `contract_rounds => tac`: match the words of the contract with the names of the rounds and with the words of the run, and
 replace them, proving each match with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
@@ -358,9 +375,8 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
       let (cx, _) ← leafCx
       let (r, _) ← ((do try pure (some (← ub t)) catch _ => pure none : M _).run cx).run {}
       let some (n, h) := r | return none
-      let stmt := Expr.forallE `w nat (.forallE `hw (ltN (.bvar 0) (lit n))
-        (ty.replace fun e => if e == t then some (.bvar 1) else none) .default) .default
-      if (ty.find? fun e => e.isForall && e.hasLooseBVars && (e.find? (· == t)).isSome).isSome then return none
+      let stmt ← withLocalDeclD `w nat fun w => withLocalDeclD `hw (ltN w (lit n)) fun hw => do
+        mkForallFVars #[w, hw] (ty.replace fun e => if e == t then some w else none)
       let k ← mkFreshExprSyntheticOpaqueMVar stmt
       g.assign (mkApp2 k t h)
       return some k.mvarId!
