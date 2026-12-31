@@ -300,7 +300,7 @@ def plain(cause):
     if stage in ('symbolic run', 'proof', 'the contract does not elaborate'):
         return cause
     if cause.startswith('assumes start values'):
-        return 'assumes start values of some of the writable data, and not all of it'
+        return 'assumes start values of writable data, and not exactly those of the writable sections'
     if cause.startswith('assumes that the writable data'):
         return 'assumes that writable data still holds its start value'
     if not cause or cause in PLAIN.values():

@@ -143,21 +143,24 @@ class Order(unittest.TestCase):
 
 
 class StartClass(unittest.TestCase):
-    """The class of a list of data segments, before Lean decides it again."""
+    """The class of a list of data parts, before Lean decides it again: one writable segment from 16 to 48 with two sections, constants at 64."""
 
-    def klass(self, writable, held, stray=()):
-        image = type("Image", (), {"writable": set(writable), "stray": list(stray)})()
-        return run.prover.start_class(image, [((b, 4, b""), b in held, True) for b in (16, 32, 48)])[0]
+    def klass(self, *held, sections=((16, 4), (24, 24)), why=""):
+        g = lambda p: (*p, b"")
+        image = type("Image", (), {"writable": {16}, "data": [g((16, 32)), g((64, 8))], "start": [g(p) for p in sections], "no_start": why})()
+        return run.prover.start_class(image, [(g(p), True, True) for p in held])
 
-    def test_all_writable_segments_or_none(self):
-        self.assertEqual(self.klass([16, 32], []), "unconditional")
-        self.assertEqual(self.klass([16, 32], [48]), "unconditional")        # a constant is no start value of writable data
-        self.assertEqual(self.klass([16, 32], [16, 32, 48]), "start-data")
-        self.assertEqual(self.klass([16, 32], [16]), "conditional")
+    def test_exactly_the_sections(self):
+        self.assertEqual(self.klass(), ("unconditional", ""))
+        self.assertEqual(self.klass((64, 8))[0], "unconditional")               # a constant is no start value of writable data
+        self.assertEqual(self.klass((16, 4), (24, 24), (64, 8))[0], "start-data")
+        for held in ([(16, 4)], [(16, 32)], [(16, 3), (24, 24)], [(20, 4)], [(16, 32), (24, 24)]):
+            self.assertEqual(self.klass(*held)[0], "conditional", held)
 
-    def test_a_writable_section_outside_of_the_segments(self):
-        self.assertEqual(self.klass([16], [16], [".tdata"]), "conditional")
-        self.assertEqual(self.klass([16], [], [".tdata"]), "unconditional")
+    def test_a_file_whose_sections_do_not_say_it(self):
+        label, why = self.klass((16, 32), sections=(), why="writable sections overlap")
+        self.assertEqual(label, "conditional")
+        self.assertIn("writable sections overlap", why)
 
 
 if __name__ == "__main__":

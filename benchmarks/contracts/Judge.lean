@@ -14,7 +14,7 @@ constants here. No initialiser runs, and no notation, macro or option takes part
 4. `meets` and `inhabited` must state exactly the general claim about that target and the contract, or `refuted` its exact negation,
 5. their axioms are collected here, and only the three standard ones pass,
 6. for `meets`, `ExpectedID` also proves the class of its own `target` by `classOf`: `unconditional`, `startData` if the target assumes the start
-   values of all writable data segments, which `ExpectedID` lists from the ELF file, or `conditional` for any other choice. The kernel has checked
+   values of exactly the writable sections, which `ExpectedID` lists from the ELF file, or `conditional` for any other choice. The kernel has checked
    that proof with the rest, and by step 3 it is about the target of the theorem.
 
 Exit code 0 and `accepted CLASS` (`accepted` for a refutation), or 1 and a reason. The idea is the one of CortexM2Lean's CheckMain.
@@ -82,12 +82,12 @@ def judge (id : String) (refuted : Bool) : IO String := do
     standard env name
   if refuted then return "accepted"
   let k := theirs ++ `klass
-  discard <| value expected (theirs ++ `writable)
+  for c in [`writable, `sections] do discard <| value expected (theirs ++ c)
   unless home.find? k == some expected do fail s!"{k} isn't from {expected}"
   let some (.thmInfo i) := env.find? k | fail s!"{k} is no theorem"
   let cls := `RV2Lean.Contract.Class
   let claim (c : Name) := mkApp3 (mkConst ``Eq [1]) (mkConst cls)
-    (mkApp2 (mkConst `RV2Lean.Contract.classOf) (mkConst (theirs ++ `writable)) (mkConst (theirs ++ `target))) (mkConst (cls ++ c))
+    (mkApp3 (mkConst `RV2Lean.Contract.classOf) (mkConst (theirs ++ `writable)) (mkConst (theirs ++ `sections)) (mkConst (theirs ++ `target))) (mkConst (cls ++ c))
   let some c := [`unconditional, `startData, `conditional].find? (i.type == claim ·) | fail s!"{k} claims something else"
   unless i.levelParams.isEmpty do fail s!"{k} claims something else"
   standard env k

@@ -31,10 +31,7 @@ class Image:
                 self.data.append(g)
                 if s['p_flags'] & 2:
                     self.writable.add(s['p_vaddr'])
-        # Writable sections that no writable data segment holds, such as thread-local ones: the class `start-data` doesn't cover them.
-        inside = [(b, b + n) for b, n, _ in self.data if b in self.writable]
-        self.stray = [s.name for s in e.iter_sections() if s['sh_flags'] & 3 == 3 and s['sh_size'] and (s['sh_flags'] & 0x400 or
-                      not any(b <= s['sh_addr'] and s['sh_addr'] + s['sh_size'] <= t for b, t in inside))]
+        self.start, self.no_start = self.sections(e)
         self.symbols = {}
         t = e.get_section_by_name('.symtab')
         for s in t.iter_symbols() if t else ():
@@ -42,19 +39,36 @@ class Image:
                 self.symbols[s.name] = s['st_value']
 
 
+    def sections(self, e):
+        """The start data of the class `start-data`: every writable section, whole, as segments with the bytes of the load segment, in address order.
+        Or none and the reason, for a file whose sections don't say this well."""
+        out = []
+        for s in sorted((s for s in e.iter_sections() if s['sh_flags'] & 3 == 3 and s['sh_size']), key=lambda s: s['sh_addr']):
+            a, n = s['sh_addr'], s['sh_size']
+            home = [g for g in [self.code, *self.data] if g and g[0] <= a and a + n <= g[0] + g[1]]
+            if s['sh_flags'] & 0x400:
+                return [], 'a writable section is thread-local'
+            if len(home) != 1 or home[0][0] not in self.writable:
+                return [], 'a writable section is not in one writable data segment'
+            if out and a < out[-1][0] + out[-1][1]:
+                return [], 'writable sections overlap'
+            base, _, data = home[0]
+            out.append((a, n, data[a - base:a - base + n]))
+        return out, ''
+
+
 def start_class(image, data):
-    """The class of a theorem over `data`, a list of (segment, loaded, written), and why it isn't in a better one. The premise of `start-data`
-    is the same for every function: all writable data segments of the file hold their start values, each in full. The separate judge
-    decides the class again, by `classOf` in RV2Lean/ContractStart.lean."""
-    held = {g[0] for g, loaded, _ in data if loaded and g[0] in image.writable}
+    """The class of a theorem over `data`, a list of (segment, loaded, written), and what it assumes. The premise of `start-data` is the same for
+    every function: all writable sections of the file hold their start values, each in full, and nothing else of the writable memory is assumed.
+    The separate judge decides the class again, by `classOf` in RV2Lean/ContractStart.lean and with its own list of the sections."""
+    places = [(g[0], g[1]) for g in [*image.data, *image.start] if g[0] in image.writable or g in image.start]
+    held = {(g[0], g[1]) for g, loaded, _ in data if loaded and any(g[0] < b + n and b < g[0] + g[1] for b, n in places)}
     if not held:
         return 'unconditional', ''
-    places = ', '.join(f'{b:#x}' for b in sorted(held))
-    if image.stray:
-        return 'conditional', f'assumes start values at {places}, and a writable section lies outside of the writable data segments'
-    if held != image.writable:
-        return 'conditional', f'assumes start values at {places} and not of all writable data segments'
-    return 'start-data', f'assumes that the writable data at {places} still holds its start value'
+    where = ', '.join(f'{b:#x}' for b, _ in sorted(held))
+    if held == {(b, n) for b, n, _ in image.start}:
+        return 'start-data', f'assumes that the writable data at {where} still holds its start value'
+    return 'conditional', f'assumes start values at {where}: {image.no_start or "not exactly the writable sections of the file"}'
 
 
 def number(data):
@@ -265,6 +279,19 @@ def first_error(log):
     return ' '.join(m[1].split())[:400] if m else ' '.join(log.split())[:400]
 
 
+def start_data(image, loaded, written):
+    """The target of a proof from start data: the constants that the run reads and all writable sections in the place of the writable segments. Where the
+    sections don't say it well, the segments that the run uses, for a theorem that is `conditional`."""
+    out = []
+    for k, g in enumerate(image.data):
+        parts = [s for s in image.start if g[0] <= s[0] < g[0] + g[1]] if g[0] in image.writable else []
+        if parts:
+            out += [(s, True, k in written) for s in parts]
+        elif k in loaded or k in written:
+            out.append((g, k in loaded, k in written))
+    return out
+
+
 ANY_DATA = 1 / 6         # share of the time left for a proof that assumes no start value of writable data, if the run reads one
 
 
@@ -324,8 +351,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         else:
             (out / f'{name}.log').replace(out / f'{name}.any.log')
             (out / f'Meets{name}.olean').unlink(missing_ok=True)
-            data = [(g, k in s['loaded'] or g[0] in image.writable, k in s['written']) for k, g in enumerate(image.data)
-                    if k in s['loaded'] or k in s['written'] or g[0] in image.writable]
+            data = start_data(image, s['loaded'], s['written'])
     if r != 0:
         r, log = attempt(data, left())
     row['run'] = stats(log)

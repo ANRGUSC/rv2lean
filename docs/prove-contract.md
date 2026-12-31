@@ -65,14 +65,15 @@ while it compiles it. Read a contract from a source you don't trust before you r
 ## The class `start-data`
 
 A theorem that assumes no start value of writable data is `unconditional`. One that does is in the class `start-data` if its premise is this one:
-**all writable data segments of the ELF file hold their start values**, each over its whole size in memory, `.data` and `.bss` and the zero bytes that the linker leaves between them.
+**all writable sections of the ELF file hold their start values**, initialised ones (`.data`) and zero-filled ones (`.bss`), each in full. It says nothing about the padding that the linker leaves between them.
 The premise is read from the file alone and is the same for every function, whichever part the function reads. The two classes are counted apart and never added up.
 The class was added on 31 December 2026, after development results had been seen.
 
 * Order: the first run shows whether the function reads a start value. If it does, a proof without that premise is tried first, with a sixth of the time that is left. `any_data` in the record says why that proof failed. `time limit` there means that
   nobody knows whether the stronger theorem holds.
-* The judge doesn't take the class from the prover. It lists the writable segments from the ELF file, and Lean's kernel evaluates [`classOf`](../RV2Lean/ContractStart.lean) on the target that the judge has compared with the module.
-  A target that assumes one writable segment of two is `conditional`, with the reason in `not_start_data`, and doesn't count. So is one of a file with a writable section outside of these segments, such as a thread-local one.
+* The judge doesn't take the class from the prover. It reads the writable segments and sections from the ELF headers with a reader of its own, and Lean's kernel evaluates [`classOf`](../RV2Lean/ContractStart.lean) on the target that the judge has compared with the module.
+  A target that assumes one section of two, or a whole segment with its padding, is `conditional`, with the reason in `not_start_data`, and doesn't count. So is one of a file with a writable section
+  that is thread-local, overlaps another one or isn't in one writable data segment.
 * `meets_free` proves that such a theorem is the `unconditional` statement with exactly this one premise more, and `inhabited` still shows that a state with all premises exists.
 
 What it doesn't say: nothing checks that a caller is in such a state. A program that has changed this memory, for instance by an earlier call of the same function, is outside of the theorem.

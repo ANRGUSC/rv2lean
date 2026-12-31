@@ -1,6 +1,6 @@
 #!/bin/bash
-# The class start-data of prove-contract: the premise is that ALL writable data segments of the file hold their start values, whichever
-# of them the function reads. The proof without that premise is tried first. The judge puts a theorem with any other premise about
+# The class start-data of prove-contract: the premise is that ALL writable sections of the file hold their start values, each in full, whichever
+# of them the function reads, and nothing about the bytes between them. The proof without that premise is tried first. The judge puts a theorem with any other premise about
 # writable data into the class conditional and says why.
 # The functions are written for this test: a lamp whose brightness is a step in memory times the turns of a knob, and a door that counts who comes in.
 set -euo pipefail
@@ -11,7 +11,7 @@ rm -rf "$o"
 mkdir -p "$o"
 cat > "$o/lamp.c" <<'C'
 __attribute__((section(".steps"))) unsigned step = 7;      /* the only data that lamp reads */
-__attribute__((section(".other"))) unsigned spare = 9;     /* writable, in a segment of its own, and never read */
+__attribute__((section(".other"))) unsigned spare = 9;     /* writable, in the same segment 12 bytes further on, and never read */
 unsigned seen;
 const unsigned char grain[5000] = {[4321] = 3};            /* a constant part of more than 4096 bytes, which the target writes in two pieces */
 unsigned cc2lean_lamp(unsigned char who) { return step * who + 1; }
@@ -20,13 +20,13 @@ C
 cat > "$o/three.ld" <<'LD'
 SECTIONS {
   . = 0x8000; .steps : { *(.steps) } :a
-  . = 0x9000; .other : { *(.other) } :b
+  . = 0x8010; .other : { *(.other) } :a
   . = 0xa000; .bss : { *(.bss .sbss .bss.* .sbss.*) } :c
   . = 0xb000; .rodata : { *(.rodata .rodata.*) } :d
   . = 0x20000; .text : { *(.text .text.*) } :t
   /DISCARD/ : { *(.eh_frame .comment .riscv.attributes .llvm_addrsig .note.*) }
 }
-PHDRS { a PT_LOAD FLAGS(6); b PT_LOAD FLAGS(6); c PT_LOAD FLAGS(6); d PT_LOAD FLAGS(4); t PT_LOAD FLAGS(5); }
+PHDRS { a PT_LOAD FLAGS(6); c PT_LOAD FLAGS(6); d PT_LOAD FLAGS(4); t PT_LOAD FLAGS(5); }
 LD
 clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/lamp.c" -o "$o/lamp.o"
 ld.lld-19 --no-relax -m elf32lriscv -T "$o/three.ld" -e cc2lean_lamp "$o/lamp.o" -o "$o/lamp.elf"
@@ -51,7 +51,7 @@ LEAN
 done
 judge() { python3 benchmarks/contracts/judge.py "$o/$1" "$o/lamp.elf" "$2" > "$o/judge.txt"; }
 says() { grep -qF -- "$1" "$2" || { echo "expected $1 in $2" >&2; cat "$2" >&2; exit 1; }; }
-# The result of lamp needs one start value. The premise names all three segments.
+# The result of lamp needs one start value. The premise names all three sections.
 says '"label": "start-data"' "$o/lamp.json"
 says '"any_data": ' "$o/lamp.json"
 test "$(grep '^  data := ' "$o/lamp/out/Meetslamp.lean" | grep -oE '⟩, true, (true|false)⟩' | wc -l)" = 3
@@ -61,14 +61,18 @@ says '"class": "start-data"' "$o/judge.txt"
 says '"label": "unconditional"' "$o/door.json"
 judge door "$o/door/out" || { cat "$o/judge.txt" >&2; exit 1; }
 says '"class": "unconditional"' "$o/judge.txt"
-# Other premises: the same proof with one segment listed but not assumed, and with it left out. Lean accepts both theorems, and the judge refuses them the class.
-for case in open out; do
+# Other premises: the same proof with one section listed but not assumed, with it left out, and with the whole segment, padding included. Lean accepts
+# all three theorems, and the judge refuses them the class.
+for case in open out whole; do
   d=$o/$case; mkdir "$d"
   python3 - "$o/lamp/out/Meetslamp.lean" "$d/Meetslamp.lean" $case <<'PY'
 import pathlib, re, sys
 s = pathlib.Path(sys.argv[1]).read_text()
-part = re.search(r'⟨⟨0x9000, \d+, [^⟨⟩]*⟩, true, (true|false)⟩, ', s)[0]
-new = part.replace('⟩, true, ', '⟩, false, ') if sys.argv[3] == 'open' else ''
+one, part = (re.search(r'⟨⟨%s, \d+, [^⟨⟩]*⟩, true, (true|false)⟩, ' % a, s)[0] for a in ('0x8000', '0x8010'))
+new = {'open': part.replace('⟩, true, ', '⟩, false, '), 'out': '', 'whole': ''}[sys.argv[3]]
+if sys.argv[3] == 'whole':
+    assert s.count(one) == 1
+    s = s.replace(one, '⟨⟨0x8000, 20, %#x⟩, true, true⟩, ' % (7 | 9 << 128))
 assert s.count(part) == 1
 pathlib.Path(sys.argv[2]).write_text(s.replace(part, new))
 PY
@@ -76,13 +80,23 @@ PY
   (cd "$d" && LEAN_PATH="$PWD/../../../.lake/build/lib/lean:$PWD" lean -o Meetslamp.olean Meetslamp.lean > lean.log) || { cat "$d/lean.log" >&2; exit 1; }
   judge lamp "$d" || { cat "$o/judge.txt" >&2; exit 1; }
   says '"class": "conditional"' "$o/judge.txt"
-  says 'and not of all writable data segments' "$o/judge.txt"
+  says 'not exactly the writable sections of the file' "$o/judge.txt"
 done
 # Other start values than those of the file: the theorem is refused, as before.
 d=$o/forged; mkdir "$d"
-sed 's/⟨⟨0x9000, \([0-9]*\), 0x[0-9a-f]*⟩, true/⟨⟨0x9000, \1, 0x5⟩, true/' "$o/lamp/out/Meetslamp.lean" > "$d/Meetslamp.lean"
+sed 's/⟨⟨0x8010, \([0-9]*\), 0x[0-9a-f]*⟩, true/⟨⟨0x8010, \1, 0x5⟩, true/' "$o/lamp/out/Meetslamp.lean" > "$d/Meetslamp.lean"
 cp "$o/lamp/out/Contractlamp.olean" "$d/"
 (cd "$d" && LEAN_PATH="$PWD/../../../.lake/build/lib/lean:$PWD" lean -o Meetslamp.olean Meetslamp.lean > lean.log) || { cat "$d/lean.log" >&2; exit 1; }
 if judge lamp "$d"; then echo "a target with other bytes was accepted" >&2; exit 1; fi
 says 'differs from the ELF file' "$o/judge.txt"
+# A file with a thread-local writable section has no list of sections that says what holds at the start. The proof is still found, and is conditional.
+echo '_Thread_local unsigned mine __attribute__((section(".tdata"))) = 4;' > "$o/mine.c"
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/mine.c" -o "$o/mine.o"
+sed -e 's/  \. = 0xa000;/  . = 0x9000; .tdata : { KEEP(*(.tdata)) } :a :tls\n  . = 0xa000;/' -e 's/PHDRS { /PHDRS { tls PT_TLS FLAGS(4); /' "$o/three.ld" > "$o/tls.ld"
+ld.lld-19 --no-relax -m elf32lriscv -T "$o/tls.ld" -e cc2lean_lamp "$o/lamp.o" "$o/mine.o" -o "$o/tls.elf"
+bin/rv2lean prove-contract "$o/lamp" --elf "$o/tls.elf" --out "$o/tls" --limit 200 > "$o/tls.json" || true
+says '"label": "conditional"' "$o/tls.json"
+says 'thread-local' "$o/tls.json"
+python3 benchmarks/contracts/judge.py "$o/lamp" "$o/tls.elf" "$o/tls" > "$o/judge.txt" || { cat "$o/judge.txt" >&2; exit 1; }
+says '"class": "conditional"' "$o/judge.txt"
 echo 'start-data: one premise for all functions, and the judge refuses the class to any other'
