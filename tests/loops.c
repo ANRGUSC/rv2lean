@@ -77,3 +77,13 @@ uint32_t cc2lean_even(const uint8_t *s, uint8_t *out) {
   for (uint32_t i = 0; i < n; i++) out[i] = s[i] & 0xfe;
   return n;
 }
+/* A text of any length into a card of 96 bytes, by way of a copy on the stack. */
+void cc2lean_label(const uint8_t *s, uint8_t *card) {
+  uint8_t t[96];
+  for (uint32_t i = 0; i < 96; i++) t[i] = card[i];
+  uint32_t n = length(s);
+  for (uint32_t i = 0; i < n; i++) t[8 + i] = s[i];
+  t[8 + n] = 0;
+  __asm__ volatile("" : : "r"(t) : "memory");
+  for (uint32_t i = 0; i < 96; i++) card[i] = t[i];
+}

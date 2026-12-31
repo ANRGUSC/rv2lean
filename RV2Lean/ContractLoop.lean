@@ -355,6 +355,9 @@ theorem idx_le {l : List (BitVec 8)} {j : Nat} (h : (l.getD j 0#8).toNat = 0) : 
     simp [e] at this
   · exact .inl (by omega)
 
+theorem idx_at {l : List (BitVec 8)} {j : Nat} (h : j = l.idxOf 0#8) (hj : j < l.length) : l[j]?.getD 0#8 = 0#8 := by
+  subst h; rw [List.getElem?_eq_getElem hj, List.getElem_idxOf hj]; rfl
+
 /-! ### The end of a run over changed blocks -/
 
 def startOf (l : List Obj) (k : Nat) : Nat → Nat := match l[k]? with

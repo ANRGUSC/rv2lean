@@ -1028,6 +1028,33 @@ elab "contract_power" : tactic => do
     | some g => replaceMainGoal [g]
     | none => replaceMainGoal []
 
+/-- The byte at the place of the first 0 is 0. -/
+elab "contract_first" : tactic => do
+  let g ← getMainGoal
+  let hs ← g.withContext do
+    let mut firsts : Array Expr := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      if let some e := d.type.find? fun e => e.isAppOfArity ``List.idxOf 4 && !e.hasLooseBVars then
+        unless firsts.contains e do firsts := firsts.push e
+    if firsts.isEmpty then return #[]
+    let (cx, facts) ← leafCx
+    let mut out : Array Expr := #[]
+    for t in elemTerms (← instantiateMVars (← g.getType)) {} do
+      let q := (t.getArg! 1).getAppArgs
+      let (l, i) := (q[5]!, q[6]!)
+      let some idx := firsts.find? (·.appArg! == l) | continue
+      let some h ← settle cx facts (eqNat i idx) | continue
+      let len := mkApp2 (.const ``List.length [0]) (mkApp (.const ``BitVec []) (numeral 8)) l
+      let some k ← settle cx facts (ltN i len) | continue
+      let pf := mkAppN (.const ``idx_at []) #[l, i, h, k]
+      out := out.push (mkApp2 (.const ``id [0]) (← mkEq t (toExpr (0 : BitVec 8))) pf)
+    return out
+  unless hs.isEmpty do
+    match ← g.withContext (rewriteAll g hs) with
+    | some g => replaceMainGoal [g]
+    | none => replaceMainGoal []
+
 /-- Write equal places of a list in one way. -/
 elab "contract_index" : tactic => do
   let g ← getMainGoal
@@ -1079,6 +1106,7 @@ macro "contract_byte" : tactic => `(tactic| (
   all_goals contract_power
   all_goals (try simp only [Option.getD_some, Option.getD_none, BitVec.ofNat_toNat, BitVec.setWidth_eq])
   all_goals contract_index
+  all_goals contract_first
   all_goals (first
     | rfl
     | (refine BitVec.eq_of_toNat_eq ?_; try simp only [BitVec.toNat_ofNat, BitVec.toNat_setWidth, BitVec.toNat_add, BitVec.toNat_sub,

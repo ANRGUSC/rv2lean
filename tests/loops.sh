@@ -40,6 +40,7 @@ cases = {
              "a' == a && o.ret == (if on == 0 then 0 else 1) && out' == if on == 0 then out else splice out 0 a"),
     'even': ('even', [R, R], '[]', '[s, out]', "[s', out']", 's.idxOf 0 + 1 == s.length && s.length ≤ out.length && s.length ≤ 1000',
              "s' == s && o.ret.toNat + 1 == s.length && out' == splice out 0 (s.dropLast.map (· &&& 0xfe))"),
+    'label': ('label', [R, R], '[]', '[s, card]', "[s', card']", 's.idxOf 0 + 1 == s.length && s.length ≤ 40 && card.length == 96', "s' == s && card' == splice card 8 s"),
     'cross': ('join', [R, W, R, W, R], '[n, m]', '[a, b, out]', "[a', b', out']", 'n.toNat ≤ 60 && m.toNat ≤ 60 && a.length == n.toNat && b.length == m.toNat && out.length == 128',
              "a' == a && b' == b && out' == splice out 0 (42 :: (b ++ a))"),
     # another value; a byte before the first one that the loop sets; a buffer that may be one byte too short
@@ -74,7 +75,7 @@ end {f}
 # an input for the witness, where the plain guesses of the tool don't have `pre`
 for case, scalars, regions in (('join', [2, 1], [b'ab', b'c', bytes(128)]), ('cross', [2, 1], [b'ab', b'c', bytes(128)]), ('clip', [3, 2], [b'abc', bytes(62)]),
                               ('trail', [3], [b'abc', bytes(102)]), ('either', [1, 2, 1], [b'ab', b'c', bytes(128)]), ('relay', [2], [b'ab', bytes(64)]),
-                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('ask', [1, 2, 1], [b'ab', bytes(68)]), ('gate', [1, 2], [b'ab', bytes(100)]), ('even', [], [b'ab\0', bytes(5)])):
+                              ('slots', [2, 1], [b'ab', b'c', bytes(128)]), ('ask', [1, 2, 1], [b'ab', bytes(68)]), ('gate', [1, 2], [b'ab', bytes(100)]), ('even', [], [b'ab\0', bytes(5)]), ('label', [], [b'ab\0', bytes(96)])):
     (o / f'{case}.bin').write_bytes(b''.join(v.to_bytes(8, 'little') for v in scalars) + b''.join(len(r).to_bytes(4, 'little') + r for r in regions))
 (o / 'cases').write_text('\n'.join(f'{c} {v[0]}' for c, v in cases.items()) + '\n')
 PY
@@ -87,7 +88,7 @@ prove() {
 used() { python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); print((r.get("run") or r.get("probe") or {}).get("loops", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in tail raise veil parts join clip trail either relay slots ask gate even; do
+for case in tail raise veil parts join clip trail either relay slots ask gate even label; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   [ "$(used "$case")" -gt 0 ]

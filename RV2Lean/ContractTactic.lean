@@ -2490,7 +2490,8 @@ def unknownPlace (st : St) (x : Expr) (n : Nat) (isLoad : Bool) : M (Option (Nat
         if let .fill off s i _ _ := l then
           if (← prove? st (orE (leN (lit (m + n)) off) (leN (addN off (if s == 1 then i else mulN (lit s) i)) j))).isNone then inside := true
       unless inside do return none
-  if o == 0 then modify fun s => {s with deep := max s.deep cx.target.frame}
+  -- the constant part of the place is the least that it can be
+  if o == 0 then modify fun s => {s with deep := max s.deep (cx.target.frame - (parts' j).2)}
   return some (o, j, ← must st (eqNat x (addN base j)), ← must st (leN (addN j (lit n)) b.len))
 
 /-- Constants around the bytes `j` to `j + n` between which no value is recorded. -/
