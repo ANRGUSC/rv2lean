@@ -14,7 +14,7 @@ o = pathlib.Path(sys.argv[1])
 piece = '''import CC2Lean
 open CC2Lean
 namespace piece
-def step (s : Nat) : Nat := (s * 6364136223846793005 + 1442695040888963407) % 2 ^ 64
+def step (s : Nat) : Nat := s * 6364136223846793005 % 2 ^ 64
 /-- The first of the next `n` states whose top three bits are below six. -/
 def roll : Nat → Nat → Option Nat
   | 0, _ => none
