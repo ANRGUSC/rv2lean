@@ -278,7 +278,8 @@ def Rounds.share (g : MVarId) (goal : Expr) (plain : Expr → Bool) (tac : Tacti
       withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 100000000}) tac)) catch ex => do
     if (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2") then
       let text := toString (← ppExpr goal)
-      noteLine fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "} {((← ex.toMessageData.toString).take 200)}"
+      let why ← ex.toMessageData.toString
+      noteLine fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "} {why.take 200}"
     pure [side.mvarId!]
   unless rest.isEmpty do
     saved.restore
