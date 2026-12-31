@@ -9,7 +9,7 @@ def header(bad=None):
     if bad == 'stage': r[300] = (r[300] + 1) & 31
     if bad == 'out': r[300] = 255
     leaf = [(p * l + 7 * p if l < 32 else 0) for p in range(32) for l in range(48)]
-    return (row('const', 'uint16_t', 'moss_tab', m) + ('const uint16_t sand[64] = {%s};\n' % ','.join(['777'] * 64) if bad == 'next' else '') +
+    return (row('const', 'uint16_t', 'moss_tab', m) + ('const uint16_t sand[64] = {%s};\n' % ','.join(str(3 * k + 700) for k in range(64)) if bad == 'next' else '') +
             row('', 'uint16_t', 'ram_tab', m) + row('const', 'uint8_t', 'lobe_root', r) + row('const', 'uint16_t', 'lobe_leaf', leaf) +
             row('const', 'int8_t', 'frost_tab', [(a & 63) - 32 for a in range(3000)]))
 M = 'o.ret.toNat == (if x.toNat < {} then (x.toNat * 5 ^^^ x.toNat / 8) &&& 1023 else 3)'
