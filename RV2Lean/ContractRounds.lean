@@ -171,7 +171,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
         unless table.contains key do table := table.insert key (addN x (mulN (numeral two32) y))
   let mut caches : Array (Std.HashMap Expr (Option Nat)) := #[{}, {}]
   let mut failed : Std.HashSet Expr := {}
-  let mut done := 0
+  let mut count : Nat := 0
   let skip : Std.HashSet FVarId := names.foldl (fun s (_, _, h) => s.insert h) {}
   for _ in [0:400] do
     -- the smallest term of the contract with the value of a name
@@ -182,7 +182,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
         if d.isImplementationDetail || skip.contains d.fvarId then continue
         let ty ← instantiateMVars d.type
         if ← isProp ty then ts := ts ++ Rounds.plainTerms ty
-      let ts := ts.qsort fun a b => a.approxDepth < b.approxDepth
+      ts := ts.qsort fun a b => a.approxDepth < b.approxDepth
       let mut found : Option (Expr × Expr) := none
       for t in ts do
         if failed.contains t then continue
@@ -226,7 +226,7 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
         let r ← g.rewrite ty h
         g ← g.replaceTargetEq r.eNew r.eqProof
       let ids ← g.withContext do
-        return ((← getLCtx).foldl (init := #[]) fun acc d => if d.isImplementationDetail || skip.contains d.fvarId then acc else acc.push d.fvarId)
+        return ((← getLCtx).foldl (init := (#[] : Array FVarId)) fun acc d => if d.isImplementationDetail || skip.contains d.fvarId then acc else acc.push d.fvarId)
       for id in ids do
         let step? ← g.withContext do
           let ty ← instantiateMVars (← id.getType)
@@ -235,10 +235,10 @@ elab "contract_rounds" "=>" tac:tacticSeq : tactic => do
           return some (← g.replaceLocalDecl id r.eNew r.eqProof).mvarId
         if let some g' := step? then g := g'
       return g
-    done := done + 1
-  trace[RV2Lean.contract] "rounds: {done} terms of the contract replaced by names"
+    count := count + 1
+  trace[RV2Lean.contract] "rounds: {count} terms of the contract replaced by names"
   -- the names are plain numbers from here on
-  if done > 0 then
+  if count > 0 then
     for (_, _, h) in names do
       g ← (do try g.clear h catch _ => pure g)
   replaceMainGoal [g]
