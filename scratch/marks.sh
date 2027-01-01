@@ -16,14 +16,14 @@ for k in ('probe', 'run'):
     if row.get(k): print(k, {a: b for a, b in row[k].items() if a not in ('loaded', 'written')})
 keep = re.compile(r'(shared: a goal took \d+ ms|shared: \d+ goals left|not excluded, \d+ conditionals left|leaf: [a-z ]+|rounds: \d+ names|rounds: \d+ replaced, \d+ words named|rounds: not proved|rounds: a match|excluded|not excluded|end of a path|refute)')
 t0 = None
-for l in open(f'{o}/{i}.log', errors='ignore'):
+for l in open(f'{o}/{i}.rounds.log', errors='ignore'):
     m = re.match(r'note (\d+) (.*)', l)
     if not m: continue
     t = int(m[1]); t0 = t0 or t
     k = keep.search(m[2])
     p = re.search(r'paths (\d+)', m[2])
     if k and k[0] != 'rounds: a match': print(f'{(t - t0) / 1000:.1f}', k[0], f'path {p[1]}' if p else '')
-print('open leaf' if 'leaf at end of path' in open(f'{o}/{i}.log', errors='ignore').read() else '')
+print('open leaf' if 'leaf at end of path' in open(f'{o}/{i}.rounds.log', errors='ignore').read() else '')
 PY
   echo "$id done"
 done
