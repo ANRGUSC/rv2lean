@@ -48,6 +48,13 @@ def roundTool : RoundMatch.Tool where
   note := noteLine
   loud := return (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2")
 
+/-- One round read off the definitions of the word operations. This is for steps that no arithmetic rule takes apart, such as a product of
+two words that are not constants: the contract and the run then write the same terms. -/
+macro "contract_same_words" : tactic => `(tactic| (
+  subst_vars
+  simp only [V.add, V.sub, V.mul, V.mulhu, V.shl, V.shr, V.and, V.or, V.xor, Nat.reduceMod, Nat.reducePow, Nat.reduceMul, Nat.mod_mod]
+  first | done | rfl | ac_rfl | omega))
+
 elab "contract_halves" : tactic => RoundMatch.halves roundTool
 elab "contract_shared" "=>" tac:tacticSeq : tactic => RoundMatch.closeShared roundTool (evalTactic tac)
 elab "contract_rounds" "=>" tac:tacticSeq : tactic => RoundMatch.matchWords roundTool (evalTactic tac)
