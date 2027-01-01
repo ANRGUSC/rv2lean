@@ -97,7 +97,7 @@ empty = '''theorem meets : Meets target weigh.contract := by
   have h := (List.pairwise_cons.1 h).1 _ (List.mem_cons_self)
   simp [Apart] at h'''
 def norun(t):      # without the run of the code: the theorem needs no run
-    return t[:t.index('set_option maxHeartbeats 0 in')] + t[t.index('/-- The bytes meet the frozen contract. -/'):]
+    return t[:t.index('set_option maxHeartbeats 0 in')] + t[t.index('theorem meets'):]
 case('impossible-plain', norun(body(both, empty)), 'refused')
 a, b = both.index('/-- The premises of `meets` can hold. -/'), both.index('#print axioms meets')
 vac = both[:a] + both[a:b].split(':= by')[0] + ':= sorry\n\n' + both[b:]
