@@ -1451,7 +1451,9 @@ macro_rules
         -- the high word of a product as a quotient, which has its small bound where it is the index of a table
         try simp only [N.mulhu_open] at *
         contract_same
-      all_goals contract_ite
+      -- by rounds the tests of the path have decided what they can, and the solver would take the other rounds apart
+      contract_unless_rounds =>
+        all_goals contract_ite
       contract_note "conditionals asked"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min
