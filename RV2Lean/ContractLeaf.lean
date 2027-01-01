@@ -1384,12 +1384,16 @@ elab "contract_refute" : tactic => do
         -- a premise that offers one case for each round
         if t.isAppOfArity ``Or 2 then best := if best == 0 then n else min best n
         if t.isAppOfArity ``Or 2 && (← roundTool.loud) then
-          let c := (t.getArg! 0).getArg! 0
-          let r0 ← asks[0]! (notE c)
-          let r1 ← asks[1]! (notE c)
-          let c2 := (t.getArg! 0).getArg! 1
-          let q0 ← asks[0]! (notE c2)
-          noteLine fun _ => s!"first case: {r0.isSome} {r1.isSome} {q0.isSome} {c} ;; {c2}"
+          let mut u := t
+          let mut k := 0
+          while u.isAppOfArity ``Or 2 && k < 4 do
+            k := k + 1
+            for c in #[(u.getArg! 0).getArg! 0, (u.getArg! 0).getArg! 1] do
+              let r0 ← asks[0]! (notE c)
+              let r1 ← asks[1]! (notE c)
+              let text := toString (← ppExpr c)
+              noteLine fun _ => s!"case {k}: {r0.isSome} {r1.isSome} terms {(RoundMatch.plainTerms (notE c)).size} {(text.take 300).replace "\n" " "}"
+            u := u.getArg! 1
       return (none, best)
     roundsLeft.set open'
     if pf?.isNone && (← roundTool.loud) then
