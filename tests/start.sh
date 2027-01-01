@@ -99,4 +99,23 @@ says '"label": "conditional"' "$o/tls.json"
 says 'thread-local' "$o/tls.json"
 python3 benchmarks/contracts/judge.py "$o/lamp" "$o/tls.elf" "$o/tls" > "$o/judge.txt" || { cat "$o/judge.txt" >&2; exit 1; }
 says '"class": "conditional"' "$o/judge.txt"
+# What is writable is decided by the flags of the load segment. Here the section of the lamp's step has the write flag and lies in a segment without it: the
+# step counts as constant, and lamp is unconditional. The porch light reads data of a writable segment in the same file: no list of sections says what
+# holds at the start, so its theorem is conditional, with that reason.
+sed -e 's/:a$/:r/;' -e 's/\.other : { \*(\.other) } :r/.other : { *(.other) } :a/' -e 's/PHDRS { /PHDRS { r PT_LOAD FLAGS(4); /' -e 's/  \. = 0x8010;/  . = 0x9000;/' "$o/three.ld" > "$o/flags.ld"
+echo 'extern unsigned spare; unsigned cc2lean_porch(unsigned char who) { return spare * who + 1; }' > "$o/porch.c"
+clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -c "$o/porch.c" -o "$o/porch.o"
+ld.lld-19 --no-relax -m elf32lriscv -T "$o/flags.ld" -e cc2lean_lamp "$o/lamp.o" "$o/porch.o" -o "$o/flags.elf"
+mkdir "$o/porch"
+sed 's/lamp/porch/' "$o/lamp/contract.json" > "$o/porch/contract.json"
+sed -e 's/lamp/porch/' -e 's/who\.toNat \* 7 + 1/who.toNat * 9 + 1/' "$o/lamp/Contract.lean" > "$o/porch/Contract.lean"
+for case in "lamp unconditional" "porch conditional"; do
+  set -- $case
+  bin/rv2lean prove-contract "$o/$1" --elf "$o/flags.elf" --out "$o/flags-$1" --limit 200 > "$o/flags-$1.json" || true
+  says "\"label\": \"$2\"" "$o/flags-$1.json"
+  python3 benchmarks/contracts/judge.py "$o/$1" "$o/flags.elf" "$o/flags-$1" > "$o/judge.txt" || { cat "$o/judge.txt" >&2; exit 1; }
+  says "\"class\": \"$2\"" "$o/judge.txt"
+done
+says 'a writable section is not in one writable data segment' "$o/flags-porch.json"
+says 'a writable section is not in one writable data segment' "$o/judge.txt"
 echo 'start-data: one premise for all functions, and the judge refuses the class to any other'
