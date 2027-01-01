@@ -47,6 +47,10 @@ theorem N.xor_low {x a b : Nat} (h : x = V.xor a b) : x % 2 = (a % 2 + b % 2) % 
   rw [e]
   rcases Nat.mod_two_eq_zero_or_one a with c | c <;> rcases Nat.mod_two_eq_zero_or_one b with d | d <;> simp [c, d]
 
+theorem N.xor_bits (a b : Nat) : V.xor (a % 2) (b % 2) = (a % 2 + b % 2) % 2 := by
+  unfold V.xor
+  rcases Nat.mod_two_eq_zero_or_one a with c | c <;> rcases Nat.mod_two_eq_zero_or_one b with d | d <;> simp [c, d]
+
 /-- The facts of `N.bit_mask` and `N.or_zero` for the words in the tests `facts`. -/
 def bitFacts (facts : Array (Expr × Expr)) : Array (Expr × Expr) := Id.run do
   let mut out := #[]
@@ -59,6 +63,12 @@ def bitFacts (facts : Array (Expr × Expr)) : Array (Expr × Expr) := Id.run do
         if let some M := litOf? m then
           if M > 0 && M == 2 ^ M.log2 then
             out := out.push (eqNat e (mulN m (modN (divN x m) (lit 2))), mkAppN (.const ``N.bit_mask []) #[x, m, lit M.log2, reflNat m])
+      if let some (a, b) := isV "xor" e then
+        let bit? (x : Expr) : Option Expr := do
+          guard (x.isAppOfArity ``HMod.hMod 6 && litOf? (x.getArg! 5) == some 2)
+          return x.getArg! 4
+        if let (some x, some y) := (bit? a, bit? b) then
+          out := out.push (eqNat e (modN (addN a b) (lit 2)), mkApp2 (.const ``N.xor_bits []) x y)
       if let some (a, b) := isV "or" e then
         let z := lit 0
         out := out.push (mkApp2 (.const ``Or []) (mkApp2 (.const ``And []) (eqNat e z) (mkApp2 (.const ``And []) (eqNat a z) (eqNat b z)))
