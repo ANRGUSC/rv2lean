@@ -598,9 +598,8 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   let (_, g') ← g.introNP facts.size
   replaceMainGoal [g']
 
-/-- The first conditional between cases in `e`, from the outside, with a condition about no bound variable. A number that is chosen by a
-condition is no case. -/
-def outer? (e : Expr) : Option Expr := e.find? fun t => t.isAppOfArity ``ite 5 && t.getArg! 0 != nat && !t.hasLooseBVars
+/-- The first conditional in `e`, from the outside, with a condition about no bound variable. It may choose between states or between numbers. -/
+def outer? (e : Expr) : Option Expr := e.find? fun t => t.isAppOfArity ``ite 5 && !t.hasLooseBVars
 
 /-- How many conditionals are nested in `e`, one in a branch of the other. -/
 partial def nested (e : Expr) : Nat := match outer? e with
