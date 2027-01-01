@@ -7,6 +7,14 @@ tactics unfold the contract and close it. Nothing here names a function. -/
 open Lean Meta Elab Tactic
 namespace RV2Lean.Contract.Auto
 
+/-- The two sides of each `V.xor` in a term. -/
+partial def xorTerms (e : Expr) (acc : Array (Expr × Expr)) : Array (Expr × Expr) := match e with
+  | .app f a =>
+    let acc := if e.isAppOfArity ``V.xor 2 && !e.hasLooseBVars && !acc.contains (f.appArg!, a) then acc.push (f.appArg!, a) else acc
+    xorTerms a (xorTerms f acc)
+  | .mdata _ b => xorTerms b acc
+  | _ => acc
+
 /-- `omega` after the word operations are written out, on the hypotheses of the goal. -/
 elab "contract_arith" : tactic => do
   let g ← getMainGoal
@@ -25,6 +33,14 @@ elab "contract_arith" : tactic => do
     let r ← if done then pure r else do
       let (r, _) ← ((linear all (.const ``False [])).run cx).run {}
       pure (r.map fun h => mkApp2 (.const ``False.elim [0]) t h)
+    -- last, what the xor of two words says about their being equal, for the first few of them
+    let r ← if r.isSome then pure r else do
+      let xs := (facts.foldl (fun acc (f, _) => xorTerms f acc) (xorTerms t #[])).extract 0 4
+      if xs.isEmpty then pure none else
+        let more := xs.map fun (a, b) => let x := mkApp2 (.const ``V.xor []) a b
+          (orE (andE (eqNat a b) (eqNat x (lit 0))) (andE (notE (eqNat a b)) (notE (eqNat x (lit 0)))), lem "xor_same" #[a, b])
+        let (r, _) ← ((do linear ((← relevant facts t) ++ more) t).run cx).run {}
+        pure r
     match r with
     | some h => g.assign h
     | none => throwError "contract_arith: open\n{g}\n{st.note}"
