@@ -40,6 +40,13 @@ theorem N.or_zero (a b : Nat) : (V.or a b = 0 ∧ a = 0 ∧ b = 0) ∨ (0 < V.or
       simp [this.1, this.2] at h
     · exact c
 
+/-- The low bit of an XOR, as a sum. A simplifier may have written the test of that bit with one of the operands. -/
+theorem N.xor_low {x a b : Nat} (h : x = V.xor a b) : x % 2 = (a % 2 + b % 2) % 2 := by
+  subst h
+  have e : V.xor a b % 2 = (a % 2) ^^^ (b % 2) := Nat.xor_mod_two_pow (n := 1)
+  rw [e]
+  rcases Nat.mod_two_eq_zero_or_one a with c | c <;> rcases Nat.mod_two_eq_zero_or_one b with d | d <;> simp [c, d]
+
 /-- The facts of `N.bit_mask` and `N.or_zero` for the words in the tests `facts`. -/
 def bitFacts (facts : Array (Expr × Expr)) : Array (Expr × Expr) := Id.run do
   let mut out := #[]
@@ -93,7 +100,15 @@ def roundTool : RoundMatch.Tool where
     -- The tests of the path speak of the same words by name, so they decide without the equations of the names. With them a question about
     -- one word drags in what it was computed from, round after round.
     let near := facts.filter fun (t, _) => !(t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar
-    let near := near ++ bitFacts near
+    let bits := bitFacts near
+    let near := near ++ bits
+    let facts := facts ++ bits
+    let two := lit 2
+    let facts := facts ++ facts.filterMap fun (t, h) => do
+      let (_, x, v) ← t.app3? ``Eq
+      guard x.isFVar
+      let (a, b) ← isV "xor" v
+      return (eqNat (modN x two) (modN (addN (modN a two) (modN b two)) two), mkAppN (.const ``N.xor_low []) #[x, a, b, h])
     return #[settle cx near, fun c => do
       -- with the equations only a question about names: one that still holds inputs is about a round that was not matched, and the solver does
       -- not look at its limit while it takes such a term apart
