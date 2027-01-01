@@ -240,10 +240,12 @@ axioms of a proof by rounds are listed by a second process from the compiled mod
 take a minute. The judge collects the axioms itself, as for every proof. With the variable `RV2LEAN_NOTES` set, a run prints lines of plain
 words and numbers on standard error while it goes on (from a thread of its own, so that they are there when a run is stopped).
 
-[tests/rounds.sh](../tests/rounds.sh) has a loop of this kind, contracts that differ from it, and two controls that the old way proves. Not
-covered: names for values in memory, a loop whose rounds differ in their code, stores in a branch that is to be joined, a bound on the rounds
-that follows only from arithmetic over several rounds (the premise must speak of the state after some round), and words of more than
-two registers.
+[tests/rounds.sh](../tests/rounds.sh) has five loops of this kind that were written by an author who knew only a general description of the
+rule. Three prove by rounds and not without them: a height and a speed with a sign test, a count of rounds with a product of two
+arguments, and a 64-bit pattern whose test combines two of its bits. Two stay open: a loop with work on both sides of a branch, and a loop that counts in memory. Not
+covered further: a loop whose rounds differ in their code, a bound on the rounds that follows only from arithmetic over several rounds
+(the premise must speak of the state after some round), and words of more than two registers. A 32-bit argument must be stated as such
+in `pre`, as `x.toNat < 2 ^ 32`, and then used as `x.toNat`: with `x.toNat % 2 ^ 32` in the contract the run and the contract speak of different numbers.
 
 ### Constant tables at a long index
 
