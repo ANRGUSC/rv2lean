@@ -613,6 +613,29 @@ partial def pieces (e : Expr) : Array Expr := match e with
   | .mdata _ b => pieces b
   | _ => #[e]
 
+/-- A condition or its negation, proved by the questions in turn. A test of one round may be made of cases: it fails if each of them fails, which is
+several short questions, and it holds if one of them or the whole is proved. -/
+partial def decideProp (questions : Array (Expr → MetaM (Option Expr))) (c : Expr) : MetaM (Option (Bool × Expr)) := do
+  if let some (ty, d, b) := c.app3? ``Eq then
+    if ty.isConstOf ``Bool && d.isAppOfArity ``Decidable.decide 2 && b.isConstOf ``Bool.true then
+      let (p, i) := (d.getArg! 0, d.getArg! 1)
+      match ← decideProp questions p with
+      | some (true, h) => return some (true, mkApp3 (.const ``decide_eq_true []) p i h)
+      | some (false, h) => return some (false, .lam `e c (.app h (mkApp3 (.const ``of_decide_eq_true []) p i (.bvar 0))) .default)
+      | none => return none
+  if c.isAppOfArity ``Or 2 then
+    let (p, q) := (c.getArg! 0, c.getArg! 1)
+    let a? ← decideProp questions p
+    if let some (true, h) := a? then return some (true, mkApp3 (.const ``Or.inl []) p q h)
+    let b? ← decideProp questions q
+    if let some (true, h) := b? then return some (true, mkApp3 (.const ``Or.inr []) p q h)
+    if let (some (false, h), some (false, k)) := (a?, b?) then
+      return some (false, mkApp4 (.const ``not_or_intro []) p q h k)
+  for ask in questions do
+    if let some h ← ask c then return some (true, h)
+    if let some h ← ask (notE c) then return some (false, h)
+  return none
+
 /-- Take the branches of conditionals that the facts decide, in each premise and in the conclusion from the outside in, up to the first one
 that they don't. A contract that looks at one round after the other has its rounds nested like this, and the inner conditions are the long ones. -/
 def decideCases (tool : Tool) : TacticM Unit := do
@@ -630,24 +653,10 @@ def decideCases (tool : Tool) : TacticM Unit := do
         if stuck.contains a[1]! then continue
         let us := t.getAppFn.constLevels!
         let mut h? := none
-        -- the condition itself, if it is a test that is still a Boolean
-        let test? : Option (Expr × Expr) := do
-          let (ty, d, b) ← (a[1]!).app3? ``Eq
-          guard (ty.isConstOf ``Bool && d.isAppOfArity ``Decidable.decide 2 && b.isConstOf ``Bool.true)
-          return (d.getArg! 0, d.getArg! 1)
-        for ask in questions do
-          let yes? ← match test? with
-            | some (p, i) => return' (← ask p) fun h => mkApp3 (.const ``decide_eq_true []) p i h
-            | none => ask a[1]!
-          if let some h := yes? then
-            h? := some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!])
-            break
-          let no? ← match test? with
-            | some (p, i) => return' (← ask (notE p)) fun h => .lam `e a[1]! (.app h (mkApp3 (.const ``of_decide_eq_true []) p i (.bvar 0))) .default
-            | none => ask (notE a[1]!)
-          if let some h := no? then
-            h? := some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!])
-            break
+        match ← decideProp questions a[1]! with
+        | some (true, h) => h? := some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!])
+        | some (false, h) => h? := some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!])
+        | none => pure ()
         let some h := h? | stuck := stuck.insert a[1]!
         let r ← g.rewrite goal h
         return (some (← g.replaceTargetEq r.eNew r.eqProof), stuck)
@@ -656,8 +665,6 @@ def decideCases (tool : Tool) : TacticM Unit := do
     let some g' := next | break
     g := g'
   replaceMainGoal [g]
-where
-  return' (h? : Option Expr) (f : Expr → Expr) : MetaM (Option Expr) := return h?.map f
 
 /-- A proof of `¬ t`, where `t` is made of cases that are each against the facts, and the number of cases that are not. A premise like "the test
 holds now, or after a round, or after two" has one case for each round. -/
