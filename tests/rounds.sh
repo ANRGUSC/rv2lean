@@ -97,7 +97,7 @@ for case in scarf_rows ball_drop echo_count ctl_peel crest ridge; do
 done
 for case in wrong_ball_bound wrong_echo; do
   want "$case" || continue
-  if LIMIT=60 prove "$case"; then echo "$case was proved" >&2; exit 1; fi
+  if LIMIT=200 prove "$case"; then echo "$case was proved" >&2; exit 1; fi
   # by rounds an end of a path stays open, which is another thing than a limit
   python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); assert r["label"] == "inconclusive" and "leaf at end of path" in r["rounds"], r' "$o/$case.json"
 done
