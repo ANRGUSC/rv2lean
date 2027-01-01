@@ -47,6 +47,10 @@ theorem N.xor_low {x a b : Nat} (h : x = V.xor a b) : x % 2 = (a % 2 + b % 2) % 
   rw [e]
   rcases Nat.mod_two_eq_zero_or_one a with c | c <;> rcases Nat.mod_two_eq_zero_or_one b with d | d <;> simp [c, d]
 
+/-- The low bits of the operands of an XOR that has a name, which a test may hold in the place of the low bit of the name. -/
+theorem N.xor_fold {x a b p q : Nat} (h : x = V.xor a b) (hp : p = a) (hq : q = b) : V.xor (p % 2) (q % 2) = x % 2 := by
+  subst h hp hq
+  exact (Nat.xor_mod_two_pow (n := 1)).symm
 theorem N.two_bounds {a b : Nat} (h : a = b) : a ≤ b ∧ b ≤ a := by omega
 theorem N.xor_bits (a b : Nat) : V.xor (a % 2) (b % 2) = (a % 2 + b % 2) % 2 := by
   unfold V.xor
@@ -112,7 +116,25 @@ def roundTool : RoundMatch.Tool where
     -- one word drags in what it was computed from, round after round.
     let near := facts.filter fun (t, _) => !(t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar
     let bits := bitFacts near
-    let near := near ++ bits
+    -- the low bit of an XOR by the name of the XOR
+    let defs := facts.filterMap fun (t, h) => do
+      let (ty, x, v) ← t.app3? ``Eq
+      guard (ty == nat && x.isFVar)
+      return (x, v, h)
+    let is (p a : Expr) : Option Expr :=
+      if p == a then some (reflNat p) else defs.findSome? fun (x, v, h) => if x == p && v == a then some h else if x == a && v == p then some (symNat x v h) else none
+    let mut folds : Array (Expr × Expr) := #[]
+    for (t, _) in near do
+      for e in RoundMatch.wordTerms bitFacts.bare t do
+        let some (p, q) := isV "xor" e | continue
+        unless p.isAppOfArity ``HMod.hMod 6 && q.isAppOfArity ``HMod.hMod 6 && litOf? (p.getArg! 5) == some 2 && litOf? (q.getArg! 5) == some 2 do continue
+        let (p, q) := (p.getArg! 4, q.getArg! 4)
+        for (x, v, h) in defs do
+          let some (a, b) := isV "xor" v | continue
+          if let (some hp, some hq) := (is p a, is q b) then
+            folds := folds.push (eqNat e (modN x (lit 2)), mkAppN (.const ``N.xor_fold []) #[x, a, b, p, q, h, hp, hq])
+            break
+    let near := near ++ bits ++ folds
     let facts := facts ++ bits
     if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
       let text ← near.mapM fun (t, _) => do return toString (← ppExpr t)
