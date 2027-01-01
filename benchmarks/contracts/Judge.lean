@@ -12,9 +12,12 @@ constants here. No initialiser runs, and no notation, macro or option takes part
 2. Lean's kernel checks every constant of the three modules again, on top of the library alone,
 3. `target` must be the one of `ExpectedID`, which was written from the ELF file and never saw the contract,
 4. `meets` and `inhabited` must state exactly the general claim about that target and the contract, or `refuted` its exact negation,
-5. their axioms are collected here, and only the three standard ones pass.
+5. their axioms are collected here, and only the three standard ones pass,
+6. for `meets`, `ExpectedID` also proves the class of its own `target` by `classOf`: `unconditional`, `startData` if the target assumes the start
+   values of exactly the writable sections, which `ExpectedID` lists from the ELF file, or `conditional` for any other choice. The kernel has checked
+   that proof with the rest, and by step 3 it is about the target of the theorem.
 
-Exit code 0, or 1 and a reason. The idea is the one of CortexM2Lean's CheckMain.
+Exit code 0 and `accepted CLASS` (`accepted` for a refutation), or 1 and a reason. The idea is the one of CortexM2Lean's CheckMain.
 -/
 open Lean
 
@@ -36,11 +39,16 @@ partial def axiomsOf (env : Kernel.Environment) (c : Name) : IO (List Name) := d
 
 def fail {α} (why : String) : IO α := throw <| .userError why
 
-def judge (id : String) (refuted : Bool) : IO Unit := do
+/-- `c` rests on the three standard axioms at most. -/
+def standard (env : Kernel.Environment) (c : Name) : IO Unit := do
+  for a in ← axiomsOf env c do
+    unless [`propext, `Classical.choice, `Quot.sound].contains a do fail s!"{c} uses the axiom {a}"
+
+def judge (id : String) (refuted : Bool) : IO String := do
   let meets := .mkSimple s!"{if refuted then "Refutes" else "Meets"}{id}"; let contract := .mkSimple s!"Contract{id}"; let expected := .mkSimple s!"Expected{id}"
   initSearchPath (← findSysroot)
   let library : Array Import := #[{ module := `RV2Lean.ContractLeaf }, { module := `RV2Lean.ContractWitness }, { module := `CC2Lean }] ++
-    (if refuted then #[{ module := `RV2Lean.ContractRefute }] else #[])
+    (if refuted then #[{ module := `RV2Lean.ContractRefute }] else #[{ module := `RV2Lean.ContractStart }])
   let base ← importModules library {}
   let all ← importModules (library ++ #[{ module := contract }, { module := expected }, { module := meets }]) {}
   let known : NameHashSet := base.header.moduleNames.foldl (·.insert ·) {}
@@ -71,14 +79,25 @@ def judge (id : String) (refuted : Bool) : IO Unit := do
     let some (.thmInfo i) := env.find? name | fail s!"{name} is no theorem"
     let claim := (own (← value expected (theirs ++ t))).beta #[mkConst con]
     unless i.levelParams.isEmpty && i.type == claim do fail s!"{name} claims something else"
-    for a in ← axiomsOf env name do
-      unless [`propext, `Classical.choice, `Quot.sound].contains a do fail s!"{name} uses the axiom {a}"
+    standard env name
+  if refuted then return "accepted"
+  let k := theirs ++ `klass
+  for c in [`writable, `sections] do discard <| value expected (theirs ++ c)
+  unless home.find? k == some expected do fail s!"{k} isn't from {expected}"
+  let some (.thmInfo i) := env.find? k | fail s!"{k} is no theorem"
+  let cls := `RV2Lean.Contract.Class
+  let claim (c : Name) := mkApp3 (mkConst ``Eq [1]) (mkConst cls)
+    (mkApp3 (mkConst `RV2Lean.Contract.classOf) (mkConst (theirs ++ `writable)) (mkConst (theirs ++ `sections)) (mkConst (theirs ++ `target))) (mkConst (cls ++ c))
+  let some c := [`unconditional, `startData, `conditional].find? (i.type == claim ·) | fail s!"{k} claims something else"
+  unless i.levelParams.isEmpty do fail s!"{k} claims something else"
+  standard env k
+  return s!"accepted {c}"
 
 def main : List String → IO UInt32
   | [id] => do
-    try judge id false; IO.println "accepted"; return 0
+    try IO.println (← judge id false); return 0
     catch e => IO.println s!"refused: {e}"; return 1
   | [id, "refuted"] => do
-    try judge id true; IO.println "accepted"; return 0
+    try IO.println (← judge id true); return 0
     catch e => IO.println s!"refused: {e}"; return 1
   | _ => do IO.println "usage: contract-judge ID [refuted]"; return 2

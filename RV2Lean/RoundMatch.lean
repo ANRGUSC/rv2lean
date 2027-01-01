@@ -521,7 +521,9 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
       for t in wide.filter (fun x => (goal.find? (· == x)).isSome) ++ plainTerms goal do
         if failed.contains t || (half? t).isSome then continue
         let some vs ← values t | continue
-        if cut t && !(table[vs]?.any (·.any (·.isFVar))) then continue
+        -- but one word that is shifted by whole bytes may have a name
+        let whole := (t.getAppArgs[4]?.any (·.isFVar))
+        if cut t && !(whole && table[vs]?.any (·.any (·.isFVar))) then continue
         -- a number over one that was not matched is about more than one round
         if (t.find? missed.contains).isSome then continue
         if let some ms := table[vs]? then
