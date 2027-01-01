@@ -357,6 +357,7 @@ def swapTerm (g : MVarId) (t m h : Expr) : MetaM MVarId := g.withContext do
 /-- Match the words of the contract with the names of the rounds and with the words of the run, and
 replace them, proving each match with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
 def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
+  if (← getUnsolvedGoals).isEmpty then return
   let mut g ← getMainGoal
   -- the names: a number with a bound of `2 ^ 32` and an equation, both as hypotheses
   let (names, inputs) ← g.withContext do
@@ -444,7 +445,11 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   -- a step may combine numbers that have no name, only their places in the equation of one
   let inner := names.flatMap fun (_, v, _) => (wordTerms tool v).filter (· != v)
   let halves := wide.flatMap fun x => #[modN x (lit W), divN x (lit W)]
-  for x in (names.map (·.1)).reverse ++ halves ++ inputWords tool whole ++ (wordTerms tool whole).reverse ++ inner do
+  -- an argument of at most 32 bits is a word as it stands
+  let narrow := inputs.filterMap fun (b, w) =>
+    let x := mkApp2 (.const ``BitVec.toNat []) (numeral w) b
+    if w > 8 && (limits[x]?.any (· ≤ W) || w ≤ 32) then some x else none
+  for x in (names.map (·.1)).reverse ++ narrow ++ halves ++ inputWords tool whole ++ (wordTerms tool whole).reverse ++ inner do
     let some vs ← values x | continue
     unless vs.all (· < W) do continue
     match words.findIdx? (·.2 == vs) with
@@ -561,6 +566,7 @@ partial def pieces (e : Expr) : Array Expr := match e with
 /-- Take the branches of conditionals that the facts decide, in each premise and in the conclusion from the outside in, up to the first one
 that they don't. A contract that looks at one round after the other has its rounds nested like this, and the inner conditions are the long ones. -/
 def decideCases (tool : Tool) : TacticM Unit := do
+  if (← getUnsolvedGoals).isEmpty then return
   let mut g ← getMainGoal
   let questions ← g.withContext tool.questions
   let mut stuck : Std.HashSet Expr := {}
@@ -640,6 +646,7 @@ partial def spoken (t' : Tool) (e : Expr) : Std.HashSet Expr := Id.run do
 /-- When the words of the contract are found, what the run computed them from doesn't matter any more: the equation of a name that the
 contract speaks of is dropped, and the name is a plain number with a bound. -/
 def dropEquations (tool : Tool) : TacticM Unit := do
+  if (← getUnsolvedGoals).isEmpty then return
   let g ← getMainGoal
   let all ← g.withContext do
     let mut ids : Array (FVarId × Expr) := #[]

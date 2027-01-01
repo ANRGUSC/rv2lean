@@ -80,6 +80,7 @@ theorem N.mulhu_open (a b : Nat) : V.mulhu a b = a * b / 4294967296 := rfl
 /-- Write small quotients that are equal as linear terms in one way, in the goal and in the facts: the index of a table as the run computes
 it, and as the contract does. A condition on the one is then a condition on the other. -/
 elab "contract_same" : tactic => do
+  if (← getUnsolvedGoals).isEmpty then return
   let mut g ← getMainGoal
   let ids ← g.withContext do
     let mut ids : Array FVarId := #[]

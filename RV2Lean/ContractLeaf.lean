@@ -1385,6 +1385,9 @@ elab "contract_refute" : tactic => do
         if t.isAppOfArity ``Or 2 then best := if best == 0 then n else min best n
       return (none, best)
     roundsLeft.set open'
+    if pf?.isNone && (← roundTool.loud) then
+      let text := toString (← ppGoal g)
+      noteLine fun _ => s!"refute: left {(text.take 9000).replace "\n" " "}"
     let some pf := pf? | throwError "contract_refute: no premise against the tests of the path"
     g.assign pf
     replaceMainGoal []
