@@ -41,7 +41,7 @@ There is no bound on the input beyond `pre`, and no path is left out. `Entry` is
 | `args` | Arguments are placed by the ILP32 convention: `a0` to `a7`, then the stack |
 | `regions` | Each region lies in memory at its address, holds the input bytes and ends strictly below 2³², so the address one past its last byte doesn't wrap to 0. An empty region may have any other address |
 | `nonnull` | No region is at address 0, an empty one included |
-| `data` | Constants and initial data of the file that the run reads are in memory. If some of it is writable, the label is `conditional`, because an earlier call may have changed it |
+| `data` | Constants and initial data of the file that the run reads are in memory. If some of it is writable, the theorem speaks about its start values, and an earlier call may have changed them: see [the class `start-data`](#the-class-start-data) |
 | `apart` | The frame, the regions and the file's data that the run uses don't overlap |
 
 `Exit` says that `post` holds for the result and the final regions, that `sp`, `gp`, `tp` and `s0` to `s11`
@@ -61,6 +61,24 @@ the theorem is judged against the contract file that the caller names and not ag
 It writes the target again from the ELF file and prints the frame
 size that the theorem assumes. It refuses a module that lets the code change read-only data. The cohort command always does this. This is no sandbox: Lean runs code from a contract file
 while it compiles it. Read a contract from a source you don't trust before you run it.
+
+## The class `start-data`
+
+A theorem that assumes no start value of writable data is `unconditional`. One that does is in the class `start-data` if its premise is this one:
+**all writable sections of the ELF file hold their start values**, initialised ones (`.data`) and zero-filled ones (`.bss`), each in full. It says nothing about the padding that the linker leaves between them.
+The premise is read from the file alone and is the same for every function, whichever part the function reads. The two classes are counted apart and never added up.
+The class was added on 31 December 2026, after development results had been seen.
+
+* Order: the first run shows whether the function reads a start value. If it does, a proof without that premise is tried first, with a sixth of the time that is left. `any_data` in the record says why that proof failed. `time limit` there means that
+  nobody knows whether the stronger theorem holds.
+* The judge doesn't take the class from the prover. It reads the writable segments and sections from the ELF headers with a reader of its own, and Lean's kernel evaluates [`classOf`](../RV2Lean/ContractStart.lean) on the target that the judge has compared with the module.
+  A target that assumes one section of two, or a whole segment with its padding, is `conditional`, with the reason in `not_start_data`, and doesn't count. So is one that assumes start values of a writable segment
+  in a file with a writable section that is thread-local, overlaps another one or isn't in one writable data segment.
+* What is writable is decided by the flags of the load segment, as the loader does. Data in a segment without the write flag counts as constant, even if its section has the write flag: `Entry` fixes it to the
+  bytes of the file, and a theorem that uses it alone is `unconditional`.
+* `meets_free` proves that such a theorem is the `unconditional` statement with exactly this one premise more, and `inhabited` still shows that a state with all premises exists.
+
+What it doesn't say: nothing checks that a caller is in such a state. A program that has changed this memory, for instance by an earlier call of the same function, is outside of the theorem.
 
 ## A contract that the bytes do not meet
 

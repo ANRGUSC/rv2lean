@@ -1,6 +1,6 @@
 #!/bin/bash
 # prove-contract closes two true contracts over linked bytes and none of three broken ones. A theorem
-# that needs the start value of a global is conditional, and a missing symbol is refused. A false contract
+# that needs the start value of a global is in the class start-data, and a missing symbol is refused. A false contract
 # is refuted in Lean from one input, and the judge refuses a refutation of the true one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -103,7 +103,7 @@ LEAN
 if bin/rv2lean prove-contract "$o/count" --elf "$o/count.elf" --out "$o/count/out" --limit 200 > "$o/count.json"; then
   echo "a theorem about the first call only counts as complete" >&2; exit 1
 fi
-grep -q '"label": "conditional"' "$o/count.json"
+grep -q '"label": "start-data"' "$o/count.json"
 # A branch on the number of bits that x needs. RV32IMC has no instruction that counts leading zeros, so the compiler smears the
 # highest set bit with shifts and ORs and counts bits with masks and a product. `pre` bounds x by a power, so the trap isn't reached.
 # With a bound that is one bit too large it can be, and nothing is proved.
