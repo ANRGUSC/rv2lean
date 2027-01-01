@@ -315,7 +315,7 @@ def share (tool : Tool) (g : MVarId) (goal : Expr) (plain : Expr → Bool) (tac 
       let now ← IO.getNumHeartbeats
       withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := limit}) tac))) fun ex => do
     if (← tool.loud) then
-      let text := toString (← ppExpr goal)
+      let text := toString (← ppExpr stmt)
       let why ← ex.toMessageData.toString
       tool.note fun _ => s!"rounds: the match said: {(text.take 6000).replace "\n" " "} {why.take 200}"
     pure [side.mvarId!]
