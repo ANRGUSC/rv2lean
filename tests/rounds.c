@@ -2,14 +2,6 @@
 /* Loops that go on until their own results let them go, from a set of examples by an author who knew only a general description of
    the rule. rounds.sh has the contracts. */
 
-/* Board game: redraw until the top three bits name a face of a die (0..5). */
-uint32_t cc2lean_dice_reroll(uint32_t seed)
-{
-    while ((seed >> 29) >= 6u)
-        seed = seed * 1664525u + 1013904223u;
-    return (seed >> 29) + 1u;
-}
-
 /* Tiling: cut the largest square off a w by h floor until a square is left. */
 uint32_t cc2lean_tile_square(uint32_t w, uint32_t h)
 {

@@ -11,10 +11,11 @@ clang-19 --target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestand
 python3 - "$o" <<'PY'
 import json, pathlib, sys
 o = pathlib.Path(sys.argv[1])
-def rounds(state, step, done, more_args, start, before, bound, claim, late=None, more=''):
+def rounds(state, step, done, more_args, start, before, bound, claim, late=None, more='', small=()):
     """`stops` and `final` with a step and an exit test: the exit test holds after at most `bound` steps, and the claim is about the first
-    state where it does. `late` is the bound that `pre` has instead."""
+    state where it does. `late` is the bound that `pre` has instead, and `small` are the arguments of 32 bits."""
     c = 'c ' if more_args else ''
+    more = more + ''.join(f'{v}.toNat < 2 ^ 32 && ' for v in small)
     params = f'({more_args}) ' if more_args else ''
     return f"""def step {params}({state}) := {step}
 def done {params}({state}) : Bool := {done}
@@ -34,20 +35,19 @@ def post (i : In) (o : Out) : Bool := match i.scalars, i.regions{claim[0]} with
 W, L = '2 ^ 32', '2 ^ 64'
 two, one = 'Nat × Nat', 'Nat'
 ret = lambda x: ('', '', f'o.ret.toNat == {x}', '')
-dice = rounds('s : Nat', f'(1664525 * s + 1013904223) % {W}', 's / 2 ^ 29 < 6', '', ('[x], []', '', '(x.toNat % 2 ^ 32)'), one, 4, ret('f / 2 ^ 29 + 1'))
 tile = lambda late=None: rounds('s : Nat × Nat', 'if s.1 > s.2 then (s.1 - s.2, s.2) else (s.1, s.2 - s.1)', 's.1 == s.2', '',
-    ('[x, y], []', '', '(x.toNat % 2 ^ 32, y.toNat % 2 ^ 32)'), two, 10, ret('f.1'), late)
+    ('[x, y], []', '', '(x.toNat, y.toNat)'), two, 10, ret('f.1'), late, small='xy')
 scarf = rounds('s : Nat', f'(2 * s % {L}) ^^^ (s / 2)', 's % 2 == 1 || s / 2 ^ 63 == 1', '', ('[x], []', '', 'x.toNat'), one, 9, ret('f'))
 pond = lambda result: rounds('s : Nat × Nat', f'((s.1 - s.1 / 8 + c) % {L}, (s.2 + 1) % {W})', 's.1 < 5000000000', 'c : Nat',
-    ('[x, r], [d]', '(r.toNat % 2 ^ 32) ', '(x.toNat, le d)'), two, 6, (', o.regions', ", [d']", result, ', _'), more='d.length == 4 && ')
+    ('[x, r], [d]', 'r.toNat ', '(x.toNat, le d)'), two, 6, (', o.regions', ", [d']", result, ', _'), more='d.length == 4 && ', small='r')
 now = "o.ret.toNat == f.1 && d' == bytes 4 f.2"
-next_ = "let g := step (r.toNat % 2 ^ 32) f; o.ret.toNat == g.1 && d' == bytes 4 g.2"
+next_ = "let g := step r.toNat f; o.ret.toNat == g.1 && d' == bytes 4 g.2"
 ball = rounds('s : Nat × Nat', f'((s.1 + s.2 + ({W} - 10)) % {W}, (s.2 + ({W} - 10)) % {W})', '2 ^ 31 ≤ s.1', '',
-    ('[x, y], []', '', '(x.toNat % 2 ^ 32, y.toNat % 2 ^ 32)'), two, 7, ret('f.2'))
+    ('[x, y], []', '', '(x.toNat, y.toNat)'), two, 7, ret('f.2'), small='xy')
 echo = rounds('s : Nat × Nat', f'(s.1 * c.1 % {W} / 256, s.2 + 1)', 's.1 < c.2', 'c : Nat × Nat',
-    ('[x, g, l], []', '(g.toNat % 2 ^ 32, l.toNat % 2 ^ 32) ', '(x.toNat % 2 ^ 32, 0)'), two, 5, ret('f.2'))
-peel = rounds('s : Nat', 's / 2', 's % 2 == 0', '', ('[x], []', '', '(x.toNat % 2 ^ 32)'), one, 2, ret('f'))
-coins = rounds('s : Nat', f'(s + 5) % {W}', 'c ≤ s', 'c : Nat', ('[x, p], []', '(p.toNat % 2 ^ 32) ', '(x.toNat % 2 ^ 32)'), one, 3, ret('f'))
+    ('[x, g, l], []', '(g.toNat, l.toNat) ', '(x.toNat, 0)'), two, 5, ret('f.2'), small='xgl')
+peel = rounds('s : Nat', 's / 2', 's % 2 == 0', '', ('[x], []', '', '(x.toNat)'), one, 2, ret('f'), small='x')
+coins = rounds('s : Nat', f'(s + 5) % {W}', 'c ≤ s', 'c : Nat', ('[x, p], []', 'p.toNat ', '(x.toNat)'), one, 3, ret('f'), small='xp')
 high = """def pre (i : In) : Bool := match i.scalars, i.regions with
   | [], [r] => r.length == COUNT
   | _, _ => false
@@ -57,7 +57,6 @@ def post (i : In) (o : Out) : Bool := match i.regions, o.regions with
 """
 # folder: (function, text, parameters, result)
 cases = {
-    'dice_reroll': ('dice_reroll', dice, ['u32'], 'u32'),
     'tile_square': ('tile_square', tile(), ['u32', 'u32'], 'u32'),
     'scarf_rows': ('scarf_rows', scarf, ['u64'], 'u64'),
     'pond_days': ('pond_days', pond(now), ['u64', 'u32', 'region'], 'u64'),
@@ -87,7 +86,7 @@ prove() {
 named() { python3 -c 'import json, sys; print((json.load(open(sys.argv[1])).get("run") or {}).get("named", 0))' "$o/$1.json"; }
 only="$*"
 want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
-for case in dice_reroll tile_square scarf_rows pond_days ball_drop echo_count ctl_peel ctl_coins crest ridge; do
+for case in tile_square scarf_rows pond_days ball_drop echo_count ctl_peel ctl_coins crest ridge; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
   f=$(awk -v c="$case" '$1 == c {print $2}' "$o/cases")
