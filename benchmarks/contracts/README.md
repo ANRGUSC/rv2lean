@@ -20,7 +20,7 @@ For each function:
 | prove | [`prove-contract`](../../docs/prove-contract.md) looks for the theorem over the same file | `label`, `theorem`, `cause` |
 | judge | [Judge.lean](Judge.lean) reads the compiled theorem in a process of its own, without elaborating the contract file. The kernel checks it again. The target must be the one that the judge writes again from the ELF file, both claims must be the general ones, and only the three standard axioms may occur | `frame`, the stack bytes that the theorem asks for. A refused theorem is `inconclusive` |
 | compare | The imported model and Unicorn run the 200 samples. Exit, PC, all registers and all of RAM must agree | `agree`, `disagree` |
-| admit | Lean counts the samples that satisfy `pre` of a proved contract | `admitted`, or `admitted_conditional` |
+| admit | Lean counts the samples that satisfy `pre` of a proved contract | `admitted`, `admitted_start_data` or `admitted_conditional`, by the [class](../../docs/prove-contract.md#the-class-start-data) of the proof. `classes` counts `unconditional`, `start_data` and `refuted_in_lean` apart. `any_data` says why a proof without start values failed |
 | search | Only without a proof: look for an input that breaks the contract | `searched` |
 | refute | Only with such an input: Lean checks [`¬ Meets target contract`](../../docs/prove-contract.md#a-contract-that-the-bytes-do-not-meet) from it, and the judge checks that statement and its axioms | `lean_refuted`, and `theorem`, `frame` or `refute_cause` |
 
