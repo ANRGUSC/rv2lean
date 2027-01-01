@@ -113,6 +113,14 @@ theorem zero_or (x : Nat) : V.or 0 x = x := Nat.zero_or x
 theorem or_self (x : Nat) : V.or x x = x := Nat.or_self x
 theorem xor_zero (x : Nat) : V.xor x 0 = x := Nat.xor_zero x
 theorem zero_xor (x : Nat) : V.xor 0 x = x := Nat.zero_xor x
+/-- Compilers test two words for being equal by their xor. -/
+theorem xor_same (a b : Nat) : (a = b ∧ V.xor a b = 0) ∨ (¬ a = b ∧ ¬ V.xor a b = 0) := by
+  unfold V.xor
+  by_cases h : a = b
+  · subst h; exact .inl ⟨rfl, Nat.xor_self a⟩
+  · exact .inr ⟨h, fun e => h (Nat.eq_of_testBit_eq fun i => by
+      have := congrArg (fun x => x.testBit i) e
+      simpa [Nat.testBit_xor] using this)⟩
 theorem xor_self (x : Nat) : V.xor x x = 0 := Nat.xor_self x
 theorem shl_zero {x : Nat} (h : x < 4294967296) : V.shl x 0 = x := by
   unfold V.shl; simp only [Nat.zero_mod, Nat.pow_zero, Nat.mul_one]; exact Nat.mod_eq_of_lt h
