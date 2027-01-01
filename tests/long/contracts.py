@@ -47,6 +47,12 @@ CASES = {
         ['o.ret.toNat == n.toNat', f"gates' == (List.range n.toNat).map (fun i => {B} (GATE))", "tally' == [72, 101, 170, 184]"], ([2], [2, 4])),
     'kiln_glaze': ('u32', 'r tiles|r stamp|s n|s tint', 'n.toNat ≤ 33 && tiles.length == n.toNat && stamp.length == 1', '',
         ['o.ret.toNat == n.toNat', f"tiles' == (List.range n.toNat).map (fun i => {B} (tint.toNat + i))", "stamp' == [251]"], ([2, 5], [2, 1])),
+    'kettle_chime_m': ('u32', 'r cups|s n|s m', 'n.toNat ≤ m.toNat && m.toNat ≤ 38 && cups.length == m.toNat', '',
+        ['o.ret.toNat == 1106010542', f"cups' == List.replicate CUPS.toNat ({B} 60) ++ cups.drop CUPS.toNat"], ([1, 2], [2])),
+    'turnstile_tally_m': ('u32', 'r gates|r tally|s n|s m', 'n.toNat ≤ m.toNat && m.toNat ≤ 40 && gates.length == m.toNat && tally.length == 4', '',
+        ['o.ret.toNat == m.toNat - n.toNat', "gates' == " + FILL.format('n', 'i', 'gates'), "tally' == [72, 101, 170, 184]"], ([1, 2], [2, 4])),
+    'lantern_parade': ('u32', 'r lanterns|s n|s m', 'n.toNat ≤ m.toNat && m.toNat ≤ 35 && lanterns.length == m.toNat', '',
+        ['o.ret.toNat == 3841865488', "lanterns' == " + FILL.format('n', 'm.toNat - i', 'lanterns')], ([1, 2], [2])),
     'carousel_spin': ('u32', 'r horses|s n|s crank', 'n.toNat ≤ 36 && horses.length == n.toNat',
         'def spin : Nat → Nat → Nat → Nat\n  | 0, x, y => x ^^^ y\n  | r + 1, x, y => let u := (x + 4 * y) % 2 ^ 32; spin r ((3 * u + 1) % 2 ^ 32) (y ^^^ (u / 32))\n',
         ['o.ret.toNat == spin 350 crank.toNat 31281', f"horses' == (List.range n.toNat).map (fun i => {B} (i + 17))"], ([2, 5], [2])),
@@ -55,10 +61,12 @@ CASES = {
     # controls of held.c, by the author of the rules. `mill` is spelled so that only known counts settle it
     'mill': ('u32', 's days|b mark|s limit|r book', 'days.toNat ≤ limit.toNat && limit.toNat ≤ 16 && book.length == 16', '',
         [f'o.ret.toNat == {grown(1600)}', "book' == book.mapIdx (fun i b => if i < days.toNat then BitVec.ofNat 8 mark.toNat else b)"], ([2, 3, 4], [16])),
+    'mill_seen': ('u32', 's days|b mark|s limit|r book', 'days.toNat ≤ limit.toNat && limit.toNat ≤ 16 && book.length == 16', '',
+        [f'o.ret.toNat == {grown(1250)}', "book' == book.mapIdx (fun i b => if i < days.toNat then BitVec.ofNat 8 mark.toNat else b)"], ([2, 3, 4], [16])),
     'jar': ('u32', 's hours', 'hours.toNat ≤ 64', 'def feed : Nat → Nat → Nat\n  | 0, x => x\n  | n + 1, x => feed n ((5 * x + 1) % 2 ^ 32)\n',
         ['o.ret.toNat == feed (16 * hours.toNat) 7'], ([2], [])),
 }
-VALUES = {'CHIME': ('1106010542', '1106010543'), 'GATE': ('i', 'if i + 1 = n.toNat then n.toNat else i'), 'KIND': ('1', '2'), 'SEED': ('165', '164')}       # the right value and that of the wrong contract
+VALUES = {'CUPS': ('n', 'm'), 'CHIME': ('1106010542', '1106010543'), 'GATE': ('i', 'if i + 1 = n.toNat then n.toNat else i'), 'KIND': ('1', '2'), 'SEED': ('165', '164')}       # the right value and that of the wrong contract
 
 
 def write(out, case):
