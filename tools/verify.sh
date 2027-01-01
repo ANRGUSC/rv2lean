@@ -56,6 +56,7 @@ lake env lean -DwarningAsError=true tests/Outcomes.lean
 lake env lean tests/Words.lean
 lake env lean tests/Classes.lean
 lake env lean -DwarningAsError=true tests/Start.lean
+lake env lean tests/Ends.lean
 lake env lean -DwarningAsError=true tests/EveryCaller.lean
 lake env lean -DwarningAsError=true tests/EveryReturn.lean
 tools/compile.sh
