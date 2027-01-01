@@ -289,6 +289,13 @@ theorem over_sel1 {j x k a b : Nat} {f : Nat → Nat} (ha : V.byte x 0 = a) (hb 
   split
   · rw [show k - j = 0 by omega]
   · rfl
+/-- The same, where the value from before the store is asked for only outside of it. -/
+theorem over_sel1_else {j x k a b : Nat} {f : Nat → Nat} (ha : V.byte x 0 = a) (hb : (k < j ∨ j + 1 ≤ k) → f k = b) :
+    over j 1 x f k = V.sel j 1 k a b := by
+  subst ha; unfold over V.sel V.byte
+  split
+  · rw [show k - j = 0 by omega]
+  · exact hb (by omega)
 theorem over_sel2 {j x k a0 a1 b : Nat} {f : Nat → Nat} (h0 : V.byte x 0 = a0) (h1 : V.byte x 1 = a1) (hb : f k = b) :
     over j 2 x f k = V.sel j 1 k a0 (V.sel (j + 1) 1 k a1 b) := by
   subst h0 h1 hb; unfold over V.sel V.byte

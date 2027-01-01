@@ -173,8 +173,9 @@ def target : Target where
 '''
 
 
-def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), tables=False):
-    """`tables`: the first run has read a constant table at an index with many values, so the ends of paths try truth tables first."""
+def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), tables=False, summaries=False):
+    """`tables`: the first run has read a constant table at an index with many values, so the ends of paths try truth tables first.
+    `summaries`: the run with loop summaries alone."""
     name = contract['id']
     kinds = [p['kind'] for p in contract['params']]
     ret = contract['returns']
@@ -187,7 +188,7 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
     unfold = ', '.join(definitions(text, name))
     args = ''.join(f' ({x} : BitVec 64)' for x in vs) + ''.join(f' ({x} : List (BitVec 8))' for x in rs) + ''.join(f' ({x} : Nat)' for x in ps)
     leaf = f'first | (intros; contract_truth) | contract_leaf [{unfold}]' if tables else f'contract_leaf [{unfold}]'
-    body = f'contract_probe {steps}' if probe else f'contract_run {steps} => {leaf}'
+    body = f'contract_probe {steps}' if probe else f'contract_run {steps} {"summaries " if summaries else ""}=> {leaf}'
     cases = ''
     for l, h, xs in (('sc', 'h1', vs), ('rg', 'h2', rs), ('ps', 'h3', ps)):
         for k, x in enumerate(xs):
@@ -292,6 +293,12 @@ def start_data(image, loaded, written):
     return out
 
 
+# A dry run that unrolls its loops and needs more than this share of the step limit: the proof tries loop summaries first. A share of the limit and no
+# number of its own: the proof takes several times as long as the dry run and keeps a term for every step.
+LONG = 1 / 4
+SUMMARIES = 2 / 3       # share of the time left for that attempt
+
+
 ANY_DATA = 1 / 6         # share of the time left for a proof that assumes no start value of writable data, if the run reads one
 
 
@@ -335,15 +342,16 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     frame = (s['frame'] + 15) // 16 * 16
     m = out / f'Meets{name}.lean'
 
-    def attempt(data, time_limit):
-        m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0))
+    def attempt(data, time_limit, summaries=False):
+        m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, summaries))
         return lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', time_limit, memory, cpus)
 
+    long = s['steps'] > LONG * steps and s['loop_trials'] > 0
     r = None
     if start_class(image, data)[0] != 'unconditional':
         # The run reads start values of writable data. First without them: the stronger claim. Then with all of them, whichever the run reads.
         t = time.time()
-        r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], left() * ANY_DATA)
+        r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], left() * ANY_DATA, long)
         row['any_data'] = 'proved' if r == 0 else r if isinstance(r, str) else first_error(log)
         row['any_data_seconds'] = round(time.time() - t, 1)
         if r == 0:
@@ -352,6 +360,9 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
             (out / f'{name}.log').replace(out / f'{name}.any.log')
             (out / f'Meets{name}.olean').unlink(missing_ok=True)
             data = start_data(image, s['loaded'], s['written'])
+    if r != 0 and long:     # too long to unroll in the time: summaries first, and unrolling in the time that is left
+        r, log = attempt(data, left() * SUMMARIES, True)
+        row['route'] = 'summaries' if r == 0 else f'unrolled, after summaries: {r if isinstance(r, str) else first_error(log)[:80]}'
     if r != 0:
         r, log = attempt(data, left())
     row['run'] = stats(log)
