@@ -37,7 +37,8 @@ def roundTool : RoundMatch.Tool where
     return (← ((below x two32 : M _).run cx).run {}).1
   questions := do
     let (cx, facts) ← leafCx
-    let facts := facts.filter fun (t, _) => (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isNone
+    -- not the premises with cases: a solver would split them for every question
+    let facts := facts.filter fun (t, _) => (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat || e.isAppOfArity ``Or 2).isNone
     -- The tests of the path speak of the same words by name, so they decide without the equations of the names. With them a question about
     -- one word drags in what it was computed from, round after round.
     let near := facts.filter fun (t, _) => !(t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar

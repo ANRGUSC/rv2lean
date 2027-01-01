@@ -474,8 +474,9 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
     let found ← g.withContext do
       let goal ← instantiateMVars (← g.getType)
       for t in wide.filter (fun x => (goal.find? (· == x)).isSome) ++ plainTerms goal do
-        if failed.contains t || cut t || (half? t).isSome then continue
+        if failed.contains t || (half? t).isSome then continue
         let some vs ← values t | continue
+        if cut t && !(table[vs]?.any (·.any (·.isFVar))) then continue
         if let some ms := table[vs]? then
           if !ms.contains t then return some (t, ms)
       return none
@@ -580,11 +581,22 @@ def decideCases (tool : Tool) : TacticM Unit := do
         if stuck.contains a[1]! then continue
         let us := t.getAppFn.constLevels!
         let mut h? := none
+        -- the condition itself, if it is a test that is still a Boolean
+        let test? : Option (Expr × Expr) := do
+          let (ty, d, b) ← (a[1]!).app3? ``Eq
+          guard (ty.isConstOf ``Bool && d.isAppOfArity ``Decidable.decide 2 && b.isConstOf ``Bool.true)
+          return (d.getArg! 0, d.getArg! 1)
         for ask in questions do
-          if let some h ← ask a[1]! then
+          let yes? ← match test? with
+            | some (p, i) => return' (← ask p) fun h => mkApp3 (.const ``decide_eq_true []) p i h
+            | none => ask a[1]!
+          if let some h := yes? then
             h? := some (mkAppN (.const ``if_pos us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!])
             break
-          if let some h ← ask (notE a[1]!) then
+          let no? ← match test? with
+            | some (p, i) => return' (← ask (notE p)) fun h => .lam `e a[1]! (.app h (mkApp3 (.const ``of_decide_eq_true []) p i (.bvar 0))) .default
+            | none => ask (notE a[1]!)
+          if let some h := no? then
             h? := some (mkAppN (.const ``if_neg us) #[a[1]!, a[2]!, h, a[0]!, a[3]!, a[4]!])
             break
         let some h := h? | stuck := stuck.insert a[1]!
@@ -595,6 +607,8 @@ def decideCases (tool : Tool) : TacticM Unit := do
     let some g' := next | break
     g := g'
   replaceMainGoal [g]
+where
+  return' (h? : Option Expr) (f : Expr → Expr) : MetaM (Option Expr) := return h?.map f
 
 /-- A proof of `¬ t`, where `t` is made of cases that are each against the facts, and the number of cases that are not. A premise like "the test
 holds now, or after a round, or after two" has one case for each round. -/
