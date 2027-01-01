@@ -47,6 +47,7 @@ theorem N.xor_low {x a b : Nat} (h : x = V.xor a b) : x % 2 = (a % 2 + b % 2) % 
   rw [e]
   rcases Nat.mod_two_eq_zero_or_one a with c | c <;> rcases Nat.mod_two_eq_zero_or_one b with d | d <;> simp [c, d]
 
+theorem N.two_bounds {a b : Nat} (h : a = b) : a ≤ b ∧ b ≤ a := by omega
 theorem N.xor_bits (a b : Nat) : V.xor (a % 2) (b % 2) = (a % 2 + b % 2) % 2 := by
   unfold V.xor
   rcases Nat.mod_two_eq_zero_or_one a with c | c <;> rcases Nat.mod_two_eq_zero_or_one b with d | d <;> simp [c, d]
@@ -117,17 +118,31 @@ def roundTool : RoundMatch.Tool where
       let text ← near.mapM fun (t, _) => do return toString (← ppExpr t)
       noteLine fun _ => s!"tests: {(" ;; ".intercalate text.toList).replace "\n" " "}"
     let two := lit 2
-    let facts := facts ++ facts.filterMap fun (t, h) => do
+    let lows := facts.filterMap fun (t, h) => do
       let (_, x, v) ← t.app3? ``Eq
       guard x.isFVar
       let (a, b) ← isV "xor" v
       return (eqNat (modN x two) (modN (addN (modN a two) (modN b two)) two), mkAppN (.const ``N.xor_low []) #[x, a, b, h])
+    /- The low bit of a name in the question, and the tests about the same words. They are given as two bounds: an equation about a name counts
+    as its definition, and definitions of names that only such facts speak of would be left out. -/
+    let around (c : Expr) : Array (Expr × Expr) := Id.run do
+      let vars (e : Expr) := (collectFVars {} e).fvarIds
+      let mine := vars c
+      let first := lows.filter fun (t, _) => (vars ((t.getArg! 1))).any mine.contains && ((t.getArg! 1).getArg! 4).isFVar && mine.contains ((t.getArg! 1).getArg! 4).fvarId!
+      if first.isEmpty then return #[]
+      let more := first.flatMap fun (t, _) => vars t
+      let defs := facts.filter fun (t, _) => (t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar && more.contains x.fvarId!
+      let words := more ++ defs.flatMap fun (t, _) => vars t
+      let tests := near.filter fun (t, _) => (t.app3? ``Eq).any (fun (ty, x, _) => ty == nat && !x.isFVar) && (vars t).size > 0 && (vars t).any words.contains
+      return (first ++ tests).map fun (t, h) =>
+        let (a, b) := (t.getArg! 1, t.getArg! 2)
+        (mkApp2 (.const ``And []) (leN a b) (leN b a), mkAppN (.const ``N.two_bounds []) #[a, b, h])
     return #[settle cx near, fun c => do
       -- with the equations only a question about names: one that still holds inputs is about a round that was not matched, and the solver does
       -- not look at its limit while it takes such a term apart
       if (c.find? fun e => e.isAppOfArity ``BitVec.toNat 2).isSome || (RoundMatch.plainTerms c).size > 8 then return none
       let now ← IO.getNumHeartbeats
-      tryCatchRuntimeEx (withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 20000000}) (settle cx facts c)) fun _ => return none]
+      tryCatchRuntimeEx (withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 20000000}) (settle cx (facts ++ around c) c)) fun _ => return none]
   theorem' t pf := addTheorem t pf
   note := noteLine
   loud := return (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2")
