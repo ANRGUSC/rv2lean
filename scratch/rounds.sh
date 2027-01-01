@@ -1,9 +1,9 @@
 #!/bin/bash
 # hosted-run: the named cases of tests/rounds.sh (own examples), label and seconds of each, and the end of each log
 mkdir -p build/shim; for p in clang ld.lld; do command -v $p-19 > /dev/null || ln -sf "$(command -v $p-18 || command -v $p)" build/shim/$p-19; done; export PATH=$PWD/build/shim:$PATH
-export RV2LEAN_NOTES=${NOTES-1}
+export RV2LEAN_NOTES=${NOTES-2}
 for c in "$@"; do
-  LIMIT=${LIMIT:-240} timeout 700 tests/rounds.sh $c > "$ADHOC_OUT/$c.txt" 2>&1; x=$?
+  LIMIT=${LIMIT:-130} timeout 700 tests/rounds.sh $c > "$ADHOC_OUT/$c.txt" 2>&1; x=$?
   python3 - $c $x build/rounds/$c.json <<'PY'
 import json, sys
 c, x, f = sys.argv[1:]
