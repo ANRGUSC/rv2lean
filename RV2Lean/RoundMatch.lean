@@ -234,8 +234,13 @@ def ops (t : Tool) (e : Expr) : Nat := min 2 ((wordTerms t e).filter fun x => !(
 one function share their first rounds. An entry without a name could not be proved. -/
 initialize proved : IO.Ref (Std.HashMap Expr (Option Name)) ← IO.mkRef {}
 
-/-- A made-up byte, the same on every run. -/
-def madeUp (k i : Nat) : Nat := ((i + 1) * 2654435761 + (k + 1) * 40503 * (i + 7) + (i * i + k) * 97) / 8 % 256
+/-- A made-up byte, the same on every run. The steps are those of splitmix64, so that no bit follows from others. -/
+def madeUp (k i : Nat) : Nat :=
+  let m := 2 ^ 64
+  let z := ((k + 1) * 1000 + i + 1) * 0x9e3779b97f4a7c15 % m
+  let z := (z ^^^ (z >>> 30)) * 0xbf58476d1ce4e5b9 % m
+  let z := (z ^^^ (z >>> 27)) * 0x94d049bb133111eb % m
+  (z ^^^ (z >>> 31)) % 256
 
 /-- Write XOR, AND and OR of two numbers that are given by their halves with the operations of the run on the halves, in the
 order of the operands that the goal has already. -/
@@ -556,7 +561,8 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
       tool.note fun _ => "rounds: not proved"
     let some h := h? | do
       failed := failed.insert t
-      missed := missed.insert t
+      -- a sum or a product may be part of a word that is cut to its length
+      unless t.isAppOfArity ``HAdd.hAdd 6 || t.isAppOfArity ``HMul.hMul 6 do missed := missed.insert t
       -- a few wrong guesses are cheap, many mean that the leaf is not of this kind
       wrong := wrong + 1
       if wrong > 8 then break

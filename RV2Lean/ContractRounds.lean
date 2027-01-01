@@ -13,6 +13,57 @@ theorem N.both_and {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
 theorem N.both_or {a b c d : Nat} (ha : a < 4294967296) (hc : c < 4294967296) :
     (a + 4294967296 * b) ||| (c + 4294967296 * d) = V.or a c + 4294967296 * V.or b d := RoundMatch.both_or ha hc
 
+/-! What a test that puts single bits together says, in numbers. -/
+theorem N.bit_mask (x M k : Nat) (h : M = 2 ^ k) : V.and x M = M * (x / M % 2) := by
+  subst h
+  unfold V.and
+  have e : x &&& 2 ^ k = 2 ^ k * (x / 2 ^ k % 2) := by
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.testBit_and, Nat.testBit_two_pow]
+    by_cases hi : k = i
+    · subst hi
+      rcases Nat.mod_two_eq_zero_or_one (x / 2 ^ k) with c | c
+      · simp [c, Nat.testBit_eq_decide_div_mod_eq]
+      · simp [c, Nat.testBit_eq_decide_div_mod_eq, Nat.div_self (Nat.two_pow_pos k)]
+    · rcases Nat.mod_two_eq_zero_or_one (x / 2 ^ k) with c | c
+      · simp [c, hi]
+      · simp [c, hi, Nat.testBit_two_pow]
+  exact e
+theorem N.or_zero (a b : Nat) : (V.or a b = 0 ∧ a = 0 ∧ b = 0) ∨ (0 < V.or a b ∧ 0 < a + b) := by
+  unfold V.or
+  rcases Nat.eq_zero_or_pos (a ||| b) with h | h
+  · exact .inl ⟨h, Nat.or_eq_zero_iff.mp h⟩
+  · refine .inr ⟨h, ?_⟩
+    rcases Nat.eq_zero_or_pos (a + b) with c | c
+    · have : a = 0 ∧ b = 0 := by omega
+      simp [this.1, this.2] at h
+    · exact c
+
+/-- The facts of `N.bit_mask` and `N.or_zero` for the words in the tests `facts`. -/
+def bitFacts (facts : Array (Expr × Expr)) : Array (Expr × Expr) := Id.run do
+  let mut out := #[]
+  let mut seen : Std.HashSet Expr := {}
+  for (t, _) in facts do
+    for e in RoundMatch.wordTerms bare t do
+      if seen.contains e then continue
+      seen := seen.insert e
+      if let some (x, m) := isV "and" e then
+        if let some M := litOf? m then
+          if M > 0 && M == 2 ^ M.log2 then
+            out := out.push (eqNat e (mulN m (modN (divN x m) (lit 2))), mkAppN (.const ``N.bit_mask []) #[x, m, lit M.log2, reflNat m])
+      if let some (a, b) := isV "or" e then
+        let z := lit 0
+        out := out.push (mkApp2 (.const ``Or []) (mkApp2 (.const ``And []) (eqNat e z) (mkApp2 (.const ``And []) (eqNat a z) (eqNat b z)))
+          (mkApp2 (.const ``And []) (ltN z e) (ltN z (addN a b))), mkApp2 (.const ``N.or_zero []) a b)
+  return out
+where
+  /-- enough of the tool to find its words -/
+  bare : RoundMatch.Tool := {
+    isWord := fun c => c.getPrefix == `RV2Lean.Contract.V && c != ``V.ltu && c != ``V.lts, isRead := fun _ => false, isTest := fun _ => false
+    eval := fun _ _ => none, test := fun _ _ => none, halves := id, xor := (.anonymous, .anonymous), and := (.anonymous, .anonymous)
+    or := (.anonymous, .anonymous), below := fun _ => return none, questions := return #[], theorem' := fun _ h => return h }
+
 /-- The words of this tool are the constants `V.*`. -/
 def roundTool : RoundMatch.Tool where
   isWord c := c.getPrefix == `RV2Lean.Contract.V && c != ``V.ltu && c != ``V.lts
@@ -42,6 +93,7 @@ def roundTool : RoundMatch.Tool where
     -- The tests of the path speak of the same words by name, so they decide without the equations of the names. With them a question about
     -- one word drags in what it was computed from, round after round.
     let near := facts.filter fun (t, _) => !(t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar
+    let near := near ++ bitFacts near
     return #[settle cx near, fun c => do
       -- with the equations only a question about names: one that still holds inputs is about a round that was not matched, and the solver does
       -- not look at its limit while it takes such a term apart
