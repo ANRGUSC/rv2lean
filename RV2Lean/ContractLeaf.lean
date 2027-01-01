@@ -1422,7 +1422,7 @@ macro_rules
         -- into bytes.
         simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq,
-          -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod] at *
+          -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod, -Nat.xor_mod_two_eq_one] at *
         try simp only [decide_eq_true_eq] at *
         contract_note "unfolded"
         contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near | contract_same_words)
