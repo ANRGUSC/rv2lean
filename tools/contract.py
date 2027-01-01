@@ -300,6 +300,7 @@ SUMMARIES = 2 / 3       # share of the time left for that attempt
 
 
 ANY_DATA = 1 / 6         # share of the time left for a proof that assumes no start value of writable data, if the run reads one
+ANY_DATA_LONG = 1 / 10   # the same after a long dry run, which has used much of the time
 
 
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
@@ -351,7 +352,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     if start_class(image, data)[0] != 'unconditional':
         # The run reads start values of writable data. First without them: the stronger claim. Then with all of them, whichever the run reads.
         t = time.time()
-        r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], left() * ANY_DATA, long)
+        r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], left() * (ANY_DATA_LONG if long else ANY_DATA), long)
         row['any_data'] = 'proved' if r == 0 else r if isinstance(r, str) else first_error(log)
         row['any_data_seconds'] = round(time.time() - t, 1)
         if r == 0:
