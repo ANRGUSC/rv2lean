@@ -293,8 +293,8 @@ def start_data(image, loaded, written):
     return out
 
 
-# A dry run that unrolls its loops and needs more than this share of the step limit: the proof tries loop summaries first. A share of the limit and no
-# number of its own: the proof takes several times as long as the dry run and keeps a term for every step.
+# The proof tries loop summaries first if the dry run needs more than this share of the step limit and has unrolled a loop that has a summary (`spared`).
+# A long run alone says little: if the values of a loop are numbers on each path, 300000 steps are proved in two minutes, and no summary fits.
 LONG = 1 / 4
 SUMMARIES = 2 / 3       # share of the time left for that attempt
 
@@ -346,7 +346,7 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, summaries))
         return lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', time_limit, memory, cpus)
 
-    long = s['steps'] > LONG * steps and s['loop_trials'] > 0
+    long = s['steps'] > LONG * steps and s['spared'] > 0
     r = None
     if start_class(image, data)[0] != 'unconditional':
         # The run reads start values of writable data. First without them: the stronger claim. Then with all of them, whichever the run reads.

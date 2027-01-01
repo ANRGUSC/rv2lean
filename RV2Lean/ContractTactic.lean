@@ -265,6 +265,8 @@ structure Stats where
   /-- loops with a summary, and plans that were tried -/
   loops : Nat := 0
   trials : Nat := 0
+  /-- branches of loops that were unrolled although they have a plan for a summary -/
+  spared : Nat := 0
   loopsAt : Std.HashMap Nat (Option (Nat × Nat)) := {}
   /-- saved states at the heads of loops, and their number -/
   snaps : Std.HashMap Nat (St × Cx) := {}
@@ -3229,7 +3231,7 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
   if p?.isNone then modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
   let some p := p? | return none
   if p.short && !stuck && !cx.eager && cx0.index.isEmpty then
-    modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
+    modify fun s => {s with spared := s.spared + 1, asked := s.asked.insert st.pc (n + 1)}
     return none
   modify fun s => {s with plans := s.plans.insert k p}
   return some k
@@ -3898,7 +3900,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (summaries :=
   let t1 ← IO.monoMsNow
   let js := Json.mkObj [("frame", toJson stats.deep), ("loaded", toJson stats.fresh.toList), ("written", toJson stats.dirty.toList),
     ("steps", toJson stats.steps), ("paths", toJson stats.paths), ("omega", toJson stats.calls), ("omega_ms", toJson stats.omegaMs),
-    ("leaf_ms", toJson stats.leafMs), ("loops", toJson stats.loops), ("loop_trials", toJson stats.trials),
+    ("leaf_ms", toJson stats.leafMs), ("loops", toJson stats.loops), ("loop_trials", toJson stats.trials), ("spared", toJson stats.spared),
     ("tables", toJson stats.tables), ("ms", toJson (t1 - t0))]
   logInfo m!"contract-run {js.compress}"
   if dry then goal.admit else goal.assign pf
