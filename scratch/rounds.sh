@@ -12,5 +12,5 @@ except Exception: r = {}
 q = r.get('run') or {}
 print(c, 'exit', x, r.get('label'), r.get('seconds'), 'paths', q.get('paths'), 'named', q.get('named'), 'joined', q.get('joined'), 'loops', q.get('loops'), r.get('cause', '')[:300])
 PY
-  for f in build/rounds/$c/out/*.probe.log build/rounds/$c/out/*.rounds.log $(ls build/rounds/$c/out/*.log | grep -v "probe\|rounds"); do echo "== $f" >> "$ADHOC_OUT/$c.txt"; tail -c 25000 "$f" >> "$ADHOC_OUT/$c.txt"; done
+  for f in build/rounds/$c/out/*.probe.log build/rounds/$c/out/*.rounds.log $(ls build/rounds/$c/out/*.log | grep -v "probe\|rounds"); do echo "== $f" >> "$ADHOC_OUT/$c.txt"; tail -c 220000 "$f" >> "$ADHOC_OUT/$c.txt"; done
 done
