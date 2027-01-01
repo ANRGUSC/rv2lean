@@ -103,6 +103,9 @@ def roundTool : RoundMatch.Tool where
     let bits := bitFacts near
     let near := near ++ bits
     let facts := facts ++ bits
+    if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
+      let text ← near.mapM fun (t, _) => do return toString (← ppExpr t)
+      noteLine fun _ => s!"tests: {(" ;; ".intercalate text.toList).replace "\n" " "}"
     let two := lit 2
     let facts := facts ++ facts.filterMap fun (t, h) => do
       let (_, x, v) ← t.app3? ``Eq
