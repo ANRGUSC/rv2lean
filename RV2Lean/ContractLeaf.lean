@@ -1,5 +1,6 @@
 import RV2Lean.ContractClass
 import RV2Lean.ContractFloor
+import RV2Lean.ContractRounds
 import RV2Lean.ContractTruthTac
 
 /-! What remains at the end of a path is a statement about numbers and byte lists. These
@@ -669,7 +670,8 @@ elab "contract_classes" : tactic => do
 
 /-- Close equations about words that are computed from products, in the normal form of
 [`ContractFloor`](ContractFloor.lean). Goals with the same names share their normal forms. The rest of the goals stay. -/
-elab "contract_floor" : tactic => do
+syntax "contract_floor" (&"carries")? : tactic
+elab_rules : tactic | `(tactic| contract_floor $[carries%$carries]?) => do
   let mut st : Floor.FSt := {}
   let mut seen : Option (Array FVarId) := none
   let mut facts : Array (Expr × Expr) := #[]
@@ -693,14 +695,24 @@ elab "contract_floor" : tactic => do
           return some (m - 1, mkAppN (.const ``Floor.lt_hi []) #[e, lit m, lit (m - 1), h, reflTrue]) }
       let goal ← instantiateMVars (← g.getType)
       unless goal.isAppOfArity ``Eq 3 && goal.getArg! 0 == nat && Floor.wide st.names goal do return (false, st, facts)
+      let again : MetaM Bool := do
+        -- the second try, with `carries` only: the carry of a sum as a quotient, which the first reading leaves as a comparison
+        if carries.isNone then return false
+        try
+          let (r, _) ← (Floor.close goal facts).run { names := st.names, upper := st.upper, carry := true }
+          let some h := r | return false
+          g.assign (← addTheorem goal h)
+          trace[RV2Lean.contract] "a leaf closed with carries as quotients"
+          return true
+        catch _ => return false
       try
         let (r, st') ← (Floor.close goal facts).run st
-        let some h := r | return (false, st', facts)
+        let some h := r | return (← again, st', facts)
         g.assign (← addTheorem goal h)
         return (true, st', facts)
       catch ex =>
         trace[RV2Lean.floor] "contract_floor: {ex.toMessageData}"
-        return (false, st, facts)
+        return (← again, st, facts)
     seen := some (← g.withContext do return (← getLCtx).getFVarIds)
     st := st'
     facts := facts'
@@ -1322,18 +1334,127 @@ macro_rules
       all_goals contract_shape
       all_goals (try simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, N.le_slice, N.le_none, -List.getD_eq_getElem?_getD] at $h:ident)))
 
+/-- `contract_when_false => tac` runs `tac` if the goal is `False`, the leaf of a path that the premises should exclude, and
+`contract_unless_false => tac` if a goal is left and it is not. So such a leaf has its own short route, and its error is its own. -/
+elab "contract_when_false" "=>" tac:tacticSeq : tactic => do
+  let g :: _ ← getUnsolvedGoals | return
+  if (← instantiateMVars (← g.getType)).consumeMData.isConstOf ``False then evalTactic tac
+/-- A mark in the leaves of the run by rounds. It says nothing. -/
+def marked : MetaM Bool := do
+  for d in ← getLCtx do if (← instantiateMVars d.type).isConstOf ``ByRounds then return true
+  return false
+/-- `contract_by_rounds => tac` runs `tac` in such a leaf, and `contract_unless_rounds => tac` in any other. Nothing happens if no goal is left. -/
+elab "contract_by_rounds" "=>" tac:tacticSeq : tactic => do
+  let g :: _ ← getUnsolvedGoals | return
+  if ← g.withContext marked then evalTactic tac
+elab "contract_unless_rounds" "=>" tac:tacticSeq : tactic => do
+  let g :: _ ← getUnsolvedGoals | return
+  unless ← g.withContext marked do evalTactic tac
+elab "contract_unless_false" "=>" tac:tacticSeq : tactic => do
+  let g :: _ ← getUnsolvedGoals | return
+  unless (← instantiateMVars (← g.getType)).consumeMData.isConstOf ``False do evalTactic tac
+
+/-- Close `False` from a premise with conditionals whose conditions the facts of the path decide, such as "one of the next
+`n` values passes the test" against `n` failed tests. The premises with conditionals move into the goal, where `contract_ite`
+asks the facts, and what is left must be plainly false. Nothing here searches. -/
+elab "contract_refute" : tactic => do
+  let g ← getMainGoal
+  let ids ← g.withContext do
+    let mut ids : Array FVarId := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      let ty ← instantiateMVars d.type
+      if (← isProp ty) && (ty.find? (·.isAppOfArity ``ite 5)).isSome then ids := ids.push d.fvarId
+    return ids
+  -- a premise without conditionals is about the last round itself
+  if ids.isEmpty then
+    let (pf?, open') ← g.withContext do
+      let asks ← roundTool.questions
+      let ask (c : Expr) : MetaM (Option Expr) := do
+        for q in asks do if let some h ← q c then return some h
+        return none
+      let mut best := 0
+      for d in (← getLCtx).foldl (fun ds d => d :: ds) [] do
+        if d.isImplementationDetail then continue
+        let t := (← instantiateMVars d.type).consumeMData
+        if (t.app3? ``Eq).any (·.2.1.isFVar) || t.isAppOfArity ``LT.lt 4 && (t.getArg! 2).isFVar then continue
+        if (RoundMatch.spoken roundTool t).isEmpty then continue
+        let (h?, n) ← RoundMatch.against ask t
+        if let some h := h? then return (some (Expr.app h d.toExpr), 0)
+        -- a premise that offers one case for each round
+        if t.isAppOfArity ``Or 2 then best := if best == 0 then n else min best n
+      return (none, best)
+    roundsLeft.set open'
+    if pf?.isNone && (← roundTool.loud) then
+      let text := toString (← ppGoal g)
+      noteLine fun _ => s!"refute: left {((text.take 3000).toString ++ " .... " ++ (text.drop (text.length - 7000)).toString).replace "\n" " "}"
+    let some pf := pf? | throwError "contract_refute: no premise against the tests of the path"
+    g.assign pf
+    replaceMainGoal []
+    return
+  let (_, g) ← g.revert ids (preserveOrder := true)
+  replaceMainGoal [g]
+  evalTactic (← `(tactic| contract_decided))
+  -- if conditionals are left, as many more rounds could decide them
+  let left := (RoundMatch.pieces (← instantiateMVars (← (← getMainGoal).getType))).filterMap fun p => if (RoundMatch.outer? p).isSome then some (RoundMatch.nested p) else none
+  if left.size == ids.size then roundsLeft.set (left.foldl (fun m n => if m == 0 then n else min m n) 0)
+  evalTactic (← `(tactic| intros))
+  try
+    evalTactic (← `(tactic| first | contradiction
+                                  | (simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, reduceCtorEq, and_false, false_and] at *; done)))
+  catch ex =>
+    if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
+      let text : String := toString (← ppGoal (← getMainGoal))
+      noteLine fun _ => s!"refute: left {text.replace "\n" " "}"
+    throw ex
+
 syntax "contract_leaf" "[" ident,* "]" : tactic
 macro_rules
   | `(tactic| contract_leaf [$xs,*]) => `(tactic| (
       intros
-      contract_pin
-      try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
-      try contract_strings
-      simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
-        Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
-      all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
-        CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
-      all_goals contract_ite
+      contract_by_rounds =>
+        contract_note "start"
+        contract_pin
+        try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+        try contract_strings
+        contract_note "unfolded once"
+        -- a remainder inside a product or a sum stays: it is the word of the round before, which has a name. So does a quotient that is cut
+        -- into bytes.
+        simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
+          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq,
+          -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod, -Nat.xor_mod_two_eq_one] at *
+        try simp only [decide_eq_true_eq] at *
+        contract_note "unfolded"
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near | contract_same_words)
+        contract_note "rounds done"
+      contract_when_false =>
+        contract_opaque
+        contract_refute
+        done
+      contract_unless_false => (
+      contract_unless_rounds =>
+        contract_pin
+        try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, $[$xs:ident],*, BitVec.truncate_eq_setWidth, N.toInt32] at *
+        try contract_strings
+        simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
+          Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul] at *
+        all_goals (try (contract_range; simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes,
+          CC2Lean.le, Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq, Nat.div_div_eq_div_mul]))
+      contract_by_rounds =>
+        contract_decided
+        -- the first conditional that holds has opened a `match` of the contract
+        try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, ↓beq_iff_eq, BitVec.toNat_eq, BitVec.toNat_ofNat, List.cons.injEq,
+          Option.isSome_some, true_and, and_true]
+        -- what the `match` has brought to light
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near | contract_same_words)
+        contract_opaque
+        -- the high word of a product as a quotient, which has its small bound where it is the index of a table
+        try simp only [N.mulhu_open] at *
+        contract_same
+      -- by rounds the tests of the path have decided what they can, and the solver would take the other rounds apart
+      contract_unless_rounds =>
+        all_goals contract_ite
+      contract_note "conditionals asked"
       all_goals (try (contract_strings; simp [CC2Lean.splice, BitVec.toNat_eq]))
       all_goals contract_min
       all_goals contract_slices
@@ -1344,5 +1465,9 @@ macro_rules
       all_goals contract_mod
       all_goals (repeat' apply And.intro)
       all_goals contract_filled
-      contract_end))
+      contract_note "the rules"
+      contract_by_rounds =>
+        all_goals (try simp only [N.cat_pair, N.cat_four, N.byte_rest, N.byte_first, N.byte_only, Nat.reducePow])
+        contract_shared => contract_end
+      contract_end)))
 end RV2Lean.Contract.Auto

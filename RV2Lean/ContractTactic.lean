@@ -1,5 +1,6 @@
 import Lean
 import RV2Lean.ContractLoop
+import RV2Lean.ContractFold
 import RV2Lean.ContractTable
 
 /-! The tactic that runs a function symbolically. It is a search program: it chooses lemmas
@@ -114,6 +115,14 @@ structure St where
   atHead : Bool := false
   /-- the loops the path is in: first and last instruction, length, and the number of the saved state at the first arrival -/
   heads : List (Nat × Nat × Nat × Nat) := []
+  /-- the branches that this path has split at, one entry for each time -/
+  opens : List Nat := []
+  /-- how many of them only skip a few computing instructions -/
+  dias : Nat := 0
+  /-- the path stayed in a loop at a branch that was open for this many times, and the premises were not asked yet -/
+  ask : Nat := 0
+  /-- the registers have their names for this arrival at the head of a loop -/
+  named : Bool := false
   /-- the product of the numbers of values for which this path was split on an input -/
   fan : Nat := 1
   deriving Inhabited
@@ -241,6 +250,12 @@ structure Cx where
   index : Array Expr := #[]
   loop : Option LoopIn := none
   trial : Option Trial := none
+  /-- the run by rounds: branches over a few computing instructions are joined, and registers get names at the heads of loops -/
+  fold : Bool := false
+  /-- don't look for a place where a run by rounds could help -/
+  noFold : Bool := false
+  /-- the names: for each, its bound and its equation, with their proofs -/
+  names : Array (Expr × Expr) := #[]
   /-- the second run: summaries come first, and inputs with many values are not split on -/
   eager : Bool := false
   /-- stop when the splits on inputs multiply, so that the second run starts early -/
@@ -272,6 +287,12 @@ structure Stats where
   plans : Std.HashMap Nat Plan := {}
   /-- trial runs so far for a branch -/
   asked : Std.HashMap Nat Nat := {}
+  /-- branches joined and names given in the run by rounds, and paths that the premises exclude -/
+  joined : Nat := 0
+  named : Nat := 0
+  cut : Nat := 0
+  /-- in the run by rounds, the round from which on the premises are asked again whether they exclude another one -/
+  askFrom : Nat := 0
   /-- tables that were read at an index without a small range: block, place and length, with the number and the proof that the block
   holds it; the largest entry for a length and a distance of entries, with its proof; and how many such reads there were -/
   tabs : Std.HashMap (Nat × Nat × Nat) (Expr × ByteArray × Expr) := {}
@@ -279,6 +300,17 @@ structure Stats where
   tables : Nat := 0
 
 abbrev M := ReaderT Cx (StateRefT Stats MetaM)
+
+/-- A line on standard error while the run goes on, if the variable `RV2LEAN_NOTES` is set. Messages of Lean come only at the end,
+and a run that is stopped at the time limit shows none. Numbers and plain words only. -/
+def noteLine (s : Unit → String) : IO Unit := do
+  if (← IO.getEnv "RV2LEAN_NOTES").isSome then
+    let line := s!"note {(← IO.monoMsNow) % 10000000} {s ()}"
+    -- from a thread of its own: the streams of the thread that elaborates are kept for the messages
+    discard <| IO.asTask (prio := .dedicated) (IO.eprintln line)
+def note (s : Unit → String) : M Unit := do
+  let t ← get
+  noteLine fun _ => s!"steps {t.steps} paths {t.paths} omega {t.calls}: {s ()}"
 
 def St.reg (st : St) (r : Nat) : Expr := (st.regs.get r).getD (lit 0)
 def projs (n : Nat) (e : Expr) : Expr := n.fold (fun _ _ e => .proj ``And 0 e) e
@@ -416,6 +448,12 @@ where
       let (n, k) ← ub a[4]!
       let q := max m n
       return (q, mkAppN (.const ``lt_sel []) #[a[0]!, a[1]!, a[2]!, a[3]!, a[4]!, lit q, raise a[3]! h m q, raise a[4]! k n q])
+    | some ``ite =>
+      unless a.size == 5 && a[0]! == nat do throwError "no bound for {x}"
+      let (m, h) ← ub a[3]!
+      let (n, k) ← ub a[4]!
+      let q := max m n
+      return (q, mkAppN (.const ``N.lt_ite []) #[a[1]!, a[2]!, a[3]!, a[4]!, lit q, raise a[3]! h m q, raise a[4]! k n q])
     | some ``BitVec.toNat =>
       match litOf? a[0]! with
       | some 8 => return (256, lem "lt_bv8" #[a[1]!])
@@ -1995,10 +2033,12 @@ def dressed (t : TN) (f : Expr) : Expr :=
     mkApp5 (.const ``ite [1]) nat (eqNat j (lit k)) (mkApp2 (.const ``instDecidableEqNat []) j (lit k)) (t.get k).get! e) .default
 
 /-- The path arrived at the caller: state the leaf and hand it to the leaf tactic. -/
-def finishPath (st : St) : M Expr := do
+def finishPath (st : St) (absurd := false) : M Expr := do
   let cx ← read
-  modify fun s => {s with paths := s.paths + 1}
+  note fun _ => s!"end of a path at {st.pc}, facts {st.facts.size}, names {cx.names.size / 2}{if absurd then ", for a contradiction" else ""}"
+  unless absurd do modify fun s => {s with paths := s.paths + 1}
   for r in saved do
+    if absurd then break
     let want := mkApp2 (.const ``look []) cx.s (toExpr r)
     unless st.reg r.val == want do throwError "register x{r.val} is not restored: {st.reg r.val}"
   if cx.dry then return default
@@ -2017,7 +2057,7 @@ def finishPath (st : St) : M Expr := do
       if let some h ← prove? st (eqNat x (lit n)) then pins := pins.push (eqNat x (lit n), h)
   let changed := !cx.index.isEmpty
   -- how much of each region to spell out
-  let mut terms := #[a, b] ++ st.facts
+  let mut terms := #[a, b] ++ st.facts ++ cx.names.map (·.1)
   for t in st.mem do for k in t.keys 0 1 do terms := terms.push (t.get k).get!
   let filled := (cx.blocks.extract 1 (cx.regions.size + 1)).filterMap fun b => if b.layers.isEmpty then none else some b.start
   let mut views : Array (Nat × Bool × Expr) := #[]
@@ -2158,17 +2198,24 @@ def finishPath (st : St) : M Expr := do
     if all then some (eqNat len (lit m), h) else if m = 0 then none else
       some (eqNat (mkApp2 (.const ``List.length [0]) bv8 (mkApp3 (.const ``List.drop [0]) bv8 (lit m) cx.regions[k]!)) (subN len (lit m)),
         mkApp3 (.const ``List.length_drop [0]) bv8 (lit m) cx.regions[k]!)
+  -- In the run by rounds, a premise of the contract that chooses between cases stands in the leaf only as the contract writes it. A
+  -- second copy in the form of the run's facts would have to be matched with the names a second time.
+  let cases (t : Expr) : Bool := (t.find? fun e => e.isAppOfArity ``ite 5 && e.getArg! 0 != nat).isSome
+  let facts := if !cx.fold then facts else facts.filter fun (t, _) => !cases t
   let facts := facts ++ lens ++ pins
   let facts := if cx.eager then facts ++ facts.filterMap fun (t, h) => firstFact cx.firsts t h else facts
+  let facts := facts ++ cx.names
+  let facts := if cx.fold then facts.push (.const ``ByRounds [], .const ``True.intro []) else facts
   let abs := getds ++ drops
   -- Values get names, so that no step of the leaf evaluates them inside the contract.
   let mut vals : Array Expr := #[]
-  let simple (e : Expr) : Bool := (litOf? e).isSome || e.isAppOf ``BitVec.toNat
-  if cx.target.face.returns.isSome then
+  let simple (e : Expr) : Bool := (litOf? e).isSome || e.isAppOf ``BitVec.toNat || e.isFVar
+  if cx.target.face.returns.isSome && !absurd then
     if !simple a then vals := vals.push a
     if cx.target.face.returns == some .u64 || cx.target.face.returns == some .i64 then
       if !simple b && !vals.contains b then vals := vals.push b
   for (_, l1) in lists do
+    if absurd then break
     let mut l := l1
     while l.isAppOfArity ``List.cons 3 do
       let v := (l.getArg! 1).appArg!
@@ -2179,6 +2226,8 @@ def finishPath (st : St) : M Expr := do
   let bare := postOf restFirst
   let post' := mkApp3 bare.getAppFn (bare.getArg! 0) (mkApp3 (bare.getArg! 1).getAppFn ((bare.getArg! 1).getArg! 0) ((bare.getArg! 1).getArg! 1)
     (swap ((bare.getArg! 1).getArg! 2))) (bare.getArg! 2)
+  -- a path that the premises exclude has nothing to show but that
+  let post' := if absurd then .const ``False [] else post'
   let stmt := (Array.range vals.size).foldr (init := post') fun i acc =>
     .forallE (.mkSimple s!"x{i}") nat ((Expr.forallE `hx (eqNat names[i]! vals[i]!) acc .default).abstract #[names[i]!]) .default
   let stmt := facts.foldr (fun (t, _) acc => .forallE `f t acc .default) stmt
@@ -2199,7 +2248,12 @@ def finishPath (st : St) : M Expr := do
   let type ← mkForallFVars used stmt
   let t0 ← IO.monoMsNow
   let m ← withLCtx {} {} (mkFreshExprMVar type)
-  let (left, _) ← (tryCatchRuntimeEx (Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
+  -- In the run by rounds a leaf that stays open must be an exception and leave no message: the first way then runs
+  -- to its end. In the first way an open leaf is an error message of the leaf tactic, as it always was.
+  let strict : MetaM (List MVarId × Lean.Elab.Term.State) :=
+    (Lean.Elab.Term.withoutErrToSorry (Lean.Elab.Term.withSynthesize
+      (Lean.Elab.Tactic.run m.mvarId! (Lean.Elab.Tactic.withoutRecover (Lean.Elab.Tactic.evalTactic cx.leaf))))).run {} {}
+  let (left, _) ← (tryCatchRuntimeEx (if absurd || cx.fold then strict else Lean.Elab.runTactic m.mvarId! cx.leaf) fun ex => do
     throwError "leaf at end of path {(← get).paths} open:\n{ex.toMessageData}")
   unless left.isEmpty do throwError "leaf at end of path {(← get).paths} open:\n{type}"
   -- an error that the tactic has only reported must stop the first run too, so that the second one can start
@@ -2217,6 +2271,7 @@ def finishPath (st : St) : M Expr := do
       (.lam `rg listlist (preOf (.bvar 0) |>.getArg! 1) .default)
       (mkApp4 (.const ``Eq.symm [1]) listlist rest restFirst rgEq)) cx.hpre
   let main := mkAppN thm (used ++ abs ++ #[prePf] ++ facts.map (·.2) ++ vals.flatMap fun v => #[v, reflNat v])
+  if absurd then return mkApp4 (.const ``Goal.absurd []) cx.E st.P (symE st) (under st main)
   let postPf := mkApp6 (.const ``Eq.trans [1]) boolT
     (postOf rest |>.getArg! 1) (postOf restFirst |>.getArg! 1) (.const ``Bool.true [])
     (mkApp6 (.const ``congrArg [1, 1]) listlist boolT rest restFirst
@@ -3179,7 +3234,9 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
   let n := (← get).asked.getD st.pc 0
   if n ≥ 4 then return none
   let some (st0, cx0) := (← get).snaps[k]? | return none
+  note fun _ => s!"plan for the loop at {head}, asked at {st.pc}"
   let p? ← withReader (fun _ => cx0) (planLoop run st0 head last len)
+  note fun _ => s!"plan {if p?.isSome then "found" else "none"}"
   if p?.isNone then modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
   let some p := p? | return none
   if p.short && !stuck && !cx.eager && cx0.index.isEmpty then
@@ -3188,6 +3245,119 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
   modify fun s => {s with plans := s.plans.insert k p}
   return some k
 
+/-! ## Rounds
+
+The run by rounds, see [`ContractFold`](ContractFold.lean). It joins branches that only skip a few computing instructions, gives names
+at the heads of loops and reads constant tables at an index. It is a way of its own, and `tools/contract.py` takes it only after the
+old way has failed or found no end in its time. Where it could help is a guess: a path meets, for the second time, an open branch that
+only skips a few computing instructions, or the same open branch of a loop while a register holds a computed value. -/
+
+/-- The old way, the old way up to the place where a run by rounds could help, or the run by rounds. -/
+inductive Way where
+  | old | ask | rounds
+  deriving BEq
+
+initialize foldId : InternalExceptionId ← registerInternalExceptionId `rvRounds
+def isFold : Exception → Bool
+  | .internal id _ => id == foldId
+  | _ => false
+
+/-- How many nested conditionals of the premises a leaf with the goal `False` could not decide. Each round decides one, so before as many
+more rounds it is useless to ask again. A wrong number costs time, not a proof: the leaf is asked again later. -/
+initialize roundsLeft : IO.Ref Nat ← IO.mkRef 0
+
+/-- A proof that the premises and the facts of the path contradict each other, if the leaf finds one. -/
+def excluded (st : St) : M (Option Expr) := do
+  try return some (← finishPath st (absurd := true)) catch ex =>
+    if (← IO.getEnv "RV2LEAN_NOTES") == some "2" then
+      let m ← ex.toMessageData.toString
+      note fun _ => s!"the leaf said: {(m.take 1500).replace "\n" " "}"
+    return none
+
+/-- A branch forward over at most eight instructions that only compute, to the place right behind them. -/
+def diamondAt (st : St) (c : CondInfo) (w : Nat) : M Bool := do
+  let next := V.add st.pc w
+  let to := V.add st.pc c.off
+  unless next < to && to ≤ next + 32 do return false
+  let mut a := next
+  let mut n := 0
+  while a < to do
+    let some (k, i, _, _) ← (do try pure (some (← fetchAt a)) catch _ => pure none) | return false
+    match aluOf st a i with
+    | some (_, .inr (op, _, y)) => if (op == "shl" || op == "shr" || op == "sra") && (litOf? y).isNone then return false
+    | some _ => pure ()
+    | none => return false
+    a := a + k
+    n := n + 1
+  return a == to && n ≤ 8
+
+/-- One value for a register that holds `a` where the branch was taken and `b` where it was not, with the proofs of
+`a = m` and `b = m` under the two conditions. A carry out of a sum of three gets its quotient, anything else a conditional. -/
+def joinedValue (st : St) (c : CondInfo) (a b : Expr) : M (Option (Expr × Expr × Expr)) := do
+  let hyes : Expr := .proj ``And 1 (.bvar 0)
+  let hno : Expr := .proj ``And 1 (.bvar 0)
+  if let some (_, t, s) := c.yes.app3? ``Eq then
+    if c.no == notE c.yes && isV "sltu" b == some (t, s) then
+      if let some hc ← below a 2 then
+        -- the summand `s` may be a sum itself
+        let (ts, k) := addends t
+        let (ss, l) := addends s
+        let mut rest := some (ts.erase a)
+        for y in ss do rest := rest.bind fun r => if r.contains y then some (r.erase y) else none
+        if let (some (x :: xs), true) := (rest, k == l && ts.contains a) then
+          let X := xs.foldl (v2 "add") x
+          let t' := v2 "add" (v2 "add" X s) a
+          let hT? ← if t' == t then pure (some (reflNat t)) else
+            (do return (← prove? st (eqNat t t')).map (·.instantiate1 (.proj ``And 0 (.bvar 0))))
+          let hX? ← below X two32
+          let hs? ← below s two32
+          if let (some hT, some hX, some hs) := (hT?, hX?, hs?) then
+            let m := divN (addN (addN X s) a) (lit two32)
+            return some (m, mkAppN (.const ``N.carry_same []) #[X, s, a, t, hX, hs, hc, hT, hyes],
+              mkAppN (.const ``N.carry_other []) #[X, s, a, t, hX, hs, hc, hT, hno])
+  let dec (q : Expr) : M (Option Expr) := do
+    try return some (← synthInstance (.app (.const ``Decidable []) q)) catch _ => return none
+  if c.no == notE c.yes then
+    let some inst ← dec c.yes | return none
+    return some (mkApp5 (.const ``ite [1]) nat c.yes inst a b, mkAppN (.const ``N.sel_pos []) #[c.yes, inst, a, b, hyes],
+      mkAppN (.const ``N.sel_neg []) #[c.yes, inst, a, b, hno])
+  if c.yes == notE c.no || c.yes.isAppOfArity ``Ne 3 then
+    let some inst ← dec c.no | return none
+    return some (mkApp5 (.const ``ite [1]) nat c.no inst b a, mkAppN (.const ``N.sel_neg []) #[c.no, inst, b, a, hyes],
+      mkAppN (.const ``N.sel_pos []) #[c.no, inst, b, a, hno])
+  return none
+
+/-- A value that was computed, not read: at the head of a loop it gets a name. Addresses and words of input bytes stay. Two
+operations make a computed value, or one operation on a value that has a name already. -/
+def computed (cx : Cx) (v : Expr) : Bool := Id.run do
+  if (litOf? v).isSome || v.isFVar || v.hasLooseBVars then return false
+  if (v.find? fun e => cx.ptrs.contains e || e == cx.sp).isSome then return false
+  -- the two words of an argument of 64 bits
+  if (v.isAppOfArity ``HMod.hMod 6 || v.isAppOfArity ``HDiv.hDiv 6) && (v.getArg! 4).isAppOfArity ``BitVec.toNat 2 then return true
+  let mut seen : Std.HashSet Expr := {}
+  let mut todo := [v]
+  let mut n := 0
+  let mut onName := false
+  while !todo.isEmpty do
+    let e := todo.head!
+    todo := todo.tail!
+    if seen.contains e then continue
+    seen := seen.insert e
+    if e.isFVar && cx.bounds.contains e && cx.names.any (fun (t, _) => t.isAppOfArity ``Eq 3 && t.getArg! 1 == e) then onName := true
+    let f := e.getAppFn
+    let a := e.getAppArgs
+    match f.constName? with
+    | some c =>
+      if c == ``V.cat || c == ``V.byte then n := n + 1 else
+      if c.getPrefix == `RV2Lean.Contract.V then
+        n := n + 1
+        todo := a.toList ++ todo
+      else if c == ``HDiv.hDiv || c == ``HMod.hMod || c == ``HAdd.hAdd || c == ``HMul.hMul || c == ``ite then
+        n := n + 1
+        todo := a.toList ++ todo
+    | none => pure ()
+    if n ≥ 2 then return true
+  return n ≥ 1 && onName
 
 mutual
 /-- Follow all paths from `st`. The result proves `Goal E P σ`. -/
@@ -3203,6 +3373,10 @@ partial def explore (st : St) : M Expr := do
     if let some pf ← arrive st then
       last ← if cx.dry then pure pf else aux g pf
       break
+    if cx.fold && !st.named && cx.trial.isNone && cx.loop.isNone then
+      if let some pf ← nameAt st then
+        last ← if cx.dry then pure pf else aux g pf
+        break
     let (st1, mark) ← enter st
     if let some k := mark then
       if cx.eager then
@@ -3211,7 +3385,7 @@ partial def explore (st : St) : M Expr := do
           last ← if cx.dry then pure pf else aux g pf
           break
       else marks := marks.push (k, ws.size)
-    st := {st1 with atHead := false}
+    st := {st1 with atHead := false, named := false}
     let next : Except Nat Next ← if marks.isEmpty then .ok <$> step st else
       try .ok <$> step st catch ex => match restartOf? ex with
         | some k => if marks.any (·.1 == k) then pure (.error k) else throw ex
@@ -3298,6 +3472,131 @@ partial def startLoop (st0 : St) (k : Nat) : M Expr := do
         mkAppN (.const ``fill_none []) #[off, size s i, g, b.start, reflNat zero], same]
     | _, _ => same := mkAppN (.const ``alike_keep []) #[b.expr, ls, ls', same]
   return mkAppN (.const ``Goal.rebase []) #[cx.E0, st0.P, listE cx.blocks, listE blocks0, symE st0, under st0 same, names inner]
+
+/-- At the head of a loop in the run by rounds: give each computed register a name. The rest of the path is explored
+under the names. -/
+partial def nameAt (st : St) : M (Option Expr) := do
+  let cx ← read
+  let some _ ← loopAt st.pc | return none
+  -- the smaller values first: a later one is written with the names of the values inside it
+  let rs := ((List.range 32).filter fun r => r ≥ 1 && computed cx (st.reg r)).toArray.qsort (fun a b =>
+    let (x, y) := ((st.reg a).approxDepth, (st.reg b).approxDepth)
+    x < y || (x == y && a < b)) |>.toList
+  note fun _ => s!"head of a loop at {st.pc}: names for {rs.length} registers"
+  return some (← go rs st #[])
+where
+  modOf (e : Expr) : Option (Expr × Nat) := do
+    guard (e.isAppOfArity ``HMod.hMod 6)
+    return (e.getArg! 4, ← litOf? (e.getArg! 5))
+  /-- `v` with the names given so far in the place of their values, and a proof of the equation. -/
+  written (given : Array (Expr × Expr × Expr × Expr)) (raw : Expr) : Expr × Option Expr := Id.run do
+    let mut v := raw
+    let mut pf : Option Expr := none
+    for (_, u, x, hx) in given do
+      if v == u || (v.find? (· == u)).isNone then continue
+      let body := v.replace fun e => if e == u then some (.bvar 0) else none
+      let v' := body.instantiate1 x
+      let h := mkApp6 (.const ``congrArg [1, 1]) nat nat u x (.lam `y nat body .default) (symNat x u hx)
+      pf := some (match pf with
+        | none => h
+        | some k => mkApp6 (.const ``Eq.trans [1]) nat raw v v' k h)
+      v := v'
+    -- the low bits of an XOR that has a name are computed apart where a test asks for them
+    if let some (a, b) := isV "xor" v then
+      if let (some (x, m), some (y, n)) := (modOf a, modOf b) then
+        if m == n && m == 2 ^ m.log2 then
+          for (_, u, z, hz) in given do
+            if u == v2 "xor" x y then
+              let v' := modN z (lit m)
+              let h := mkApp6 (.const ``Eq.trans [1]) nat v (modN u (lit m)) v'
+                (symNat (modN u (lit m)) v (mkAppN (.const ``N.xor_mod []) #[x, y, lit m, lit m.log2, reflNat (lit m)]))
+                (mkApp6 (.const ``congrArg [1, 1]) nat nat u z (.lam `y nat (modN (.bvar 0) (lit m)) .default) (symNat z u hz))
+              pf := some (match pf with
+                | none => h
+                | some k => mkApp6 (.const ``Eq.trans [1]) nat raw v v' k h)
+              return (v', pf)
+    return (v, pf)
+  go (rs : List Nat) (st : St) (given : Array (Expr × Expr × Expr × Expr)) : M Expr := do
+    let cx ← read
+    match rs with
+    | [] =>
+      let ask := st.ask
+      let st := {st with named := true, ask := 0}
+      -- the premises may exclude another round
+      if ask ≥ 2 && (cx.dry || ask ≥ (← get).askFrom) then
+        if cx.dry then
+          if ask ≥ 16 then return default
+        else
+          note fun _ => s!"ask the premises at the head {st.pc}"
+          roundsLeft.set 0
+          match ← excluded st with
+          | some pf =>
+            note fun _ => "excluded"
+            modify fun s => {s with cut := s.cut + 1}
+            return pf
+          | none =>
+            let left ← roundsLeft.get
+            note fun _ => s!"not excluded, {left} conditionals left"
+            -- one round early: the last case of a premise may be made of cases itself, and a round too late is an end that no rule can close
+            modify fun s => {s with askFrom := ask + max 1 (left - 1)}
+      explore st
+    | r :: rs =>
+      let v := st.reg r
+      -- two registers with one value share its name
+      if let some (_, u, x, hx) := given.find? (·.1 == v) then
+        -- `hx` is about the value as it is written with names
+        let same := match (written (given.filter (·.2.2.1 != x)) v).2 with
+          | none => symNat x v hx
+          | some h => mkApp6 (.const ``Eq.trans [1]) nat v u x h (symNat x u hx)
+        let st' := {st with regs := st.regs.put r x}
+        let k ← go rs st' given
+        if cx.dry then return k
+        return mkAppN (.const ``Goal.name []) #[cx.E, st.P, lit st.pc, st.regs.expr, memE st, lit r, x, leProof (r + 1) 32,
+          under st same, k]
+      let (u, eq?) := written given v
+      modify fun s => {s with named := s.named + 1}
+      withLocalDeclD (.mkSimple s!"n{(← get).named}") nat fun x => withLocalDeclD `hb (ltN x (lit two32)) fun hb =>
+        withLocalDeclD `hx (eqNat x u) fun hx => do
+          let st' := {st with regs := st.regs.put r x}
+          let cx' := {cx with bounds := cx.bounds.insert x (two32, hb), names := cx.names ++ #[(ltN x (lit two32), hb), (eqNat x u, hx)]}
+          let k ← withReader (fun _ => cx') (go rs st' (given.push (v, u, x, hx)))
+          if cx.dry then return k
+          let body ← mkLambdaFVars #[x, hb, hx] k
+          return mkAppN (.const ``Goal.fresh []) #[cx.E, st.P, lit st.pc, st.regs.expr, memE st, lit r, u, leProof (r + 1) 32,
+            under st (eq?.getD (reflNat v)), body]
+
+/-- Join the two ways of a branch over a few computing instructions: run them, give each register that differs one value, and
+go on once from the place where they meet. -/
+partial def merge (st : St) (c : CondInfo) (w : Nat) (either : Expr → Expr → Expr) : M (Option Next) := do
+  let cx ← read
+  let to := V.add st.pc c.off
+  let s1 := fact {st with pc := to} c.yes
+  let mut s2 := fact {st with pc := V.add st.pc w} c.no
+  let mut ws : Array (Expr → Expr) := #[]
+  while s2.pc != to do
+    match ← step s2 with
+    | .go s w => ws := ws.push w; s2 := s
+    | .done _ => return none
+  let mut n1 : Array (Expr → Expr) := #[]
+  let mut n2 : Array (Expr → Expr) := #[]
+  let mut r1 := s1.regs
+  let mut r2 := s2.regs
+  for r in [1:32] do
+    let a := st.reg r
+    let b := s2.reg r
+    if a == b then continue
+    let some (m, h1, h2) ← joinedValue st c a b | return none
+    let args1 := #[cx.E, s1.P, lit to, r1.expr, memE s1, lit r, m, leProof (r + 1) 32, under s1 h1]
+    n1 := n1.push fun k => mkAppN (.const ``Goal.name []) (args1.push k)
+    r1 := r1.put r m
+    let args2 := #[cx.E, s2.P, lit to, r2.expr, memE s2, lit r, m, leProof (r + 1) 32, under s2 h2]
+    n2 := n2.push fun k => mkAppN (.const ``Goal.name []) (args2.push k)
+    r2 := r2.put r m
+  let st' := {st with pc := to, regs := r1}
+  let weak (s : St) (k : Expr) := mkAppN (.const ``Goal.weaken []) #[cx.E, s.P, st.P, symE st', .lam `p s.P (.proj ``And 0 (.bvar 0)) .default, k]
+  modify fun s => {s with joined := s.joined + 1}
+  return some (.go st' fun k =>
+    either (n1.foldr (fun w k => w k) (weak s1 k)) (ws.foldr (fun w k => w k) (n2.foldr (fun w k => w k) (weak s2 k))))
 
 partial def pick (st : St) (e : Expr) (other : M (Option Next) := return none) : M Next := do
   let cx ← read
@@ -3390,6 +3689,18 @@ partial def step (st : St) : M Next := do
     match c.decided with
     | some b => return one b c.proof
     | none =>
+      -- how often this path has stood here without an answer, and the loop it is in
+      let times := (st.opens.filter (· == st.pc)).length
+      let inLoop := st.heads.find? fun (h, l, _) => h ≤ st.pc && st.pc ≤ l
+      let dia ← if cx.noFold || cx.loop.isSome then pure false else diamondAt st c w
+      -- A run by rounds could help from here on, before the facts are asked about terms that hold the rounds before: in a loop,
+      -- at a branch that was open the last time while a register holds a computed value, or at a second joinable branch.
+      if !cx.fold && !cx.noFold && cx.trial.isNone && cx.loop.isNone && inLoop.isSome then
+        -- The first time at a branch, the run has looked for a loop summary: `asked` counts the searches that found none.
+        let tried := (← get).asked.toList.any fun (pc, _) => inLoop.any fun (h, l, _) => h ≤ pc && pc ≤ l
+        if (dia && st.dias ≥ 1) || (tried && times ≥ 1 && (List.range 32).any fun r => r ≥ 1 && computed cx (st.reg r)) then
+          note fun _ => s!"rounds could help at {st.pc}"
+          throw (.internal foldId {})
       let quick ← ruledOut st c.cond
       match quick with
       | .no k => return one false (st.factProof k (.bvar 0))
@@ -3402,19 +3713,33 @@ partial def step (st : St) : M Next := do
         if let some h ← prove? st c.cond then return one true h
         if let some h ← prove? st (notE c.cond) then return one false h
         if let some e ← few c.cond then return ← pick st e
+      let ha := under st (.lam `h c.cond (.bvar 0) .default)
+      let hn := under st (.lam `h (notE c.cond) (c.noPf (.bvar 0)) .default)
+      if dia && cx.fold then
+        if let some nx ← merge st c w fun k n =>
+            mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, k, n]) then
+          return nx
+      note fun _ => s!"open branch at {st.pc}, time {times + 1}, facts {st.facts.size}{if cx.trial.isSome then ", trial" else ""}"
+      let st := if cx.noFold then st else {st with opens := st.pc :: st.opens, dias := if dia then st.dias + 1 else st.dias}
       if let some k ← loopDue explore st then throw (restart k)
+      -- In the run by rounds the data may let a loop go on for ever. Only the premises can end it, and a leaf can ask
+      -- them: from the second time on, the side that stays in the loop is first tried as a contradiction.
+      let stays (pc : Nat) : Bool := cx.fold && cx.trial.isNone && cx.loop.isNone && times ≥ 1 && inLoop.any fun (h, l, _) => h ≤ pc && pc ≤ l
+      -- The leaf is asked at the next head of the loop, where the values of this round have their names.
+      let mark (s : St) : M St := do
+        unless stays s.pc do return s
+        if times ≥ 63 then throwError "a loop that depends on data goes on after {times} rounds at pc {st.pc}"
+        return {s with ask := times + 1}
       let sy ← (do
-        let s1 := learn (fact {st with pc := V.add st.pc c.off} c.yes)
+        let s1 ← mark (learn (fact {st with pc := V.add st.pc c.off} c.yes))
         let (s1, t1) ← tidy cx.E s1
         let (s1', w1) ← refresh cx.E s1
         let k1 ← explore s1'
-        let s2 := learn (fact {st with pc := next} c.no)
+        let s2 ← mark (learn (fact {st with pc := next} c.no))
         let (s2, t2) ← tidy cx.E s2
         let (s2', w2) ← refresh cx.E s2
         let k2 ← explore s2'
         pure (t1 (w1 k1), t2 (w2 k2)))
-      let ha := under st (.lam `h c.cond (.bvar 0) .default)
-      let hn := under st (.lam `h (notE c.cond) (c.noPf (.bvar 0)) .default)
       return .done (mkAppN (.const ``Goal.either []) (base ++ #[c.cond, c.yes, c.no, lit c.off, hf, hb, ha, hn, sy.1, sy.2]))
   match i with
   | .jal rd d =>
@@ -3507,7 +3832,8 @@ partial def step (st : St) : M Next := do
       let both := mkApp4 (.const ``And.intro []) st.P c (.bvar 0) hc
       return some (.go st'' fun k => mkAppN (.const ``Goal.loadAt []) (args.push
         (mkAppN (.const ``Goal.weaken []) #[cx.E, st.P, st''.P, symE st', under st both, k])))
-  if hasTab x then if let some r ← table then return r
+  -- in the run by rounds one value, not one path for each index: a path is dear there
+  if hasTab x || cx.fold then if let some r ← table then return r
   let (pl, st) ← locate st x n
   match pl with
   | .split e =>
@@ -3646,7 +3972,7 @@ partial def given (p : Expr) (acc : List Expr) : Option (List Expr) :=
     | some (q, a) => given q (a :: acc)
     | none => none
 
-def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit := goal.withContext do
+def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way := .old) : MetaM Unit := goal.withContext do
   let type := (← instantiateMVars (← goal.getType)).consumeMData
   let some (E, P0, _) := type.app3? ``Goal | throwError "not a run: {type}"
   let #[T, c, i, ps, s] := E.getAppArgs | throwError "not a run: {type}"
@@ -3814,7 +4140,9 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   /- The run without `eager` comes first. A second one with it follows if the first one fails or grows too wide, and there was a
   loop. If the second one fails too, the first one goes on to its own end, and its error is the one that counts. -/
   let attempt (eager watch : Bool) (dry := dry) : MetaM (Except Exception (Expr × Stats)) :=
-    tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch, dry}).run {})) fun ex => return .error ex
+    tryCatchRuntimeEx (do return .ok (← (go.run {cx with eager, watch, dry, noFold := way != .ask}).run {})) fun ex => do
+      if isFold ex then throwError "rounds: a loop repeats a computation on its own results"
+      return .error ex
   let logged ← Core.getMessageLog
   let again : MetaM (Except Exception (Expr × Stats)) := do
     let r ← attempt true false
@@ -3822,7 +4150,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
     return r
   -- A loop that ends on the first 0 is rarely covered by the first run, and an end that it can't prove may take minutes: it
   -- shows without proofs that it gets to the end.
-  let r ← if dry || firsts.isEmpty then attempt false true else
+  let r ← if way == .rounds then .ok <$> (go.run {cx with fold := true}).run {} else if dry || firsts.isEmpty then attempt false true else
     let r ← attempt false true (dry := true)
     -- what a run without proofs has kept has no theorems
     fetches.set {}
@@ -3853,22 +4181,32 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) : MetaM Unit 
   let js := Json.mkObj [("frame", toJson stats.deep), ("loaded", toJson stats.fresh.toList), ("written", toJson stats.dirty.toList),
     ("steps", toJson stats.steps), ("paths", toJson stats.paths), ("omega", toJson stats.calls), ("omega_ms", toJson stats.omegaMs),
     ("leaf_ms", toJson stats.leafMs), ("loops", toJson stats.loops), ("loop_trials", toJson stats.trials),
-    ("tables", toJson stats.tables), ("ms", toJson (t1 - t0))]
+    ("tables", toJson stats.tables), ("ms", toJson (t1 - t0)),
+    ("joined", toJson stats.joined), ("named", toJson stats.named), ("cut", toJson stats.cut)]
   logInfo m!"contract-run {js.compress}"
   if dry then goal.admit else goal.assign pf
 
 /-- `contract_run n => tac` runs the function for at most `n` instructions over all paths and closes
-the end of each path with `tac`. `contract_probe n` only reports what a run would need. -/
-syntax "contract_run" num "=>" tacticSeq : tactic
-syntax "contract_probe" num : tactic
+the end of each path with `tac`. `contract_probe n` only reports what a run would need. `contract_run n rounds => tac` and
+`contract_probe n rounds` run by rounds. `contract_probe n ask` is `contract_probe n`, but it stops with an error that starts with
+`rounds:` where a run by rounds could help. -/
+syntax "contract_run" num (&"rounds")? "=>" tacticSeq : tactic
+syntax "contract_probe" num (&"rounds" <|> &"ask")? : tactic
 elab_rules : tactic
   | `(tactic| contract_run $n => $t) => do
-    let g ← getMainGoal
-    run g false n.getNat t
+    run (← getMainGoal) false n.getNat t
+    replaceMainGoal []
+  | `(tactic| contract_run $n rounds => $t) => do
+    run (← getMainGoal) false n.getNat t .rounds
     replaceMainGoal []
   | `(tactic| contract_probe $n) => do
-    let g ← getMainGoal
-    run g true n.getNat .missing
+    run (← getMainGoal) true n.getNat .missing
+    replaceMainGoal []
+  | `(tactic| contract_probe $n rounds) => do
+    run (← getMainGoal) true n.getNat .missing .rounds
+    replaceMainGoal []
+  | `(tactic| contract_probe $n ask) => do
+    run (← getMainGoal) true n.getNat .missing .ask
     replaceMainGoal []
 
 end RV2Lean.Contract.Auto

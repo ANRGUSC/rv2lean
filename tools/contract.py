@@ -173,8 +173,10 @@ def target : Target where
 '''
 
 
-def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), tables=False):
-    """`tables`: the first run has read a constant table at an index with many values, so the ends of paths try truth tables first."""
+def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), tables=False, way=''):
+    """`tables`: the first run has read a constant table at an index with many values, so the ends of paths try truth tables first.
+    `way`: '' for the old way of running, 'rounds' for the run by rounds, 'ask' for a probe that stops where rounds could help."""
+    way = way and f' {way}'
     name = contract['id']
     kinds = [p['kind'] for p in contract['params']]
     ret = contract['returns']
@@ -186,8 +188,8 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
     B = lambda b: 'true' if b else 'false'
     unfold = ', '.join(definitions(text, name))
     args = ''.join(f' ({x} : BitVec 64)' for x in vs) + ''.join(f' ({x} : List (BitVec 8))' for x in rs) + ''.join(f' ({x} : Nat)' for x in ps)
-    leaf = f'first | (intros; contract_truth) | contract_leaf [{unfold}]' if tables else f'contract_leaf [{unfold}]'
-    body = f'contract_probe {steps}' if probe else f'contract_run {steps} => {leaf}'
+    leaf = f'first | (intros; contract_truth) | contract_leaf [{unfold}]' if tables and not way else f'contract_leaf [{unfold}]'
+    body = f'contract_probe {steps}{way}' if probe else f'contract_run {steps}{way} => {leaf}'
     cases = ''
     for l, h, xs in (('sc', 'h1', vs), ('rg', 'h2', rs), ('ps', 'h3', ps)):
         for k, x in enumerate(xs):
@@ -212,8 +214,18 @@ theorem meets : Meets target {name}.contract := by
 {cases}  exact run {' '.join(vs + rs + ps)} s hpre e
 '''
     if not probe:
-        out += witness(image, name, inputs, frame) + '\n#print axioms meets\n#print axioms inhabited\n'
+        out += witness(image, name, inputs, frame)
+        if not way:         # a run by rounds has them listed from the compiled module, see `axioms`
+            out += '\n#print axioms meets\n#print axioms inhabited\n'
     return out + f'\nend RV2Lean.Meets{name}\n'
+
+
+def axioms(name, out, env, limit, memory, cpus):
+    """The axioms of the compiled proof, listed by a process of its own. In the process that made the proof the listing can take a minute
+    for a run by rounds, because terms that are equal are not yet shared; from the compiled file it takes a second."""
+    f = out / f'Axioms{name}.lean'
+    f.write_text(f'import Meets{name}\n' + ''.join(f'#print axioms RV2Lean.Meets{name}.{x}\n' for x in ('meets', 'inhabited')))
+    return lean([f], out, env, out / f'{name}.axioms.log', limit, memory, cpus)
 
 
 def compile_contract(contract_dir, out, limit=300, memory=6, cpus=None):
@@ -298,6 +310,10 @@ ANY_DATA = 1 / 6         # share of the time left for a proof that assumes no st
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
+OLD_WAY = 15        # seconds for the dry run in the old way where a run by rounds could help
+ROUNDS = 180        # seconds for the dry run and the proof by rounds together; the old way gets what is left if they fail
+
+
 def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=None, cpus=None):
     t0 = time.time()
     left = lambda: max(1, limit - (time.time() - t0))
@@ -325,36 +341,69 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
     if bad:
         return done('unsupported', bad)
     probe = out / f'Probe{name}.lean'
-    probe.write_text(module(image, contract, text, f'Contract{name}', [(g, True, True) for g in image.data], 4096, True, steps, entry))
-    r, log = lean([probe], out, env, out / f'{name}.probe.log', left(), memory, cpus)
-    s = stats(log)
-    if not s:
-        return done('inconclusive', f'symbolic run: {r if isinstance(r, str) else first_error(log) or 'nothing to run, pre may hold for no input'}')
-    row['probe'] = s
-    data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
-    frame = (s['frame'] + 15) // 16 * 16
+
+    def dry(way, limit):
+        probe.write_text(module(image, contract, text, f'Contract{name}', [(g, True, True) for g in image.data], 4096, True, steps, entry, way=way))
+        r, log = lean([probe], out, env, out / f'{name}.probe.log', min(limit, left()), memory, cpus)
+        return r, log, stats(log)
+
+    def full(way, s, most=limit):
+        """The proof run after the dry run with the numbers `s`, within `most` seconds."""
+        row['probe'] = s
+        data = [(g, k in s['loaded'], k in s['written']) for k, g in enumerate(image.data) if k in s['loaded'] or k in s['written']]
+        frame = (s['frame'] + 15) // 16 * 16
+        log_name, t0 = f'{name}{'.' + way if way else ''}', time.time()
+        rest = lambda: max(1, min(most - (time.time() - t0), left()))
+
+        def attempt(data, time_limit):
+            m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, way))
+            r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{log_name}.log', time_limit, memory, cpus)
+            if way and r == 0:
+                r, more = axioms(name, out, env, rest(), memory, cpus)
+                log += more
+            return r, log
+
+        r = None
+        if start_class(image, data)[0] != 'unconditional':
+            # The run reads start values of writable data. First without them: the stronger claim. Then with all of them, whichever the run reads.
+            t = time.time()
+            r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], rest() * ANY_DATA)
+            row['any_data'] = 'proved' if r == 0 else r if isinstance(r, str) else first_error(log)
+            row['any_data_seconds'] = round(time.time() - t, 1)
+            if r == 0:
+                data = [(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)]
+            else:
+                (out / f'{log_name}.log').replace(out / f'{log_name}.any.log')
+                (out / f'Meets{name}.olean').unlink(missing_ok=True)
+                data = start_data(image, s['loaded'], s['written'])
+        if r != 0:
+            r, log = attempt(data, rest())
+        row['run'] = stats(log)
+        return r, log, data
+
     m = out / f'Meets{name}.lean'
-
-    def attempt(data, time_limit):
-        m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0))
-        return lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{name}.log', time_limit, memory, cpus)
-
-    r = None
-    if start_class(image, data)[0] != 'unconditional':
-        # The run reads start values of writable data. First without them: the stronger claim. Then with all of them, whichever the run reads.
-        t = time.time()
-        r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], left() * ANY_DATA)
-        row['any_data'] = 'proved' if r == 0 else r if isinstance(r, str) else first_error(log)
-        row['any_data_seconds'] = round(time.time() - t, 1)
-        if r == 0:
-            data = [(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)]
-        else:
-            (out / f'{name}.log').replace(out / f'{name}.any.log')
-            (out / f'Meets{name}.olean').unlink(missing_ok=True)
-            data = start_data(image, s['loaded'], s['written'])
-    if r != 0:
-        r, log = attempt(data, left())
-    row['run'] = stats(log)
+    r, log, s = dry('ask', limit)
+    rounds = False
+    if not s and 'error: rounds:' in log:
+        # A run by rounds could help. The old way comes first, and rounds only if its dry run fails or finds no end soon. If a run by rounds
+        # fails, the old way has the time that is left.
+        r, log, s = dry('', OLD_WAY)
+        if not s:
+            old, ended = (r, log), not isinstance(r, str)
+            t1 = time.time()
+            r, log, t = dry('rounds', ROUNDS)
+            if t:
+                r, log, data = full('rounds', t, max(1, ROUNDS - (time.time() - t1)))
+                rounds = r == 0
+            if not rounds:      # the old way follows, and its cause is the one of the row
+                row['rounds'] = r if isinstance(r, str) else first_error(log)
+                r, log = old
+            if not rounds and not ended:
+                r, log, s = dry('', limit)
+    if not rounds:
+        if not s:
+            return done('inconclusive', f'{'proof by rounds' if row.get('run') or row.get('probe') else 'symbolic run'}: {r if isinstance(r, str) else first_error(log) or 'nothing to run, pre may hold for no input'}')
+        r, log, data = full('', s)
     if r != 0:
         return done('inconclusive', f'proof: {r if isinstance(r, str) else first_error(log)}')
     used = set()

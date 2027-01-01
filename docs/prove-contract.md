@@ -206,6 +206,47 @@ takes the same steps as before. `loops` in the line `contract-run` counts the su
 `set_option trace.RV2Lean.loop true` says why a loop has none. [tests/loops.sh](../tests/loops.sh) has loops for every
 count, and cases that must stay open.
 
+### Loops that go on until their own results let them go
+
+A loop may repeat a computation on its own results and leave when a test on them passes. No count bounds it in the code. Only the
+contract can, by a premise about what holds after so many rounds. Unrolled in the usual way such a loop has three problems: a branch that
+only chooses how a carry is computed doubles the paths in every round, the terms of a round contain those of the round before, and
+the solver is asked about terms that hold several rounds. For such loops there is a second way of running, the run by rounds:
+
+1. A branch forward over at most eight computing instructions is not split. The run takes both ways to the place where they meet,
+   gives each register that differs one value, and goes on once. The carry out of a sum of three words, which compilers compute
+   as "if the sum word is equal to a summand, the carry that came in, otherwise the comparison", becomes the quotient
+   `(x + s + c) / 2 ^ 32` ([`N.carry_same`, `N.carry_other`](../RV2Lean/ContractFold.lean)). Any other pair of values becomes a conditional.
+2. At the head of a loop each register that holds a computed value gets a name: a number below `2 ^ 32` with an equation
+   ([`Goal.fresh`](../RV2Lean/ContractFold.lean)) that is written with the names of the smaller values. The next round is about the names.
+   The facts during the run know the bounds only.
+3. A load from constant data at an index that is not a constant is a table term (next section), not one path for each index.
+4. At the head of the loop the premises are asked, with the goal `False`, whether they exclude another round. If nested conditionals of the
+   premises are left open, as many more rounds could decide them, and the question comes again only then. A dry run stops after 16 rounds.
+5. At the end of a path the [matcher](../RV2Lean/RoundMatch.lean) finds which number of the contract is which word of the run, or which pair of
+   words, by computing both on eight made-up inputs. That is only a guess: it proves each as a closed statement about one round, with the older
+   names as plain numbers, and the ends of all paths share these statements. A guess that is wrong or not proved changes nothing.
+   Conditionals are then decided from the outside in by the tests of the path, and each remaining goal is again a closed statement that
+   all ends share. This file knows no machine; [`roundTool`](../RV2Lean/ContractRounds.lean) is what it needs from this tool.
+
+The old way comes first. The first dry run stops where a run by rounds could help: a path in a loop meets a second open branch that only
+skips a few instructions, or the same open branch again while a register holds a computed value, and no loop summary was found. Then the dry
+run of the old way gets 15 seconds (`OLD_WAY` in [tools/contract.py](../tools/contract.py)). If it ends, everything is as without this rule. If not, the run by
+rounds follows, with at most 180 seconds for its dry run and its proof together (`ROUNDS`), and if that fails the old way has what is left of the time. So a function
+whose dry run needs more than 15 seconds in the old way, and whose proof by rounds fails, has about 200 of its 300 seconds less than before.
+
+`joined`, `named` and `cut` in the line `contract-run` count the joined branches, the names and the paths that the premises excluded. The
+axioms of a proof by rounds are listed by a second process from the compiled module: in the process that made the proof this can
+take a minute. The judge collects the axioms itself, as for every proof. With the variable `RV2LEAN_NOTES` set, a run prints lines of plain
+words and numbers on standard error while it goes on (from a thread of its own, so that they are there when a run is stopped).
+
+[tests/rounds.sh](../tests/rounds.sh) has five loops of this kind that were written by an author who knew only a general description of the
+rule. Three prove by rounds and not without them: a height and a speed with a sign test, a count of rounds with a product of two
+arguments, and a 64-bit pattern whose test combines two of its bits. Two stay open: a loop with work on both sides of a branch, and a loop that counts in memory. Not
+covered further: a loop whose rounds differ in their code, a bound on the rounds that follows only from arithmetic over several rounds
+(the premise must speak of the state after some round), and words of more than two registers. A 32-bit argument must be stated as such
+in `pre`, as `x.toNat < 2 ^ 32`, and then used as `x.toNat`: with `x.toNat % 2 ^ 32` in the contract the run and the contract speak of different numbers.
+
 ### Constant tables at a long index
 
 A table lookup is one path per index as long as the index has at most about a thousand values. For more, such as a table with an entry for each of
