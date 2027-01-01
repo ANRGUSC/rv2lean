@@ -18,8 +18,8 @@ for case in sys.argv[2:]:
     shift = ', uint32_t limit' if case[0] in 'de' else ''     # dJ: as cJ, and the hours are bounded by a second number only
     args = f'uint32_t hours, uint8_t mark{shift}, uint8_t *book' if book else 'uint32_t hours'
     tail = 'for (uint32_t h = 0; h < hours; h++) { book[h] = WHAT; __asm__("" : : : "memory"); } ' if book else ''
-    (d / 'y.c').write_text(f'#include <stdint.h>\nuint32_t cc2lean_yeast({args}) {{ uint32_t x = 7; {tail if case[0] in "cde" else ""}{"" if shift else "for (uint32_t h = 0; h < hours; h++) "}for (uint32_t j = 0; j < {J}; j++) {{ x = 5 * x + 1; __asm__("" : "+r"(x)); }} {tail if case[0] == "b" else ""}return x; }}\n')
     tail = tail.replace('WHAT', '(uint8_t)((h * h * 7 + mark) >> 3)' if case[0] == 'e' else 'mark')     # eJ: as dJ, with a product in the marks
+    (d / 'y.c').write_text(f'#include <stdint.h>\nuint32_t cc2lean_yeast({args}) {{ uint32_t x = 7; {tail if case[0] in "cde" else ""}{"" if shift else "for (uint32_t h = 0; h < hours; h++) "}for (uint32_t j = 0; j < {J}; j++) {{ x = 5 * x + 1; __asm__("" : "+r"(x)); }} {tail if case[0] == "b" else ""}return x; }}\n')
     params = [{'name': 'hours', 'kind': 'u32'}] + ([{'name': 'mark', 'kind': 'u8'}, *([{'name': 'limit', 'kind': 'u32'}] if shift else []), {'name': 'book', 'kind': 'region'}] if book else [])
     (d / 'contract.json').write_text(json.dumps({'id': 'yeast', 'params': params, 'returns': 'u32'}))
     if book:
