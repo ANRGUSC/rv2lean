@@ -45,4 +45,4 @@ def post (i : In) (o : Out) : Bool := match i.scalars with
     sp.run([LD, '--no-relax', '-m', 'elf32lriscv', '-Ttext=0x20000', '-e', 'cc2lean_yeast', d / 'y.o', '-o', d / 'y.elf'], check=True)
     r = c.prove(d, d / 'y.elf', d / 'out', float(sys.argv[1]), 6)
     p = r.get('probe') or {}
-    print(case, r['label'], r['cause'][:60], r['seconds'], 'dry', p.get('steps'), p.get('paths'), p.get('ms'), 'spared', p.get('spared'), 'run', (r.get('run') or {}).get('ms'), r.get('route'), file=res, flush=True)
+    print(case, r['label'], r['cause'][:60], r['seconds'], 'dry', p.get('steps'), p.get('paths'), p.get('ms'), 'spared', p.get('spared'), 'run', (r.get('run') or {}).get('ms'), (r.get('route') or '-')[:30], 'attempt', r.get('summaries_seconds'), file=res, flush=True)
