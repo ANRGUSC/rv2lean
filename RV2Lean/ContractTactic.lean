@@ -3493,6 +3493,9 @@ partial def nameAt (st : St) : M (Option Expr) := do
   note fun _ => s!"head of a loop at {st.pc}: names for {rs.length} registers"
   return some (← go rs st #[])
 where
+  modOf (e : Expr) : Option (Expr × Nat) := do
+    guard (e.isAppOfArity ``HMod.hMod 6)
+    return (e.getArg! 4, ← litOf? (e.getArg! 5))
   /-- `v` with the names given so far in the place of their values, and a proof of the equation. -/
   written (given : Array (Expr × Expr × Expr × Expr)) (raw : Expr) : Expr × Option Expr := Id.run do
     let mut v := raw
@@ -3506,6 +3509,20 @@ where
         | none => h
         | some k => mkApp6 (.const ``Eq.trans [1]) nat raw v v' k h)
       v := v'
+    -- the low bits of an XOR that has a name are computed apart where a test asks for them
+    if let some (a, b) := isV "xor" v then
+      if let (some (x, m), some (y, n)) := (modOf a, modOf b) then
+        if m == n && m == 2 ^ m.log2 then
+          for (_, u, z, hz) in given do
+            if u == v2 "xor" x y then
+              let v' := modN z (lit m)
+              let h := mkApp6 (.const ``Eq.trans [1]) nat v (modN u (lit m)) v'
+                (symNat (modN u (lit m)) v (mkAppN (.const ``N.xor_mod []) #[x, y, lit m, lit m.log2, reflNat (lit m)]))
+                (mkApp6 (.const ``congrArg [1, 1]) nat nat u z (.lam `y nat (modN (.bvar 0) (lit m)) .default) (symNat z u hz))
+              pf := some (match pf with
+                | none => h
+                | some k => mkApp6 (.const ``Eq.trans [1]) nat raw v v' k h)
+              return (v', pf)
     return (v, pf)
   go (rs : List Nat) (st : St) (given : Array (Expr × Expr × Expr × Expr)) : M Expr := do
     let cx ← read

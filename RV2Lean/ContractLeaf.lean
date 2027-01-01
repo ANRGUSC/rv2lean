@@ -1387,7 +1387,7 @@ elab "contract_refute" : tactic => do
     roundsLeft.set open'
     if pf?.isNone && (← roundTool.loud) then
       let text := toString (← ppGoal g)
-      noteLine fun _ => s!"refute: left {(text.take 9000).replace "\n" " "}"
+      noteLine fun _ => s!"refute: left {((text.take 3000).toString ++ " .... " ++ (text.drop (text.length - 7000)).toString).replace "\n" " "}"
     let some pf := pf? | throwError "contract_refute: no premise against the tests of the path"
     g.assign pf
     replaceMainGoal []
