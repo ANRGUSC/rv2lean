@@ -9,7 +9,7 @@ quotient of a quotient is one quotient. ARM2Lean and CortexM2Lean use the same n
 namespace RV2Lean.Contract.Floor
 open Lean Meta
 def dbg (s : String) : IO Unit := do
-  let h ← IO.FS.Handle.mk "/home/claude/work/rv-rust/dbg.log" .append
+  let h ← IO.FS.Handle.mk "/home/claude/work/rv-d47/prof.log" .append
   h.putStrLn s!"{← IO.monoMsNow} {s}"
 
 theorem fl_split {e m h r : Int} (hm : m ≠ 0) (he : e = m * h + r) : e / m = h + r / m := by
@@ -257,6 +257,10 @@ def linear (mons : Array Mon) (f : (Mon → Expr) → MetaM Expr) (bound : Optio
     dbg s!"    omega done {ok} {(← IO.monoMsNow) - t0} ms"
     unless ok do throwError "linear: {goal'}"
     let r ← mkLambdaFVars xs (← instantiateMVars m)
+    let ty ← mkForallFVars xs goal'
+    let t1 ← IO.monoMsNow
+    let r ← Auto.addTheorem ty r (now := true)
+    dbg s!"KPART {if bound.isSome then "bound" else if facts then "facts" else "ident"} unknowns {mons.size} {(← IO.monoMsNow) - t1} ms"
     return (mkAppN r (mons.map act), hargs)
   return mkAppN pf.1 pf.2
 where
