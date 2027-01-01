@@ -280,6 +280,8 @@ structure Stats where
   /-- loops with a summary, and plans that were tried -/
   loops : Nat := 0
   trials : Nat := 0
+  /-- branches of loops that were unrolled although they have a plan for a summary -/
+  spared : Nat := 0
   loopsAt : Std.HashMap Nat (Option (Nat × Nat)) := {}
   /-- saved states at the heads of loops, and their number -/
   snaps : Std.HashMap Nat (St × Cx) := {}
@@ -293,6 +295,8 @@ structure Stats where
   cut : Nat := 0
   /-- in the run by rounds, the round from which on the premises are asked again whether they exclude another one -/
   askFrom : Nat := 0
+  /-- the last plan found no way back to the head: on this path the loop ends at once -/
+  idle : Bool := false
   /-- tables that were read at an index without a small range: block, place and length, with the number and the proof that the block
   holds it; the largest entry for a length and a distance of entries, with its proof; and how many such reads there were -/
   tabs : Std.HashMap (Nat × Nat × Nat) (Expr × ByteArray × Expr) := {}
@@ -923,6 +927,15 @@ partial def normMod (x : Expr) (q : Nat) : M Res := do
       let r ← norm "xor" ra.1 rb.1
       return chain (modN x (lit q)) m (some (lem "mod_xor" #[a, b, lit q, lit (ceilPow q), reflNat (lit q)]))
         (chain m (v2 "xor" ra.1 rb.1) (congr2 (.const ``V.xor []) (modN a (lit q)) (modN b (lit q)) ra rb) r)
+  if (← read).eager && q != 0 then
+    -- the bits below a shift, also in the lowest byte: a small number that is kept below a larger one
+    if let some (z, ke) := isV "shl" x then
+      if let some k := litOf? ke then
+        if 2 ^ (k % 32) % q == 0 then return (lit 0, some (mkAppN (.const (nm "mod_shl") []) #[z, ke, lit q, reflNat (lit 0)]))
+    if let some (z, ke) := isV "byte" x then
+      if litOf? ke == some 0 && 256 % q == 0 then
+        let r ← normMod z q
+        if r.2.isSome then return chain (modN x (lit q)) (modN z (lit q)) (some (mkAppN (.const (nm "mod_low") []) #[z, lit q, reflNat (lit 0)])) r
   return (modN x (lit q), none)
 
 partial def normExt (f : String) (x : Expr) : M Res := do
@@ -1709,6 +1722,28 @@ def aluOf (st : St) (pc : Nat) (i : Machine.RiscV.Instr) : Option (Nat × (Sum N
   | .rem rd a b => r3 "rem" rd a b
   | .remu rd a b => r3 "remu" rd a b
   | _ => none
+
+/-- A value that is one of the inputs again on this path, such as a number that was shifted up, stored and read back.
+Values at a few numbers suggest it, and the facts of the path must prove it. Only for the run with summaries: there the input stays open,
+and a long term for it hides the bound of the next loop. -/
+def asInput (st : St) (u : Expr) (r : Res) : M Res := do
+  let cx ← read
+  unless cx.eager && r.1.isApp && !r.1.isAppOf ``BitVec.toNat && (litOf? r.1).isNone do return r
+  let mut one : Option Expr := none
+  for v in cx.scalars do
+    let x := mkApp2 (.const ``BitVec.toNat []) (numeral 64) v
+    if (r.1.find? (· == x)).isSome then
+      if one.isSome then return r
+      one := some x
+  let some x := one | return r
+  let rest := r.1.replace fun e => if e == x then some (lit 0) else none
+  if rest.hasFVar || rest.hasLooseBVars then return r
+  let empty : St := { pc := 0, regs := .nil, mem := #[], P := .const ``True [] }
+  for n in [1, 2, 5, 11] do
+    let at' := r.1.replace fun e => if e == x then some (lit n) else none
+    unless litOf? (← reval empty at' (force := true)).1 == some n do return r
+  let some h ← prove? st (eqNat r.1 x) | return r
+  return chain u r.1 r.2 (x, some h)
 
 /-- Parts of an address that are neither a block's start nor constant. -/
 partial def loose (cx : Cx) (e : Expr) : List Expr :=
@@ -2761,10 +2796,20 @@ partial def startByte (st : St) (b : Block) (ls : List Layer) (j : Expr) : M (Ex
         let (v, k) ← norm "byte" x (lit q)
         return (v, mkAppN (.const ``over_in []) #[j0, lit n, x, j, lit q, v, f', h, leProof (q + 1) n, k.getD (reflNat v)])
     if lax then return (mkApp2 (.const ``byteAt []) (mkApp (.const ``Machine.RiscV.State.memory []) (← read).s) j, default)
-    let (c, hc) ← startByte st b ls j
     let bytes ← (Array.range n).mapM fun q => do
       let (v, k) ← norm "byte" x (lit q)
       return (v, k.getD (reflNat v))
+    let rest ← try Except.ok <$> startByte st b ls j catch ex => pure (.error ex)
+    let (c, hc) ← match rest with
+      | .ok r => pure r
+      | .error ex =>
+        -- a place that may be the one of this byte, and is known only if it is not: one byte stored behind those of a loop
+        unless n == 1 do throw ex
+        let no := orE (ltN j j0) (leN (addN j0 (lit 1)) j)
+        let (c, hc) ← startByte (fact st no) b ls j
+        let hc := .lam `q no (hc.instantiate1 (mkApp4 (.const ``And.intro []) st.P no (.bvar 1) (.bvar 0))) .default
+        return (mkAppN (.const ``V.sel []) #[j0, lit 1, j, bytes[0]!.1, c],
+          mkAppN (.const ``over_sel1_else []) #[j0, x, j, bytes[0]!.1, c, f', bytes[0]!.2, hc])
     let place (q : Nat) : Expr := if q == 0 then j0 else match litOf? j0 with
       | some a => lit (a + q)
       | none => addN j0 (lit q)
@@ -3087,7 +3132,7 @@ def boundFromFirst (firsts : Array (Expr × Expr)) (c i : Expr) (outer : Expr �
 def planLoop (run : St → M Expr) (st0 : St) (head last len : Nat) : M (Option Plan) := do
   let before ← get
   let r ← tryCatchRuntimeEx (do return Except.ok (← withReader (fun cx => {cx with dry := true}) act)) fun ex => return .error ex
-  modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt}
+  modify fun s => {before with trials := before.trials + 1, calls := s.calls, omegaMs := s.omegaMs, loopsAt := s.loopsAt, idle := r matches .ok none}
   match r with
   | .ok p => trace[RV2Lean.loop] "loop at {head}: {if p.isSome then "a plan" else "nothing to summarise"}"; return p
   | .error ex => trace[RV2Lean.loop] "loop at {head}: no plan: {ex.toMessageData}"; return none
@@ -3219,7 +3264,10 @@ def planHere (run : St → M Expr) (st : St) (k : Nat) : M Bool := do
   let n := (← get).asked.getD head 0
   if n ≥ 4 then return false
   match ← planLoop run st head last len with
-  | none => modify fun s => {s with asked := s.asked.insert head (n + 1)}; return false
+  | none =>
+    -- a loop that ends at once says nothing about the next arrival
+    unless (← get).idle do modify fun s => {s with asked := s.asked.insert head (n + 1)}
+    return false
   | some p =>
     if p.small then return false
     modify fun s => {s with plans := s.plans.insert k p}
@@ -3240,7 +3288,7 @@ def loopDue (run : St → M Expr) (st : St) (stuck := false) : M (Option Nat) :=
   if p?.isNone then modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
   let some p := p? | return none
   if p.short && !stuck && !cx.eager && cx0.index.isEmpty then
-    modify fun s => {s with asked := s.asked.insert st.pc (n + 1)}
+    modify fun s => {s with spared := s.spared + 1, asked := s.asked.insert st.pc (n + 1)}
     return none
   modify fun s => {s with plans := s.plans.insert k p}
   return some k
@@ -3669,7 +3717,7 @@ partial def step (st : St) : M Next := do
           let (v, h) := chain u (v2 "slt" x y) (some (lem "slti_slt" #[x, u.appArg!, y, hx, reflTrue])) (← norm "slt" x y)
           pure (u, v, h)
         else
-          let (v, h) ← norm op x y
+          let (v, h) ← asInput st u (← norm op x y)
           pure (u, v, h)
     let ty := pairT nat nat
     let shape := match aluOf {st with regs := anyRegs} st.pc i with
@@ -3789,7 +3837,7 @@ partial def step (st : St) : M Next := do
         let f := Expr.const (vn ext) []
         let r ← normExt ext v0
         pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
-      let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+      let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
       let fT := Expr.forallE `a nat nat .default
       let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
         (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
@@ -3818,7 +3866,7 @@ partial def step (st : St) : M Next := do
     let (extE, u', r) ← if ext == "" then pure (.lam `x nat (.bvar 0) .default, t.value, (t.value, none)) else do
       let f := Expr.const (vn ext) []
       pure (f, .app f t.value, ← normExt ext t.value)
-    let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+    let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
     let fT := Expr.forallE `a nat nat .default
     let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
       (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
@@ -3851,7 +3899,7 @@ partial def step (st : St) : M Next := do
           let f := Expr.const (vn ext) []
           let r ← normExt ext v0
           pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
-        let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+        let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
         let fT := Expr.forallE `a nat nat .default
         let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
           (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
@@ -3873,7 +3921,7 @@ partial def step (st : St) : M Next := do
         let f := Expr.const (vn ext) []
         let r ← normExt ext v0
         pure (f, .app f u, chain (.app f u) (.app f v0) (h0.map fun h => lem "one" #[f, u, v0, h]) r)
-      let (v, h) := chain u' r.1 r.2 (← reval st r.1)
+      let (v, h) ← asInput st u' (chain u' r.1 r.2 (← reval st r.1))
       let fT := Expr.forallE `a nat nat .default
       let hl ← reading st (fun g => mkApp2 (.const ``load? []) g iE) loadTy (pairE nat (pairT nat (pairT nat fT)) (lit rd.val)
         (pairE nat (pairT nat fT) rawG (pairE nat fT (lit n) extE)))
@@ -3972,7 +4020,7 @@ partial def given (p : Expr) (acc : List Expr) : Option (List Expr) :=
     | some (q, a) => given q (a :: acc)
     | none => none
 
-def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way := .old) : MetaM Unit := goal.withContext do
+def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way := .old) (summaries := false) : MetaM Unit := goal.withContext do
   let type := (← instantiateMVars (← goal.getType)).consumeMData
   let some (E, P0, _) := type.app3? ``Goal | throwError "not a run: {type}"
   let #[T, c, i, ps, s] := E.getAppArgs | throwError "not a run: {type}"
@@ -4150,7 +4198,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way :=
     return r
   -- A loop that ends on the first 0 is rarely covered by the first run, and an end that it can't prove may take minutes: it
   -- shows without proofs that it gets to the end.
-  let r ← if way == .rounds then .ok <$> (go.run {cx with fold := true}).run {} else if dry || firsts.isEmpty then attempt false true else
+  let r ← if way == .rounds then .ok <$> (go.run {cx with fold := true}).run {} else if summaries then attempt true false else if dry || firsts.isEmpty then attempt false true else
     let r ← attempt false true (dry := true)
     -- what a run without proofs has kept has no theorems
     fetches.set {}
@@ -4163,7 +4211,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way :=
   let r ← match r with
     | .ok _ => pure r
     | .error ex =>
-      if !(← cx.saw.get) || (← IO.checkCanceled) then pure r else
+      if summaries || !(← cx.saw.get) || (← IO.checkCanceled) then pure r else
       -- what the first run has reported counts only if the second one fails
       let first ← Core.getMessageLog
       Core.setMessageLog logged
@@ -4180,7 +4228,7 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way :=
   let t1 ← IO.monoMsNow
   let js := Json.mkObj [("frame", toJson stats.deep), ("loaded", toJson stats.fresh.toList), ("written", toJson stats.dirty.toList),
     ("steps", toJson stats.steps), ("paths", toJson stats.paths), ("omega", toJson stats.calls), ("omega_ms", toJson stats.omegaMs),
-    ("leaf_ms", toJson stats.leafMs), ("loops", toJson stats.loops), ("loop_trials", toJson stats.trials),
+    ("leaf_ms", toJson stats.leafMs), ("loops", toJson stats.loops), ("loop_trials", toJson stats.trials), ("spared", toJson stats.spared),
     ("tables", toJson stats.tables), ("ms", toJson (t1 - t0)),
     ("joined", toJson stats.joined), ("named", toJson stats.named), ("cut", toJson stats.cut)]
   logInfo m!"contract-run {js.compress}"
@@ -4189,8 +4237,9 @@ def run (goal : MVarId) (dry : Bool) (steps : Nat) (leaf : Syntax) (way : Way :=
 /-- `contract_run n => tac` runs the function for at most `n` instructions over all paths and closes
 the end of each path with `tac`. `contract_probe n` only reports what a run would need. `contract_run n rounds => tac` and
 `contract_probe n rounds` run by rounds. `contract_probe n ask` is `contract_probe n`, but it stops with an error that starts with
-`rounds:` where a run by rounds could help. -/
-syntax "contract_run" num (&"rounds")? "=>" tacticSeq : tactic
+`rounds:` where a run by rounds could help. `contract_run n summaries => tac` is the
+run in which loops get a summary where one is found, and nothing else is tried. -/
+syntax "contract_run" num (&"rounds" <|> &"summaries")? "=>" tacticSeq : tactic
 syntax "contract_probe" num (&"rounds" <|> &"ask")? : tactic
 elab_rules : tactic
   | `(tactic| contract_run $n => $t) => do
@@ -4198,6 +4247,10 @@ elab_rules : tactic
     replaceMainGoal []
   | `(tactic| contract_run $n rounds => $t) => do
     run (← getMainGoal) false n.getNat t .rounds
+    replaceMainGoal []
+  | `(tactic| contract_run $n summaries => $t) => do
+    let g ← getMainGoal
+    run g false n.getNat t (summaries := true)
     replaceMainGoal []
   | `(tactic| contract_probe $n) => do
     run (← getMainGoal) true n.getNat .missing

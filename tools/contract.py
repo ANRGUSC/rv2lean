@@ -173,10 +173,11 @@ def target : Target where
 '''
 
 
-def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), tables=False, way=''):
+def module(image, contract, text, module_name, data, frame, probe, steps, entry, inputs=(), tables=False, way='', summaries=False):
     """`tables`: the first run has read a constant table at an index with many values, so the ends of paths try truth tables first.
-    `way`: '' for the old way of running, 'rounds' for the run by rounds, 'ask' for a probe that stops where rounds could help."""
-    way = way and f' {way}'
+    `way`: '' for the old way of running, 'rounds' for the run by rounds, 'ask' for a probe that stops where rounds could help.
+    `summaries`: the run with loop summaries alone."""
+    way = ' summaries' if summaries else (way and f' {way}')
     name = contract['id']
     kinds = [p['kind'] for p in contract['params']]
     ret = contract['returns']
@@ -188,7 +189,7 @@ def module(image, contract, text, module_name, data, frame, probe, steps, entry,
     B = lambda b: 'true' if b else 'false'
     unfold = ', '.join(definitions(text, name))
     args = ''.join(f' ({x} : BitVec 64)' for x in vs) + ''.join(f' ({x} : List (BitVec 8))' for x in rs) + ''.join(f' ({x} : Nat)' for x in ps)
-    leaf = f'first | (intros; contract_truth) | contract_leaf [{unfold}]' if tables and not way else f'contract_leaf [{unfold}]'
+    leaf = f'first | (intros; contract_truth) | contract_leaf [{unfold}]' if tables and (summaries or not way) else f'contract_leaf [{unfold}]'
     body = f'contract_probe {steps}{way}' if probe else f'contract_run {steps}{way} => {leaf}'
     cases = ''
     for l, h, xs in (('sc', 'h1', vs), ('rg', 'h2', rs), ('ps', 'h3', ps)):
@@ -304,6 +305,12 @@ def start_data(image, loaded, written):
     return out
 
 
+# The proof tries loop summaries first if the dry run needs more than this share of the step limit and has unrolled a loop that has a summary (`spared`).
+# A long run alone says little: if the values of a loop are numbers on each path, 300000 steps are proved in two minutes, and no summary fits.
+LONG = 1 / 4
+SUMMARIES = 2 / 3       # share of the time left for that attempt
+
+
 ANY_DATA = 1 / 6         # share of the time left for a proof that assumes no start value of writable data, if the run reads one
 
 
@@ -355,17 +362,18 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
         log_name, t0 = f'{name}{'.' + way if way else ''}', time.time()
         rest = lambda: max(1, min(most - (time.time() - t0), left()))
 
-        def attempt(data, time_limit):
-            m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, way))
+        def attempt(data, time_limit, summaries=False):
+            m.write_text(module(image, contract, text, f'Contract{name}', data, frame, False, steps, entry, candidates(inputs, kinds), s.get('tables', 0) > 0, '' if summaries else way, summaries))
             r, log = lean(['-o', out / f'Meets{name}.olean', m], out, env, out / f'{log_name}.log', time_limit, memory, cpus)
-            if way and r == 0:
+            if way and not summaries and r == 0:
                 r, more = axioms(name, out, env, rest(), memory, cpus)
                 log += more
             return r, log
 
+        long = s['steps'] > LONG * steps and s.get('spared', 0) > 0 and not way
         r = None
         if start_class(image, data)[0] != 'unconditional':
-            # The run reads start values of writable data. First without them: the stronger claim. Then with all of them, whichever the run reads.
+            # The run reads start values of writable data. First without them: the stronger claim, and always as for any other function. Then with all of them, whichever the run reads.
             t = time.time()
             r, log = attempt([(g, g[0] not in image.writable, k in s['written']) for k, g in enumerate(image.data)], rest() * ANY_DATA)
             row['any_data'] = 'proved' if r == 0 else r if isinstance(r, str) else first_error(log)
@@ -376,6 +384,13 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
                 (out / f'{log_name}.log').replace(out / f'{log_name}.any.log')
                 (out / f'Meets{name}.olean').unlink(missing_ok=True)
                 data = start_data(image, s['loaded'], s['written'])
+        if r != 0 and long:     # summaries first, and unrolling in the time that is left
+            t = time.time()
+            r, log = attempt(data, rest() * SUMMARIES, True)
+            row['summaries_seconds'] = round(time.time() - t, 1)
+            if r != 0:
+                shutil.copyfile(out / f'{log_name}.log', out / f'{name}.summaries.log')
+            row['route'] = 'summaries' if r == 0 else f'unrolled, after summaries: {r if isinstance(r, str) else first_error(log)[:80]}'
         if r != 0:
             r, log = attempt(data, rest())
         row['run'] = stats(log)
