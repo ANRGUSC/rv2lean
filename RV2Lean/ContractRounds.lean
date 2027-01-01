@@ -131,7 +131,8 @@ def roundTool : RoundMatch.Tool where
       let first := lows.filter fun (t, _) => (vars ((t.getArg! 1))).any mine.contains && ((t.getArg! 1).getArg! 4).isFVar && mine.contains ((t.getArg! 1).getArg! 4).fvarId!
       if first.isEmpty then return #[]
       let more := first.flatMap fun (t, _) => vars t
-      let defs := facts.filter fun (t, _) => (t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar && more.contains x.fvarId!
+      let defs := facts.filter fun (t, _) => (t.app3? ``Eq).any fun (ty, x, v) => ty == nat && x.isFVar &&
+        (more.contains x.fvarId! || first.any fun (u, _) => (u.find? (· == v)).isSome)
       let words := more ++ defs.flatMap fun (t, _) => vars t
       let tests := near.filter fun (t, _) => (t.app3? ``Eq).any (fun (ty, x, _) => ty == nat && !x.isFVar) && (vars t).size > 0 && (vars t).any words.contains
       let limits := near.filter fun (t, _) => t.isAppOfArity ``LT.lt 4 && (t.getArg! 2).isFVar && ((vars t).any words.contains || (vars t).any mine.contains)
