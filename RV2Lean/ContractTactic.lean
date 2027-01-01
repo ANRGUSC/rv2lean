@@ -3340,6 +3340,8 @@ operations make a computed value, or one operation on a value that has a name al
 def computed (cx : Cx) (v : Expr) : Bool := Id.run do
   if (litOf? v).isSome || v.isFVar || v.hasLooseBVars then return false
   if (v.find? fun e => cx.ptrs.contains e || e == cx.sp).isSome then return false
+  -- the two words of an argument of 64 bits
+  if (v.isAppOfArity ``HMod.hMod 6 || v.isAppOfArity ``HDiv.hDiv 6) && (v.getArg! 4).isAppOfArity ``BitVec.toNat 2 then return true
   let mut seen : Std.HashSet Expr := {}
   let mut todo := [v]
   let mut n := 0

@@ -28,6 +28,8 @@ def binNat (op cls inst : Name) (a b : Expr) : Expr :=
   mkAppN (.const op [0, 0, 0]) #[nat, nat, nat, mkApp2 (.const cls [0]) nat (.const inst []), a, b]
 def addN := binNat ``HAdd.hAdd ``instHAdd ``instAddNat
 def mulN := binNat ``HMul.hMul ``instHMul ``instMulNat
+def divN := binNat ``HDiv.hDiv ``instHDiv ``Nat.instDiv
+def modN := binNat ``HMod.hMod ``instHMod ``Nat.instMod
 def ltN (a b : Expr) : Expr := mkApp4 (.const ``LT.lt [0]) nat (.const ``instLTNat []) a b
 def notE (a : Expr) : Expr := .app (.const ``Not []) a
 
@@ -337,12 +339,19 @@ def closeShared (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   tool.note fun _ => s!"shared: {left.size} goals left"
   setGoals left.toList
 
+/-- An argument of 64 bits, if `e` is one of its two words. -/
+def half? (e : Expr) : Option Expr := do
+  guard ((e.isAppOfArity ``HMod.hMod 6 || e.isAppOfArity ``HDiv.hDiv 6) && litOf? (e.getArg! 5) == some W)
+  let x := e.getArg! 4
+  guard (x.isAppOfArity ``BitVec.toNat 2 && x.appArg!.isFVar && litOf? (x.getArg! 0) == some 64)
+  return x
+
 /-- Write `m` for `t` in the goal, from `h : t = m`. Only terms that are `t` as they stand count: `rewrite` would ask whether other rounds are
 equal to `t` by computing, and that recursion can be too deep. -/
 def swapTerm (g : MVarId) (t m h : Expr) : MetaM MVarId := g.withContext do
   let ty ← instantiateMVars (← g.getType)
   unless (ty.find? (· == t)).isSome do return g
-  let f ← withLocalDeclD `x nat fun x => mkLambdaFVars #[x] (ty.replace fun e => if e == t then some x else none)
+  let f ← withLocalDeclD `x nat fun x => mkLambdaFVars #[x] (ty.replace fun e => if e == t then some x else if half? e == some t then some e else none)
   g.replaceTargetEq (f.beta #[m]) (mkApp6 (.const ``congrArg [1, 1]) nat (.sort .zero) t m f h)
 
 /-- Match the words of the contract with the names of the rounds and with the words of the run, and
@@ -364,6 +373,15 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
         small := small.insert (ty.getArg! 2) d.fvarId
     return (eqs.filter fun (x, _) => small.contains x, inputs)
   tool.note fun _ => s!"rounds: {names.size} names, {inputs.size} inputs"
+  let limits ← g.withContext do
+    let mut out : Std.HashMap Expr Nat := {}
+    for d in ← getLCtx do
+      if d.isImplementationDetail then continue
+      let ty ← instantiateMVars d.type
+      if ty.isAppOfArity ``LT.lt 4 && (ty.getArg! 2).isAppOfArity ``BitVec.toNat 2 then
+        if let (some w, some m) := (litOf? ((ty.getArg! 2).getArg! 0), litOf? (ty.getArg! 3)) then
+          if m > 0 then out := out.insert (mkApp2 (.const ``BitVec.toNat []) (numeral w) ((ty.getArg! 2).getArg! 1)) m
+    return out
   -- The facts move into the goal, so that replacing a term there gives no hypothesis a new name. The equations and bounds of
   -- the names stay where they are.
   let keep : Std.HashSet FVarId := names.foldl (fun s (_, _, h) => s.insert h) {}
@@ -395,6 +413,8 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
         v := 256 * v + madeUp k i
         i := i + 1
       v := v % 2 ^ w
+      -- an argument of fewer bits, as the premises say
+      if let some m := limits[mkApp2 (.const ``BitVec.toNat []) (numeral w) b]? then v := v % m
       at' := at'.insert (mkApp2 (.const ``BitVec.toNat []) (numeral w) b) v
       at' := at'.insert (mkApp2 (.const ``BitVec.toNat []) (lit w) b) v
     for (x, v, _) in names do
@@ -417,7 +437,12 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   on all inputs are kept together, the largest first behind the names: a smaller one may leave out a carry that no input shows. -/
   let whole ← g.withContext do instantiateMVars (← g.getType)
   let mut words : Array (Array Expr × List Nat) := #[]
-  for x in (names.map (·.1)).reverse ++ inputWords tool whole ++ (wordTerms tool whole).reverse do
+  -- arguments of 64 bits: their words, and they themselves as numbers of the contract
+  let wide := inputs.filterMap fun (b, w) => if w != 64 then none else
+    let x := mkApp2 (.const ``BitVec.toNat []) (numeral 64) b
+    if limits.contains x then none else some x
+  let halves := wide.flatMap fun x => #[modN x (lit W), divN x (lit W)]
+  for x in (names.map (·.1)).reverse ++ halves ++ inputWords tool whole ++ (wordTerms tool whole).reverse do
     let some vs ← values x | continue
     unless vs.all (· < W) do continue
     match words.findIdx? (·.2 == vs) with
@@ -436,11 +461,13 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   let mut failed : Std.HashSet Expr := {}
   let mut found' : Array Expr := #[]
   let mut count : Nat := 0
+  let mut wrong : Nat := 0
   for _ in [0:400] do
     -- the smallest term of the contract with the value of a word or of a pair of words
     let found ← g.withContext do
-      for t in plainTerms (← instantiateMVars (← g.getType)) do
-        if failed.contains t || cut t then continue
+      let goal ← instantiateMVars (← g.getType)
+      for t in wide.filter (fun x => (goal.find? (· == x)).isSome) ++ plainTerms goal do
+        if failed.contains t || cut t || (half? t).isSome then continue
         let some vs ← values t | continue
         if let some ms := table[vs]? then
           if !ms.contains t then return some (t, ms)
@@ -480,9 +507,12 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
     let some h := h? | do
       failed := failed.insert t
       -- a few wrong guesses are cheap, many mean that the leaf is not of this kind
-      if failed.size > 8 then break
+      wrong := wrong + 1
+      if wrong > 8 then break
       continue
     g ← replace g t m h
+    -- what is left of an argument is inside its two words
+    if wide.contains t then failed := failed.insert t
     count := count + 1
     let halves := if m.isAppOfArity ``HAdd.hAdd 6 then #[m.getArg! 4, (m.getArg! 5).getArg! 5] else #[m]
     for x in halves do
