@@ -41,6 +41,9 @@ theorem N.carry_other {X s c T : Nat} (hX : X < 4294967296) (hs : s < 4294967296
   unfold V.add at h ⊢
   split <;> omega
 
+theorem N.xor_mod (x y m k : Nat) (h : m = 2 ^ k) : V.xor x y % m = V.xor (x % m) (y % m) := by
+  subst h; exact Nat.xor_mod_two_pow
+
 theorem N.sel_pos {q : Prop} [Decidable q] (a b : Nat) (h : q) : a = if q then a else b := by simp [h]
 theorem N.sel_neg {q : Prop} [Decidable q] (a b : Nat) (h : ¬ q) : b = if q then a else b := by simp [h]
 theorem N.lt_ite {q : Prop} [Decidable q] {a b m : Nat} (ha : a < m) (hb : b < m) : (if q then a else b) < m := by
