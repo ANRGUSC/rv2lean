@@ -312,7 +312,6 @@ SUMMARIES = 2 / 3       # share of the time left for that attempt
 
 
 ANY_DATA = 1 / 6         # share of the time left for a proof that assumes no start value of writable data, if the run reads one
-ANY_DATA_LONG = 1 / 10   # the same after a long dry run, which has used much of the time
 
 
 AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}

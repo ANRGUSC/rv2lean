@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 """Contracts for the functions in this folder: contracts.py OUT CASE... writes OUT/CASE/{contract.json, Contract.lean, samples.bin}.
 
-The C files and the contracts in words were written by an agent that saw only a description of the shapes. Each contract here is a translation of its words.
+Except for held.c, the C files and the contracts in words were written by an agent that saw only a description of the shapes. Each contract here is a translation of its words.
 One clause has no place in a contract of this tool, which speaks about the caller's regions: what the static buffers of lighthouse_sweep and loom_weave hold at the end."""
 import json, pathlib, struct, sys
 
 B = 'BitVec.ofNat 8'
 FILL = '(List.range {0}.toNat).map (fun i => BitVec.ofNat 8 ({1})) ++ {2}.drop {0}.toNat'
-# name: result, parameters (s word, r region), pre, definitions, conditions, sample (scalars, region sizes)
+
+
+def grown(n, x=7):
+    for _ in range(n):
+        x = (5 * x + 1) % 2 ** 32
+    return x
+
+
+# name: result, parameters (s word, b byte, r region), pre, definitions, conditions, sample (scalars, region sizes)
 CASES = {
     'lighthouse_sweep': ('void', 'r out|s n|s phase|s beacon', 'n.toNat ≤ 300 && out.length == n.toNat + 1', '',
         [f"out' == (List.range n.toNat).map (fun i => {B} ((phase.toNat + 3 * i) % 256 ^^^ 90)) ++ [{B} (beacon.toNat % 256 ^^^ 90)]"], ([2, 7, 1], [3])),
@@ -33,6 +41,11 @@ CASES = {
         'def cells : List Nat := [56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 243, 176, 64, 11, 63, 170, 166]\n'
         'def days (h k : Nat) : Nat → Nat\n  | 0 => h\n  | n + 1 => let g := days h k n; (g / 2 + (g ^^^ k)) % 2 ^ 32\n',
         ['o.ret.toNat == days honey.toNat nectar.toNat (min n.toNat 32)', f"comb' == cells.map (fun v => {B} v)"], ([1, 3, 4], [64])),
+    # controls of held.c, by the author of the rules. `mill` is spelled so that only known counts settle it
+    'mill': ('u32', 's days|b mark|s limit|r book', 'days.toNat ≤ limit.toNat && limit.toNat ≤ 16 && book.length == 16', '',
+        [f'o.ret.toNat == {grown(1600)}', "book' == book.mapIdx (fun i b => if i < days.toNat then BitVec.ofNat 8 mark.toNat else b)"], ([2, 3, 4], [16])),
+    'jar': ('u32', 's hours', 'hours.toNat ≤ 64', 'def feed : Nat → Nat → Nat\n  | 0, x => x\n  | n + 1, x => feed n ((5 * x + 1) % 2 ^ 32)\n',
+        ['o.ret.toNat == feed (16 * hours.toNat) 7'], ([2], [])),
 }
 VALUES = {'KIND': ('1', '2'), 'SEED': ('165', '164')}       # the right value and that of the wrong contract
 
@@ -46,11 +59,11 @@ def write(out, case):
     if case == 'lighthouse_sweep_wrong':    # one round too many
         conds = [f"out' == (List.range (n.toNat + 1)).map (fun i => {B} ((phase.toNat + 3 * i) % 256 ^^^ 90))"]
     P = [p.split() for p in params.split('|')]
-    S, R = ([x for t, x in P if t == k] for k in 'sr')
-    words = [f'{x}.toNat < 2 ^ 32' for x in S if f'{x}.toNat ≤' not in pre]
+    S, R = [x for t, x in P if t != 'r'], [x for t, x in P if t == 'r']
+    words = [f'{x}.toNat < 2 ^ {8 if t == "b" else 32}' for t, x in P if t != 'r' and f'{x}.toNat ≤' not in pre]
     d = pathlib.Path(out) / case
     d.mkdir(parents=True, exist_ok=True)
-    (d / 'contract.json').write_text(json.dumps({'id': name, 'params': [{'name': x, 'kind': 'u32' if t == 's' else 'region'} for t, x in P], 'returns': ret}))
+    (d / 'contract.json').write_text(json.dumps({'id': name, 'params': [{'name': x, 'kind': {'s': 'u32', 'b': 'u8', 'r': 'region'}[t]} for t, x in P], 'returns': ret}))
     (d / 'Contract.lean').write_text(f'''import CC2Lean
 open CC2Lean
 namespace {name}

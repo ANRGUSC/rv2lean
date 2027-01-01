@@ -198,6 +198,15 @@ Rows that end `inconclusive` can therefore take longer than before.
 
 #### What is tried and in which order
 
+A dry run that takes more than a quarter of the step limit and unrolls a loop that has a plan is a *long* run. Then the proof starts with the run that
+takes summaries, in two thirds of the time that is left, and unrolls only if that fails, in the rest. `route` in the record says which of the two closed the proof. The quarter is a share
+of the tool's own limit. A long run alone changes nothing: where no loop has a plan, 300000 steps are unrolled and proved in two minutes, as before. The attempt without start values of writable data
+([above](#the-class-start-data)) always unrolls first, also in a long run, so a proof that it finds keeps its label.
+
+In the run that takes summaries a loop may read one byte more than the loop before has filled, if a single store wrote that byte (`over_sel1_else`). A value that a path shifts up, stores and reads
+back is replaced by the input that it came from, if the facts of the path prove that they are equal. `tests/long` has the examples. Two kinds of them stay open there: many bytes that are each computed in
+several rounds (`bakery_oven`, `tram_battery`: memory limit, `beehive_honey`: time limit), and `bell_tower`, whose two formulas for a byte are not matched at the end.
+
 A wrong guess ends as a failed proof, never as an accepted one. Unrolling comes first where a loop may run at most 64 times, and it is the
 only way for a loop without a plan. A loop that may run longer and has a plan gets a summary at once, and the run doesn't go back to unrolling
 if the proof then fails. The number 64 is that of the sibling tools: about as many paths as a run can afford for one

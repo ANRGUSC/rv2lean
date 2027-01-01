@@ -375,3 +375,4 @@ tests/loops.sh
 tests/tables.sh
 tests/rounds.sh
 tests/runs.sh
+tests/long.sh

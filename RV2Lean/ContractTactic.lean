@@ -928,7 +928,7 @@ partial def normMod (x : Expr) (q : Nat) : M Res := do
       return chain (modN x (lit q)) m (some (lem "mod_xor" #[a, b, lit q, lit (ceilPow q), reflNat (lit q)]))
         (chain m (v2 "xor" ra.1 rb.1) (congr2 (.const ``V.xor []) (modN a (lit q)) (modN b (lit q)) ra rb) r)
   if (← read).eager && q != 0 then
-    -- the bits below a shift, also in the lowest byte: the kind of a header next to a length that is shifted up
+    -- the bits below a shift, also in the lowest byte: a small number that is kept below a larger one
     if let some (z, ke) := isV "shl" x then
       if let some k := litOf? ke then
         if 2 ^ (k % 32) % q == 0 then return (lit 0, some (mkAppN (.const (nm "mod_shl") []) #[z, ke, lit q, reflNat (lit 0)]))
@@ -1723,7 +1723,7 @@ def aluOf (st : St) (pc : Nat) (i : Machine.RiscV.Instr) : Option (Nat × (Sum N
   | .remu rd a b => r3 "remu" rd a b
   | _ => none
 
-/-- A value that is one of the inputs again on this path, such as a length that was shifted into a header byte and is read back.
+/-- A value that is one of the inputs again on this path, such as a number that was shifted up, stored and read back.
 Values at a few numbers suggest it, and the facts of the path must prove it. Only for the run with summaries: there the input stays open,
 and a long term for it hides the bound of the next loop. -/
 def asInput (st : St) (u : Expr) (r : Res) : M Res := do
@@ -2803,7 +2803,7 @@ partial def startByte (st : St) (b : Block) (ls : List Layer) (j : Expr) : M (Ex
     let (c, hc) ← match rest with
       | .ok r => pure r
       | .error ex =>
-        -- a place that may be the one of this byte, and is known only if it is not: the byte that ends a copied text
+        -- a place that may be the one of this byte, and is known only if it is not: one byte stored behind those of a loop
         unless n == 1 do throw ex
         let no := orE (ltN j j0) (leN (addN j0 (lit 1)) j)
         let (c, hc) ← startByte (fact st no) b ls j
