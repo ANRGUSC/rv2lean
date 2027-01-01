@@ -508,6 +508,7 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   let mut found' : Array Expr := #[]
   let mut count : Nat := 0
   let mut wrong : Nat := 0
+  let mut missed : Std.HashSet Expr := {}
   for _ in [0:400] do
     -- the smallest term of the contract with the value of a word or of a pair of words
     let found ← g.withContext do
@@ -516,6 +517,8 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
         if failed.contains t || (half? t).isSome then continue
         let some vs ← values t | continue
         if cut t && !(table[vs]?.any (·.any (·.isFVar))) then continue
+        -- a number over one that was not matched is about more than one round
+        if (t.find? missed.contains).isSome then continue
         if let some ms := table[vs]? then
           if !ms.contains t then return some (t, ms)
       return none
@@ -553,6 +556,7 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
       tool.note fun _ => "rounds: not proved"
     let some h := h? | do
       failed := failed.insert t
+      missed := missed.insert t
       -- a few wrong guesses are cheap, many mean that the leaf is not of this kind
       wrong := wrong + 1
       if wrong > 8 then break
