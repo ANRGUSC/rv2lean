@@ -41,13 +41,24 @@ CASES = {
         'def cells : List Nat := [56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 184, 56, 243, 176, 64, 11, 63, 170, 166]\n'
         'def days (h k : Nat) : Nat → Nat\n  | 0 => h\n  | n + 1 => let g := days h k n; (g / 2 + (g ^^^ k)) % 2 ^ 32\n',
         ['o.ret.toNat == days honey.toNat nectar.toNat (min n.toNat 32)', f"comb' == cells.map (fun v => {B} v)"], ([1, 3, 4], [64])),
+    'kettle_chime': ('u32', 'r cups|s n', 'n.toNat ≤ 37 && cups.length == n.toNat', '',
+        ['o.ret.toNat == CHIME', f"cups' == List.replicate n.toNat ({B} 60)"], ([2], [2])),
+    'turnstile_tally': ('u32', 'r gates|r tally|s n', 'n.toNat ≤ 40 && gates.length == n.toNat && tally.length == 4', '',
+        ['o.ret.toNat == n.toNat', f"gates' == (List.range n.toNat).map (fun i => {B} (GATE))", "tally' == [72, 101, 170, 184]"], ([2], [2, 4])),
+    'kiln_glaze': ('u32', 'r tiles|r stamp|s n|s tint', 'n.toNat ≤ 33 && tiles.length == n.toNat && stamp.length == 1', '',
+        ['o.ret.toNat == n.toNat', f"tiles' == (List.range n.toNat).map (fun i => {B} (tint.toNat + i))", "stamp' == [251]"], ([2, 5], [2, 1])),
+    'carousel_spin': ('u32', 'r horses|s n|s crank', 'n.toNat ≤ 36 && horses.length == n.toNat',
+        'def spin : Nat → Nat → Nat → Nat\n  | 0, x, y => x ^^^ y\n  | r + 1, x, y => let u := (x + 4 * y) % 2 ^ 32; spin r ((3 * u + 1) % 2 ^ 32) (y ^^^ (u / 32))\n',
+        ['o.ret.toNat == spin 350 crank.toNat 31281', f"horses' == (List.range n.toNat).map (fun i => {B} (i + 17))"], ([2, 5], [2])),
+    'snowball_roll': ('u32', 's n|s snow', 'n.toNat ≤ 39', 'def ball (s : Nat) : Nat → Nat\n  | 0 => s\n  | i + 1 => (9 * ball s i + 4) % 2 ^ 32\n',
+        ['o.ret.toNat == (ball snow.toNat n.toNat + 3872583436) % 2 ^ 32'], ([2, 5], [])),
     # controls of held.c, by the author of the rules. `mill` is spelled so that only known counts settle it
     'mill': ('u32', 's days|b mark|s limit|r book', 'days.toNat ≤ limit.toNat && limit.toNat ≤ 16 && book.length == 16', '',
         [f'o.ret.toNat == {grown(1600)}', "book' == book.mapIdx (fun i b => if i < days.toNat then BitVec.ofNat 8 mark.toNat else b)"], ([2, 3, 4], [16])),
     'jar': ('u32', 's hours', 'hours.toNat ≤ 64', 'def feed : Nat → Nat → Nat\n  | 0, x => x\n  | n + 1, x => feed n ((5 * x + 1) % 2 ^ 32)\n',
         ['o.ret.toNat == feed (16 * hours.toNat) 7'], ([2], [])),
 }
-VALUES = {'KIND': ('1', '2'), 'SEED': ('165', '164')}       # the right value and that of the wrong contract
+VALUES = {'CHIME': ('1106010542', '1106010543'), 'GATE': ('i', 'if i + 1 = n.toNat then n.toNat else i'), 'KIND': ('1', '2'), 'SEED': ('165', '164')}       # the right value and that of the wrong contract
 
 
 def write(out, case):
