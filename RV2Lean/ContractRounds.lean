@@ -134,7 +134,9 @@ def roundTool : RoundMatch.Tool where
       let defs := facts.filter fun (t, _) => (t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar && more.contains x.fvarId!
       let words := more ++ defs.flatMap fun (t, _) => vars t
       let tests := near.filter fun (t, _) => (t.app3? ``Eq).any (fun (ty, x, _) => ty == nat && !x.isFVar) && (vars t).size > 0 && (vars t).any words.contains
-      return (first ++ tests).map fun (t, h) =>
+      let limits := near.filter fun (t, _) => t.isAppOfArity ``LT.lt 4 && (t.getArg! 2).isFVar && ((vars t).any words.contains || (vars t).any mine.contains)
+      -- what the definitions are made of is an unknown, so nothing of the round before comes in
+      return limits ++ defs.filter (fun (t, _) => !(first.any fun (u, _) => ((u.getArg! 1).getArg! 4) == t.getArg! 1)) ++ (first ++ tests).map fun (t, h) =>
         let (a, b) := (t.getArg! 1, t.getArg! 2)
         (mkApp2 (.const ``And []) (leN a b) (leN b a), mkAppN (.const ``N.two_bounds []) #[a, b, h])
     return #[settle cx near, fun c => do
@@ -142,7 +144,12 @@ def roundTool : RoundMatch.Tool where
       -- not look at its limit while it takes such a term apart
       if (c.find? fun e => e.isAppOfArity ``BitVec.toNat 2).isSome || (RoundMatch.plainTerms c).size > 8 then return none
       let now ← IO.getNumHeartbeats
-      tryCatchRuntimeEx (withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 20000000}) (settle cx (facts ++ around c) c)) fun _ => return none]
+      let limited (x : MetaM (Option Expr)) : MetaM (Option Expr) :=
+        tryCatchRuntimeEx (withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 20000000}) x) fun _ => return none
+      let few := around c
+      unless few.isEmpty do
+        if let some h ← limited (do return (← ((linear few c).run cx).run {}).1) then return some h
+      limited (settle cx facts c)]
   theorem' t pf := addTheorem t pf
   note := noteLine
   loud := return (← IO.getEnv "RV2LEAN_NOTES").any (· ≥ "2")
