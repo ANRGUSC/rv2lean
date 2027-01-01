@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Own ladder (agent rv-d34, NOT FOR MERGING). usage: ladder.py LIMIT CASE... with CASE = aJ or bJ.
 aJ, yeast in a jar: each of n hours has J feedings, a feeding turns x grams into 5x+1. The state has no fixed growth, so no summary fits, and every n is a path.
-bJ: the same, and then a mark for each hour in a book: that loop has a summary, the one before has none."""
+bJ: the same, and then a mark for each hour in a book: that loop has a summary, the one before has none. cJ: the marks first."""
 import json, os, pathlib, shutil, subprocess as sp, sys
 sys.path.insert(0, 'tools'); import contract as c
 CL = shutil.which('clang-18'); LD = shutil.which('ld.lld-18'); O = pathlib.Path('build/ladder'); res = open(pathlib.Path(os.environ['ADHOC_OUT']) / 'ladder.txt', 'a')
@@ -9,16 +9,16 @@ FEED = '''def feed : Nat → Nat → Nat
   | 0, x => x
   | n + 1, x => feed n ((5 * x + 1) % 2 ^ 32)'''
 for case in sys.argv[2:]:
-    J, book = int(case[1:]), case[0] == 'b'
+    J, book = int(case[1:]), case[0] in 'bc'
     d = O / case; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
     args = 'uint32_t hours, uint8_t mark, uint8_t *book' if book else 'uint32_t hours'
     tail = 'for (uint32_t h = 0; h < hours; h++) { book[h] = mark; __asm__("" : : : "memory"); } ' if book else ''
-    (d / 'y.c').write_text(f'#include <stdint.h>\nuint32_t cc2lean_yeast({args}) {{ uint32_t x = 7; for (uint32_t h = 0; h < hours; h++) for (uint32_t j = 0; j < {J}; j++) {{ x = 5 * x + 1; __asm__("" : "+r"(x)); }} {tail}return x; }}\n')
+    (d / 'y.c').write_text(f'#include <stdint.h>\nuint32_t cc2lean_yeast({args}) {{ uint32_t x = 7; {tail if case[0] == "c" else ""}for (uint32_t h = 0; h < hours; h++) for (uint32_t j = 0; j < {J}; j++) {{ x = 5 * x + 1; __asm__("" : "+r"(x)); }} {tail if case[0] == "b" else ""}return x; }}\n')
     params = [{'name': 'hours', 'kind': 'u32'}] + ([{'name': 'mark', 'kind': 'u8'}, {'name': 'book', 'kind': 'region'}] if book else [])
     (d / 'contract.json').write_text(json.dumps({'id': 'yeast', 'params': params, 'returns': 'u32'}))
     if book:
         body = f'''def pre (i : In) : Bool := match i.scalars, i.regions with
-  | [hours, mark], [book] => hours.toNat ≤ 40 && mark.toNat < 256 && book.length == 40
+  | [hours, mark], [book] => hours.toNat ≤ 16 && mark.toNat < 256 && book.length == 16
   | _, _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
   | [hours, mark], [book], [book'] => o.ret.toNat == feed ({J} * hours.toNat) 7 &&
