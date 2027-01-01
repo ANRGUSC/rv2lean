@@ -198,14 +198,25 @@ Rows that end `inconclusive` can therefore take longer than before.
 
 #### What is tried and in which order
 
-A dry run that takes more than a quarter of the step limit and unrolls a loop that has a plan is a *long* run. Then the proof starts with the run that
-takes summaries, in two thirds of the time that is left, and unrolls only if that fails, in the rest. `route` in the record says which of the two closed the proof. The quarter is a share
-of the tool's own limit. A long run alone changes nothing: where no loop has a plan, 300000 steps are unrolled and proved in two minutes, as before. The attempt without start values of writable data
-([above](#the-class-start-data)) always unrolls first, also in a long run, so a proof that it finds keeps its label.
+A dry run that takes more than a quarter of the step limit (100000 of 400000 steps) and unrolls a loop that has a plan is a *long* run. Then the proof starts with the run that
+takes summaries, and unrolls only if that fails. `route` in the record says which of the two closed the proof, `summaries_seconds` how long the first one took. The quarter is a share
+of the tool's own limit. A long run alone changes nothing: where no loop has a plan, 300000 steps are unrolled and proved in two minutes, as before.
+
+**What this order can cost.** In a long run the attempt with summaries gets at most two thirds of the time that is left, so unrolling is sure of one third only: with the limit of 300 seconds and a dry run of
+10 seconds, 97 seconds, and 65 seconds if the dry run took 65 and the attempt without start values 39. Before, it had all of the time that was left. A function whose proof by unrolling takes
+longer than that third is lost if the attempt with summaries neither proves it nor fails early. Mostly it fails early: for `mill` in `tests/long` it takes 5 of 56 seconds. Outside of long runs nothing changes.
+
+**Scope.** The gain is for a short loop that fills bytes, with a count that only another input bounds, followed by long work that doesn't depend on the count and computes words from constants. With a literal as
+the bound of the count (`n <= 37`) the run splits the count into its values first, no loop is left with a plan, and the function is unrolled as before (`kettle_chime`). Work on many bytes isn't covered: `bakery_oven`, where 64 bytes are
+each changed eight times, is a long run and stays open at the memory limit, by both ways. `tram_battery` ends there too, and `beehive_honey` at the time limit in the dry run. `bell_tower` is no long run; its two formulas for a byte are not matched at the end.
+
+The attempt without start values of writable data ([above](#the-class-start-data)) always goes as for any other function, also in a long run, so a proof that it finds keeps its label.
 
 In the run that takes summaries a loop may read one byte more than the loop before has filled, if a single store wrote that byte (`over_sel1_else`). A value that a path shifts up, stores and reads
-back is replaced by the input that it came from, if the facts of the path prove that they are equal. `tests/long` has the examples. Two kinds of them stay open there: many bytes that are each computed in
-several rounds (`bakery_oven`, `tram_battery`: memory limit, `beehive_honey`: time limit), and `bell_tower`, whose two formulas for a byte are not matched at the end.
+back is replaced by the input that it came from, if the facts of the path prove that they are equal.
+
+Two rules at the end of a path hold for every function: a list that gives each byte by a formula in its index, `(List.range n).map f`, is compared byte by byte with a region that a loop has filled, and, as
+a last try, the xor of two words is 0 exactly if they are equal.
 
 A wrong guess ends as a failed proof, never as an accepted one. Unrolling comes first where a loop may run at most 64 times, and it is the
 only way for a loop without a plan. A loop that may run longer and has a plan gets a summary at once, and the run doesn't go back to unrolling
