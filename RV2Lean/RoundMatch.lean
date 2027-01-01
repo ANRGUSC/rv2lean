@@ -441,8 +441,10 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
   let wide := inputs.filterMap fun (b, w) => if w != 64 then none else
     let x := mkApp2 (.const ``BitVec.toNat []) (numeral 64) b
     if limits.contains x then none else some x
+  -- a step may combine numbers that have no name, only their places in the equation of one
+  let inner := names.flatMap fun (_, v, _) => (wordTerms tool v).filter (· != v)
   let halves := wide.flatMap fun x => #[modN x (lit W), divN x (lit W)]
-  for x in (names.map (·.1)).reverse ++ halves ++ inputWords tool whole ++ (wordTerms tool whole).reverse do
+  for x in (names.map (·.1)).reverse ++ halves ++ inputWords tool whole ++ (wordTerms tool whole).reverse ++ inner do
     let some vs ← values x | continue
     unless vs.all (· < W) do continue
     match words.findIdx? (·.2 == vs) with
@@ -597,7 +599,7 @@ partial def against (ask : Expr → MetaM (Option Expr)) (t : Expr) : MetaM (Opt
     let (b, n) ← if a.isSome then against ask (t.getArg! 1) else pure (none, cases (t.getArg! 1))
     match a, b with
     | some a, some b => return (some (mkApp4 (.const ``not_or_intro []) (t.getArg! 0) (t.getArg! 1) a b), 0)
-    | _, _ => return (none, m + n)
+    | _, _ => return (none, min m 1 + n)
   if t.isAppOfArity ``And 2 then
     if let (some a, _) ← against ask (t.getArg! 0) then
       return (some (.lam `h t (.app a (.proj ``And 0 (.bvar 0))) .default), 0)
@@ -608,7 +610,8 @@ partial def against (ask : Expr → MetaM (Option Expr)) (t : Expr) : MetaM (Opt
   | some h => return (some h, 0)
   | none => return (none, 1)
 where
-  cases (t : Expr) : Nat := if t.isAppOfArity ``Or 2 then cases (t.getArg! 0) + cases (t.getArg! 1) else 1
+  -- the test of one round may be made of cases itself
+  cases (t : Expr) : Nat := if t.isAppOfArity ``Or 2 then 1 + cases (t.getArg! 1) else 1
 
 /-- The names that stand in `e` as numbers of the contract: as a summand, a factor, or a side of a comparison. -/
 partial def spoken (t' : Tool) (e : Expr) : Std.HashSet Expr := Id.run do
