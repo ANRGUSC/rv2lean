@@ -7,7 +7,10 @@ both from the ELF file alone, so it is the same rule for every function. A theor
 `unconditional`. One that assumes the start values of exactly the sections, all of them and each in full, is in the class `startData`: it
 speaks about a call in a state in which the writable memory of the file is as the file sets it, and about no other state. Nothing shows that a
 caller is in such a state. Any other choice, such as one section of two, or a segment with the padding between its sections, is `conditional`.
-For a file whose sections don't say this well (thread-local, overlapping or outside of the segments) `S` is empty, and nothing is in the class. -/
+For a file whose sections don't say this well (thread-local, overlapping or not in one writable data segment) `S` is empty, and nothing is in the class.
+
+What is writable is decided by the flags of the load segment. Data in a segment without the write flag counts as constant, whatever the flags of its
+section say: `Entry` fixes it to the bytes of the file, and a theorem that uses it can be `unconditional`. -/
 open Machine.RiscV
 namespace RV2Lean.Contract
 
