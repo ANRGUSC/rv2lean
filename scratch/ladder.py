@@ -9,19 +9,20 @@ FEED = '''def feed : Nat → Nat → Nat
   | 0, x => x
   | n + 1, x => feed n ((5 * x + 1) % 2 ^ 32)'''
 for case in sys.argv[2:]:
-    J, book = int(case[1:]), case[0] in 'bc'
+    J, book = int(case[1:]), case[0] in 'bcd'
     d = O / case; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
-    args = 'uint32_t hours, uint8_t mark, uint8_t *book' if book else 'uint32_t hours'
+    shift = ', uint32_t limit' if case[0] == 'd' else ''     # dJ: as cJ, and the hours are bounded by a second number only
+    args = f'uint32_t hours, uint8_t mark{shift}, uint8_t *book' if book else 'uint32_t hours'
     tail = 'for (uint32_t h = 0; h < hours; h++) { book[h] = mark; __asm__("" : : : "memory"); } ' if book else ''
-    (d / 'y.c').write_text(f'#include <stdint.h>\nuint32_t cc2lean_yeast({args}) {{ uint32_t x = 7; {tail if case[0] == "c" else ""}for (uint32_t h = 0; h < hours; h++) for (uint32_t j = 0; j < {J}; j++) {{ x = 5 * x + 1; __asm__("" : "+r"(x)); }} {tail if case[0] == "b" else ""}return x; }}\n')
-    params = [{'name': 'hours', 'kind': 'u32'}] + ([{'name': 'mark', 'kind': 'u8'}, {'name': 'book', 'kind': 'region'}] if book else [])
+    (d / 'y.c').write_text(f'#include <stdint.h>\nuint32_t cc2lean_yeast({args}) {{ uint32_t x = 7; {tail if case[0] in "cd" else ""}for (uint32_t h = 0; h < hours; h++) for (uint32_t j = 0; j < {J}; j++) {{ x = 5 * x + 1; __asm__("" : "+r"(x)); }} {tail if case[0] == "b" else ""}return x; }}\n')
+    params = [{'name': 'hours', 'kind': 'u32'}] + ([{'name': 'mark', 'kind': 'u8'}, *([{'name': 'limit', 'kind': 'u32'}] if shift else []), {'name': 'book', 'kind': 'region'}] if book else [])
     (d / 'contract.json').write_text(json.dumps({'id': 'yeast', 'params': params, 'returns': 'u32'}))
     if book:
         body = f'''def pre (i : In) : Bool := match i.scalars, i.regions with
-  | [hours, mark], [book] => hours.toNat ≤ 16 && mark.toNat < 256 && book.length == 16
+  | [hours, mark{", limit" if shift else ""}], [book] => {"hours.toNat ≤ limit.toNat && limit" if shift else "hours"}.toNat ≤ 16 && mark.toNat < 256 && book.length == 16
   | _, _ => false
 def post (i : In) (o : Out) : Bool := match i.scalars, i.regions, o.regions with
-  | [hours, mark], [book], [book'] => o.ret.toNat == feed ({J} * hours.toNat) 7 &&
+  | [hours, mark{", _" if shift else ""}], [book], [book'] => o.ret.toNat == feed ({J} * hours.toNat) 7 &&
       book' == List.replicate hours.toNat (BitVec.ofNat 8 mark.toNat) ++ book.drop hours.toNat
   | _, _, _ => false'''
     else:
