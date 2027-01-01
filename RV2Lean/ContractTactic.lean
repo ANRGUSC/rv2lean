@@ -889,7 +889,7 @@ partial def normMod (x : Expr) (q : Nat) : M Res := do
       let r ← norm "xor" ra.1 rb.1
       return chain (modN x (lit q)) m (some (lem "mod_xor" #[a, b, lit q, lit (ceilPow q), reflNat (lit q)]))
         (chain m (v2 "xor" ra.1 rb.1) (congr2 (.const ``V.xor []) (modN a (lit q)) (modN b (lit q)) ra rb) r)
-  if (← read).eager && q != 0 then
+  if false && (← read).eager && q != 0 then
     -- the bits below a shift, also in the lowest byte: the kind of a header next to a length that is shifted up
     if let some (z, ke) := isV "shl" x then
       if let some k := litOf? ke then
@@ -1690,7 +1690,6 @@ Values at a few numbers suggest it, and the facts of the path must prove it. Onl
 and a long term for it hides the bound of the next loop. -/
 def asInput (st : St) (u : Expr) (r : Res) : M Res := do
   let cx ← read
-  if true then return r
   unless cx.eager && r.1.isApp && !r.1.isAppOf ``BitVec.toNat && (litOf? r.1).isNone do return r
   let mut one : Option Expr := none
   for v in cx.scalars do
