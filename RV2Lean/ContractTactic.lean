@@ -3545,7 +3545,8 @@ where
           | none =>
             let left ← roundsLeft.get
             note fun _ => s!"not excluded, {left} conditionals left"
-            modify fun s => {s with askFrom := ask + left}
+            -- one round early: the last case of a premise may be made of cases itself, and a round too late is an end that no rule can close
+            modify fun s => {s with askFrom := ask + max 1 (left - 1)}
       explore st
     | r :: rs =>
       let v := st.reg r
