@@ -1690,6 +1690,7 @@ Values at a few numbers suggest it, and the facts of the path must prove it. Onl
 and a long term for it hides the bound of the next loop. -/
 def asInput (st : St) (u : Expr) (r : Res) : M Res := do
   let cx ← read
+  if true then return r
   unless cx.eager && r.1.isApp && !r.1.isAppOf ``BitVec.toNat && (litOf? r.1).isNone do return r
   let mut one : Option Expr := none
   for v in cx.scalars do
