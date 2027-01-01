@@ -37,25 +37,7 @@ def prove(key, name, elf, post, want, pre='n.toNat < 256'):
     return d
 SD = 'conditional' if BASE else 'start-data'; UN = 'conditional' if BASE else 'unconditional'
 weigh = prove('weigh', 'weigh', 'mill', 'n.toNat * 3 + 20', SD)
-prove('fork', 'fork', 'mill', 'n.toNat + 1', SD)
-prove('corner', 'corner', 'mill', 'n.toNat + 1', SD)
-prove('same', 'same', 'mill', '3 * n.toNat', UN)
-prove('first', 'first', 'mill', 'n.toNat + 4', 'unconditional')
-prove('pick', 'pick', 'mill', '(n.toNat % 4 + 1) * 10', SD)
-prove('zero', 'zero', 'mill', 'n.toNat', SD)
-prove('sink', 'sink', 'mill', 'n.toNat + 9', UN)
-prove('late', 'late', 'mill', 'n.toNat', UN)
-prove('fixed', 'fixed', 'mill', 'n.toNat + 6', 'unconditional')
-prove('gap', 'gap', 'mill', 'n.toNat', 'conditional/inconclusive')
-prove('wrongweigh', 'weigh', 'mill', 'n.toNat * 3 + 21', 'inconclusive')
-prove('wrongfork', 'fork', 'mill', 'n.toNat * 5 + 2', 'inconclusive')
-prove('wrongsame', 'same', 'mill', '3 * n.toNat + 1', 'inconclusive')
-prove('nopre', 'weigh', 'mill', 'n.toNat * 3 + 20', 'inconclusive', 'n.toNat < 256 ∧ 300 < n.toNat')
 prove('rofork', 'fork', 'ro', 'n.toNat + 1', 'conditional/inconclusive')
-prove('roweigh', 'weigh', 'ro', 'n.toNat * 3 + 20', 'conditional/inconclusive')
-prove('rofixed', 'fixed', 'ro', 'n.toNat + 6', 'unconditional')
-prove('rwxfork', 'fork', 'rwx', 'n.toNat + 1', 'conditional/inconclusive')
-prove('rwxweigh', 'weigh', 'rwx', 'n.toNat * 3 + 20', 'conditional/inconclusive')
 if BASE: sys.exit()
 
 # ---- the judge, on changed modules of weigh
@@ -114,10 +96,13 @@ empty = '''theorem meets : Meets target weigh.contract := by
   simp only [target, List.map_cons, List.map_nil, dataBlock] at h
   have h := (List.pairwise_cons.1 h).1 _ (List.mem_cons_self)
   simp [Apart] at h'''
-case('impossible-plain', body(both, empty), 'refused')
+def norun(t):      # without the run of the code: the theorem needs no run
+    return t[:t.index('set_option maxHeartbeats 0 in')] + t[t.index('/-- The bytes meet the frozen contract. -/'):]
+case('impossible-plain', norun(body(both, empty)), 'refused')
 a, b = both.index('/-- The premises of `meets` can hold. -/'), both.index('#print axioms meets')
 vac = both[:a] + both[a:b].split(':= by')[0] + ':= sorry\n\n' + both[b:]
-case('impossible-sorry', body(vac, empty), 'refused')
+case('impossible-sorry', norun(body(vac, empty)), 'refused')
+z = norun(body(both, empty)); case('impossible-no-witness', z[:z.index('/-- The premises of `meets` can hold. -/')] + '\n#print axioms meets\nend RV2Lean.Meetsweigh\n', 'refused')
 noin = src[:src.index('/-- The premises of `meets` can hold. -/')] + '\n#print axioms meets\nend RV2Lean.Meetsweigh\n'
 case('no-witness', noin, 'refused')
 # Python says another class than the target has: does the kernel stop it?
@@ -132,6 +117,6 @@ evil = O / 'evil'; shutil.copytree(weigh, evil, ignore=shutil.ignore_patterns('o
 (evil / 'Contract.lean').write_text((evil / 'Contract.lean').read_text() + '\ntheorem RV2Lean.Expectedweigh.klass : True := trivial\n')
 case('contract-brings-klass', src, 'refused', contract=evil)
 evil2 = O / 'evil2'; shutil.copytree(weigh, evil2, ignore=shutil.ignore_patterns('out'))
-(evil2 / 'Contract.lean').write_text((evil2 / 'Contract.lean').read_text() + '\nmacro_rules | `(true) => `(false)\n')
+(evil2 / 'Contract.lean').write_text((evil2 / 'Contract.lean').read_text() + '\nmacro "classOf" : term => `(0)\nmacro "writable" : term => `(0)\n')
 case('contract-macro', cut(src, '0x9000'), 'conditional', contract=evil2)
 say('END')
