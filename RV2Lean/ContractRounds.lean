@@ -43,6 +43,9 @@ def roundTool : RoundMatch.Tool where
     -- one word drags in what it was computed from, round after round.
     let near := facts.filter fun (t, _) => !(t.app3? ``Eq).any fun (ty, x, _) => ty == nat && x.isFVar
     return #[settle cx near, fun c => do
+      -- with the equations only a question about names: one that still holds inputs is about a round that was not matched, and the solver does
+      -- not look at its limit while it takes such a term apart
+      if (c.find? fun e => e.isAppOfArity ``BitVec.toNat 2).isSome || c.approxDepth > 14 then return none
       let now ← IO.getNumHeartbeats
       tryCatchRuntimeEx (withTheReader Core.Context ({· with initHeartbeats := now, maxHeartbeats := 20000000}) (settle cx facts c)) fun _ => return none]
   theorem' t pf := addTheorem t pf

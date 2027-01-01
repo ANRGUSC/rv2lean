@@ -354,6 +354,45 @@ def swapTerm (g : MVarId) (t m h : Expr) : MetaM MVarId := g.withContext do
   let f ← withLocalDeclD `x nat fun x => mkLambdaFVars #[x] (ty.replace fun e => if e == t then some x else if half? e == some t then some e else none)
   g.replaceTargetEq (f.beta #[m]) (mkApp6 (.const ``congrArg [1, 1]) nat (.sort .zero) t m f h)
 
+/-- Conditionals and Boolean tests whose decision procedure is about the same condition before its definitions were unfolded get one for the
+condition as it stands. Otherwise a term that is replaced in the condition stays in the procedure, and the kernel refuses the result. -/
+partial def freshTests (g : MVarId) (n : Nat := 64) : MetaM MVarId := do
+  if n == 0 then return g
+  let next ← g.withContext do
+    let ty ← instantiateMVars (← g.getType)
+    let stale (e : Expr) : Option Nat :=
+      if e.hasLooseBVars then none
+      else if e.isAppOfArity ``ite 5 then some 2 else if e.isAppOfArity ``Decidable.decide 2 then some 1 else none
+    let mut todo : Array Expr := #[ty]
+    let mut seen : Std.HashSet Expr := {}
+    while !todo.isEmpty do
+      let e := todo.back!
+      todo := todo.pop
+      if seen.contains e then continue
+      seen := seen.insert e
+      if let some i := stale e then
+        let a := e.getAppArgs
+        let want := Expr.app (.const ``Decidable []) a[i - 1]!
+        let have' ← instantiateMVars (← inferType a[i]!)
+        if have' != want then
+          if let some new ← (do try return some (← synthInstance want) catch _ => return none) then
+            if new != a[i]! then
+              let h ← mkAppOptM ``Subsingleton.elim #[want, none, a[i]!, new]
+              let f ← withLocalDeclD `i want fun x => mkLambdaFVars #[x] (mkAppN e.getAppFn (a.set! i x))
+              let e' := mkAppN e.getAppFn (a.set! i new)
+              let h ← mkAppM ``congrArg #[f, h]
+              let m ← withLocalDeclD `x (← inferType e) fun x => mkLambdaFVars #[x] (ty.replace fun y => if y == e then some x else none)
+              return some (← g.replaceTargetEq (m.beta #[e']) (← mkExpectedTypeHint (← mkAppM ``congrArg #[m, h]) (← mkEq ty (m.beta #[e']))))
+      match e with
+      | .app f a => todo := todo.push f |>.push a
+      | .lam _ t b _ | .forallE _ t b _ => todo := todo.push t |>.push b
+      | .mdata _ b | .proj _ _ b => todo := todo.push b
+      | _ => pure ()
+    return none
+  match next with
+  | some g' => freshTests g' (n - 1)
+  | none => return g
+
 /-- Match the words of the contract with the names of the rounds and with the words of the run, and
 replace them, proving each match with `tac`. Without names that a run by rounds gave, the goal stays as it is. -/
 def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
@@ -396,7 +435,7 @@ def matchWords (tool : Tool) (tac : TacticM Unit) : TacticM Unit := do
       ids := ids.push d.fvarId
     return ids
   let (_, g') ← g.revert facts (preserveOrder := true)
-  g := g'
+  g ← freshTests g'
   let replace (g : MVarId) (t m h : Expr) : MetaM MVarId := swapTerm g t m h
   -- A fact of the path may still hold the term that got a name later. Write the names there, in the order in which the run
   -- gave them: the equation of a name is written with the names before it.
