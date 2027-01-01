@@ -612,6 +612,12 @@ partial def against (ask : Expr → MetaM (Option Expr)) (t : Expr) : MetaM (Opt
     if let (some b, _) ← against ask (t.getArg! 1) then
       return (some (.lam `h t (.app b (.proj ``And 1 (.bvar 0))) .default), 0)
     return (none, 1)
+  -- a test that is still a Boolean
+  if let some (ty, d, b) := t.app3? ``Eq then
+    if ty.isConstOf ``Bool && d.isAppOfArity ``Decidable.decide 2 && b.isConstOf ``Bool.true then
+      let (h?, n) ← against ask (d.getArg! 0)
+      let some h := h? | return (none, n)
+      return (some (.lam `e t (.app h (mkApp3 (.const ``of_decide_eq_true []) (d.getArg! 0) (d.getArg! 1) (.bvar 0))) .default), 0)
   match ← ask (notE t) with
   | some h => return (some h, 0)
   | none => return (none, 1)

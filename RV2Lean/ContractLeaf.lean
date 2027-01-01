@@ -1423,8 +1423,9 @@ macro_rules
         simp [$[$xs:ident],*, BitVec.toNat_eq, N.toInt32, CC2Lean.slice, CC2Lean.splice, CC2Lean.bytes, CC2Lean.le,
           Nat.shiftRight_eq_div_pow, Nat.shiftLeft_eq,
           -Nat.mod_mul_mod, -Nat.mul_mod_mod, -Nat.add_mod_mod, -Nat.mod_add_mod] at *
+        try simp only [decide_eq_true_eq] at *
         contract_note "unfolded"
-        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near)
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near | contract_same_words)
         contract_note "rounds done"
       contract_when_false =>
         contract_opaque
@@ -1445,7 +1446,7 @@ macro_rules
         try simp only [↓decide_eq_true_eq, ↓Bool.and_eq_true, ↓Bool.or_eq_true, ↓beq_iff_eq, BitVec.toNat_eq, BitVec.toNat_ofNat, List.cons.injEq,
           Option.isSome_some, true_and, and_true]
         -- what the `match` has brought to light
-        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near)
+        contract_rounds => (contract_halves; first | with_reducible rfl | (contract_floor carries; done) | contract_near | contract_same_words)
         contract_opaque
         -- the high word of a product as a quotient, which has its small bound where it is the index of a table
         try simp only [N.mulhu_open] at *
