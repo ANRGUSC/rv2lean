@@ -363,6 +363,8 @@ def prove(contract_dir, elf, out, limit=300, memory=6, steps=400000, samples=Non
             data = start_data(image, s['loaded'], s['written'])
     if r != 0 and long:     # too long to unroll in the time: summaries first, and unrolling in the time that is left
         r, log = attempt(data, left() * SUMMARIES, True)
+        if r != 0:
+            shutil.copyfile(out / f'{name}.log', out / f'{name}.summaries.log')
         row['route'] = 'summaries' if r == 0 else f'unrolled, after summaries: {r if isinstance(r, str) else first_error(log)[:80]}'
     if r != 0:
         r, log = attempt(data, left())
