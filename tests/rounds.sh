@@ -89,6 +89,7 @@ want() { [ -z "$only" ] || [[ " $only " == *" $1 "* ]]; }
 for case in tile_square scarf_rows pond_days ball_drop echo_count ctl_peel ctl_coins crest ridge; do
   want "$case" || continue
   prove "$case" || { cat "$o/$case.json" >&2; exit 1; }
+  case $case in ball_drop|echo_count|scarf_rows) [ "$(named "$case")" -gt 0 ] ;; esac
   f=$(awk -v c="$case" '$1 == c {print $2}' "$o/cases")
   python3 benchmarks/contracts/judge.py "$o/$case" "$o/$f.elf" "$o/$case/out"
 done
@@ -99,4 +100,17 @@ for case in wrong_tile_bound wrong_pond_late; do
   grep -q '"label": "inconclusive"' "$o/$case.json"
   grep -q '"cause": "proof.*\(leaf at end of path\|contract_\)' "$o/$case.json" || { cat "$o/$case.json" >&2; exit 1; }
 done
+# the way back: with no time for the old dry run and none for the run by rounds, the old way still has the rest and proves
+if want back; then
+  ld.lld-19 --no-relax -m elf32lriscv -Ttext=0x20000 -e cc2lean_crest "$o/rounds.o" -o "$o/crest.elf"
+  python3 - "$o" <<'PY'
+import sys
+sys.path[:0] = ['tools']
+import contract
+contract.OLD_WAY = contract.ROUNDS = 0.1
+o = sys.argv[1]
+row = contract.prove(f'{o}/crest', f'{o}/crest.elf', f'{o}/back')
+assert row['label'] == 'unconditional' and row['rounds'] == 'time limit', row
+PY
+fi
 echo "rounds: ok"
