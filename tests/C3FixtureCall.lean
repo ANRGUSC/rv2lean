@@ -137,5 +137,38 @@ theorem linked_unsigned_max (b : C3.Board) (rdy : Ready b) (pc : b.cpu.pc = 0x42
     · change read (link b).cpu 10 = _
       rw [link_a0, Nat.max_eq_left (Nat.le_of_not_gt less)]
 
+/-- Prepare only the live argument registers and instruction controls.
+All other board state comes from the caller. -/
+def prepareCall (b : C3.Board) (x y : BitVec 32) : C3.Board :=
+  { b with cpu := { b.cpu with
+      pc := 0x42004b50
+      halted := false
+      trap := none
+      regs := fun i => if i = 10 then x.toNat else if i = 11 then y.toNat else b.cpu.regs i } }
+
+theorem caller_coverage (b : C3.Board) (x y : BitVec 32) :
+    Ready (prepareCall b x y) ∧ (prepareCall b x y).cpu.pc = 0x42004b50 ∧
+    read (prepareCall b x y).cpu 10 = x.toNat ∧
+    read (prepareCall b x y).cpu 11 = y.toNat := by
+  refine ⟨⟨rfl, rfl⟩, rfl, ?_, ?_⟩
+  · change x.toNat % (2^32) = x.toNat
+    exact Nat.mod_eq_of_lt x.isLt
+  · change y.toNat % (2^32) = y.toNat
+    exact Nat.mod_eq_of_lt y.isLt
+
+/-- The external caller supplies any pair of unsigned words. Both paths
+return an actual state. There are no path or memory preconditions. -/
+theorem all_argument_pairs (b : C3.Board) (x y : BitVec 32) :
+    ∃ out, C3Segments.run image (prepareCall b x y)
+      (if x.toNat < y.toNat then [.run, .run, .run, .run] else [.run, .run, .run]) = some out ∧
+      out.cpu.pc = 0x42004b52 ∧ read out.cpu 10 = max x.toNat y.toNat ∧
+      out.cpu.memory = b.cpu.memory ∧ out.writes = b.writes ∧ out.io = b.io := by
+  obtain ⟨ready, pc, ax, ay⟩ := caller_coverage b x y
+  have result := linked_unsigned_max (prepareCall b x y) ready pc
+  rw [ax, ay] at result
+  exact result
+
+#print axioms caller_coverage
+#print axioms all_argument_pairs
 end C3FixtureCall
 

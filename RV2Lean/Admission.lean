@@ -76,5 +76,43 @@ theorem observable_total {tick : Action} {p : Nat} (c : Cert f) (cert : Sound ti
   rw [← eq]
   exact c.result_frame good v (entry_observe qs v link) i sep
 
+/-- An independently specified register/size domain. Checking *every* member
+of a nonempty finite caller inventory covers all RAM contents for that
+inventory. The empty descriptor reads no memory, so one zero-filled RAM per
+shape suffices. No inference is made about register tuples outside callers. -/
+def coversCallers (c : Cert f) (callers : List ((Reg → Nat) × Nat)) : Bool :=
+  !callers.isEmpty && callers.all fun shape =>
+    admitted c.accepts (fun _ _ => []) shape.1 shape.2 (fun _ => 0)
+
+theorem coversCallers_iff (c : Cert f) (callers : List ((Reg → Nat) × Nat)) :
+    c.coversCallers callers = true ↔
+    callers ≠ [] ∧ ∀ shape ∈ callers, ∀ bytes : Nat → Byte,
+      c.domain.needs (dense shape.1 shape.2 bytes).regs
+        (dense shape.1 shape.2 bytes).ram.length := by
+  have nonempty : (!callers.isEmpty) = true ↔ callers ≠ [] := by
+    cases callers <;> simp
+  rw [coversCallers, Bool.and_eq_true, nonempty, List.all_eq_true]
+  constructor
+  · rintro ⟨hne, h⟩
+    refine ⟨hne, ?_⟩
+    intro shape member bytes
+    have base := (admitted_inputs_iff c shape.1 shape.2 (fun _ => 0)).mp (h shape member)
+    simpa only [dense, List.length_ofFn] using base
+  · rintro ⟨hne, h⟩
+    refine ⟨hne, ?_⟩
+    intro shape member
+    exact (admitted_inputs_iff c shape.1 shape.2 (fun _ => 0)).mpr
+      (h shape member (fun _ => 0))
+
+theorem covered_total {tick : Action} {p : Nat} (c : Cert f) (cert : Sound tick p 0 0 f)
+    (callers : List ((Reg → Nat) × Nat)) (ok : c.coversCallers callers = true)
+    (r : Reg → Nat) (n : Nat) (mem : (r,n) ∈ callers) (bytes : Nat → Byte) :
+    ∃ w, f (dense r n bytes) = some (w,false) ∧
+      Total tick ((dense r n bytes).atPC p) (w.get 10) w.ram w.log := by
+  have needs := ((c.coversCallers_iff callers).mp ok).2 (r,n) mem bytes
+  obtain ⟨w, h, total, _⟩ := c.observable_total cert (dense r n bytes)
+    (c.observable_of_needs _ needs)
+  exact ⟨w, h, total⟩
+
 end Cert
 end RV2Lean.Flow.Layout
