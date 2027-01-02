@@ -140,7 +140,10 @@ theorem linked_unsigned_max (b : C3.Board) (rdy : Ready b) (pc : b.cpu.pc = 0x42
 /-- Prepare only the live argument registers and instruction controls.
 All other board state comes from the caller. -/
 def prepareCall (b : C3.Board) (x y : BitVec 32) : C3.Board :=
-  { b with cpu := { b.cpu with pc := 0x42004b50, halted := false, trap := none,
+  { b with cpu := { b.cpu with
+      pc := 0x42004b50
+      halted := false
+      trap := none
       regs := fun i => if i = 10 then x.toNat else if i = 11 then y.toNat else b.cpu.regs i } }
 
 theorem caller_coverage (b : C3.Board) (x y : BitVec 32) :
