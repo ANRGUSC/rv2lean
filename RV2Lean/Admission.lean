@@ -96,8 +96,8 @@ theorem coversCallers_iff (c : Cert f) (callers : List ((Reg → Nat) × Nat)) :
   · rintro ⟨hne, h⟩
     refine ⟨hne, ?_⟩
     intro shape member bytes
-    apply (admitted_inputs_iff c shape.1 shape.2 bytes).mp
-    exact h shape member
+    have base := (admitted_inputs_iff c shape.1 shape.2 (fun _ => 0)).mp (h shape member)
+    simpa only [dense, List.length_ofFn] using base
   · rintro ⟨hne, h⟩
     refine ⟨hne, ?_⟩
     intro shape member
